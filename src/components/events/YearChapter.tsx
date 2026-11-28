@@ -29,19 +29,19 @@ export function YearChapter({ year, events, opener }: YearChapterProps) {
           </div>
         </div>
       ) : (
-        <div className="flex flex-wrap items-end justify-between gap-3 border-b border-black/10 pb-4">
-          <h2 className="text-5xl font-semibold leading-none tracking-[-0.06em] text-[#111315] sm:text-6xl">{year}</h2>
-          <p className="font-mono text-xs font-semibold uppercase tracking-[0.08em] text-black/60">
+        <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[var(--ev-line)] pb-4">
+          <h2 className="text-5xl font-semibold leading-none tracking-[-0.06em] text-[var(--ev-deep)] sm:text-6xl">{year}</h2>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.08em] text-black/65">
             {String(events.length).padStart(2, "0")} events
           </p>
         </div>
       )}
 
       <div className="mt-6 flex items-center justify-between gap-4">
-        <p className="font-mono text-xs font-semibold uppercase tracking-[0.08em] text-black/60">
+        <p className="font-mono text-xs font-semibold uppercase tracking-[0.08em] text-black/65">
           {String(events.length).padStart(2, "0")} {events.length === 1 ? "event" : "events"}
         </p>
-        <p className="font-sans text-xs font-medium text-black/60">Posters and notes from the year</p>
+        <p className="font-sans text-xs font-medium text-black/65">Posters and notes from the year</p>
       </div>
 
       <div className="poster-wall mt-4 columns-2 gap-4 md:columns-3 md:gap-5 xl:columns-4">

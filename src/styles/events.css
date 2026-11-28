@@ -1,7 +1,53 @@
 .events-page {
   --font-sans: "Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --ev-deep: #06304c;
+  --ev-blue: #00629b;
+  --ev-cream: #f4ebd8;
+  --ev-paper: #fbf5e9;
+  --ev-line: rgb(6 48 76 / 0.14);
   font-family: var(--font-sans);
+}
+
+/* ── The cover ───────────────────────────────────────────────
+   The campus photograph is cropped into a dome. The dotted
+   halftone is masked into rings so it reads as a ripple travelling
+   out from the centre of the campus, not a decorative dot field. */
+.events-cover-world {
+  clip-path: ellipse(74% 102% at 50% 100%);
+}
+
+.events-cover-world img {
+  filter: brightness(1.1) grayscale(0.42) contrast(1.1) saturate(0.8);
+}
+
+.events-cover-ripple {
+  background-image: radial-gradient(circle, rgb(244 235 216 / 0.95) 2.4px, transparent 2.4px);
+  background-size: 12px 12px;
+  opacity: 0.58;
+  -webkit-mask-image:
+    repeating-radial-gradient(ellipse 46% 40% at 50% 66%, #000 0 7px, transparent 7px 28px),
+    radial-gradient(ellipse 70% 60% at 50% 70%, #000 4%, transparent 80%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    repeating-radial-gradient(ellipse 46% 40% at 50% 66%, #000 0 7px, transparent 7px 28px),
+    radial-gradient(ellipse 70% 60% at 50% 70%, #000 4%, transparent 80%);
+  mask-composite: intersect;
+}
+
+/* The closing panel borrows the same ripple, widened to the panel. */
+.events-ripple-panel {
+  background-image: radial-gradient(circle, rgb(244 235 216 / 0.9) 1px, transparent 1.6px);
+  background-size: 12px 12px;
+  opacity: 0.14;
+  -webkit-mask-image: repeating-radial-gradient(ellipse 60% 90% at 50% 120%, #000 0 1.5px, transparent 1.5px 16px);
+  mask-image: repeating-radial-gradient(ellipse 60% 90% at 50% 120%, #000 0 1.5px, transparent 1.5px 16px);
+}
+
+@media (max-width: 640px) {
+  .events-cover-world {
+    clip-path: ellipse(96% 102% at 50% 100%);
+  }
 }
 
 @keyframes event-signal-pulse {
