@@ -38,9 +38,12 @@ export const Hero: React.FC = () => {
 
   return (
     <section className="relative min-h-dvh flex flex-col items-center justify-center z-20 px-4 py-20 sm:py-24 overflow-hidden">
+      {/* Softens the brand wash under the wordmark so the centre stays white
+          and the stars keep a little air. It is a lift now, not a ground: the
+          paper and its blue wash are painted by .hero-stage in globals.css. */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_44%,rgba(255,255,255,0.88)_0%,rgba(255,255,255,0.35)_40%,rgba(243,244,239,0)_72%)]"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_44%,rgba(255,255,255,0.55)_0%,rgba(255,255,255,0.15)_40%,rgba(255,255,255,0)_72%)]"
       />
       <div className="w-full h-full flex flex-col items-center justify-center relative">
         <div className="text-center transform translate-y-[-10%]" data-testid="hero-identity">
