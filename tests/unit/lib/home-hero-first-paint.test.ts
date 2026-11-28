@@ -7,6 +7,9 @@ const read = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8"
 /** The hero's paper background, painted by `.hero-stage` before any JS runs. */
 const HERO_BACKGROUND = "#ffffff";
 
+/** The file with its comments removed: a rule is what a colour guard is about. */
+const declarationsOf = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, "");
+
 function relativeLuminance(hex: string): number {
   const value = hex.replace("#", "");
   const channels = [0, 2, 4].map((offset) => {
@@ -51,7 +54,10 @@ describe("home hero first paint", () => {
     // white sections below the hero, so the tint is the brand blue at a wash
     // strength and the ground itself stays pure white.
     expect(css).toContain("rgba(0, 98, 155, 0.10) 0%");
-    expect(css).not.toContain("#f3f4ef");
+    // No declaration may paint the warm paper again. The block comment above
+    // `.hero-stage` names the old value on purpose, so comments are stripped
+    // before the guard looks: it is about the rules, not the note.
+    expect(declarationsOf(css)).not.toContain("#f3f4ef");
     // The starfield is dark ink; softening it keeps the specks as texture on
     // the brighter paper instead of reading as dust.
     expect(css).toMatch(/\.hero-stage canvas \{\s*opacity: 0\.5;/);
