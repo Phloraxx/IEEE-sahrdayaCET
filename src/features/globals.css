@@ -699,10 +699,21 @@
 }
 /* The hero's paper, painted from the stylesheet. The star canvas is a
    client-only layer, so without this the wordmark's first paint would land on
-   an unpainted region until hydration. */
+   an unpainted region until hydration.
+
+   White, with the brand blue as a wash instead of a filled ground: the branch
+   identity is IEEE blue on white, so the paper carries no colour of its own and
+   the radial only gives the wordmark a centre to sit in. The previous warm
+   off-white (#f3f4ef) matched the editorial register but read as grey next to
+   the pure-white sections below it. */
 .hero-stage {
-  background: #f3f4ef;
-  background-image: radial-gradient(circle at 50% 44%, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.4) 38%, rgba(243, 244, 239, 0) 72%);
+  background: #ffffff;
+  background-image: radial-gradient(circle at 50% 44%, rgba(0, 98, 155, 0.10) 0%, rgba(0, 98, 155, 0.04) 44%, rgba(255, 255, 255, 0) 76%);
+}
+/* The starfield is dark ink; at full strength it reads as dust on the brighter
+   paper. Half strength keeps it as texture. */
+.hero-stage canvas {
+  opacity: 0.5;
 }
 .hero-stage { height: 200dvh; }
 .hero-handoff {
