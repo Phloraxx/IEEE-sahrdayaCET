@@ -98,7 +98,7 @@ export function EventRow({ event, isNext = false }: EventRowProps) {
             <span className={`max-w-[84px] text-right text-xs font-semibold uppercase leading-tight tracking-[0.06em] sm:max-w-none ${availabilityClass[availability.kind]}`}>
               {statusLabel}
             </span>
-            <span aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center border border-[var(--ev-deep)]/15 transition-colors duration-200 group-hover:border-[var(--ev-deep)] group-hover:bg-[var(--ev-deep)] group-hover:text-[var(--ev-cream)] group-focus-visible:border-[var(--ev-deep)] group-focus-visible:bg-[var(--ev-deep)] group-focus-visible:text-[var(--ev-cream)]">
+            <span aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center border border-[var(--ev-deep)]/15 transition-colors duration-200 group-hover:border-[var(--ev-deep)] group-hover:bg-[var(--ev-deep)] group-hover:text-[var(--ev-white)] group-focus-visible:border-[var(--ev-deep)] group-focus-visible:bg-[var(--ev-deep)] group-focus-visible:text-[var(--ev-white)]">
               <ArrowUpRight className="h-4 w-4 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
             </span>
           </div>

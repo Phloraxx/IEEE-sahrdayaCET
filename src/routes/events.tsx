@@ -2,9 +2,11 @@ import { useLoaderData } from "react-router";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { APP_URL } from "@/lib/constants";
 import { fetchEvents, type SerializableEvent } from "@/server/public/events.server";
+import { fetchSocietiesFor } from "@/server/public/societies.server";
 import EventsPageClient from "@/features/events/EventsPageClient";
 import type { EventWithSociety } from "@/types";
 import { CanonicalLink } from "@/components/CanonicalLink";
+import type { SocietyStripItem } from "@/components/events/SocietyStrip";
 
 const description = "Browse upcoming and past IEEE Sahrdaya events — workshops, hackathons, seminars, conferences and more.";
 
@@ -21,12 +23,23 @@ export const meta = () => [
   { name: "twitter:image", content: `${APP_URL}/web.png` },
 ];
 
-export async function loader(): Promise<SerializableEvent[]> {
-  return fetchEvents();
+export interface EventsLoaderData {
+  events: SerializableEvent[];
+  societies: SocietyStripItem[];
+}
+
+export async function loader(): Promise<EventsLoaderData> {
+  /* Events are the page; societies are supporting content and may fail
+     without turning the programme into a 503. */
+  const [events, societies] = await Promise.all([fetchEvents(), fetchSocietiesFor("events")]);
+  return {
+    events,
+    societies: societies.map(({ id, name, slug, logoUrl }) => ({ id, name, slug, logoUrl })),
+  };
 }
 
 export default function EventsPage() {
-  const initialEvents = useLoaderData<typeof loader>();
+  const { events: initialEvents, societies } = useLoaderData<typeof loader>();
   const appUrl = APP_URL;
   const itemListSchema =
     initialEvents.length > 0
@@ -57,7 +70,7 @@ export default function EventsPage() {
         />
       )}
       <ErrorBoundary>
-        <EventsPageClient initialEvents={initialEvents as EventWithSociety[]} />
+        <EventsPageClient initialEvents={initialEvents as EventWithSociety[]} societies={societies} />
       </ErrorBoundary>
     </>
     </>

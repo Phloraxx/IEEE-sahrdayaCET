@@ -29,7 +29,7 @@ function NextSession({ event }: { event: ExtendedEvent }) {
   const cta = canGrab ? "Grab a ticket" : "See the event";
 
   return (
-    <article className="relative mt-7 overflow-hidden rounded-[28px] bg-[var(--ev-deep)] text-[var(--ev-cream)] shadow-[0_30px_60px_-40px_rgba(6,48,76,0.75)]">
+    <article className="relative mt-7 overflow-hidden rounded-[28px] bg-[var(--ev-deep)] text-[var(--ev-white)] shadow-[0_30px_60px_-40px_rgba(6,48,76,0.75)]">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_60%_120%_at_100%_0%,#0d4970_0%,transparent_65%)]" />
       <div className="relative grid gap-6 p-6 sm:p-8 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:items-center lg:gap-10 lg:p-10">
         <div className="flex items-end gap-4 lg:block">
@@ -37,7 +37,7 @@ function NextSession({ event }: { event: ExtendedEvent }) {
             <span className="block font-mono text-6xl font-semibold leading-none tracking-[-0.09em] tabular-nums sm:text-7xl">
               {formatDay(event.date)}
             </span>
-            <span className="mt-2 block font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ev-cream)]/72">
+            <span className="mt-2 block font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ev-white)]/72">
               {formatMonth(event.date)} &middot; {formatWeekdayShort(event.date)}
             </span>
           </div>
@@ -57,9 +57,9 @@ function NextSession({ event }: { event: ExtendedEvent }) {
             {event.title}
           </h3>
           {event.description ? (
-            <p className="mt-3 line-clamp-2 max-w-xl text-sm leading-relaxed text-[var(--ev-cream)]/72">{event.description}</p>
+            <p className="mt-3 line-clamp-2 max-w-xl text-sm leading-relaxed text-[var(--ev-white)]/72">{event.description}</p>
           ) : null}
-          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[var(--ev-cream)]/75">
+          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[var(--ev-white)]/75">
             <span className="inline-flex items-center gap-1.5">
               <CalendarDays aria-hidden="true" className="h-3.5 w-3.5 text-[#8fb9cf]" />
               {event.timeTbc ? "Time TBA" : formatEventTime(event.date, false)}
@@ -68,7 +68,7 @@ function NextSession({ event }: { event: ExtendedEvent }) {
               <MapPin aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#8fb9cf]" />
               <span className="truncate">{event.venue || "Venue TBA"}</span>
             </span>
-            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--ev-cream)]/72">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--ev-white)]/72">
               {event.price > 0 ? `₹${event.price} entry` : "Free entry"}
             </span>
           </div>
@@ -80,21 +80,21 @@ function NextSession({ event }: { event: ExtendedEvent }) {
               href={href}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[var(--ev-cream)] px-5 text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--ev-deep)] transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--ev-cream)]"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[var(--ev-white)] px-5 text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--ev-deep)] transition-colors hover:bg-[var(--ev-wash)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--ev-white)]"
             >
               {cta} <ArrowUpRight aria-hidden="true" className="h-4 w-4" />
             </a>
           ) : (
             <Link
               to={href}
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[var(--ev-cream)] px-5 text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--ev-deep)] transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--ev-cream)]"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[var(--ev-white)] px-5 text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--ev-deep)] transition-colors hover:bg-[var(--ev-wash)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--ev-white)]"
             >
               {cta} <ArrowUpRight aria-hidden="true" className="h-4 w-4" />
             </Link>
           )}
           <Link
             to={`/events/${event.slug}`}
-            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-4 text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--ev-cream)]/72 transition-colors hover:text-[var(--ev-cream)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--ev-cream)]"
+            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-4 text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--ev-white)]/72 transition-colors hover:text-[var(--ev-white)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--ev-white)]"
           >
             Event details <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
           </Link>
@@ -140,7 +140,7 @@ function SessionRow({ event }: { event: ExtendedEvent }) {
       </div>
       <span
         aria-hidden="true"
-        className="grid h-10 w-10 place-items-center rounded-full border border-[var(--ev-deep)]/15 text-[var(--ev-deep)]/60 transition-colors group-hover:border-[var(--ev-deep)] group-hover:bg-[var(--ev-deep)] group-hover:text-[var(--ev-cream)]"
+        className="grid h-10 w-10 place-items-center rounded-full border border-[var(--ev-deep)]/15 text-[var(--ev-deep)]/60 transition-colors group-hover:border-[var(--ev-deep)] group-hover:bg-[var(--ev-deep)] group-hover:text-[var(--ev-white)]"
       >
         <ArrowUpRight className="h-4 w-4" />
       </span>
@@ -153,7 +153,7 @@ function BetweenSeasons({ lastEvent, year }: { lastEvent: ExtendedEvent | null; 
   const linkedin = BRANCH_SOCIAL_LINKS.find((link) => link.label === "LinkedIn");
 
   return (
-    <div className="overflow-hidden rounded-[28px] border border-[var(--ev-deep)]/15 bg-[var(--ev-paper)]">
+    <div className="overflow-hidden rounded-[28px] border border-[var(--ev-deep)]/15 bg-[var(--ev-surface)]">
       <div className="grid lg:grid-cols-[minmax(0,1.3fr)_minmax(0,0.7fr)]">
         <div className="p-6 sm:p-9 lg:p-10">
           <p className="font-pixel text-[8px] uppercase leading-[1.6] tracking-[0.16em] text-[var(--ev-deep)]/75 sm:text-[9px]">
@@ -169,13 +169,13 @@ function BetweenSeasons({ lastEvent, year }: { lastEvent: ExtendedEvent | null; 
           <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             <a
               href="#event-archive"
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[var(--ev-deep)] px-6 text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--ev-cream)] transition-colors hover:bg-[var(--ev-blue)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--ev-blue)]"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[var(--ev-blue)] px-6 text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--ev-white)] transition-colors hover:bg-[var(--ev-deep)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--ev-blue)]"
             >
               Open the wall <ArrowDown aria-hidden="true" className="h-4 w-4" />
             </a>
             <Link
               to="/contact"
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-[var(--ev-deep)]/25 px-6 text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--ev-deep)]/80 transition-colors hover:border-[var(--ev-deep)] hover:text-[var(--ev-deep)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--ev-blue)]"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-[var(--ev-blue)]/35 px-6 text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--ev-blue)] transition-colors hover:border-[var(--ev-blue)] hover:bg-[var(--ev-wash)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--ev-blue)]"
             >
               Talk to the branch <ArrowUpRight aria-hidden="true" className="h-4 w-4" />
             </Link>
@@ -210,25 +210,25 @@ function BetweenSeasons({ lastEvent, year }: { lastEvent: ExtendedEvent | null; 
         </div>
 
         <div className="relative flex flex-col justify-center border-t border-[var(--ev-line)] p-6 sm:p-9 lg:border-l lg:border-t-0 lg:p-10">
-          <div className="-rotate-[1.2deg] rounded-[20px] bg-[var(--ev-deep)] p-5 text-[var(--ev-cream)] shadow-[0_24px_50px_-30px_rgba(6,48,76,0.9)] sm:p-6">
-            <div className="flex items-baseline justify-between gap-4 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--ev-cream)]/72">
+          <div className="-rotate-[1.2deg] rounded-[20px] bg-[var(--ev-deep)] p-5 text-[var(--ev-white)] shadow-[0_24px_50px_-30px_rgba(6,48,76,0.9)] sm:p-6">
+            <div className="flex items-baseline justify-between gap-4 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--ev-white)]/72">
               <span>Next season</span>
               <span>{year}</span>
             </div>
             <div className="mt-5 flex items-end gap-4">
-              <span className="font-mono text-5xl font-semibold leading-none tracking-[-0.1em] text-[var(--ev-cream)]/72">&mdash;</span>
+              <span className="font-mono text-5xl font-semibold leading-none tracking-[-0.1em] text-[var(--ev-white)]/72">&mdash;</span>
               <div className="pb-1">
-                <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--ev-cream)]/85">Date TBA</div>
-                <div className="mt-1 text-xs text-[var(--ev-cream)]/72">Not announced yet</div>
+                <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--ev-white)]/85">Date TBA</div>
+                <div className="mt-1 text-xs text-[var(--ev-white)]/72">Not announced yet</div>
               </div>
             </div>
-            <div className="mt-6 flex items-center justify-between gap-4 border-t border-dashed border-[var(--ev-cream)]/25 pt-4">
-              <span className="font-mono text-[9px] font-semibold uppercase leading-relaxed tracking-[0.12em] text-[var(--ev-cream)]/72">
+            <div className="mt-6 flex items-center justify-between gap-4 border-t border-dashed border-[var(--ev-white)]/25 pt-4">
+              <span className="font-mono text-[9px] font-semibold uppercase leading-relaxed tracking-[0.12em] text-[var(--ev-white)]/72">
                 Admit one, when it&rsquo;s announced
               </span>
               <div aria-hidden="true" className="flex h-7 shrink-0 items-end gap-[1.5px]">
                 {BARS.map((width, index) => (
-                  <span key={index} style={{ width }} className="h-full bg-[var(--ev-cream)]/55" />
+                  <span key={index} style={{ width }} className="h-full bg-[var(--ev-white)]/55" />
                 ))}
               </div>
             </div>

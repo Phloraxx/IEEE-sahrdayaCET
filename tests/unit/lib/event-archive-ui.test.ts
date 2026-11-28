@@ -100,6 +100,9 @@ describe("event programme UI", () => {
     const cover = read("src/components/events/EventsCover.tsx");
     const chapter = read("src/components/events/YearChapter.tsx");
     const client = read("src/features/events/EventsPageClient.tsx");
+    const strip = read("src/components/events/SocietyStrip.tsx");
+    const route = read("src/routes/events.tsx");
+    const styles = read("src/styles/events.css");
 
     expect(rail).toContain('aria-label="Search past events"');
     expect(rail).toContain('aria-label="Filter by society"');
@@ -115,5 +118,18 @@ describe("event programme UI", () => {
     expect(cover).toContain("font-pixel");
     expect(chapter).not.toContain("Caveat");
     expect(client).not.toContain("Caveat");
+
+    // The cover is a photograph, not a tint plate, and the page is white.
+    expect(cover).not.toContain("mix-blend");
+    expect(cover).not.toContain("clip-path");
+    expect(styles).not.toContain("--ev-cream");
+    expect(styles).not.toContain("--ev-paper");
+    expect(client).not.toContain("--ev-cream");
+
+    // The society strip is identity navigation, not a second archive filter.
+    expect(strip).toContain('aria-label="Branch societies"');
+    expect(strip).toContain("to={`/societies/${society.slug}`}");
+    expect(strip).toContain("min-h-11");
+    expect(route).toContain('fetchSocietiesFor("events")');
   });
 });

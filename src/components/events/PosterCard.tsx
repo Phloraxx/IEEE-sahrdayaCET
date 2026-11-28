@@ -28,7 +28,7 @@ export function PosterCard({ event, tall = false }: { event: ExtendedEvent; tall
     <Link to={`/events/${event.slug}`} className="wall-card group block transition-opacity duration-300 focus-visible:outline-none">
       <div
         onPointerMove={handlePointerMove}
-        className={`relative overflow-hidden rounded-[22px] bg-[var(--ev-deep)] shadow-[0_2px_14px_rgba(6,17,29,0.08)] ring-1 ring-black/[0.06] transition-transform duration-300 ease-out group-hover:-translate-y-1 group-focus-visible:ring-2 group-focus-visible:ring-[var(--ev-blue)] group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-[var(--ev-cream)] ${
+        className={`relative overflow-hidden rounded-[22px] bg-[var(--ev-deep)] shadow-[0_2px_14px_rgba(6,17,29,0.08)] ring-1 ring-black/[0.06] transition-transform duration-300 ease-out group-hover:-translate-y-1 group-focus-visible:ring-2 group-focus-visible:ring-[var(--ev-blue)] group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-[var(--ev-white)] ${
           tall ? "aspect-[3/4]" : "aspect-[4/5]"
         }`}
       >
