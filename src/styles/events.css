@@ -3,41 +3,53 @@
   --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --ev-deep: #06304c;
   --ev-blue: #00629b;
-  --ev-cream: #f4ebd8;
-  --ev-paper: #fbf5e9;
+  --ev-white: #ffffff;
+  --ev-surface: #ffffff;
+  --ev-wash: #eff5f9;
+  --ev-pale: #8fb9cf;
+  --ev-muted: #55636e;
   --ev-line: rgb(6 48 76 / 0.14);
+  --ev-line-strong: rgb(6 48 76 / 0.22);
   font-family: var(--font-sans);
 }
 
-/* ── The cover ───────────────────────────────────────────────
-   The campus photograph is cropped into a dome. The dotted
-   halftone is masked into rings so it reads as a ripple travelling
-   out from the centre of the campus, not a decorative dot field. */
-.events-cover-world {
-  clip-path: ellipse(74% 102% at 50% 100%);
-}
-
-.events-cover-world img {
-  filter: brightness(1.1) grayscale(0.42) contrast(1.1) saturate(0.8);
-}
-
-.events-cover-ripple {
-  background-image: radial-gradient(circle, rgb(244 235 216 / 0.95) 2.4px, transparent 2.4px);
-  background-size: 12px 12px;
-  opacity: 0.58;
-  -webkit-mask-image:
-    repeating-radial-gradient(ellipse 46% 40% at 50% 66%, #000 0 7px, transparent 7px 28px),
-    radial-gradient(ellipse 70% 60% at 50% 70%, #000 4%, transparent 80%);
-  -webkit-mask-composite: source-in;
-  mask-image:
-    repeating-radial-gradient(ellipse 46% 40% at 50% 66%, #000 0 7px, transparent 7px 28px),
-    radial-gradient(ellipse 70% 60% at 50% 70%, #000 4%, transparent 80%);
-  mask-composite: intersect;
+/* ── The cover photograph ────────────────────────────────────────
+   A photograph, not a tint plate: no blend layer, no desaturating
+   filter, no halftone over it. It is full-bleed under the type and
+   dissolves at both ends — into the page at the top and at the foot.
+   The mask is true alpha, so the white page shows through exactly. */
+.events-cover-photo {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    rgb(0 0 0 / 0) 0%,
+    rgb(0 0 0 / 0.18) 5%,
+    rgb(0 0 0 / 0.55) 11%,
+    rgb(0 0 0 / 0.88) 16%,
+    #000 21%,
+    #000 86%,
+    rgb(0 0 0 / 0.55) 93%,
+    rgb(0 0 0 / 0) 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    rgb(0 0 0 / 0) 0%,
+    rgb(0 0 0 / 0.18) 5%,
+    rgb(0 0 0 / 0.55) 11%,
+    rgb(0 0 0 / 0.88) 16%,
+    #000 21%,
+    #000 86%,
+    rgb(0 0 0 / 0.55) 93%,
+    rgb(0 0 0 / 0) 100%
+  );
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
 }
 
 /* The closing panel borrows the same ripple, widened to the panel. */
 .events-ripple-panel {
-  background-image: radial-gradient(circle, rgb(244 235 216 / 0.9) 1px, transparent 1.6px);
+  background-image: radial-gradient(circle, rgb(255 255 255 / 0.9) 1px, transparent 1.6px);
   background-size: 12px 12px;
   opacity: 0.14;
   -webkit-mask-image: repeating-radial-gradient(ellipse 60% 90% at 50% 120%, #000 0 1.5px, transparent 1.5px 16px);
@@ -45,8 +57,25 @@
 }
 
 @media (max-width: 640px) {
-  .events-cover-world {
-    clip-path: ellipse(96% 102% at 50% 100%);
+  .events-cover-photo {
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      rgb(0 0 0 / 0) 0%,
+      rgb(0 0 0 / 0.55) 12%,
+      #000 22%,
+      #000 84%,
+      rgb(0 0 0 / 0.55) 93%,
+      rgb(0 0 0 / 0) 100%
+    );
+    mask-image: linear-gradient(
+      to bottom,
+      rgb(0 0 0 / 0) 0%,
+      rgb(0 0 0 / 0.55) 12%,
+      #000 22%,
+      #000 84%,
+      rgb(0 0 0 / 0.55) 93%,
+      rgb(0 0 0 / 0) 100%
+    );
   }
 }
 
