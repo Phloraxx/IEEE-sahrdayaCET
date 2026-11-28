@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 const read = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8");
 
 /** The hero's paper background, painted by `.hero-stage` before any JS runs. */
-const HERO_BACKGROUND = "#f3f4ef";
+const HERO_BACKGROUND = "#ffffff";
 
 function relativeLuminance(hex: string): number {
   const value = hex.replace("#", "");
@@ -42,7 +42,19 @@ describe("home hero first paint", () => {
     const css = read("src/features/globals.css");
     // The star canvas only exists after hydration; the paper behind the
     // wordmark must not depend on it, or the first paint is a blank region.
-    expect(css).toMatch(/\.hero-stage \{[^}]*background: #f3f4ef;/);
+    expect(css).toMatch(/\.hero-stage \{[^}]*background: #ffffff;/);
+  });
+
+  it("keeps the hero surface white with a brand wash, not warm paper", () => {
+    const css = read("src/features/globals.css");
+    // IEEE reads blue on white. The warm off-white read as grey against the
+    // white sections below the hero, so the tint is the brand blue at a wash
+    // strength and the ground itself stays pure white.
+    expect(css).toContain("rgba(0, 98, 155, 0.10) 0%");
+    expect(css).not.toContain("#f3f4ef");
+    // The starfield is dark ink; softening it keeps the specks as texture on
+    // the brighter paper instead of reading as dust.
+    expect(css).toMatch(/\.hero-stage canvas \{\s*opacity: 0\.5;/);
   });
 
   it("renders the wordmark opaque, with no reveal hook and no animation", () => {
