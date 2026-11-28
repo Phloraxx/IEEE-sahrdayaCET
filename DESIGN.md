@@ -55,21 +55,22 @@ Do not couple homepage card layout to uploaded event-poster aspect ratios.
 
 ## Events page
 
-The Events page is a **yearbook**: a warm, photographic programme that reads as a story rather than an archive. Light `#F8F9FA` ground, soft rounded shapes, real photographs, handwriting for captions, and the branch's own posters as the subject.
+The Events page is a **cover and a wall**: a deep-blue programme cover that opens the season, then a warm cream archive. It has two composed states — with sessions ahead, and between seasons — and neither may read as an empty page.
 
-- The page opens on a **ticket**: one ticket for the next event, lying on the page with a soft shadow and tilting with the pointer. The body carries the title, the date as a large numeral, the time and venue; the stub is separated by a perforation with two punched notches and holds `Admit one` set vertically plus a drawn barcode. `Grab a ticket` opens the external form in a new tab where the event uses one, otherwise the internal registration page.
-- When nothing is upcoming — the normal case — the ticket becomes a next-season stub: blank date, `TBA`, and the action reads `Tell me when`. Never a sad empty state, and never a statistic.
-- Do not put counts on this page. Upcoming is usually zero or one and the society count is fixed, so numbers are furniture, not information.
-- Each year opens with a real photograph from that year's flagship, captioned with the event it actually came from — never a photo relabelled as a different event. Wide bands for landscape photos, a split for portrait ones.
-- The archive is a masonry wall, not a uniform grid: two columns on mobile, three at `md`, four at `xl`. Poster frames are rounded and show the artwork in full on a dark mat; never crop a poster.
-- **Events without a poster become field notes**, not holes: a warm paper card with a handwritten date in `Caveat`, the title in normal type for legibility, the society and entry underneath, and a slight tilt that straightens on hover. A scrapbook has posters and notes.
+- Register: deep `#06304C` cover, cream `#F4EBD8` ground, paper `#FBF5E9` cards, IEEE blue `#00629B` for dates and actions only. The page-scoped tokens live in `src/styles/events.css` as `--ev-deep`, `--ev-cream`, `--ev-paper`, `--ev-blue`, `--ev-line`; do not introduce a second palette.
+- The cover is type-led: `Every workshop. / Every hackathon. / One programme.` in one huge centred Geist headline, with the middle line in pale blue. The shared white navigation pill floats above it; the pixel font is reserved for the tiny branch/section labels.
+- The campus photograph `/AGM.webp` is clipped into a dome at the foot of the cover, duotoned blue, and overlaid with a dotted halftone masked into concentric rings. This is the page's single use of the campus image; the closing panel does not repeat it.
+- The cover carries exactly one line of live state — `Next · <date> · <title>`, `Last on the wall · <title> · <month year>`, and the place. No event counts, no fixed figures, no invented dates.
+- Cover actions: with an upcoming event, the primary is `Grab a ticket` (external form in a new tab where the event uses one, otherwise the internal registration page) and the secondary is `Open the wall`. Between seasons, the primary is `Open the wall` and the secondary is `Meet the societies`.
+- Section 01, **On the calendar**: with sessions ahead, the next event is a full-width deep-blue session card — date numeral, registration status, society, time, venue, entry and ticket action — followed by every remaining session as a hairline row. Never cap the list.
+- When nothing is upcoming — the normal case — section 01 becomes the **Between seasons** panel: a paper panel carrying the `01 / On the calendar` label, the statement, archive and contact actions, the branch social links, and a small next-season ticket stub (`Date TBA`, perforation, drawn barcode) beside a link to the last programme on the wall. Never a sad empty grid, and never a fabricated date or signup promise.
+- Section 02 is **the wall**: keep the masonry archive, year chapters, field notes, filter rail, list view, URL parameters (`q`, `society`, `year`, `view`, `limit`) and the `#event-archive` anchor. Poster frames keep their dark mat and full artwork; captions sit on cream with the date in IEEE blue and wrap instead of truncating the society name.
+- Each year still opens with a real photograph from that year's flagship, captioned with the event it actually came from — never a photo relabelled as a different event.
+- **Events without a poster become field notes**, not holes: a warm paper card, mono date, the title in normal type, society and entry underneath. No handwriting or violet accents in this register.
 - Hovering one card recedes the rest of the wall to 42%, so the wall always has a single subject. A soft light follows the pointer across posters.
-- A floating filter rail carries search, society and year chips plus a wall/list toggle, all in rounded pills. The chip highlight slides between chips, and the URL stays the source of truth (`q`, `society`, `year`, `view`, `limit`).
-- The list view preserves the earlier editorial rows for scanning text. Wall is the default.
-- Every card is a direct, crawlable link with its date and title visible underneath — nothing is hover-only. Content stays in the server-rendered baseline; no scroll-triggered reveal may hide the wall without JavaScript. Honour `prefers-reduced-motion`.
-- The page closes on the campus photograph behind `the wall keeps growing`, with links into societies and contact. The one campus image the project has is used here, once.
-- An event detail page is a **single ticket**: society, title, date numeral, time and venue in the body, then a perforated stub carrying `Admit one`, entry and status, and a drawn barcode. Real artwork appears as a small stamp in the corner; poster-less events simply omit it. Keep the page short — no related-events block. Restyling must never change registration behaviour: open, closed, full, waitlist, external form, payment review, confirmed and completed all keep their logic.
-- `#event-archive` and `?society=` remain the anchors other pages link to.
+- The page closes on a deep-blue ripple panel with the society and contact actions, not on the campus photograph.
+- Every card remains a direct, crawlable link with its date and title visible underneath — nothing is hover-only. Content stays in the server-rendered baseline; no scroll-triggered reveal may hide the wall without JavaScript. Honour `prefers-reduced-motion`.
+- An event detail page remains a **single ticket**: society, title, date numeral, time and venue in the body, then a perforated stub carrying `Admit one`, entry and status, and a drawn barcode. Real artwork appears as a small stamp in the corner; poster-less events simply omit it. Keep the page short — no related-events block. Restyling must never change registration behaviour: open, closed, full, waitlist, external form, payment review, confirmed and completed all keep their logic.
 
 ### SustainX event story
 
