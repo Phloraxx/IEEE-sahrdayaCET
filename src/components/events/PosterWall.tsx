@@ -18,7 +18,7 @@ interface PosterWallProps {
 export function PosterWall({ groups, emptyTitle, emptyMessage, onReset }: PosterWallProps) {
   if (groups.length === 0) {
     return (
-      <div className="grid min-h-64 place-items-center rounded-[28px] border border-[var(--ev-deep)]/12 bg-[var(--ev-paper)] px-4 py-12 text-center">
+      <div className="grid min-h-64 place-items-center rounded-[28px] border border-[var(--ev-deep)]/12 bg-[var(--ev-surface)] px-4 py-12 text-center">
         <div>
           <Ticket aria-hidden="true" className="mx-auto mb-4 h-6 w-6 text-[var(--ev-deep)]/25" />
           <h3 className="text-xl font-semibold tracking-[-0.03em]">{emptyTitle}</h3>
