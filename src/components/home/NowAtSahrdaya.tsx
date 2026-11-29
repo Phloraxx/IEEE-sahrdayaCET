@@ -127,12 +127,11 @@ export function NowAtSahrdaya({ events, societies, upcomingCount, societyCount, 
           </div>
         )}
 
-        {/* Mobile: quiet mono spec chips, the way mistral.ai lists model figures
-            (`1.05T` / `52 ACTIVE`) rather than three full-width ledger rows.
-            Desktop keeps the hairline ledger. */}
+        {/* Phones: quiet mono chips, the way mistral.ai lists model figures
+            (`1.05T` / `52 ACTIVE`). From `md` up: the branch's hairline ledger. */}
         <SpecChips
           className="mt-6"
-          items={stats.map(([, shortLabel, value]) => ({ value, label: shortLabel }))}
+          items={stats.map(([label, shortLabel, value]) => ({ value, label, shortLabel }))}
         />
 
       </div>
