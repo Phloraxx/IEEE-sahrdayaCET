@@ -12,6 +12,7 @@ interface Props {
   events: HomeEventSummary[];
   societies: Society[];
   upcomingCount: number;
+  pastCount: number;
   societyCount: number;
   execomCount: number;
 }
@@ -41,13 +42,13 @@ function EventVisual({ event }: { event: HomeEventSummary }) {
   );
 }
 
-export function NowAtSahrdaya({ events, societies, upcomingCount, societyCount, execomCount }: Props) {
+export function NowAtSahrdaya({ events, societies, upcomingCount, pastCount, societyCount, execomCount }: Props) {
   const lead = events[0];
   const rail = events.slice(1, 4);
   // [desktop label, mobile label, value] — the mobile chip row is tighter.
   const stats = [
     ["Communities", "Communities", societyCount],
-    ["Upcoming", "Upcoming", upcomingCount],
+    ["Past", "Past", pastCount],
     ["Execom roster", "Execom", execomCount],
   ] as const;
 
