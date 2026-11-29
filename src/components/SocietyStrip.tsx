@@ -54,8 +54,12 @@ function SocietyMark({ society, decorative, onPhoto }: { society: SocietyStripIt
   };
 
   return (
-    <div className="group mx-6 flex shrink-0 items-center justify-center md:mx-10">
-      <div className="relative flex h-10 w-14 items-center justify-center transition-transform duration-300 group-hover:scale-110 md:h-12 md:w-16">
+    <div className={`group flex shrink-0 items-center justify-center ${onPhoto ? "mx-6 md:mx-10" : "mx-8 md:mx-14"}`}>
+      <div
+        className={`relative flex items-center justify-center transition-transform duration-300 group-hover:scale-110 ${
+          onPhoto ? "h-10 w-14 md:h-12 md:w-16" : "h-14 w-20 md:h-16 md:w-24"
+        }`}
+      >
         {src && !broken ? (
           <img
             src={src}
@@ -106,7 +110,9 @@ export function SocietyStrip({
 
   return (
     <section aria-label="Branch societies" className={`relative ${className}`}>
-      <div className="mb-4 flex items-center gap-3 px-4 md:px-0">
+      {/* On the page the label keeps the content column while the rail bleeds
+          past both edges; on the photograph the strip is already inset. */}
+      <div className={onPhoto ? "mb-4 flex items-center gap-3 px-4 md:px-0" : "mx-auto mb-4 flex max-w-[1320px] items-center gap-3 px-5 sm:px-6 lg:px-10"}>
         <p
           className={`whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.3em] ${
             onPhoto ? "text-white/85 [text-shadow:0_1px_2px_rgba(0,0,0,0.65)]" : "text-gray-500"
