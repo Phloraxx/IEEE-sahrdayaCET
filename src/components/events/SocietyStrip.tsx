@@ -24,7 +24,7 @@ export function SocietyStrip({ societies }: { societies: SocietyStripItem[] }) {
   return (
     <nav
       aria-label="Branch societies"
-      className="bg-[linear-gradient(to_top,#ffffff_0%,rgba(255,255,255,0.99)_50%,rgba(255,255,255,0.94)_70%,rgba(255,255,255,0.7)_86%,rgba(255,255,255,0)_100%)]"
+      className="bg-[linear-gradient(to_top,#ffffff_0%,#ffffff_72%,rgba(255,255,255,0.94)_86%,rgba(255,255,255,0)_100%)]"
     >
       <div className="mx-auto w-full max-w-[1440px] px-5 pb-20 pt-6 sm:px-8 md:pb-4 lg:px-12">
         <ul className="no-scrollbar flex min-w-0 items-center gap-5 overflow-x-auto [contain:paint] sm:flex-wrap sm:justify-center sm:gap-x-6 sm:gap-y-1 sm:overflow-visible sm:[contain:none] lg:flex-nowrap lg:justify-between">
