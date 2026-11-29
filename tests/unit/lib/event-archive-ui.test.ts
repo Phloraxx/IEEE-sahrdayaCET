@@ -115,7 +115,7 @@ describe("event programme UI", () => {
     expect(note).not.toContain("Caveat");
     expect(cover).toContain("Open the wall");
     expect(cover).not.toContain("Caveat");
-    expect(cover).toContain("font-pixel");
+    expect(client).toContain("font-pixel");
     expect(chapter).not.toContain("Caveat");
     expect(client).not.toContain("Caveat");
 
