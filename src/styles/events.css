@@ -21,24 +21,20 @@
 .events-cover-photo {
   -webkit-mask-image: linear-gradient(
     to bottom,
-    rgb(0 0 0 / 0) 0%,
-    rgb(0 0 0 / 0.18) 5%,
-    rgb(0 0 0 / 0.55) 11%,
-    rgb(0 0 0 / 0.88) 16%,
-    #000 21%,
-    #000 86%,
-    rgb(0 0 0 / 0.55) 93%,
+    rgb(0 0 0 / 0) 0,
+    rgb(0 0 0 / 0.55) 20px,
+    #000 52px,
+    #000 calc(100% - 44px),
+    rgb(0 0 0 / 0.55) calc(100% - 20px),
     rgb(0 0 0 / 0) 100%
   );
   mask-image: linear-gradient(
     to bottom,
-    rgb(0 0 0 / 0) 0%,
-    rgb(0 0 0 / 0.18) 5%,
-    rgb(0 0 0 / 0.55) 11%,
-    rgb(0 0 0 / 0.88) 16%,
-    #000 21%,
-    #000 86%,
-    rgb(0 0 0 / 0.55) 93%,
+    rgb(0 0 0 / 0) 0,
+    rgb(0 0 0 / 0.55) 20px,
+    #000 52px,
+    #000 calc(100% - 44px),
+    rgb(0 0 0 / 0.55) calc(100% - 20px),
     rgb(0 0 0 / 0) 100%
   );
   -webkit-mask-repeat: no-repeat;
@@ -56,28 +52,6 @@
   mask-image: repeating-radial-gradient(ellipse 60% 90% at 50% 120%, #000 0 1.5px, transparent 1.5px 16px);
 }
 
-@media (max-width: 640px) {
-  .events-cover-photo {
-    -webkit-mask-image: linear-gradient(
-      to bottom,
-      rgb(0 0 0 / 0) 0%,
-      rgb(0 0 0 / 0.55) 12%,
-      #000 22%,
-      #000 84%,
-      rgb(0 0 0 / 0.55) 93%,
-      rgb(0 0 0 / 0) 100%
-    );
-    mask-image: linear-gradient(
-      to bottom,
-      rgb(0 0 0 / 0) 0%,
-      rgb(0 0 0 / 0.55) 12%,
-      #000 22%,
-      #000 84%,
-      rgb(0 0 0 / 0.55) 93%,
-      rgb(0 0 0 / 0) 100%
-    );
-  }
-}
 
 @keyframes event-signal-pulse {
   0%,
