@@ -118,18 +118,6 @@ export function SocietyStrip({
       </div>
 
       <div className="society-marquee-viewport relative overflow-hidden py-4">
-        {!onPhoto ? (
-          <>
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 left-0 z-10 w-16 bg-linear-to-r from-white to-transparent md:w-32"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 right-0 z-10 w-16 bg-linear-to-l from-white to-transparent md:w-32"
-            />
-          </>
-        ) : null}
         <div className="society-marquee-track flex w-max items-center">
           {repeated.map((society, index) => (
             <SocietyMark
