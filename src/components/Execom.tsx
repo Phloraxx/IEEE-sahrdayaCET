@@ -5,7 +5,6 @@ import { Link } from "react-router";
 import { ArrowUpRight, Globe2, Users } from "lucide-react";
 import { Linkedin } from "@/components/icons";
 import type { ExecomMemberDoc } from "@/features/execom/ExecomClient";
-import { SpecChips } from "@/components/home/SpecChips";
 import { RAIL_PX_PER_SECOND } from "@/lib/marquee";
 import { buildSrcSet } from "@/lib/image-srcset";
 
@@ -409,10 +408,8 @@ const DragCarousel: React.FC<{ members: Member[] }> = ({ members }) => {
 };
 
 /* ── Main Execom Section ── */
-export const Execom: React.FC<{ members: ExecomMemberDoc[]; execomCount?: number; societyCount?: number }> = ({
+export const Execom: React.FC<{ members: ExecomMemberDoc[] }> = ({
   members,
-  execomCount = members.length,
-  societyCount = 0,
 }) => {
   const reduceMotion = useHydratedReducedMotion();
   const membersList: Member[] = members.map(member => ({
@@ -470,22 +467,6 @@ export const Execom: React.FC<{ members: ExecomMemberDoc[]; execomCount?: number
             </motion.p>
           </div>
         </div>
-
-        {/* Stats */}
-        <motion.div
-          className="mb-16 md:mb-20"
-          initial={reduceMotion ? false : { opacity: 0 }}
-          whileInView={reduceMotion ? undefined : { opacity: 1 }}
-          viewport={{ once: true }}
-          transition={reduceMotion ? { duration: 0 } : { duration: 0.6 }}
-        >
-          <SpecChips
-            items={[
-              ...(execomCount ? [{ value: execomCount, label: "Roster" }] : []),
-              ...(societyCount ? [{ value: societyCount, label: "Societies" }] : []),
-            ]}
-          />
-        </motion.div>
 
         {/* Carousel */}
         <div>
