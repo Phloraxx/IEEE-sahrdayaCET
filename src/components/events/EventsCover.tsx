@@ -10,11 +10,10 @@ interface EventsCoverProps {
 }
 
 /**
- * The events cover: the campus photograph is the hero itself, behind the type,
- * not a band below it. A white scrim carries the pixel lockup and headline and
- * dissolves into the photograph, so there is no edge to see; the society marks
- * sit on the white foot of the cover. The type is deliberately only the
- * statement and one action.
+ * The cover is the photograph: it runs at full strength from the top of the
+ * page to the society marquee. The statement is a small white caption in one
+ * soft pool of shade near the foot — a museum label, not a poster title — with
+ * a single underlined text action that never changes size between states.
  */
 export function EventsCover({ nextEvent, societies }: EventsCoverProps) {
   const canGrab = nextEvent ? canRegisterForEvent(nextEvent) : false;
@@ -28,8 +27,10 @@ export function EventsCover({ nextEvent, societies }: EventsCoverProps) {
   const primaryIsHash = primaryHref.startsWith("#");
   const primaryIsInternal = primaryHref.startsWith("/") && !externalForm;
 
-  const primaryClass =
-    "inline-flex min-h-11 w-full max-w-[20rem] items-center justify-center gap-2 rounded-full bg-[var(--ev-blue)] px-6 text-[11px] font-bold uppercase tracking-[0.14em] text-white transition-colors hover:bg-[var(--ev-deep)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--ev-blue)] sm:min-h-12 sm:w-auto sm:max-w-none";
+  const linkClass =
+    "group inline-flex min-h-11 items-center text-[11px] font-semibold uppercase tracking-[0.14em] text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white sm:text-xs";
+  const linkInner =
+    "inline-flex items-center gap-2 border-b border-white/45 pb-1.5 transition-colors group-hover:border-white";
 
   return (
     <section className="events-cover relative isolate flex min-h-[100svh] flex-col overflow-hidden bg-white text-[var(--ev-deep)]">
@@ -42,51 +43,49 @@ export function EventsCover({ nextEvent, societies }: EventsCoverProps) {
         style={{ objectPosition: "center 46%" }}
       />
 
-      {/* A long white scrim, not a cut: the type sits on the page; the
-          photograph emerges underneath it and owns the lower cover. */}
+      {/* One soft pool, no band and no white plate: the photo stays clean at
+          the top and only the caption has ground beneath it. */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-10 bg-[linear-gradient(to_bottom,#ffffff_0%,rgba(255,255,255,0.96)_30%,rgba(255,255,255,0.8)_48%,rgba(255,255,255,0.35)_66%,rgba(255,255,255,0.06)_82%,rgba(255,255,255,0)_92%)]"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-10 opacity-[0.14] [background-image:radial-gradient(circle,#1e293b_0.8px,transparent_0.9px)] [background-size:44px_48px] [mask-image:linear-gradient(to_bottom,#000_0%,#000_42%,transparent_62%)]"
+        className="pointer-events-none absolute inset-0 z-10 bg-[radial-gradient(120%_62%_at_50%_74%,rgba(6,17,29,0.78)_0%,rgba(6,17,29,0.66)_42%,rgba(6,17,29,0.28)_72%,rgba(6,17,29,0)_100%)]"
       />
 
-      <div className="relative z-20 mx-auto w-full max-w-[1440px] shrink-0 px-5 pt-24 sm:px-8 sm:pt-24 lg:px-12 lg:pt-28">
-        <div className="mx-auto max-w-[1080px] text-center">
-          <h1 className="text-balance text-[clamp(2.35rem,5.6vw,5.1rem)] font-semibold leading-[0.92] tracking-[-0.055em] text-[var(--ev-blue)] max-[359px]:text-[2.2rem]">
+      <div className="relative z-20 flex flex-1 flex-col px-5 pt-24 sm:px-8 lg:px-12">
+        <div aria-hidden="true" className="flex-1" />
+        <div className="mx-auto w-full max-w-[420px] pb-7 text-center sm:pb-8">
+          <p className="font-pixel text-[8px] uppercase leading-[2] tracking-[0.18em] text-white/90">
+            <span className="text-white/55">00</span> / The programme
+          </p>
+          <h1 className="mt-4 text-balance text-[26px] font-semibold leading-[1.14] tracking-[-0.03em] text-white sm:text-[36px] sm:leading-[1.12]">
             Every workshop.
             <br />
-            <span className="text-[#607585]">Every hackathon.</span>
+            Every hackathon.
             <br />
             One programme.
           </h1>
 
-          <div className="mt-6 flex flex-col items-center justify-center sm:mt-7 sm:flex-row">
+          <div className="mt-7 flex justify-center">
             {primaryIsHash ? (
-              <a href={primaryHref} className={primaryClass}>
-                {primaryLabel} <ArrowDown aria-hidden="true" className="h-4 w-4" />
+              <a href={primaryHref} className={linkClass}>
+                <span className={linkInner}>{primaryLabel} <ArrowDown aria-hidden="true" className="h-4 w-4" /></span>
               </a>
             ) : primaryIsInternal ? (
-              <Link to={primaryHref} className={primaryClass}>
-                {primaryLabel} <ArrowRight aria-hidden="true" className="h-4 w-4" />
+              <Link to={primaryHref} className={linkClass}>
+                <span className={linkInner}>{primaryLabel} <ArrowRight aria-hidden="true" className="h-4 w-4" /></span>
               </Link>
             ) : (
               <a
                 href={primaryHref}
                 target={externalForm ? "_blank" : undefined}
                 rel={externalForm ? "noopener noreferrer" : undefined}
-                className={primaryClass}
+                className={linkClass}
               >
-                {primaryLabel} <ArrowUpRight aria-hidden="true" className="h-4 w-4" />
+                <span className={linkInner}>{primaryLabel} <ArrowUpRight aria-hidden="true" className="h-4 w-4" /></span>
               </a>
             )}
           </div>
         </div>
       </div>
-
-      <div aria-hidden="true" className="flex-1" />
 
       <div className="relative z-20 bg-[linear-gradient(to_top,rgba(6,17,29,0.6)_0%,rgba(6,17,29,0.24)_55%,rgba(6,17,29,0)_100%)] pb-20 pt-5 md:pb-4">
         <div className="mx-auto w-full max-w-[1440px] px-5 sm:px-8 lg:px-12">
