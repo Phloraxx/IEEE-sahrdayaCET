@@ -47,7 +47,9 @@ export default defineConfig(({ mode }) => {
     server: {
       host: "0.0.0.0",
       // allow dev-server previews served behind the org domain (e.g. dev.ieeesahrdaya.com)
-      allowedHosts: ["localhost", ".ieeesahrdaya.com", ".phloraxx.us.to"],
+      // "oracle" is the VM's own hostname and the Tailscale/LAN previews arrive
+      // on the bare host, so the dev server has to answer to it.
+      allowedHosts: ["localhost", "oracle", ".ieeesahrdaya.com", ".phloraxx.us.to"],
       port: Number(env.PORT || process.env.PORT || 3000),
       // No proxy. PocketBase used to own all of /api; every surface is now
       // served by this app, including /api/files and the /api/app/* paths the
