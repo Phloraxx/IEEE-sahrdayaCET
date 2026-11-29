@@ -89,7 +89,7 @@ describe("Home redesign invariants", () => {
     expect(showcase).toContain("bg-white py-16");
   });
 
-  it("uses the shared public core roster with live counts in the execom stats row", () => {
+  it("uses the shared public core roster without repeating the home figures", () => {
     const route = read("src/routes/index.tsx");
     const people = read("src/components/Execom.tsx");
     const home = read("src/server/public/home.server.ts");
@@ -99,7 +99,12 @@ describe("Home redesign invariants", () => {
     expect(route).toContain("execomCount={execomCount}");
     expect(route).toContain("societyCount={societies.length}");
     expect(people).not.toContain("execomMembers");
-    expect(people).toContain("execomCount = members.length");
+    // The figures live once, in the home section; the Execom section does not
+    // repeat them (the society total previously appeared there as a second
+    // "Societies" figure).
+    expect(people).not.toContain("execomCount");
+    expect(people).not.toContain("societyCount");
+    expect(people).not.toContain("SpecChips");
     expect(people).not.toContain("100+");
     expect(people).not.toContain("value: 80");
     expect(people).not.toContain("value: 14");
