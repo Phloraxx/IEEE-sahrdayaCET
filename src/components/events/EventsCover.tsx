@@ -32,7 +32,7 @@ export function EventsCover({ nextEvent, societies }: EventsCoverProps) {
     "inline-flex min-h-11 w-full max-w-[20rem] items-center justify-center gap-2 rounded-full bg-[var(--ev-blue)] px-6 text-[11px] font-bold uppercase tracking-[0.14em] text-white transition-colors hover:bg-[var(--ev-deep)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--ev-blue)] sm:min-h-12 sm:w-auto sm:max-w-none";
 
   return (
-    <section className="events-cover relative isolate flex min-h-[100svh] flex-col overflow-hidden bg-white pb-16 text-[var(--ev-deep)] md:pb-0">
+    <section className="events-cover relative isolate flex min-h-[100svh] flex-col overflow-hidden bg-white text-[var(--ev-deep)]">
       <img
         src="/AGM.webp"
         alt="Aerial view of the Sahrdaya College of Engineering campus at Kodakara, Thrissur"
@@ -55,25 +55,7 @@ export function EventsCover({ nextEvent, societies }: EventsCoverProps) {
 
       <div className="relative z-20 mx-auto w-full max-w-[1440px] shrink-0 px-5 pt-24 sm:px-8 sm:pt-24 lg:px-12 lg:pt-28">
         <div className="mx-auto max-w-[1080px] text-center">
-          <p className="inline-flex flex-col items-center leading-none">
-            <span className="sr-only">IEEE Sahrdaya Student Branch</span>
-            <span
-              aria-hidden="true"
-              className="font-pixel text-[20px] tracking-[-0.02em] text-[var(--ev-blue)] sm:text-[24px]"
-              style={{ textShadow: "2px 2px 0 rgba(0, 98, 155, 0.2)" }}
-            >
-              IEEE
-            </span>
-            <span
-              aria-hidden="true"
-              className="mt-1 font-pixel text-[12px] tracking-[-0.02em] text-[#0f172a] sm:text-[14px]"
-              style={{ textShadow: "2px 2px 0 rgba(15, 23, 42, 0.14)" }}
-            >
-              SAHRDAYA
-            </span>
-          </p>
-
-          <h1 className="mt-5 text-balance text-[clamp(2.35rem,5.6vw,5.1rem)] font-semibold leading-[0.92] tracking-[-0.055em] text-[var(--ev-blue)] max-[359px]:text-[2.2rem] sm:mt-6">
+          <h1 className="text-balance text-[clamp(2.35rem,5.6vw,5.1rem)] font-semibold leading-[0.92] tracking-[-0.055em] text-[var(--ev-blue)] max-[359px]:text-[2.2rem]">
             Every workshop.
             <br />
             <span className="text-[#607585]">Every hackathon.</span>
