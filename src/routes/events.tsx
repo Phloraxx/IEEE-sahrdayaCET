@@ -6,7 +6,7 @@ import { fetchSocietiesFor } from "@/server/public/societies.server";
 import EventsPageClient from "@/features/events/EventsPageClient";
 import type { EventWithSociety } from "@/types";
 import { CanonicalLink } from "@/components/CanonicalLink";
-import type { SocietyStripItem } from "@/components/events/SocietyStrip";
+import type { SocietyStripItem } from "@/components/SocietyStrip";
 
 const description = "Browse upcoming and past IEEE Sahrdaya events — workshops, hackathons, seminars, conferences and more.";
 

@@ -91,6 +91,15 @@
     animation: marquee 25s linear infinite;
   }
 
+  @keyframes society-marquee {
+    from { transform: translate3d(0, 0, 0); }
+    to { transform: translate3d(-25%, 0, 0); }
+  }
+
+  .society-marquee-track {
+    animation: society-marquee 40s linear infinite;
+  }
+
   @keyframes marquee-text {
     0% { transform: translateX(0); }
     100% { transform: translateX(-33.33%); }
@@ -733,4 +742,6 @@
   .hero-stage > div { position: static; height: auto; }
   .hero-handoff { margin-top: 0; border-radius: 0; box-shadow: none; }
   .hero-line, .hero-word, .hero-rule { animation: none !important; transform: none; }
+  .society-marquee-track { animation: none !important; transform: none; }
+  .society-marquee-viewport { overflow-x: auto; }
 }
