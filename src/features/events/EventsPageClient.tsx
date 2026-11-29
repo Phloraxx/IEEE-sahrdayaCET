@@ -8,7 +8,7 @@ import { FilterRail, type ProgrammeView } from "@/components/events/FilterRail";
 import { PosterWall, type PosterGroup } from "@/components/events/PosterWall";
 import { EventsCover } from "@/components/events/EventsCover";
 import { CalendarSection } from "@/components/events/CalendarSection";
-import type { SocietyStripItem } from "@/components/events/SocietyStrip";
+import type { SocietyStripItem } from "@/components/SocietyStrip";
 import type { EventWithSociety, ExtendedEvent } from "@/types";
 import { isPastEvent } from "@/lib/event-lifecycle";
 import { formatMonthYear, formatYear } from "@/lib/dates";
