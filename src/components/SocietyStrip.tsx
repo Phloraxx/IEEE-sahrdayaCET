@@ -12,7 +12,7 @@ function isSociety(slug: string): boolean {
   return slug.trim().toLowerCase() !== "ieee-student-branch";
 }
 
-function SocietyMark({ society, decorative }: { society: SocietyStripItem; decorative: boolean }) {
+function SocietyMark({ society, decorative, onPhoto }: { society: SocietyStripItem; decorative: boolean; onPhoto: boolean }) {
   const [broken, setBroken] = useState(false);
   const label = society.name || society.slug;
 
@@ -28,7 +28,11 @@ function SocietyMark({ society, decorative }: { society: SocietyStripItem; decor
             decoding="async"
             draggable={false}
             onError={() => setBroken(true)}
-            className="absolute inset-0 h-full w-full object-contain opacity-40 grayscale transition duration-500 group-hover:opacity-90 group-hover:grayscale-0"
+            className={`absolute inset-0 h-full w-full object-contain transition duration-500 ${
+              onPhoto
+                ? "opacity-80 grayscale brightness-0 invert drop-shadow-[0_1px_2px_rgba(0,0,0,0.55)] group-hover:opacity-100 group-hover:grayscale-0 group-hover:brightness-100 group-hover:invert-0"
+                : "opacity-40 grayscale group-hover:opacity-90 group-hover:grayscale-0"
+            }`}
           />
         ) : (
           <div
@@ -51,46 +55,66 @@ function SocietyMark({ society, decorative }: { society: SocietyStripItem; decor
 export function SocietyStrip({
   societies,
   className = "mt-12 md:mt-16",
+  surface = "page",
 }: {
   societies: SocietyStripItem[];
   className?: string;
+  surface?: "page" | "photo";
 }) {
   const items = societies.filter((society) => isSociety(society.slug));
   if (items.length === 0) return null;
 
   const repeated = [...items, ...items, ...items, ...items];
+  const onPhoto = surface === "photo";
 
   return (
     <section aria-label="Branch societies" className={`relative ${className}`}>
-      <div className="mb-4 flex items-center gap-3 px-4 md:px-0">
-        <p className="whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.3em] text-gray-500">
+      <div className={`mb-4 flex items-center gap-3 px-4 md:px-0 ${onPhoto ? "justify-between" : ""}`}>
+        <p
+          className={`whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.3em] ${
+            onPhoto ? "text-white/85 [text-shadow:0_1px_2px_rgba(0,0,0,0.65)]" : "text-gray-500"
+          }`}
+        >
           Our societies
         </p>
-        <div aria-hidden="true" className="h-px grow bg-gray-200" />
-        <p className="font-mono text-[10px] tracking-[0.2em] text-gray-500">{String(items.length).padStart(2, "0")}</p>
+        {!onPhoto ? <div aria-hidden="true" className="h-px grow bg-gray-200" /> : null}
+        <p
+          className={`font-mono text-[10px] tracking-[0.2em] ${
+            onPhoto ? "text-white/65 [text-shadow:0_1px_2px_rgba(0,0,0,0.65)]" : "text-gray-500"
+          }`}
+        >
+          {String(items.length).padStart(2, "0")}
+        </p>
       </div>
 
       <div className="society-marquee-viewport relative overflow-hidden py-4">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-0 z-10 w-16 bg-linear-to-r from-white to-transparent md:w-32"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-0 z-10 w-16 bg-linear-to-l from-white to-transparent md:w-32"
-        />
+        {!onPhoto ? (
+          <>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 left-0 z-10 w-16 bg-linear-to-r from-white to-transparent md:w-32"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 right-0 z-10 w-16 bg-linear-to-l from-white to-transparent md:w-32"
+            />
+          </>
+        ) : null}
         <div className="society-marquee-track flex w-max items-center">
           {repeated.map((society, index) => (
             <SocietyMark
               key={`${society.id}-${index}`}
               society={society}
               decorative={index >= items.length}
+              onPhoto={onPhoto}
             />
           ))}
         </div>
       </div>
 
-      <div aria-hidden="true" className="h-px bg-linear-to-r from-transparent via-gray-200 to-transparent" />
+      {!onPhoto ? (
+        <div aria-hidden="true" className="h-px bg-linear-to-r from-transparent via-gray-200 to-transparent" />
+      ) : null}
     </section>
   );
 }

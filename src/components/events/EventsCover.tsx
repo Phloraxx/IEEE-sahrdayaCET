@@ -88,9 +88,9 @@ export function EventsCover({ nextEvent, societies }: EventsCoverProps) {
 
       <div aria-hidden="true" className="flex-1" />
 
-      <div className="relative z-20 bg-[linear-gradient(to_top,#ffffff_0%,#ffffff_72%,rgba(255,255,255,0.94)_86%,rgba(255,255,255,0)_100%)] pb-20 pt-5 md:pb-4">
+      <div className="relative z-20 bg-[linear-gradient(to_top,rgba(6,17,29,0.6)_0%,rgba(6,17,29,0.24)_55%,rgba(6,17,29,0)_100%)] pb-20 pt-5 md:pb-4">
         <div className="mx-auto w-full max-w-[1440px] px-5 sm:px-8 lg:px-12">
-          <SocietyStrip societies={societies} className="mt-0" />
+          <SocietyStrip societies={societies} className="mt-0" surface="photo" />
         </div>
       </div>
     </section>
