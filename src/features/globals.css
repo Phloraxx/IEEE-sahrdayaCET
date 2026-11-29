@@ -100,6 +100,17 @@
     animation: society-marquee 40s linear infinite;
   }
 
+  /* The track never hits a hard edge: it dissolves into the surface — the
+     white page on the home, the photograph on the events cover. */
+  .society-marquee-viewport {
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 clamp(28px, 5vw, 72px), #000 calc(100% - clamp(28px, 5vw, 72px)), transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0, #000 clamp(28px, 5vw, 72px), #000 calc(100% - clamp(28px, 5vw, 72px)), transparent 100%);
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-size: 100% 100%;
+    mask-size: 100% 100%;
+  }
+
   @keyframes marquee-text {
     0% { transform: translateX(0); }
     100% { transform: translateX(-33.33%); }
