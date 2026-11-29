@@ -17,7 +17,7 @@ import { useAuth } from "@/lib/auth-context";
 import { getWorkspaceMe } from "@/lib/data/workspace.client";
 import { preferredWorkspacePath } from "@/lib/workspace-permissions";
 import LoginModal from "./LoginModal";
-import { MASCOT_BODY, MASCOT_HEAD, PixelGrid } from "./mascot";
+import { MobileMascot } from "./MobileMascot";
 
 const navItems: NavItem[] = [
   { label: "HOME", href: "/" },
@@ -40,34 +40,6 @@ const mobileHelpItems = [
   { label: "About the branch", href: "/about" },
 ] as const;
 
-function MobileMascot({
-  pixel = 3,
-  placement,
-}: {
-  pixel?: number;
-  placement: "dock" | "sheet";
-}) {
-  const sectionSize = pixel * 8;
-
-  return (
-    <span
-      aria-hidden="true"
-      data-mobile-mascot={placement}
-      className="relative block shrink-0"
-      style={{ width: sectionSize, height: sectionSize * 2 }}
-    >
-      <span className="absolute left-1/2 top-0 -translate-x-1/2">
-        <PixelGrid grid={MASCOT_HEAD} size={pixel} />
-      </span>
-      <span
-        className="absolute left-1/2 -translate-x-1/2"
-        style={{ top: sectionSize }}
-      >
-        <PixelGrid grid={MASCOT_BODY} size={pixel} />
-      </span>
-    </span>
-  );
-}
 
 export default function Navbar() {
   const [activeSection, setActiveSection] = useState("/");
