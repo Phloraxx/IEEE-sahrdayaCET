@@ -48,7 +48,7 @@ export function NowAtSahrdaya({ events, societies, upcomingCount, pastCount, soc
   // [desktop label, mobile label, value] — the mobile chip row is tighter.
   const stats = [
     ["Communities", "Communities", societyCount],
-    ["Past", "Past", pastCount],
+    ["Events held", "Events held", pastCount],
     ["Execom roster", "Execom", execomCount],
   ] as const;
 
