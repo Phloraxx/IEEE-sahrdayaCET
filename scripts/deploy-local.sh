@@ -263,10 +263,10 @@ fi
 # commit whose SHA differs from the tested head while the tree — and therefore
 # the image — is identical. Keying on the commit would report a correct deploy as
 # a mismatch.
-expected_build="$(
-	WORD=$(printf 'ieee-tree\0%s' "$GIT_TREE_FULL")
-	printf '%s' "$WORD" | sha256sum | cut -c1-16
-)"
+# Hash the NUL separator directly: bash command substitution strips NUL
+# bytes, so `WORD=$(printf ...)` silently hashed a different string from the
+# app's sha256("ieee-tree\0" + tree) and failed a healthy deploy.
+expected_build="$(printf 'ieee-tree\0%s' "$GIT_TREE_FULL" | sha256sum | cut -c1-16)"
 
 step "Waiting for $HOST to report build ${expected_build:-<unknown>}"
 deadline=$((SECONDS + 120))
