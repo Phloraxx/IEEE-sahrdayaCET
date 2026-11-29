@@ -28,10 +28,10 @@ function SocietyMark({ society, decorative, onPhoto }: { society: SocietyStripIt
             decoding="async"
             draggable={false}
             onError={() => setBroken(true)}
-            className={`absolute inset-0 h-full w-full object-contain transition duration-500 ${
+            className={`absolute inset-0 h-full w-full object-contain ${
               onPhoto
-                ? "opacity-80 grayscale brightness-0 invert drop-shadow-[0_1px_2px_rgba(0,0,0,0.55)] group-hover:opacity-100 group-hover:grayscale-0 group-hover:brightness-100 group-hover:invert-0"
-                : "opacity-40 grayscale group-hover:opacity-90 group-hover:grayscale-0"
+                ? "opacity-80 grayscale brightness-0 invert drop-shadow-[0_1px_2px_rgba(0,0,0,0.55)] transition-opacity duration-500 group-hover:opacity-100 group-hover:grayscale-0 group-hover:brightness-100 group-hover:invert-0"
+                : "opacity-40 grayscale transition duration-500 group-hover:opacity-90 group-hover:grayscale-0"
             }`}
           />
         ) : (
