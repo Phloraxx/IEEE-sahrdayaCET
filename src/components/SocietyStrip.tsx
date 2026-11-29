@@ -12,22 +12,59 @@ function isSociety(slug: string): boolean {
   return slug.trim().toLowerCase() !== "ieee-student-branch";
 }
 
+/**
+ * Derived, transparent copies of the uploaded logos. Five uploads (RAS, WIE,
+ * CSS, EDSOC, IES) arrived with an opaque white background; the white-on-photo
+ * treatment turned that rectangle white. These copies key the white out (and
+ * all thirteen are resized to the marquee's 2x size so the strip does not
+ * download 3000px uploads). Unknown/new societies fall back to the upload.
+ */
+const DERIVED_SOCIETIES = new Set([
+  "cas",
+  "cs",
+  "css",
+  "edsoc",
+  "embs",
+  "ies",
+  "ias",
+  "npss",
+  "pes",
+  "ras",
+  "sight",
+  "sps",
+  "wie",
+]);
+
+function logoSrc(society: SocietyStripItem): string | undefined {
+  if (DERIVED_SOCIETIES.has(society.slug)) return `/society-logos/${society.slug}.png`;
+  return society.logoUrl;
+}
+
 function SocietyMark({ society, decorative, onPhoto }: { society: SocietyStripItem; decorative: boolean; onPhoto: boolean }) {
+  const [src, setSrc] = useState(() => logoSrc(society));
   const [broken, setBroken] = useState(false);
   const label = society.name || society.slug;
+
+  const handleError = () => {
+    if (src && society.logoUrl && src !== society.logoUrl) {
+      setSrc(society.logoUrl);
+      return;
+    }
+    setBroken(true);
+  };
 
   return (
     <div className="group mx-6 flex shrink-0 items-center justify-center md:mx-10">
       <div className="relative flex h-10 w-14 items-center justify-center transition-transform duration-300 group-hover:scale-110 md:h-12 md:w-16">
-        {society.logoUrl && !broken ? (
+        {src && !broken ? (
           <img
-            src={society.logoUrl}
+            src={src}
             alt={decorative ? "" : label}
             aria-hidden={decorative ? "true" : undefined}
             loading="lazy"
             decoding="async"
             draggable={false}
-            onError={() => setBroken(true)}
+            onError={handleError}
             className={`absolute inset-0 h-full w-full object-contain ${
               onPhoto
                 ? "opacity-80 grayscale brightness-0 invert drop-shadow-[0_1px_2px_rgba(0,0,0,0.55)] transition-opacity duration-500 group-hover:opacity-100 group-hover:grayscale-0 group-hover:brightness-100 group-hover:invert-0"
