@@ -2,12 +2,15 @@ import { ArrowRight, ArrowUpRight, CalendarDays, MapPin } from "lucide-react";
 import { Link } from "react-router";
 import { HomeSectionHeading } from "@/components/home/HomeSectionHeading";
 import { SpecChips } from "@/components/home/SpecChips";
+import { SocietyStrip } from "@/components/SocietyStrip";
 import { formatDateLong, formatEventTime, formatWeekdayShort } from "@/lib/dates";
 import { buildSrcSet } from "@/lib/image-srcset";
 import type { HomeEventSummary } from "@/server/public/home.server";
+import type { Society } from "@/types";
 
 interface Props {
   events: HomeEventSummary[];
+  societies: Society[];
   upcomingCount: number;
   societyCount: number;
   execomCount: number;
@@ -38,7 +41,7 @@ function EventVisual({ event }: { event: HomeEventSummary }) {
   );
 }
 
-export function NowAtSahrdaya({ events, upcomingCount, societyCount, execomCount }: Props) {
+export function NowAtSahrdaya({ events, societies, upcomingCount, societyCount, execomCount }: Props) {
   const lead = events[0];
   const rail = events.slice(1, 4);
   // [desktop label, mobile label, value] — the mobile chip row is tighter.
@@ -132,6 +135,8 @@ export function NowAtSahrdaya({ events, upcomingCount, societyCount, execomCount
           className="mt-6"
           items={stats.map(([, shortLabel, value]) => ({ value, label: shortLabel }))}
         />
+
+        <SocietyStrip societies={societies} />
       </div>
     </section>
   );

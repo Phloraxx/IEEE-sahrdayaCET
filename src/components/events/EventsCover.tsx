@@ -2,7 +2,7 @@ import { ArrowDown, ArrowRight, ArrowUpRight } from "lucide-react";
 import { Link } from "react-router";
 import type { ExtendedEvent } from "@/types";
 import { canRegisterForEvent } from "@/lib/event-lifecycle";
-import { SocietyStrip, type SocietyStripItem } from "./SocietyStrip";
+import { SocietyStrip, type SocietyStripItem } from "@/components/SocietyStrip";
 
 interface EventsCoverProps {
   nextEvent: ExtendedEvent | null;
@@ -88,8 +88,10 @@ export function EventsCover({ nextEvent, societies }: EventsCoverProps) {
 
       <div aria-hidden="true" className="flex-1" />
 
-      <div className="relative z-20">
-        <SocietyStrip societies={societies} />
+      <div className="relative z-20 bg-[linear-gradient(to_top,#ffffff_0%,#ffffff_72%,rgba(255,255,255,0.94)_86%,rgba(255,255,255,0)_100%)] pb-20 pt-5 md:pb-4">
+        <div className="mx-auto w-full max-w-[1440px] px-5 sm:px-8 lg:px-12">
+          <SocietyStrip societies={societies} className="mt-0" />
+        </div>
       </div>
     </section>
   );

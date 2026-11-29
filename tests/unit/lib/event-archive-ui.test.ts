@@ -100,7 +100,8 @@ describe("event programme UI", () => {
     const cover = read("src/components/events/EventsCover.tsx");
     const chapter = read("src/components/events/YearChapter.tsx");
     const client = read("src/features/events/EventsPageClient.tsx");
-    const strip = read("src/components/events/SocietyStrip.tsx");
+    const strip = read("src/components/SocietyStrip.tsx");
+    const home = read("src/components/home/NowAtSahrdaya.tsx");
     const route = read("src/routes/events.tsx");
     const styles = read("src/styles/events.css");
 
@@ -126,10 +127,13 @@ describe("event programme UI", () => {
     expect(styles).not.toContain("--ev-paper");
     expect(client).not.toContain("--ev-cream");
 
-    // The society strip is identity navigation, not a second archive filter.
+    // The old home page's moving society marquee is restored and shared with
+    // the events cover; it is a display strip, not an archive filter.
     expect(strip).toContain('aria-label="Branch societies"');
-    expect(strip).toContain("to={`/societies/${society.slug}`}");
-    expect(strip).toContain("min-h-11");
+    expect(strip).toContain("society-marquee-track");
+    expect(strip).toContain("ieee-student-branch");
+    expect(strip).toContain("grayscale");
+    expect(home).toContain("<SocietyStrip societies={societies}");
     expect(route).toContain('fetchSocietiesFor("events")');
   });
 });

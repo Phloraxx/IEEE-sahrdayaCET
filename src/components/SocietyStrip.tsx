@@ -1,0 +1,96 @@
+import { useState } from "react";
+
+export interface SocietyStripItem {
+  id: string;
+  name: string;
+  slug: string;
+  logoUrl?: string;
+}
+
+/** The branch is the parent, not one of the societies on the strip. */
+function isSociety(slug: string): boolean {
+  return slug.trim().toLowerCase() !== "ieee-student-branch";
+}
+
+function SocietyMark({ society, decorative }: { society: SocietyStripItem; decorative: boolean }) {
+  const [broken, setBroken] = useState(false);
+  const label = society.name || society.slug;
+
+  return (
+    <div className="group mx-6 flex shrink-0 items-center justify-center md:mx-10">
+      <div className="relative flex h-10 w-14 items-center justify-center transition-transform duration-300 group-hover:scale-110 md:h-12 md:w-16">
+        {society.logoUrl && !broken ? (
+          <img
+            src={society.logoUrl}
+            alt={decorative ? "" : label}
+            aria-hidden={decorative ? "true" : undefined}
+            loading="lazy"
+            decoding="async"
+            draggable={false}
+            onError={() => setBroken(true)}
+            className="absolute inset-0 h-full w-full object-contain opacity-40 grayscale transition duration-500 group-hover:opacity-90 group-hover:grayscale-0"
+          />
+        ) : (
+          <div
+            aria-hidden="true"
+            className="grid h-10 w-10 place-items-center rounded-full bg-gray-100 text-[10px] font-bold text-gray-500 md:h-12 md:w-12"
+          >
+            {label.charAt(0)}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The home page's moving society marquee, restored from the pre-rewrite home
+ * and reused on the events cover. Four copies make the loop seamless; the
+ * duplicates are hidden from assistive technology.
+ */
+export function SocietyStrip({
+  societies,
+  className = "mt-12 md:mt-16",
+}: {
+  societies: SocietyStripItem[];
+  className?: string;
+}) {
+  const items = societies.filter((society) => isSociety(society.slug));
+  if (items.length === 0) return null;
+
+  const repeated = [...items, ...items, ...items, ...items];
+
+  return (
+    <section aria-label="Branch societies" className={`relative ${className}`}>
+      <div className="mb-4 flex items-center gap-3 px-4 md:px-0">
+        <p className="whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.3em] text-gray-500">
+          Our societies
+        </p>
+        <div aria-hidden="true" className="h-px grow bg-gray-200" />
+        <p className="font-mono text-[10px] tracking-[0.2em] text-gray-500">{String(items.length).padStart(2, "0")}</p>
+      </div>
+
+      <div className="society-marquee-viewport relative overflow-hidden py-4">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 left-0 z-10 w-16 bg-linear-to-r from-white to-transparent md:w-32"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-0 z-10 w-16 bg-linear-to-l from-white to-transparent md:w-32"
+        />
+        <div className="society-marquee-track flex w-max items-center">
+          {repeated.map((society, index) => (
+            <SocietyMark
+              key={`${society.id}-${index}`}
+              society={society}
+              decorative={index >= items.length}
+            />
+          ))}
+        </div>
+      </div>
+
+      <div aria-hidden="true" className="h-px bg-linear-to-r from-transparent via-gray-200 to-transparent" />
+    </section>
+  );
+}
