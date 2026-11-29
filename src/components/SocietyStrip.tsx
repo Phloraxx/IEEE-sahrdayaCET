@@ -106,7 +106,7 @@ export function SocietyStrip({
 
   return (
     <section aria-label="Branch societies" className={`relative ${className}`}>
-      <div className={`mb-4 flex items-center gap-3 px-4 md:px-0 ${onPhoto ? "justify-between" : ""}`}>
+      <div className="mb-4 flex items-center gap-3 px-4 md:px-0">
         <p
           className={`whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.3em] ${
             onPhoto ? "text-white/85 [text-shadow:0_1px_2px_rgba(0,0,0,0.65)]" : "text-gray-500"
@@ -115,13 +115,6 @@ export function SocietyStrip({
           Our societies
         </p>
         {!onPhoto ? <div aria-hidden="true" className="h-px grow bg-gray-200" /> : null}
-        <p
-          className={`font-mono text-[10px] tracking-[0.2em] ${
-            onPhoto ? "text-white/65 [text-shadow:0_1px_2px_rgba(0,0,0,0.65)]" : "text-gray-500"
-          }`}
-        >
-          {String(items.length).padStart(2, "0")}
-        </p>
       </div>
 
       <div className="society-marquee-viewport relative overflow-hidden py-4">
