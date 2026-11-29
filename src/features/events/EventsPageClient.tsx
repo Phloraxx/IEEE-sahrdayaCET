@@ -8,7 +8,7 @@ import { FilterRail, type ProgrammeView } from "@/components/events/FilterRail";
 import { PosterWall, type PosterGroup } from "@/components/events/PosterWall";
 import { EventsCover } from "@/components/events/EventsCover";
 import { CalendarSection } from "@/components/events/CalendarSection";
-import { SocietyStrip, type SocietyStripItem } from "@/components/events/SocietyStrip";
+import type { SocietyStripItem } from "@/components/events/SocietyStrip";
 import type { EventWithSociety, ExtendedEvent } from "@/types";
 import { isPastEvent } from "@/lib/event-lifecycle";
 import { formatMonthYear, formatYear } from "@/lib/dates";
@@ -194,8 +194,7 @@ export default function EventsPageClient({ initialEvents, societies }: EventsPag
     <main className="events-page min-h-screen overflow-x-clip bg-[var(--ev-white)] text-[var(--ev-deep)] selection:bg-[var(--ev-blue)] selection:text-[var(--ev-white)]">
       <Navbar />
 
-      <EventsCover nextEvent={nextEvent} />
-      <SocietyStrip societies={societies} />
+      <EventsCover nextEvent={nextEvent} societies={societies} />
       <CalendarSection upcoming={upcomingEvents} lastEvent={lastEvent} year={currentYear} />
 
       <section id="event-archive" className="scroll-mt-24 px-5 pt-16 pb-24 sm:px-8 sm:pt-20 lg:px-12 lg:pt-24">
