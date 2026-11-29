@@ -113,7 +113,7 @@ describe("event programme UI", () => {
     expect(note).not.toContain("Noted by hand");
     expect(note).not.toContain("text-[8px]");
     expect(note).not.toContain("Caveat");
-    expect(cover).toContain("Meet the societies");
+    expect(cover).toContain("Open the wall");
     expect(cover).not.toContain("Caveat");
     expect(cover).toContain("font-pixel");
     expect(chapter).not.toContain("Caveat");
