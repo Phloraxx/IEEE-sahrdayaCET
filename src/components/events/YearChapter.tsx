@@ -45,10 +45,10 @@ export function YearChapter({ year, events, opener }: YearChapterProps) {
       </div>
 
       <div className="poster-wall mt-4 columns-2 gap-4 md:columns-3 md:gap-5 xl:columns-4">
-        {events.map((event, index) => (
+        {events.map((event) => (
           <div key={event.id} className="mb-4 break-inside-avoid md:mb-5">
             {resolveEventArtwork(event) ? (
-              <PosterCard event={event} tall={index % 7 === 3} />
+              <PosterCard event={event} />
             ) : (
               <FieldNote event={event} />
             )}
