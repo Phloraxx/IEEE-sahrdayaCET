@@ -13,36 +13,6 @@
   font-family: var(--font-sans);
 }
 
-/* ── The cover photograph ────────────────────────────────────────
-   A photograph, not a tint plate: no blend layer, no desaturating
-   filter, no halftone over it. It is full-bleed under the type and
-   dissolves at both ends — into the page at the top and at the foot.
-   The mask is true alpha, so the white page shows through exactly. */
-.events-cover-photo {
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    rgb(0 0 0 / 0) 0,
-    rgb(0 0 0 / 0.55) 20px,
-    #000 52px,
-    #000 calc(100% - 44px),
-    rgb(0 0 0 / 0.55) calc(100% - 20px),
-    rgb(0 0 0 / 0) 100%
-  );
-  mask-image: linear-gradient(
-    to bottom,
-    rgb(0 0 0 / 0) 0,
-    rgb(0 0 0 / 0.55) 20px,
-    #000 52px,
-    #000 calc(100% - 44px),
-    rgb(0 0 0 / 0.55) calc(100% - 20px),
-    rgb(0 0 0 / 0) 100%
-  );
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-  -webkit-mask-size: 100% 100%;
-  mask-size: 100% 100%;
-}
-
 /* The closing panel borrows the same ripple, widened to the panel. */
 .events-ripple-panel {
   background-image: radial-gradient(circle, rgb(255 255 255 / 0.9) 1px, transparent 1.6px);
