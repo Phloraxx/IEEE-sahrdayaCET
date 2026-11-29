@@ -6,7 +6,7 @@ interface EventArtworkPreviewProps {
   src: string;
   alt: string;
   className?: string;
-  mode?: "fill" | "bounded";
+  mode?: "fill" | "bounded" | "dynamic";
   /** Layout width hint for the browser's `srcset` choice. */
   sizes?: string;
   /** Optional metadata used for typographic SVG fallback when artwork 404s. */
@@ -31,6 +31,7 @@ export function EventArtworkPreview({
   societySlug,
 }: EventArtworkPreviewProps) {
   const fill = mode === "fill";
+  const dynamic = mode === "dynamic";
   const computedSrcSet = buildSrcSet(src);
   const [useSrcSet, setUseSrcSet] = useState(Boolean(computedSrcSet));
   const [backdropHidden, setBackdropHidden] = useState(false);
@@ -43,7 +44,7 @@ export function EventArtworkPreview({
   }, [src, computedSrcSet]);
 
   const activeSrcSet = useSrcSet ? computedSrcSet : undefined;
-  const resolvedSizes = activeSrcSet ? (sizes ?? (fill ? FILL_SIZES : BOUNDED_SIZES)) : undefined;
+  const resolvedSizes = activeSrcSet ? (sizes ?? (fill || dynamic ? FILL_SIZES : BOUNDED_SIZES)) : undefined;
 
   const handleImageError = () => {
     // If a resized ?w= derivative returned 429/404, try the original src once before falling back.
@@ -61,7 +62,7 @@ export function EventArtworkPreview({
           title={title}
           societyName={societyName}
           societySlug={societySlug}
-          className={fill ? className : `aspect-[4/5] max-h-[680px] ${className}`}
+          className={fill || dynamic ? className : `aspect-[4/5] max-h-[680px] ${className}`}
         />
       );
     }
@@ -105,9 +106,11 @@ export function EventArtworkPreview({
         loading="lazy"
         decoding="async"
         onError={handleImageError}
-        className={fill
-          ? "relative z-10 h-full w-full object-contain"
-          : "relative z-10 mx-auto max-h-[680px] w-full object-contain"}
+        className={dynamic
+          ? "relative z-10 block h-auto w-full"
+          : fill
+            ? "relative z-10 h-full w-full object-contain"
+            : "relative z-10 mx-auto max-h-[680px] w-full object-contain"}
       />
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-20 ring-1 ring-inset ring-white/10" />
     </div>
