@@ -728,7 +728,6 @@
    the pure-white sections below it. */
 .hero-stage {
   background: #ffffff;
-  background-image: radial-gradient(circle at 50% 44%, rgba(0, 98, 155, 0.10) 0%, rgba(0, 98, 155, 0.04) 44%, rgba(255, 255, 255, 0) 76%);
 }
 /* The starfield is dark ink; at full strength it reads as dust on the brighter
    paper. Half strength keeps it as texture. */

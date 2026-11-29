@@ -48,12 +48,13 @@ describe("home hero first paint", () => {
     expect(css).toMatch(/\.hero-stage \{[^}]*background: #ffffff;/);
   });
 
-  it("keeps the hero surface white with a brand wash, not warm paper", () => {
+  it("keeps the hero surface plain white, not warm paper or a blue wash", () => {
     const css = read("src/features/globals.css");
-    // IEEE reads blue on white. The warm off-white read as grey against the
-    // white sections below the hero, so the tint is the brand blue at a wash
-    // strength and the ground itself stays pure white.
-    expect(css).toContain("rgba(0, 98, 155, 0.10) 0%");
+    // IEEE reads blue on white. Both the warm off-white and the blue radial
+    // wash read as grey against the white sections below the hero, so the
+    // ground is plain white and the wordmark carries all of the brand colour.
+    expect(css).not.toContain("rgba(0, 98, 155, 0.10) 0%");
+    expect(css).not.toMatch(/\.hero-stage \{[^}]*background-image:/);
     // No declaration may paint the warm paper again. The block comment above
     // `.hero-stage` names the old value on purpose, so comments are stripped
     // before the guard looks: it is about the rules, not the note.
@@ -110,14 +111,14 @@ describe("home hero first paint", () => {
     expect(css).toContain(".hero-line, .hero-word, .hero-rule { animation: none !important; transform: none; }");
   });
 
-  it("keeps the wordmark in Press Start 2P with static stepped depth and radial lift", () => {
+  it("keeps the wordmark in Press Start 2P with static stepped depth and inline radial lift", () => {
     const hero = read("src/components/Hero.tsx");
     const css = read("src/features/globals.css");
     expect(hero).toContain("font-pixel text-5xl sm:text-7xl md:text-8xl lg:text-9xl text-ieee-blue");
     expect(hero).toContain("font-pixel text-3xl sm:text-5xl md:text-6xl lg:text-7xl text-gray-900");
     expect(hero).toContain("textShadow:");
     expect(hero).toContain("radial-gradient");
-    expect(css).toContain("background-image: radial-gradient");
+    expect(css).not.toContain("background-image: radial-gradient");
     expect(hero).toContain("useHydratedReducedMotion");
   });
 });

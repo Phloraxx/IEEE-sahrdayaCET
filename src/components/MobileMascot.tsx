@@ -144,6 +144,44 @@ export function MobileMascot({
         }
         transition={{ type: "spring", stiffness: 300, damping: 20 }}
       >
+        {/* Arms are drawn separately from the 8x8 body, the same way the
+            desktop mascot draws them: blue sleeve, then a skin-coloured hand. */}
+        <motion.span
+          className="absolute"
+          style={{ left: -pixel * 1.5, top: 0, transformOrigin: "top center" }}
+          animate={
+            placement === "dock" && !reduceMotion
+              ? { rotate: action === "jumping" ? -18 : action === "crouching" ? 8 : 0 }
+              : {}
+          }
+          transition={{ duration: reduceMotion ? 0 : 0.15 }}
+        >
+          {[0, 1, 2, 3].map((row) => (
+            <span
+              key={row}
+              className="block"
+              style={{ width: pixel * 1.5, height: pixel, backgroundColor: row < 2 ? "#00629B" : "#f5d5b8" }}
+            />
+          ))}
+        </motion.span>
+        <motion.span
+          className="absolute"
+          style={{ right: -pixel * 1.5, top: 0, transformOrigin: "top center" }}
+          animate={
+            placement === "dock" && !reduceMotion
+              ? { rotate: action === "jumping" ? 18 : action === "crouching" ? -8 : 0 }
+              : {}
+          }
+          transition={{ duration: reduceMotion ? 0 : 0.15 }}
+        >
+          {[0, 1, 2, 3].map((row) => (
+            <span
+              key={row}
+              className="block"
+              style={{ width: pixel * 1.5, height: pixel, backgroundColor: row < 2 ? "#00629B" : "#f5d5b8" }}
+            />
+          ))}
+        </motion.span>
         {bodyGrid}
       </motion.span>
     </span>

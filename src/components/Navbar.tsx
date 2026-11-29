@@ -188,7 +188,7 @@ export default function Navbar() {
           aria-label="Mobile site navigation"
           className={`fixed inset-x-0 bottom-0 z-[101] border-t border-black/10 bg-white/[0.96] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] shadow-[0_-10px_30px_rgba(6,17,29,0.08)] backdrop-blur-xl transition-opacity md:hidden ${mobileMenuOpen ? "pointer-events-none opacity-0" : "opacity-100"}`}
         >
-          <div className="grid min-h-16 w-full grid-cols-5 pb-[env(safe-area-inset-bottom)]">
+          <div className="grid min-h-16 w-full grid-cols-4 pb-[env(safe-area-inset-bottom)]">
             {mobilePrimaryItems.map(({ label, href, Icon }) => {
               const isActive = isNavItemActive({ label: label.toUpperCase(), href });
               return (
