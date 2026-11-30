@@ -35,10 +35,15 @@ test.describe("mobile public navigation", () => {
 
     const dockGeometry = await dock.evaluate((element) => {
       const rect = element.getBoundingClientRect();
-      return { top: rect.top, bottom: rect.bottom, width: rect.width };
+      return { top: rect.top, bottom: rect.bottom, left: rect.left, right: rect.right, width: rect.width };
     });
-    expect(dockGeometry.bottom).toBe(844);
-    expect(dockGeometry.width).toBe(390);
+    // The dock floats: inset from both edges and lifted off the bottom, so it
+    // never reads as a full-width strip welded to the viewport.
+    expect(dockGeometry.left).toBeGreaterThanOrEqual(10);
+    expect(dockGeometry.right).toBeLessThanOrEqual(380);
+    expect(dockGeometry.bottom).toBeLessThanOrEqual(840);
+    expect(dockGeometry.bottom).toBeGreaterThan(dockGeometry.top);
+    expect(dockGeometry.width).toBeLessThan(390);
 
     await trigger.click();
     await expect(trigger).toHaveAttribute("aria-expanded", "true");
