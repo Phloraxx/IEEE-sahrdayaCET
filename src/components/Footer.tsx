@@ -286,7 +286,7 @@ const Footer: React.FC<FooterProps> = ({ seamless = false, mobileActionClearance
             own ink, so the S starts on the copyright's x and the student
             finishes at the container's right edge. Decorative: the same words
             are in the footer's own headings, so it is hidden from AT. */}
-        <figure className="mt-2 md:mt-3">
+        <figure className="mt-2 pb-5 md:mt-3 md:pb-6">
           <img
             src="/media/brand/sahrdaya-footer-2000.webp"
             srcSet="/media/brand/sahrdaya-footer-1000.webp 1000w, /media/brand/sahrdaya-footer-2000.webp 2000w"
