@@ -258,22 +258,22 @@ export default function Navbar() {
           className={`fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] z-[101] transition-opacity md:hidden ${mobileMenuOpen ? "pointer-events-none opacity-0" : "opacity-100"}`}
         >
           <div className="relative">
-            {/* One silhouette, not a disc laid on a bar: the pill is a solid
-                fill and the bump is the same fill, so the two merge with no
-                seam and the mark needs no shadow of its own. */}
             <div
               aria-hidden="true"
-              className="absolute inset-x-0 bottom-0 top-[19px] rounded-[26px] border border-black/[0.06] bg-white shadow-[0_12px_28px_rgba(6,17,29,0.14)]"
+              className="absolute inset-0 rounded-[26px] border border-black/[0.06] bg-white shadow-[0_12px_28px_rgba(6,17,29,0.14)]"
             />
-            <div
-              aria-hidden="true"
-              className="absolute left-1/2 top-[9px] h-14 w-14 -translate-x-1/2 rounded-full bg-white"
-            />
-            <div className="relative flex items-center gap-0.5 px-1.5 pb-1.5 pt-[25px]">
+            <div className="relative flex items-center gap-0.5 p-1.5">
               {mobilePrimaryItems.slice(0, 2).map(renderMobileTab)}
-              {/* The flagship, held in the bump: the desktop rainbow, masked to
-                  the IEEE diamond. Temporary placement while we judge it. */}
-              <span aria-hidden="true" className="w-14 shrink-0" />
+              {/* The flagship, sitting in the row: the desktop rainbow, masked
+                  to the IEEE diamond. Temporary placement while we judge it. */}
+              <Link
+                to="/infinia"
+                aria-label="Infinia"
+                aria-current={onInfinia ? "page" : undefined}
+                className="mt-1 flex w-14 shrink-0 self-start items-center justify-center transition-transform duration-150 active:scale-[0.94] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00629B]"
+              >
+                <span aria-hidden="true" className="infinia-nav-rainbow ieee-mark-rainbow h-8 w-8" />
+              </Link>
               {mobilePrimaryItems.slice(2).map(renderMobileTab)}
               <DialogPrimitive.Trigger asChild>
                 <button
@@ -293,14 +293,6 @@ export default function Navbar() {
                 </button>
               </DialogPrimitive.Trigger>
             </div>
-            <Link
-              to="/infinia"
-              aria-label="Infinia"
-              aria-current={onInfinia ? "page" : undefined}
-              className="absolute left-1/2 top-[9px] flex h-14 w-14 -translate-x-1/2 items-center justify-center transition-transform duration-150 active:scale-[0.94] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00629B]"
-            >
-              <span aria-hidden="true" className="infinia-nav-rainbow ieee-mark-rainbow h-7 w-7" />
-            </Link>
           </div>
         </nav>
 
