@@ -273,7 +273,7 @@ export default function Navbar() {
                 className={`${mobileCellClass} text-[#111315]`}
               >
                 <span aria-hidden="true" className="mobile-dock-glyph flex h-7 items-center justify-center">
-                  <IeeeMark className="h-6 w-6" />
+                  <IeeeMark className="h-7 w-7" />
                 </span>
               </Link>
               {mobilePrimaryItems.slice(2).map(renderMobileTab)}
