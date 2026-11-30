@@ -272,7 +272,7 @@ const Footer: React.FC<FooterProps> = ({ mobileActionClearance = false }) => {
           </div>
 
           {/* Bottom Bar */}
-          <div className={`flex flex-col items-center justify-between gap-3 px-1 pt-5 md:flex-row md:gap-4 md:px-0 md:pt-6 ${mobileActionClearance ? "pb-[calc(8.5rem+env(safe-area-inset-bottom,0px))] md:pb-20 lg:pb-6" : "pb-[calc(4rem+env(safe-area-inset-bottom,0px))] md:pb-6"}`}>
+          <div className={`flex flex-col items-center justify-between gap-3 px-1 pb-5 pt-5 md:flex-row md:gap-4 md:px-0 md:pt-6 ${mobileActionClearance ? "md:pb-20 lg:pb-6" : "md:pb-6"}`}>
             <div className="text-center font-mono text-[10px] tracking-wider text-white/60 md:text-left">
               &copy; {currentYear} IEEE SAHRDAYA SB &mdash; ALL RIGHTS RESERVED
             </div>
@@ -294,15 +294,24 @@ const Footer: React.FC<FooterProps> = ({ mobileActionClearance = false }) => {
           </div>
         </div>
 
-        {/* Large watermark text */}
+        {/* Closing wordmark: a row of its own on phones, a sliced watermark
+            behind the bottom bar from md up. Phones have no room under the
+            socials — the fixed dock owns the last 65px — so the mark takes
+            flow space there and the dock clearance moves below it. */}
         <div
-          className="pointer-events-none absolute bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] left-0 right-0 select-none overflow-hidden md:bottom-0"
+          className="pointer-events-none select-none md:absolute md:bottom-0 md:left-0 md:right-0 md:overflow-hidden"
           aria-hidden="true"
         >
-          <div className="px-4 font-pixel text-[7vw] text-white/35 whitespace-nowrap tracking-tighter leading-none md:px-0 md:text-[6vw] md:translate-y-[30%]">
+          <div className="mt-3 px-4 font-pixel text-[7vw] text-white/35 whitespace-nowrap tracking-tighter leading-none md:mt-0 md:px-0 md:text-[6vw] md:translate-y-[30%]">
             IEEE SAHRDAYA
           </div>
         </div>
+
+        {/* Clears the fixed mobile dock. */}
+        <div
+          aria-hidden="true"
+          className={`${mobileActionClearance ? "h-[calc(9rem+env(safe-area-inset-bottom,0px))]" : "h-[calc(4.5rem+env(safe-area-inset-bottom,0px))]"} md:h-0`}
+        />
       </div>
     </footer>
   );
