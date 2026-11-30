@@ -50,7 +50,7 @@ const mobileHelpItems = [
  * `aria-current`, so the shape carries the state and not the colour alone.
  */
 const mobileCellClass =
-  "mobile-dock-cell relative flex min-h-16 min-w-0 select-none touch-manipulation flex-col items-center justify-center gap-1 px-1 text-[10px] font-semibold uppercase leading-none tracking-[0.07em] transition duration-150 [-webkit-tap-highlight-color:transparent] active:scale-[0.97] focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#00629B]";
+  "mobile-dock-cell relative flex h-12 min-w-0 select-none touch-manipulation items-center justify-center rounded-[18px] text-[11px] font-bold uppercase leading-none tracking-[0.04em] transition duration-150 [-webkit-tap-highlight-color:transparent] active:scale-[0.97] focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00629B]";
 
 /**
  * Tapping the tab you are already on scrolls back to the top, the way native
@@ -236,9 +236,9 @@ export default function Navbar() {
       >
         <nav
           aria-label="Mobile site navigation"
-          className={`fixed inset-x-0 bottom-0 z-[101] border-t border-black/10 bg-white/[0.96] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] shadow-[0_-10px_30px_rgba(6,17,29,0.08)] backdrop-blur-xl transition-opacity md:hidden ${mobileMenuOpen ? "pointer-events-none opacity-0" : "opacity-100"}`}
+          className={`fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] z-[101] transition-opacity md:hidden ${mobileMenuOpen ? "pointer-events-none opacity-0" : "opacity-100"}`}
         >
-          <div className="grid min-h-16 w-full grid-cols-4 pb-[env(safe-area-inset-bottom)]">
+          <div className="flex items-center gap-1 rounded-[26px] border border-black/[0.06] bg-white/[0.97] p-1.5 shadow-[0_14px_34px_rgba(6,17,29,0.2)] backdrop-blur-xl">
             {mobilePrimaryItems.map(({ label, href, Glyph }) => {
               const isActive = isNavItemActive({ label: label.toUpperCase(), href });
               return (
@@ -247,12 +247,12 @@ export default function Navbar() {
                   to={href}
                   onClick={() => returnToTop(isActive)}
                   aria-current={isActive ? "page" : undefined}
-                  className={`${mobileCellClass} ${isActive ? "text-[#00629B]" : "text-[#6f7983] hover:text-[#00629B]"}`}
+                  className={`${mobileCellClass} ${isActive ? "flex-1 gap-2 bg-[#00629B] px-4 text-white shadow-[0_6px_16px_rgba(0,98,155,0.35)]" : "w-12 bg-black/[0.05] text-[#5d6772] hover:bg-black/[0.08]"}`}
                 >
-                  <span aria-hidden="true" className="mobile-dock-glyph flex h-8 items-center justify-center">
+                  <span aria-hidden="true" className="mobile-dock-glyph flex h-8 w-6 items-center justify-center">
                     <Glyph className="h-5 w-5" />
                   </span>
-                  <span className="truncate">{label}</span>
+                  <span className={isActive ? "truncate" : "sr-only"}>{label}</span>
                 </Link>
               );
             })}
@@ -265,12 +265,12 @@ export default function Navbar() {
                 aria-current={isMoreActive ? "page" : undefined}
                 aria-controls="mobile-site-navigation"
                 aria-expanded={mobileMenuOpen}
-                className={`${mobileCellClass} ${isMoreActive ? "text-[#00629B]" : "text-[#6f7983] hover:text-[#00629B]"}`}
+                className={`${mobileCellClass} ${isMoreActive ? "flex-1 gap-2 bg-[#00629B] px-4 text-white shadow-[0_6px_16px_rgba(0,98,155,0.35)]" : "w-12 bg-black/[0.05] text-[#5d6772] hover:bg-black/[0.08]"}`}
               >
-                <span aria-hidden="true" className="mobile-dock-glyph flex h-8 items-center justify-center">
+                <span aria-hidden="true" className="mobile-dock-glyph flex h-8 w-6 items-center justify-center">
                   <MobileMascot pixel={2} placement="dock" />
                 </span>
-                <span>More</span>
+                <span className={isMoreActive ? "truncate" : "sr-only"}>More</span>
               </button>
             </DialogPrimitive.Trigger>
           </div>
