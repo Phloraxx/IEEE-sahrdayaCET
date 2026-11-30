@@ -50,7 +50,7 @@ const mobileHelpItems = [
  * `aria-current`, so the shape carries the state and not the colour alone.
  */
 const mobileCellClass =
-  "mobile-dock-cell relative flex min-w-0 flex-1 select-none touch-manipulation flex-col items-center justify-center gap-1 rounded-[18px] py-1.5 text-[10px] font-semibold uppercase leading-none tracking-[0.06em] transition duration-150 [-webkit-tap-highlight-color:transparent] active:scale-[0.97] focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00629B]";
+  "mobile-dock-cell relative flex min-w-0 flex-1 select-none touch-manipulation flex-col items-center justify-center gap-1 rounded-[18px] px-0.5 py-1.5 text-[9px] font-semibold uppercase leading-none tracking-[0.03em] transition duration-150 min-[380px]:text-[10px] min-[380px]:tracking-[0.06em] [-webkit-tap-highlight-color:transparent] active:scale-[0.97] focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00629B]";
 
 /**
  * Tapping the tab you are already on scrolls back to the top, the way native
