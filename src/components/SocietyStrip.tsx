@@ -135,10 +135,6 @@ export function SocietyStrip({
           ))}
         </div>
       </div>
-
-      {!onPhoto ? (
-        <div aria-hidden="true" className="h-px bg-linear-to-r from-transparent via-gray-200 to-transparent" />
-      ) : null}
     </section>
   );
 }

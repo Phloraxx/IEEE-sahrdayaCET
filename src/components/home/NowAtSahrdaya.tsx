@@ -47,14 +47,14 @@ export function NowAtSahrdaya({ events, societies, upcomingCount, pastCount, soc
   const rail = events.slice(1, 4);
   // [desktop label, mobile label, value] — the mobile chip row is tighter.
   const stats = [
-    ["Communities", "Communities", societyCount],
+    ["Societies", "Societies", societyCount],
     ["Events held", "Events held", pastCount],
     ["Execom roster", "Execom", execomCount],
   ] as const;
 
   return (
-    <section id="events" className="relative bg-white px-5 pt-20 pb-12 sm:px-6 sm:pt-24 sm:pb-14 lg:px-10 lg:pt-28 lg:pb-16">
-      <div className="mx-auto max-w-[1320px]">
+    <section id="events" className="relative bg-white pt-20 pb-12 sm:pt-24 sm:pb-14 lg:pt-28 lg:pb-16">
+      <div className="mx-auto max-w-[1320px] px-5 sm:px-6 lg:px-10">
         <HomeSectionHeading
           
           label="Now at Sahrdaya"
@@ -121,7 +121,7 @@ export function NowAtSahrdaya({ events, societies, upcomingCount, pastCount, soc
                 <h3 className="mt-3 max-w-4xl text-4xl font-bold leading-[0.96] tracking-[-0.045em] sm:text-5xl lg:text-6xl">More events are on the way.</h3>
                 <div className="mt-6 flex flex-wrap items-center gap-3">
                   <Link to="/events" className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-xs font-semibold backdrop-blur-sm transition hover:bg-white hover:text-gray-950">Browse past events <ArrowRight className="h-4 w-4" /></Link>
-                  <Link to="/societies" className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-xs font-semibold backdrop-blur-sm transition hover:bg-white hover:text-gray-950">Explore communities</Link>
+                  <Link to="/societies" className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-xs font-semibold backdrop-blur-sm transition hover:bg-white hover:text-gray-950">Explore societies</Link>
                 </div>
               </div>
             </div>
@@ -137,8 +137,9 @@ export function NowAtSahrdaya({ events, societies, upcomingCount, pastCount, soc
 
       </div>
 
-      {/* Outside the content column: the rail runs edge to edge. */}
-      <SocietyStrip societies={societies} className="-mx-5 mt-12 sm:-mx-6 md:mt-16 lg:-mx-10" />
+      {/* Outside the content column: the rail runs edge to edge. The section
+          carries no horizontal padding now, so there is nothing to cancel. */}
+      <SocietyStrip societies={societies} className="mt-12 md:mt-16" />
     </section>
   );
 }
