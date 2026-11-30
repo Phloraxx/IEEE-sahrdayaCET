@@ -217,13 +217,32 @@ export default function Navbar() {
         ? "bg-white text-gray-900 shadow-xs"
         : "text-gray-600 hover:bg-white/50 hover:text-blue-600"
     }`;
+  const onInfinia = pathname === "/infinia" || pathname.startsWith("/infinia/");
   const isMoreActive =
     pathname === "/full-execom" ||
-    pathname === "/infinia" || pathname.startsWith("/infinia/") ||
     pathname === "/flagships" || pathname.startsWith("/flagships/") ||
     pathname.startsWith("/my-events") ||
     mobileHelpItems.some((item) => pathname === item.href) ||
     (pathname === "/" && hash === "#execom");
+
+  /** One tab of the floating dock: glyph over label, ink when current. */
+  const renderMobileTab = ({ label, href, Glyph }: (typeof mobilePrimaryItems)[number]) => {
+    const isActive = isNavItemActive({ label: label.toUpperCase(), href });
+    return (
+      <Link
+        key={label}
+        to={href}
+        onClick={() => returnToTop(isActive)}
+        aria-current={isActive ? "page" : undefined}
+        className={`${mobileCellClass} ${isActive ? "text-[#111315]" : "text-[#6f7983] hover:text-[#111315]"}`}
+      >
+        <span aria-hidden="true" className="mobile-dock-glyph flex h-7 items-center justify-center">
+          <Glyph className="h-5 w-5" />
+        </span>
+        <span className="truncate">{label}</span>
+      </Link>
+    );
+  };
 
   return (
     <>
@@ -239,23 +258,18 @@ export default function Navbar() {
           className={`fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] z-[101] transition-opacity md:hidden ${mobileMenuOpen ? "pointer-events-none opacity-0" : "opacity-100"}`}
         >
           <div className="flex items-center gap-0.5 rounded-[26px] border border-black/[0.05] bg-white/85 p-1.5 shadow-[0_14px_34px_rgba(6,17,29,0.18)] backdrop-blur-2xl">
-            {mobilePrimaryItems.map(({ label, href, Glyph }) => {
-              const isActive = isNavItemActive({ label: label.toUpperCase(), href });
-              return (
-                <Link
-                  key={label}
-                  to={href}
-                  onClick={() => returnToTop(isActive)}
-                  aria-current={isActive ? "page" : undefined}
-                  className={`${mobileCellClass} ${isActive ? "text-[#111315]" : "text-[#6f7983] hover:text-[#111315]"}`}
-                >
-                  <span aria-hidden="true" className="mobile-dock-glyph flex h-7 items-center justify-center">
-                    <Glyph className="h-5 w-5" />
-                  </span>
-                  <span className="truncate">{label}</span>
-                </Link>
-              );
-            })}
+            {mobilePrimaryItems.slice(0, 2).map(renderMobileTab)}
+            {/* The flagship, lifted out of the row: the desktop rainbow, masked
+                to the IEEE diamond. Temporary placement while we judge it. */}
+            <Link
+              to="/infinia"
+              aria-label="Infinia"
+              aria-current={onInfinia ? "page" : undefined}
+              className="relative -top-6 flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white shadow-[0_10px_26px_rgba(6,17,29,0.28)] ring-1 ring-black/[0.06] transition-transform duration-150 active:scale-[0.94] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00629B]"
+            >
+              <span aria-hidden="true" className="infinia-nav-rainbow ieee-mark-rainbow h-7 w-7" />
+            </Link>
+            {mobilePrimaryItems.slice(2).map(renderMobileTab)}
             <DialogPrimitive.Trigger asChild>
               <button
                 type="button"
