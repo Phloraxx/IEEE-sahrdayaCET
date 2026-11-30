@@ -267,7 +267,7 @@ export default function Navbar() {
             />
             <div
               aria-hidden="true"
-              className="absolute left-1/2 top-0 h-14 w-14 -translate-x-1/2 rounded-full bg-white"
+              className="absolute left-1/2 top-[9px] h-14 w-14 -translate-x-1/2 rounded-full bg-white"
             />
             <div className="relative flex items-center gap-0.5 px-1.5 pb-1.5 pt-[25px]">
               {mobilePrimaryItems.slice(0, 2).map(renderMobileTab)}
@@ -297,7 +297,7 @@ export default function Navbar() {
               to="/infinia"
               aria-label="Infinia"
               aria-current={onInfinia ? "page" : undefined}
-              className="absolute left-1/2 top-0 flex h-14 w-14 -translate-x-1/2 items-center justify-center transition-transform duration-150 active:scale-[0.94] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00629B]"
+              className="absolute left-1/2 top-[9px] flex h-14 w-14 -translate-x-1/2 items-center justify-center transition-transform duration-150 active:scale-[0.94] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00629B]"
             >
               <span aria-hidden="true" className="infinia-nav-rainbow ieee-mark-rainbow h-7 w-7" />
             </Link>
