@@ -76,11 +76,11 @@ const Footer: React.FC<FooterProps> = ({ mobileActionClearance = false }) => {
         aria-hidden="true"
         viewBox="0 0 1200 44"
         preserveAspectRatio="none"
-        className="block h-9 w-full text-gray-950 md:h-11"
+        className="block -mb-px h-9 w-full text-gray-950 md:h-11"
       >
         <path
           fill="currentColor"
-          d="M0 44V24Q0 0 24 0H372C392 0 400 26 420 26H780C800 26 808 0 828 0H1176Q1200 0 1200 24V44Z"
+          d="M0 44V0H372C392 0 400 26 420 26H780C800 26 808 0 828 0H1200V44Z"
         />
       </svg>
 
@@ -296,10 +296,10 @@ const Footer: React.FC<FooterProps> = ({ mobileActionClearance = false }) => {
 
         {/* Large watermark text */}
         <div
-          className="pointer-events-none absolute bottom-0 left-0 right-0 hidden overflow-hidden select-none md:block"
+          className="pointer-events-none absolute bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] left-0 right-0 select-none overflow-hidden md:bottom-0"
           aria-hidden="true"
         >
-          <div className="font-pixel text-[6vw] text-white/35 whitespace-nowrap tracking-tighter leading-none translate-y-[30%]">
+          <div className="px-4 font-pixel text-[7vw] text-white/35 whitespace-nowrap tracking-tighter leading-none md:px-0 md:text-[6vw] md:translate-y-[30%]">
             IEEE SAHRDAYA
           </div>
         </div>
