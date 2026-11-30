@@ -270,9 +270,11 @@ export default function Navbar() {
                 to="/infinia"
                 aria-label="Infinia"
                 aria-current={onInfinia ? "page" : undefined}
-                className="mt-2 flex min-w-0 flex-1 self-start items-center justify-center transition-transform duration-150 active:scale-[0.94] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00629B]"
+                className={`${mobileCellClass} text-[#111315]`}
               >
-                <IeeeMark className="h-6 w-6 text-[#111315]" />
+                <span aria-hidden="true" className="mobile-dock-glyph flex h-7 items-center justify-center">
+                  <IeeeMark className="h-5 w-5" />
+                </span>
               </Link>
               {mobilePrimaryItems.slice(2).map(renderMobileTab)}
               <DialogPrimitive.Trigger asChild>
