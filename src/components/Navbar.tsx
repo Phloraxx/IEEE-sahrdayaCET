@@ -270,7 +270,7 @@ export default function Navbar() {
                 to="/infinia"
                 aria-label="Infinia"
                 aria-current={onInfinia ? "page" : undefined}
-                className="mt-2 flex w-14 shrink-0 self-start items-center justify-center transition-transform duration-150 active:scale-[0.94] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00629B]"
+                className="mt-2 flex min-w-0 flex-1 self-start items-center justify-center transition-transform duration-150 active:scale-[0.94] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00629B]"
               >
                 <IeeeMark className="h-6 w-6 text-[#111315]" />
               </Link>
