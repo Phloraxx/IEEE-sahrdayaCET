@@ -302,7 +302,7 @@ const Footer: React.FC<FooterProps> = ({ mobileActionClearance = false }) => {
           className="pointer-events-none select-none md:absolute md:bottom-0 md:left-0 md:right-0 md:overflow-hidden"
           aria-hidden="true"
         >
-          <div className="-mt-6 px-4 text-center font-pixel text-[7vw] text-white/35 whitespace-nowrap tracking-tighter leading-none md:mt-0 md:px-0 md:text-[6vw] md:translate-y-[30%]">
+          <div className="-mt-[30px] px-4 text-center font-pixel text-[7vw] text-white/35 whitespace-nowrap tracking-tighter leading-none md:mt-0 md:px-0 md:text-[6vw] md:translate-y-[30%]">
             IEEE SAHRDAYA
           </div>
         </div>
@@ -310,7 +310,7 @@ const Footer: React.FC<FooterProps> = ({ mobileActionClearance = false }) => {
         {/* Clears the fixed mobile dock. */}
         <div
           aria-hidden="true"
-          className={`${mobileActionClearance ? "h-[calc(9rem+env(safe-area-inset-bottom,0px))]" : "h-[calc(4.5rem+env(safe-area-inset-bottom,0px))]"} md:h-0`}
+          className={`${mobileActionClearance ? "h-[calc(10rem+env(safe-area-inset-bottom,0px))]" : "h-[calc(5.5rem+env(safe-area-inset-bottom,0px))]"} md:h-0`}
         />
       </div>
     </footer>
