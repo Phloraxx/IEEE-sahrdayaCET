@@ -257,36 +257,50 @@ export default function Navbar() {
           aria-label="Mobile site navigation"
           className={`fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] z-[101] transition-opacity md:hidden ${mobileMenuOpen ? "pointer-events-none opacity-0" : "opacity-100"}`}
         >
-          <div className="flex items-center gap-0.5 rounded-[26px] border border-black/[0.05] bg-white/85 p-1.5 shadow-[0_14px_34px_rgba(6,17,29,0.18)] backdrop-blur-2xl">
-            {mobilePrimaryItems.slice(0, 2).map(renderMobileTab)}
-            {/* The flagship, lifted out of the row: the desktop rainbow, masked
-                to the IEEE diamond. Temporary placement while we judge it. */}
+          <div className="relative">
+            {/* One silhouette, not a disc laid on a bar: the pill is a solid
+                fill and the bump is the same fill, so the two merge with no
+                seam and the mark needs no shadow of its own. */}
+            <div
+              aria-hidden="true"
+              className="absolute inset-x-0 bottom-0 top-[19px] rounded-[26px] border border-black/[0.06] bg-white shadow-[0_12px_28px_rgba(6,17,29,0.14)]"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute left-1/2 top-0 h-14 w-14 -translate-x-1/2 rounded-full bg-white"
+            />
+            <div className="relative flex items-center gap-0.5 px-1.5 pb-1.5 pt-[25px]">
+              {mobilePrimaryItems.slice(0, 2).map(renderMobileTab)}
+              {/* The flagship, held in the bump: the desktop rainbow, masked to
+                  the IEEE diamond. Temporary placement while we judge it. */}
+              <span aria-hidden="true" className="w-14 shrink-0" />
+              {mobilePrimaryItems.slice(2).map(renderMobileTab)}
+              <DialogPrimitive.Trigger asChild>
+                <button
+                  type="button"
+                  ref={mobileMoreRef}
+                  data-mobile-more-trigger
+                  aria-label="Open more navigation"
+                  aria-current={isMoreActive ? "page" : undefined}
+                  aria-controls="mobile-site-navigation"
+                  aria-expanded={mobileMenuOpen}
+                  className={`${mobileCellClass} ${isMoreActive ? "text-[#111315]" : "text-[#6f7983] hover:text-[#111315]"}`}
+                >
+                  <span aria-hidden="true" className="mobile-dock-glyph flex h-7 items-center justify-center">
+                    <MobileMascot pixel={2} placement="dock" />
+                  </span>
+                  <span>More</span>
+                </button>
+              </DialogPrimitive.Trigger>
+            </div>
             <Link
               to="/infinia"
               aria-label="Infinia"
               aria-current={onInfinia ? "page" : undefined}
-              className="relative -top-6 flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white shadow-[0_10px_26px_rgba(6,17,29,0.28)] ring-1 ring-black/[0.06] transition-transform duration-150 active:scale-[0.94] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00629B]"
+              className="absolute left-1/2 top-0 flex h-14 w-14 -translate-x-1/2 items-center justify-center transition-transform duration-150 active:scale-[0.94] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00629B]"
             >
               <span aria-hidden="true" className="infinia-nav-rainbow ieee-mark-rainbow h-7 w-7" />
             </Link>
-            {mobilePrimaryItems.slice(2).map(renderMobileTab)}
-            <DialogPrimitive.Trigger asChild>
-              <button
-                type="button"
-                ref={mobileMoreRef}
-                data-mobile-more-trigger
-                aria-label="Open more navigation"
-                aria-current={isMoreActive ? "page" : undefined}
-                aria-controls="mobile-site-navigation"
-                aria-expanded={mobileMenuOpen}
-                className={`${mobileCellClass} ${isMoreActive ? "text-[#111315]" : "text-[#6f7983] hover:text-[#111315]"}`}
-              >
-                <span aria-hidden="true" className="mobile-dock-glyph flex h-7 items-center justify-center">
-                  <MobileMascot pixel={2} placement="dock" />
-                </span>
-                <span>More</span>
-              </button>
-            </DialogPrimitive.Trigger>
           </div>
         </nav>
 
