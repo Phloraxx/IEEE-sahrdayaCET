@@ -53,8 +53,8 @@ export function NowAtSahrdaya({ events, societies, upcomingCount, pastCount, soc
   ] as const;
 
   return (
-    <section id="events" className="relative bg-white px-5 pt-20 pb-12 sm:px-6 sm:pt-24 sm:pb-14 lg:px-10 lg:pt-28 lg:pb-16">
-      <div className="mx-auto max-w-[1320px]">
+    <section id="events" className="relative bg-white pt-20 pb-12 sm:pt-24 sm:pb-14 lg:pt-28 lg:pb-16">
+      <div className="mx-auto max-w-[1320px] px-5 sm:px-6 lg:px-10">
         <HomeSectionHeading
           
           label="Now at Sahrdaya"
@@ -137,8 +137,9 @@ export function NowAtSahrdaya({ events, societies, upcomingCount, pastCount, soc
 
       </div>
 
-      {/* Outside the content column: the rail runs edge to edge. */}
-      <SocietyStrip societies={societies} className="-mx-5 mt-12 sm:-mx-6 md:mt-16 lg:-mx-10" />
+      {/* Outside the content column: the rail runs edge to edge. The section
+          carries no horizontal padding now, so there is nothing to cancel. */}
+      <SocietyStrip societies={societies} className="mt-12 md:mt-16" />
     </section>
   );
 }
