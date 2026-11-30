@@ -73,6 +73,7 @@ export default function Navbar() {
   const loginFromMobile = useRef(false);
   const mobileMoreRef = useRef<HTMLButtonElement>(null);
   const { pathname, hash } = useLocation();
+  const [navHidden, setNavHidden] = useState(false);
   const { user, status, signOut } = useAuth();
   const authenticatedUser = status === "authenticated" ? user : null;
   const workspace = useQuery({
@@ -88,6 +89,32 @@ export default function Navbar() {
     setActiveSection(`${pathname || "/"}${hash || ""}`);
     setMobileMenuOpen(false);
   }, [hash, pathname]);
+
+  /*
+    The floating pill reserves no height of its own, so content scrolling under
+    it is simply covered. Step out of the way on the way down, come back on the
+    way up.
+  */
+  useEffect(() => {
+    let lastY = window.scrollY;
+    let frame = 0;
+    const onScroll = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        const y = window.scrollY;
+        const delta = y - lastY;
+        if (Math.abs(delta) < 6) return;
+        setNavHidden(delta > 0 && y > 160);
+        lastY = y;
+      });
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, []);
 
   useEffect(() => {
     const closeDesktopMenu = () => {
@@ -254,7 +281,11 @@ export default function Navbar() {
           target — it never animated anything. Keeping it meant every page that
           renders the navbar carried framer-motion for a no-op wrapper.
         */}
-        <div className="pointer-events-none fixed left-0 right-0 top-6 z-[100] hidden justify-center px-4 md:flex">
+        <div
+          className={`pointer-events-none fixed left-0 right-0 top-6 z-[100] hidden justify-center px-4 transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none md:flex ${
+            navHidden ? "-translate-y-[160%] opacity-0" : "translate-y-0 opacity-100"
+          }`}
+        >
           <div className="pointer-events-auto flex max-w-[98vw] items-center gap-1 rounded-full border border-white/20 bg-white/95 px-2 py-1.5 shadow-lg shadow-black/5 backdrop-blur-md">
             <nav
               aria-label="Primary navigation"
