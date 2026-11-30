@@ -424,22 +424,21 @@ export const Execom: React.FC<{ members: ExecomMemberDoc[] }> = ({
 
   return (
     <section
-      className="bg-white py-20 md:py-32 relative overflow-hidden"
+      className="bg-white pt-14 pb-20 md:pt-20 md:pb-32 relative overflow-hidden"
       id="execom"
     >
-      <div className="absolute top-0 left-0 w-full h-px bg-gray-200" />
       <div className="absolute -top-20 -right-20 w-64 h-64 bg-ieee-blue/5 rounded-full blur-3xl" />
       <div className="absolute -bottom-20 -left-20 w-64 h-64 bg-ieee-blue/5 rounded-full blur-3xl" />
 
-      <div className="container mx-auto px-4 relative z-10">
+      <div className="mx-auto max-w-[1320px] px-5 sm:px-6 lg:px-10 relative z-10">
         {/* Header */}
         <div className="mb-16 md:mb-20">
           <div className="flex items-center space-x-2 mb-6">
             <Users className="w-5 h-5 text-ieee-blue" aria-hidden="true" />
-            <h3 className="font-pixel text-lg md:text-xl text-gray-800">
+            <p className="font-pixel text-lg md:text-xl text-gray-800">
               THE EXECOM
-            </h3>
-            <div className="h-px grow bg-gray-300 ml-4" />
+            </p>
+            <div className="h-px grow bg-gray-200 ml-4" />
           </div>
 
           <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
@@ -492,7 +491,7 @@ export const Execom: React.FC<{ members: ExecomMemberDoc[] }> = ({
           viewport={{ once: true }}
           transition={reduceMotion ? { duration: 0 } : { duration: 0.6 }}
         >
-          <div className="h-px w-16 bg-gray-300 hidden md:block" />
+          <div className="h-px w-16 bg-gray-200 hidden md:block" />
           <p className="font-mono text-xs text-gray-600 tracking-[0.2em] uppercase">
             Want to be part of the team?
           </p>
@@ -504,7 +503,7 @@ export const Execom: React.FC<{ members: ExecomMemberDoc[] }> = ({
           >
             Join IEEE <ArrowUpRight className="w-3.5 h-3.5" />
           </a>
-          <div className="h-px w-16 bg-gray-300 hidden md:block" />
+          <div className="h-px w-16 bg-gray-200 hidden md:block" />
         </motion.div>
       </div>
     </section>
