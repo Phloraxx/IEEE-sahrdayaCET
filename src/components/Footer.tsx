@@ -285,8 +285,8 @@ const Footer: React.FC<FooterProps> = ({ seamless = false, mobileActionClearance
         className="pointer-events-none absolute bottom-0 left-0 right-0 hidden overflow-hidden select-none md:block"
         aria-hidden="true"
       >
-        <div className="font-pixel text-[8vw] md:text-[6vw] text-white/35 whitespace-nowrap tracking-tighter leading-none translate-y-[30%]">
-          IEEE SAHRDAYA &mdash; ADVANCING TECHNOLOGY FOR HUMANITY
+        <div className="font-pixel text-[8vw] md:text-[8.2vw] text-white/35 whitespace-nowrap tracking-tighter leading-none translate-y-[30%]">
+          IEEE SAHRDAYA
         </div>
       </div>
     </footer>
