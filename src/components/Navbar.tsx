@@ -17,6 +17,7 @@ import { useAuth } from "@/lib/auth-context";
 import { getWorkspaceMe } from "@/lib/data/workspace.client";
 import { preferredWorkspacePath } from "@/lib/workspace-permissions";
 import LoginModal from "./LoginModal";
+import { IeeeMark } from "./IeeeMark";
 import { MobileMascot } from "./MobileMascot";
 
 const navItems: NavItem[] = [
@@ -39,6 +40,29 @@ const mobileHelpItems = [
   { label: "Event pricing", href: "/pricing" },
   { label: "About the branch", href: "/about" },
 ] as const;
+
+/**
+ * One cell of the dock. The label sits with the same 32px icon slot in every
+ * cell so the four baselines line up — the mascot is 16x32 and the line icons
+ * are 18px, and without the slot the "More" label rides higher than the rest.
+ *
+ * The active marker is a short rule under the label (the site's hairline
+ * language) rather than a bar pinned to the top edge, where it collided with
+ * the dock's own border.
+ */
+const mobileCellClass =
+  "relative flex min-h-16 min-w-0 select-none touch-manipulation flex-col items-center justify-center gap-1 px-1 text-[10px] font-semibold uppercase leading-none tracking-[0.07em] transition duration-150 [-webkit-tap-highlight-color:transparent] active:scale-[0.97] focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#00629B]";
+
+/**
+ * Tapping the tab you are already on scrolls back to the top, the way native
+ * docks behave. A tab that is not current navigates as usual and leaves the
+ * scroll position alone.
+ */
+function returnToTop(isActive: boolean) {
+  if (!isActive) return;
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+}
 
 
 export default function Navbar() {
@@ -195,15 +219,18 @@ export default function Navbar() {
                 <Link
                   key={label}
                   to={href}
+                  onClick={() => returnToTop(isActive)}
                   aria-current={isActive ? "page" : undefined}
-                  className={`relative flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 px-1 pt-1 text-[9px] font-bold uppercase tracking-[0.08em] transition-colors focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#00629B] ${isActive ? "text-[#00629B]" : "text-black/58 hover:text-[#00629B]"}`}
+                  className={`${mobileCellClass} ${isActive ? "text-[#00629B]" : "text-black/58 hover:text-[#00629B]"}`}
                 >
+                  <span aria-hidden="true" className="flex h-8 items-center justify-center">
+                    <Icon className="h-[18px] w-[18px]" strokeWidth={1.7} />
+                  </span>
+                  <span className="truncate">{label}</span>
                   <span
                     aria-hidden="true"
-                    className={`absolute inset-x-3 top-0 h-0.5 transition-colors ${isActive ? "bg-[#00629B]" : "bg-transparent"}`}
+                    className={`h-0.5 w-[18px] rounded-full transition-colors ${isActive ? "bg-[#00629B]" : "bg-transparent"}`}
                   />
-                  <Icon className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
-                  <span className="truncate">{label}</span>
                 </Link>
               );
             })}
@@ -216,14 +243,16 @@ export default function Navbar() {
                 aria-current={isMoreActive ? "page" : undefined}
                 aria-controls="mobile-site-navigation"
                 aria-expanded={mobileMenuOpen}
-                className={`relative flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 px-1 pt-1 text-[9px] font-bold uppercase tracking-[0.08em] transition-colors focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#00629B] ${isMoreActive ? "text-[#00629B]" : "text-black/58 hover:text-[#00629B]"}`}
+                className={`${mobileCellClass} ${isMoreActive ? "text-[#00629B]" : "text-black/58 hover:text-[#00629B]"}`}
               >
+                <span aria-hidden="true" className="flex h-8 items-center justify-center">
+                  <MobileMascot pixel={2} placement="dock" />
+                </span>
+                <span>More</span>
                 <span
                   aria-hidden="true"
-                  className={`absolute inset-x-3 top-0 h-0.5 transition-colors ${isMoreActive ? "bg-[#00629B]" : "bg-transparent"}`}
+                  className={`h-0.5 w-[18px] rounded-full transition-colors ${isMoreActive ? "bg-[#00629B]" : "bg-transparent"}`}
                 />
-                <MobileMascot pixel={2} placement="dock" />
-                <span>More</span>
               </button>
             </DialogPrimitive.Trigger>
           </div>
@@ -288,22 +317,15 @@ export default function Navbar() {
               <Link
                 to="/"
                 onClick={() => setMobileMenuOpen(false)}
-                className="flex min-h-11 min-w-0 items-center gap-3 rounded-xl pr-3"
+                className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-xl pr-3"
+                aria-label="IEEE Sahrdaya SB — home"
               >
-                <img
-                  src="/emblem.png"
-                  alt=""
-                  aria-hidden="true"
-                  className="h-9 w-9 shrink-0 object-contain"
-                />
-                <div className="min-w-0 leading-tight">
-                  <p className="truncate text-[13px] font-bold tracking-[-0.01em] text-[#111315]">
-                    IEEE Sahrdaya
-                  </p>
-                  <p className="mt-0.5 text-[9px] font-semibold uppercase tracking-[0.16em] text-black/58">
-                    Student Branch
-                  </p>
-                </div>
+                {/* Mark and wordmark are separate: the diamond stays a crisp
+                    24px square, the branch name is set as type. */}
+                <IeeeMark className="h-6 w-6 shrink-0 text-[#00629B]" />
+                <span className="truncate text-[11px] font-bold uppercase tracking-[0.16em] text-[#111315]">
+                  IEEE Sahrdaya SB
+                </span>
               </Link>
               <div className="flex items-center gap-3">
                 <MobileMascot placement="sheet" />
