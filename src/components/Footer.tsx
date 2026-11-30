@@ -257,8 +257,10 @@ const Footer: React.FC<FooterProps> = ({ seamless = false, mobileActionClearance
           ))}
         </div>
 
-        {/* Bottom Bar */}
-        <div className={`flex flex-col items-center justify-between gap-3 px-1 pt-5 md:flex-row md:gap-4 md:px-0 md:pt-6 ${mobileActionClearance ? "pb-[calc(8.5rem+env(safe-area-inset-bottom,0px))] md:pb-20 lg:pb-6" : "pb-[calc(4rem+env(safe-area-inset-bottom,0px))] md:pb-6"}`}>
+        {/* Bottom Bar — the copyright and social row sit directly above the
+            artwork that closes the footer, so the art's S can start on the
+            same x as the copyright. */}
+        <div className="flex flex-col items-center justify-between gap-3 px-1 pb-5 pt-5 md:flex-row md:gap-4 md:px-0 md:pb-6 md:pt-6">
           <div className="text-center font-mono text-[10px] tracking-wider text-white/60 md:text-left">
             &copy; {currentYear} IEEE SAHRDAYA SB &mdash; ALL RIGHTS RESERVED
           </div>
@@ -278,17 +280,38 @@ const Footer: React.FC<FooterProps> = ({ seamless = false, mobileActionClearance
             ))}
           </div>
         </div>
+
+        {/* The branch artwork closes the footer: white IEEE over cyan
+            SAHRDAYA, a student fitting the last pixel. It is cropped to its
+            own ink, so the S starts on the copyright's x and the student
+            finishes at the container's right edge. Decorative: the same words
+            are in the footer's own headings, so it is hidden from AT. */}
+        <figure className="mt-2 md:mt-3">
+          <img
+            src="/media/brand/sahrdaya-footer-2000.webp"
+            srcSet="/media/brand/sahrdaya-footer-1000.webp 1000w, /media/brand/sahrdaya-footer-2000.webp 2000w"
+            sizes="(min-width: 1312px) 1248px, calc(100vw - 32px)"
+            alt=""
+            aria-hidden="true"
+            width={1990}
+            height={642}
+            loading="lazy"
+            decoding="async"
+            className="block h-auto w-full select-none"
+          />
+        </figure>
       </div>
 
-      {/* Large watermark text */}
+      {/* Clears the fixed mobile dock. The artwork is the last row, so the
+          clearance lives here rather than under the copyright row. */}
       <div
-        className="pointer-events-none absolute bottom-0 left-0 right-0 hidden overflow-hidden select-none md:block"
         aria-hidden="true"
-      >
-        <div className="font-pixel text-[8vw] md:text-[6vw] text-white/35 whitespace-nowrap tracking-tighter leading-none translate-y-[30%]">
-          IEEE SAHRDAYA &mdash; ADVANCING TECHNOLOGY FOR HUMANITY
-        </div>
-      </div>
+        className={`${
+          mobileActionClearance
+            ? "h-[calc(9rem+env(safe-area-inset-bottom,0px))]"
+            : "h-[calc(4.5rem+env(safe-area-inset-bottom,0px))]"
+        } md:h-0`}
+      />
     </footer>
   );
 };
