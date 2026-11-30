@@ -233,3 +233,12 @@ The dock keeps its four destinations and the mascot stays the More trigger — n
 - Tapping the tab you are already on scrolls back to the top (smooth, or instant under reduced motion); other tabs navigate and keep the scroll position.
 - The More sheet's brand row separates the two halves of the `/Ieee.svg` lockup: `IeeeMark` at 24px in IEEE blue, then "IEEE SAHRDAYA SB" as 11px tracked uppercase type. The mark and the wordmark size independently. The Sahrdaya crest is no longer used there — at 36px its arced "Education is Dedication" wording is unreadable, and it is the college mark, not the branch's.
 - `src/components/IeeeMark.tsx` is the single source for the diamond; it is extracted from the same SVG so the geometry cannot drift from the footer and hero lockups.
+
+## Footer artwork and its closing row (November 2026)
+
+The footer ends with the branch artwork — white IEEE over cyan SAHRDAYA, a student fitting the last pixel — instead of the oversized pixel watermark that used to sit behind the bottom bar. That watermark was absolutely positioned at `bottom-0`, so the copyright and four social links were printed on top of its letters; the artwork is a normal flow row, so that collision cannot come back.
+
+- The copyright and social row sits immediately above the art, and the art is cropped to its own ink (`2000 × 645`, transparent) so its S starts on the copyright's x — 1248px content box at ≥1312px viewport, `100vw - 32px` below that.
+- It ships as two WebP derivatives, `sahrdaya-footer-2000.webp` (188 KB) and `sahrdaya-footer-1000.webp` (59 KB), chosen with `srcset`/`sizes`. The 1 MB PNG is not a build input the way gallery originals are: a decorative brand plate does not get a raster fallback.
+- Decorative, `alt=""` and `aria-hidden`: the words are already in the footer's own IEEE/SAHRDAYA headings.
+- On phones the wordmark scales to the container width (3.1:1 keeps the final A and the student in frame), the links wrap above it, and the dock clearance moves below the art so the fixed dock never covers the student.
