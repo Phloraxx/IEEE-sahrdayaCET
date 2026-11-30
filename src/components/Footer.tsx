@@ -293,8 +293,8 @@ const Footer: React.FC<FooterProps> = ({ seamless = false, mobileActionClearance
             sizes="(min-width: 1312px) 1248px, calc(100vw - 32px)"
             alt=""
             aria-hidden="true"
-            width={1990}
-            height={642}
+            width={1986}
+            height={458}
             loading="lazy"
             decoding="async"
             className="block h-auto w-full select-none"
