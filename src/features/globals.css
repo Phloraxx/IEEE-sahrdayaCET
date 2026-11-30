@@ -505,7 +505,6 @@
   --danger-foreground: oklch(0.12 0.012 27);
 }
 
-
 /* ═══════════════════════════════════════════════════════════
    ADMIN UTILITIES — pulled from submissionPortalV2 app.css
    ═══════════════════════════════════════════════════════════ */
@@ -682,28 +681,6 @@
 @keyframes infinia-rainbow { 0%,100% { background-position:0% 50%; } 50% { background-position:100% 50%; } }
 @media (prefers-reduced-motion:reduce) { .infinia-nav-rainbow { animation:none; } }
 
-/* ── Infinia mark in the dock ──
-   The desktop nav paints its INFINIA link with .infinia-nav-rainbow (a
-   gradient clipped to text). The dock needs the same gradient inside the IEEE
-   diamond instead of in letterforms, so the gradient becomes the fill and the
-   diamond is a mask. Same colours, same 12s drift, no duplicated palette. */
-.ieee-mark-rainbow {
-  /* The desktop gradient is 300% wide because a word can carry a long slice.
-     A 28px diamond cannot: it would show one hue at a time. Fit the whole
-     spectrum into the mark instead, and hold it still, or the drift would
-     slide the gradient out of the mask. */
-  background-size: 100% 100%;
-  animation: none;
-  background-clip: border-box;
-  -webkit-mask: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjExNCAxMjYgODQgODQiPjxwYXRoIGZpbGw9IiMwMDAiIGQ9Ik0xMTQuMDEyIDE2Ny40NDZMMTU1LjQ1OSAxMjZMMTYxLjExNSAxMzEuNjU3TDExOS42NjkgMTczLjEwM0wxMTQuMDEyIDE2Ny40NDZaTTExOS45ODUgMTYxLjUxTDE2MS41MDQgMjAzLjAyOUwxNTUuNTE5IDIwOS4wMTRMMTE0IDE2Ny40OTVMMTE5Ljk4NSAxNjEuNTFaTTE0OS41NTEgMjAyLjk5MkwxOTEgMTYxLjU0NEwxOTYuOTczIDE2Ny41MTdMMTU1LjUyNSAyMDguOTY1TDE0OS41NTEgMjAyLjk5MlpNMTQ4LjUzNCAxODQuMDE1TDE2NC4zMDggMTY4LjI0MUwxNzEuMzE3IDE3NS4yNUwxNTUuNTQyIDE5MS4wMjRMMTQ4LjUzNCAxODQuMDE1Wk0xMzEuNTQ3IDE2Ny4wNDFMMTQxLjA0MyAxNTcuNTQ1TDE1NS4wMTIgMTcxLjUxNEwxNDUuNTE2IDE4MS4wMUwxMzEuNTQ3IDE2Ny4wNDFaTTE0OC41MzQgMTg0LjAwN0wxNTQuNTE4IDE3OC4wMjJMMTUxLjUwNSAxNzUuMDA5TDE0NS41MjEgMTgwLjk5M0wxNDguNTM0IDE4NC4wMDdaTTE2NC4wMDYgMTM0LjUyOEwxOTYuOTkyIDE2Ny41MTRMMTg5LjAzIDE3NS40NzZMMTU2LjA0NCAxNDIuNDlMMTY0LjAwNiAxMzQuNTI4Wk0xNDguNTM2IDE0MS4wMTZMMTY3LjA1NSAxNTkuNTM2TDE1OC4wNTQgMTY4LjUzOEwxMzkuNTM0IDE1MC4wMThMMTQ4LjUzNiAxNDEuMDE2Wk0xNjYuODk1IDE1OS4zODdMMTc2Ljk5MyAxNjkuNDg1TDE3MC45OTMgMTc1LjQ4NkwxNjAuODk1IDE2NS4zODdMMTY2Ljg5NSAxNTkuMzg3WiIvPjwvc3ZnPg==") center / contain no-repeat;
-  mask: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjExNCAxMjYgODQgODQiPjxwYXRoIGZpbGw9IiMwMDAiIGQ9Ik0xMTQuMDEyIDE2Ny40NDZMMTU1LjQ1OSAxMjZMMTYxLjExNSAxMzEuNjU3TDExOS42NjkgMTczLjEwM0wxMTQuMDEyIDE2Ny40NDZaTTExOS45ODUgMTYxLjUxTDE2MS41MDQgMjAzLjAyOUwxNTUuNTE5IDIwOS4wMTRMMTE0IDE2Ny40OTVMMTE5Ljk4NSAxNjEuNTFaTTE0OS41NTEgMjAyLjk5MkwxOTEgMTYxLjU0NEwxOTYuOTczIDE2Ny41MTdMMTU1LjUyNSAyMDguOTY1TDE0OS41NTEgMjAyLjk5MlpNMTQ4LjUzNCAxODQuMDE1TDE2NC4zMDggMTY4LjI0MUwxNzEuMzE3IDE3NS4yNUwxNTUuNTQyIDE5MS4wMjRMMTQ4LjUzNCAxODQuMDE1Wk0xMzEuNTQ3IDE2Ny4wNDFMMTQxLjA0MyAxNTcuNTQ1TDE1NS4wMTIgMTcxLjUxNEwxNDUuNTE2IDE4MS4wMUwxMzEuNTQ3IDE2Ny4wNDFaTTE0OC41MzQgMTg0LjAwN0wxNTQuNTE4IDE3OC4wMjJMMTUxLjUwNSAxNzUuMDA5TDE0NS41MjEgMTgwLjk5M0wxNDguNTM0IDE4NC4wMDdaTTE2NC4wMDYgMTM0LjUyOEwxOTYuOTkyIDE2Ny41MTRMMTg5LjAzIDE3NS40NzZMMTU2LjA0NCAxNDIuNDlMMTY0LjAwNiAxMzQuNTI4Wk0xNDguNTM2IDE0MS4wMTZMMTY3LjA1NSAxNTkuNTM2TDE1OC4wNTQgMTY4LjUzOEwxMzkuNTM0IDE1MC4wMThMMTQ4LjUzNiAxNDEuMDE2Wk0xNjYuODk1IDE1OS4zODdMMTc2Ljk5MyAxNjkuNDg1TDE3MC45OTMgMTc1LjQ4NkwxNjAuODk1IDE2NS4zODdMMTY2Ljg5NSAxNTkuMzg3WiIvPjwvc3ZnPg==") center / contain no-repeat;
-}
-
-@media (forced-colors: active) {
-  .ieee-mark-rainbow {
-    background: CanvasText;
-  }
-}
 
 @media (forced-colors:active) { .infinia-nav-rainbow { background:none; color:LinkText; } }
 
