@@ -34,7 +34,7 @@ export function SpecChips({ items, className = "" }: { items: readonly SpecChipI
         ))}
       </div>
 
-      <dl className="hidden border-y border-gray-200 md:grid md:grid-cols-3">
+      <dl className="hidden md:grid md:grid-cols-3">
         {items.map((item, index) => (
           <div
             key={item.label}
