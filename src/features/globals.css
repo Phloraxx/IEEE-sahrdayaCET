@@ -202,6 +202,47 @@
     animation: none !important;
   }
 }
+
+/* ── Mobile dock cell ──
+   The active tab is a tinted plate behind the solid glyph, keyed off
+   `aria-current` so the same markup carries the state for assistive tech.
+   The plate is a shape, not a colour, so the state survives colour-blindness,
+   forced colours and greyscale screenshots. */
+.mobile-dock-cell::before {
+  content: "";
+  position: absolute;
+  inset: 4px 10px;
+  border-radius: 14px;
+  background: rgb(0 98 155 / 0.075);
+  opacity: 0;
+  transform: scale(0.94);
+  transition: opacity 140ms ease, transform 160ms ease;
+  pointer-events: none;
+}
+
+.mobile-dock-cell[aria-current="page"]::before {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.mobile-dock-cell[aria-current="page"] .mobile-dock-glyph {
+  animation: mobile-dock-pop 420ms cubic-bezier(0.34, 1.55, 0.5, 1) both;
+}
+
+@keyframes mobile-dock-pop {
+  0% { transform: scale(0.84); }
+  55% { transform: scale(1.07); }
+  100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mobile-dock-cell::before {
+    transition: none;
+  }
+  .mobile-dock-cell[aria-current="page"] .mobile-dock-glyph {
+    animation: none;
+  }
+}
 /* ═══════════════════════════════════════════════════════════
    SHADCN/UI BASE CSS VARIABLES — :root defaults
    ═══════════════════════════════════════════════════════════ */

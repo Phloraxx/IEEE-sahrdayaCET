@@ -226,9 +226,10 @@ The homepage identity is the LCP element on a cold phone, so it may never wait f
 
 The dock keeps its four destinations and the mascot stays the More trigger — no menu icon replaces it, and no fifth cell returns.
 
-- Every cell carries the same 32px icon slot, so the four labels share one baseline. The mascot is 16x32 and the line icons are 18px; without the slot the "More" label rides higher than the rest.
-- The active marker is a short 18px rule *under* the label, with blue text and icon. It is not a bar pinned to the top edge, where it collided with the dock's own hairline. State is carried by shape and `aria-current`, not colour alone.
-- Labels are 10px, semibold, tracked 0.07em; icons are 18px at 1.7 stroke. Cells keep `min-h-16`, the safe-area padding, a 44px-plus target, a visible focus ring, no tap highlight flash and a 0.97 press scale.
+- Every cell carries the same 32px icon slot, so the four labels share one baseline. The mascot is 16x32 and the glyphs are 20px; without the slot the "More" label rides higher than the rest.
+- The dock uses its own solid two-tone glyphs (`MobileDockGlyphs.tsx`) rather than the site's line icons: a solid house, a calendar with punched-out date cells, overlapping figures. At 20px they hold their silhouette next to the pixel mascot, and the fill is a second state signal that does not depend on hue.
+- The active state is a tinted plate behind the glyph plus a 420ms overshoot (`mobile-dock-cell` in `globals.css`), keyed off `aria-current`. No bar pinned to the cell's top edge — that collided with the dock's own hairline — and no colour-only cue. The plate's fade and the glyph pop are disabled under reduced motion.
+- Labels are 10px, semibold, tracked 0.07em; glyphs are 20px. Cells keep `min-h-16`, the safe-area padding, a 44px-plus target, a visible focus ring, no tap highlight flash and a 0.97 press scale.
 - Tapping the tab you are already on scrolls back to the top (smooth, or instant under reduced motion); other tabs navigate and keep the scroll position.
 - The More sheet's brand row separates the two halves of the `/Ieee.svg` lockup: `IeeeMark` at 24px in IEEE blue, then "IEEE SAHRDAYA SB" as 11px tracked uppercase type. The mark and the wordmark size independently. The Sahrdaya crest is no longer used there — at 36px its arced "Education is Dedication" wording is unreadable, and it is the college mark, not the branch's.
 - `src/components/IeeeMark.tsx` is the single source for the diamond; it is extracted from the same SVG so the geometry cannot drift from the footer and hero lockups.
