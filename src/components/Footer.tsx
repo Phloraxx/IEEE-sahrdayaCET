@@ -302,7 +302,7 @@ const Footer: React.FC<FooterProps> = ({ mobileActionClearance = false }) => {
           className="pointer-events-none select-none md:absolute md:bottom-0 md:left-0 md:right-0 md:overflow-hidden"
           aria-hidden="true"
         >
-          <div className="mt-3 px-4 font-pixel text-[7vw] text-white/35 whitespace-nowrap tracking-tighter leading-none md:mt-0 md:px-0 md:text-[6vw] md:translate-y-[30%]">
+          <div className="-mt-6 px-4 text-center font-pixel text-[7vw] text-white/35 whitespace-nowrap tracking-tighter leading-none md:mt-0 md:px-0 md:text-[6vw] md:translate-y-[30%]">
             IEEE SAHRDAYA
           </div>
         </div>
