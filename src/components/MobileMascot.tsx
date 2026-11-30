@@ -67,13 +67,13 @@ export function MobileMascot({
       const next = pickIdle();
       setAction(next);
       if (next === "looking") setLookDir(Math.random() > 0.5 ? "left" : "right");
-      const hold = next === "jumping" ? 500 : next === "crouching" ? 800 : next === "looking" ? 1600 : 1000;
+      const hold = next === "jumping" ? 600 : next === "crouching" ? 800 : next === "looking" ? 1600 : 1000;
       after(() => {
         setAction("idle");
         setLookDir("center");
       }, hold);
       schedule();
-    }, 2000 + Math.random() * 4000);
+    }, 1200 + Math.random() * 2600);
     schedule();
     return () => timers.forEach(clearTimeout);
   }, [animate]);
@@ -113,7 +113,10 @@ export function MobileMascot({
         className="absolute inset-x-0 top-0 block"
         animate={
           placement === "dock" && !reduceMotion
-            ? { y: action === "jumping" ? -2 : action === "crouching" ? 1 : 0 }
+            ? {
+                y: action === "jumping" ? -4 : action === "crouching" ? 1 : 0,
+                x: action === "looking" ? (lookDir === "left" ? -2 : lookDir === "right" ? 2 : 0) : 0,
+              }
             : {}
         }
         transition={
@@ -126,10 +129,10 @@ export function MobileMascot({
           className="block"
           animate={
             placement === "dock" && !reduceMotion && action === "headBob"
-              ? { rotate: [0, -6, 6, -4, 0] }
+              ? { rotate: [0, -10, 10, -6, 0] }
               : {}
           }
-          transition={{ duration: 1, ease: "easeInOut" }}
+          transition={{ duration: 0.9, ease: "easeInOut" }}
         >
           {headGrid}
         </motion.span>
@@ -139,7 +142,7 @@ export function MobileMascot({
         style={{ top: sectionSize, originY: 1 }}
         animate={
           placement === "dock" && !reduceMotion
-            ? { scaleY: action === "crouching" ? 0.85 : 1, y: action === "jumping" ? -2 : 0 }
+            ? { scaleY: action === "crouching" ? 0.8 : 1, y: action === "jumping" ? -4 : 0 }
             : {}
         }
         transition={{ type: "spring", stiffness: 300, damping: 20 }}
@@ -151,7 +154,7 @@ export function MobileMascot({
           style={{ left: -pixel * 1.5, top: 0, transformOrigin: "top center" }}
           animate={
             placement === "dock" && !reduceMotion
-              ? { rotate: action === "jumping" ? -18 : action === "crouching" ? 8 : 0 }
+              ? { rotate: action === "jumping" ? -26 : action === "crouching" ? 12 : 0 }
               : {}
           }
           transition={{ duration: reduceMotion ? 0 : 0.15 }}
@@ -169,7 +172,7 @@ export function MobileMascot({
           style={{ right: -pixel * 1.5, top: 0, transformOrigin: "top center" }}
           animate={
             placement === "dock" && !reduceMotion
-              ? { rotate: action === "jumping" ? 18 : action === "crouching" ? -8 : 0 }
+              ? { rotate: action === "jumping" ? 26 : action === "crouching" ? -12 : 0 }
               : {}
           }
           transition={{ duration: reduceMotion ? 0 : 0.15 }}
