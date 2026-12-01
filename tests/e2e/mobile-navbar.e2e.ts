@@ -21,7 +21,7 @@ test.describe("mobile public navigation", () => {
 
     const mascotGeometry = await mascot.evaluate((element) => {
       const mascotRect = element.getBoundingClientRect();
-      const triggerRect = element.parentElement?.getBoundingClientRect();
+      const triggerRect = element.closest('button')?.getBoundingClientRect();
       return {
         mascot: { top: mascotRect.top, bottom: mascotRect.bottom, left: mascotRect.left, right: mascotRect.right },
         trigger: triggerRect ? { top: triggerRect.top, bottom: triggerRect.bottom, left: triggerRect.left, right: triggerRect.right } : null,
@@ -53,7 +53,7 @@ test.describe("mobile public navigation", () => {
     await expect(
       dialog.getByRole("navigation", { name: "Mobile primary navigation" }),
     ).toBeVisible();
-    for (const label of ["HOME", "EVENTS", "SOCIETIES", "BLOG", "EXECOM"]) {
+    for (const label of ["HOME", "EVENTS", "INFINIA", "SOCIETIES", "EXECOM"]) {
       await expect(
         dialog.getByRole("link", { name: new RegExp(label) }),
       ).toBeVisible();
