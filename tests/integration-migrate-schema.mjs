@@ -427,7 +427,7 @@ try {
 			"the refused file is byte-identical in structure",
 		);
 
-		// A file from before the port: PocketBase's own tables, not this app's.
+		// A file from before the port: the retired backend's tables, not this app's.
 		const legacyPath = pathFor("legacy");
 		{
 			const legacy = new Database(legacyPath);
@@ -450,13 +450,13 @@ try {
 		})();
 		check(
 			legacyError?.code === "DB_UNRECOGNISED",
-			"a PocketBase-era file is refused, not migrated over",
+			"a pre-SQLite file is refused, not migrated over",
 			legacyError?.code,
 		);
 		legacyDb.close();
 		check(
 			JSON.stringify(snapshot(legacyPath).objects) === JSON.stringify(legacyBefore.objects),
-			"the PocketBase-era file keeps its tables",
+			"the pre-SQLite file keeps its tables",
 		);
 
 		// A database whose shape no version claims: this app's tables and no

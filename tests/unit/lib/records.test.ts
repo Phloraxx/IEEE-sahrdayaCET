@@ -17,7 +17,7 @@ describe('buildFileUrl', () => {
     process.env.POCKETBASE_URL = 'http://localhost:8090'
     const url = buildFileUrl('events', 'rec-123', 'banner.jpg')
     // buildFileUrl returns a path served by the app's /files route from the
-    // uploads volume. PocketBase's /api/files path is gone.
+    // uploads volume.
     expect(url).toBe('/files/events/rec-123/banner.jpg')
   })
 

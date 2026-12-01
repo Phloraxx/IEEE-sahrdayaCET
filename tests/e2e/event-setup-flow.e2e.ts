@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { signInAs } from "./support/session";
 
 type Persona = { token: string; record: Record<string, unknown> };
 type Fixtures = { PERSONAS: { branch: Persona }; SOCIETY_ID: string };
@@ -9,9 +10,7 @@ const fixtures: Fixtures | null = existsSync(fixturePath)
   : null;
 
 async function signIn(page: Page, persona: Persona) {
-  await page.addInitScript(({ token, record }) => {
-    localStorage.setItem("pocketbase_auth", JSON.stringify({ token, record }));
-  }, persona);
+  await signInAs(page.context(), String(persona.record?.email ?? ""));
 }
 
 test.describe("event setup UX", () => {
@@ -63,7 +62,7 @@ test.describe("event setup UX", () => {
     await expect(page.getByText("All changes saved")).toBeVisible();
 
     // Save the same newly-created coupon again without reloading. This catches
-    // client-only IDs being mistaken for real PocketBase record IDs.
+    // client-only IDs being mistaken for real record IDs.
     await expect(page.getByLabel("Coupon code")).toHaveValue("TEST20");
     await page.getByLabel("Discount percent").fill("30");
     await page.getByRole("button", { name: "Save changes" }).click();

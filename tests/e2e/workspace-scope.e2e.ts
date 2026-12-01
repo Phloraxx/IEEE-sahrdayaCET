@@ -5,7 +5,7 @@
  * `hasEventCapability` matches a society assignment by comparing the
  * assignment's society with the *event's* society, so the workspace service has
  * to resolve the event row. It used to pass `{ id }` alone, which silently
- * denied every society-scoped manager — a regression against the PocketBase
+ * denied every society-scoped manager — a regression against the previous
  * rules, which loaded the event.
  */
 
