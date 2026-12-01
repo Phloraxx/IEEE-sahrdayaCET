@@ -1,0 +1,29 @@
+Copyright © 2025–2026 IEEE Sahrdaya Student Branch. All rights reserved.
+
+This repository is published so that members, collaborators and reviewers can
+read how the IEEE Sahrdaya platform is built. Publication is not a licence.
+
+You may:
+
+- read the source and the documentation;
+- fork the repository on GitHub for the purpose of review or of proposing a
+  change back to it;
+- quote short excerpts with attribution when writing about the project.
+
+You may not, without prior written permission from IEEE Sahrdaya Student Branch:
+
+- copy, modify or distribute this software or a substantial part of it;
+- use it, or a derivative of it, to run a website or service of your own;
+- remove or alter this notice, or the copyright notices in the source files.
+
+The IEEE name, the IEEE logo, the Sahrdaya name and the Institute's marks are
+the property of their respective owners and are not licensed by this notice.
+
+Third-party components keep their own licences; see `package.json` and
+`public/media/infinia/` for the fonts and media that carry an accompanying
+licence file.
+
+The software is provided "as is", without warranty of any kind.
+
+For permission, contact the branch at the address published on
+https://ieeesahrdaya.com.
