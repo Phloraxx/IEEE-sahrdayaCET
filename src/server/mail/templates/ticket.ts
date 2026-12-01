@@ -1,7 +1,7 @@
 /**
  * Ticket email.
  *
- * Ported from `pb_hooks/notification-helpers.js#ticketEmail`. The markup is kept
+ * Ported from the legacy helper. The markup is kept
  * as-is on purpose: it is the message students already recognise, and the QR is
  * a live URL (`/ticket/<id>/qr.png`) rather than an attachment, so it keeps
  * working when the ticket page changes.

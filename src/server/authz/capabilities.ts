@@ -1,13 +1,13 @@
 /**
- * Workspace authorization model — TypeScript port of `pb_hooks/workspace-authorization.js`.
+ * Workspace authorization model — TypeScript port of the legacy helper.
  *
  * Phase 0 ships the *model*: the role/capability tables and the pure decision
  * functions. Enforcement (route guards, SQL scope predicates) lands in later
  * phases, but the semantics are fixed here so nothing drifts.
  *
- * Design difference from the PocketBase version
+ * Design difference from the previous version
  * ---------------------------------------------
- * The hook version reaches into the PocketBase record API (`record.getString`,
+ * The hook version reaches into the stored record API (`record.getString`,
  * `app.findRecordsByFilter`) inside every function. This port takes plain data
  * instead:
  *
@@ -20,7 +20,7 @@
  * means later phases can resolve the data in one query and pass it down rather
  * than issuing a query per capability check.
  *
- * Two generations coexist, exactly as they do in the PocketBase rules
+ * Two generations coexist, exactly as they do in the legacy backend rules
  * -------------------------------------------------------------------
  * 1. The legacy `users.role` column: `admin` | `chair` | `user` | `content`.
  * 2. The newer assignment/capability system: 6 canonical roles, 20 legacy role
@@ -114,7 +114,7 @@ export type CanonicalRole = keyof typeof CANONICAL_ROLE_CAPABILITIES;
 
 /**
  * Historical role codes, aliased onto canonical roles so existing records keep
- * working without a data rewrite. Copied verbatim from the PocketBase hook.
+ * working without a data rewrite. Copied verbatim from the legacy hook.
  */
 export const ROLE_ALIASES: Record<string, CanonicalRole> = {
 	branch_chair: "organizer",
@@ -239,7 +239,7 @@ export function canonicalRoleCode(roleCode: string | null | undefined): Canonica
  * The role code to persist for a grant at a given scope.
  *
  * A canonical role is stored as the scope-appropriate alias (e.g. `organizer`
- * at society scope becomes `society_chair`), because the PocketBase rules and
+ * at society scope becomes `society_chair`), because the legacy backend rules and
  * the directory UI both key off the concrete code.
  */
 export function storageRoleCode(

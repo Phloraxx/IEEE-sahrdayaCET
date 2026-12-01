@@ -3,7 +3,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 /**
  * Public data failure semantics.
  *
- * Phase 1 moved the public reads from PocketBase to the SQLite repo layer, so
+ * The public reads live in the SQLite repo layer, so
  * this suite mocks `@/server/public/repo.server` instead of `@/lib/pb.server`.
  * The *behaviour* under test is unchanged: an outage must surface as 503, a
  * genuinely missing leaf record must surface as null/404, and a successful empty

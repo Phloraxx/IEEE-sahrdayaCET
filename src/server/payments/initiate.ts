@@ -1,6 +1,6 @@
 /**
  * Payment initiation — port of `createPaymentForRegistration` and
- * `paymentSession` from `pb_hooks/paygate-helpers.js`, corrected against the
+ * `paymentSession` from the legacy helper, corrected against the
  * provider's own create contract.
  *
  * The provider call is `POST {origin}/v1/payments` — not `/v4/payments`, which

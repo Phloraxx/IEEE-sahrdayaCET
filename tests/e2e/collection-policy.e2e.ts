@@ -1,5 +1,5 @@
 /**
- * `/api/collections/:name` authorization, at the HTTP boundary.
+ * `/api/records/:name` authorization, at the HTTP boundary.
  *
  * The unit test asserts the policy *table* is sound. This asserts the endpoint
  * actually behaves: a collection that is not in the allow-list is a 404 before
@@ -87,30 +87,30 @@ test.describe("collection endpoint authorization", () => {
 		} finally {
 			db.close();
 		}
-		expect(await get("/api/collections/blogs?perPage=1", "")).toBe(404);
-		if (blogId) expect(await get(`/api/collections/blogs/${blogId}`, adminCookie)).toBe(404);
+		expect(await get("/api/records/blogs?perPage=1", "")).toBe(404);
+		if (blogId) expect(await get(`/api/records/blogs/${blogId}`, adminCookie)).toBe(404);
 	});
 
 	test("registrations is not readable through the collection endpoint", async () => {
 		// Not an allow-listed collection at all: 404, before auth is even consulted.
-		expect(await get("/api/collections/registrations?perPage=1", plainCookie)).toBe(404);
-		expect(await get(`/api/collections/registrations/${registrationId}`, plainCookie)).toBe(404);
+		expect(await get("/api/records/registrations?perPage=1", plainCookie)).toBe(404);
+		expect(await get(`/api/records/registrations/${registrationId}`, plainCookie)).toBe(404);
 		// And an admin does not get it either — the surface is gone, not gated.
-		expect(await get("/api/collections/registrations?perPage=1", adminCookie)).toBe(404);
+		expect(await get("/api/records/registrations?perPage=1", adminCookie)).toBe(404);
 	});
 
 	test("another user's row is a 404, not a 403", async () => {
 		// `users` is a self policy; being an admin does not widen it, and the
 		// answer must not confirm that the id exists.
-		expect(await get(`/api/collections/users/${adminUserId}`, plainCookie)).toBe(404);
-		expect(await get(`/api/collections/users/${plainUserId}`, adminCookie)).toBe(404);
+		expect(await get(`/api/records/users/${adminUserId}`, plainCookie)).toBe(404);
+		expect(await get(`/api/records/users/${plainUserId}`, adminCookie)).toBe(404);
 		// Each may read their own row.
-		expect(await get(`/api/collections/users/${plainUserId}`, plainCookie)).toBe(200);
+		expect(await get(`/api/records/users/${plainUserId}`, plainCookie)).toBe(200);
 	});
 
 	test("a plain user cannot list users", async () => {
 		const response = await fetch(
-			`${process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:3100"}/api/collections/users?perPage=5`,
+			`${process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:3100"}/api/records/users?perPage=5`,
 			{ headers: { Cookie: `${COOKIE}=${plainCookie}` } },
 		);
 		expect(response.status).toBe(200);
@@ -121,30 +121,30 @@ test.describe("collection endpoint authorization", () => {
 
 	test("unpublished rows are visible only to staff", async () => {
 		// Events: drafts and cancelled events are not public state.
-		expect(await count("/api/collections/events?filter=status%3D'draft'", "")).toBe(0);
-		expect(await count("/api/collections/events?filter=status%3D'draft'", plainCookie)).toBe(0);
-		expect(await count("/api/collections/events?filter=status%3D'draft'", adminCookie)).toBeGreaterThan(0);
+		expect(await count("/api/records/events?filter=status%3D'draft'", "")).toBe(0);
+		expect(await count("/api/records/events?filter=status%3D'draft'", plainCookie)).toBe(0);
+		expect(await count("/api/records/events?filter=status%3D'draft'", adminCookie)).toBeGreaterThan(0);
 
 		// Blogs were removed with the feature: the collection is not served at all.
 		// That is asserted in its own test, which also covers the detail route.
 
 		// Societies: hidden rows are hidden from the directory and the API.
-		expect(await count("/api/collections/societies?filter=is_hidden%3D1", "")).toBe(0);
-		expect(await count("/api/collections/societies?filter=is_hidden%3D1", plainCookie)).toBe(0);
-		expect(await count("/api/collections/societies?filter=is_hidden%3D1", adminCookie)).toBeGreaterThan(0);
+		expect(await count("/api/records/societies?filter=is_hidden%3D1", "")).toBe(0);
+		expect(await count("/api/records/societies?filter=is_hidden%3D1", plainCookie)).toBe(0);
+		expect(await count("/api/records/societies?filter=is_hidden%3D1", adminCookie)).toBeGreaterThan(0);
 	});
 
 	test("a hidden column is not a filter oracle", async () => {
 		// Filters and sorts are restricted to the columns the reader can see, so
 		// a non-staff caller cannot probe the approval trail.
 		expect(
-			await get(`/api/collections/events?perPage=1&filter=${encodeURIComponent("finance_approval_status = 'approved'")}`, plainCookie),
+			await get(`/api/records/events?perPage=1&filter=${encodeURIComponent("finance_approval_status = 'approved'")}`, plainCookie),
 		).toBe(400);
 		expect(
-			await get(`/api/collections/events?perPage=1&sort=${encodeURIComponent("-approval_revision")}`, ""),
+			await get(`/api/records/events?perPage=1&sort=${encodeURIComponent("-approval_revision")}`, ""),
 		).toBe(400);
 		expect(
-			await get(`/api/collections/events?perPage=1&filter=${encodeURIComponent("finance_approval_status = 'approved'")}`, adminCookie),
+			await get(`/api/records/events?perPage=1&filter=${encodeURIComponent("finance_approval_status = 'approved'")}`, adminCookie),
 		).toBe(200);
 	});
 
@@ -152,9 +152,9 @@ test.describe("collection endpoint authorization", () => {
 		const draftId = firstId(
 			"SELECT id FROM events WHERE status NOT IN ('published', 'completed') AND is_deleted = 0 LIMIT 1",
 		);
-		expect(await get(`/api/collections/events/${draftId}`, "")).toBe(404);
-		expect(await get(`/api/collections/events/${draftId}`, plainCookie)).toBe(404);
-		expect(await get(`/api/collections/events/${draftId}`, adminCookie)).toBe(200);
+		expect(await get(`/api/records/events/${draftId}`, "")).toBe(404);
+		expect(await get(`/api/records/events/${draftId}`, plainCookie)).toBe(404);
+		expect(await get(`/api/records/events/${draftId}`, adminCookie)).toBe(200);
 	});
 
 	test("the audit log, the outbox and the waitlist are read-only through the collection endpoint", async () => {
@@ -162,18 +162,18 @@ test.describe("collection endpoint authorization", () => {
 		// endpoint serves it for display and refuses every generic write, so a
 		// reader cannot append a decision or erase the trail.
 		const auditId = firstId("SELECT id FROM admin_audit_log LIMIT 1");
-		expect(await patch(`/api/collections/admin_audit_log/${auditId}`, adminCookie, { note: "rewritten" })).toBe(405);
-		expect(await remove(`/api/collections/admin_audit_log/${auditId}`, adminCookie)).toBe(405);
-		expect((await post("/api/collections/admin_audit_log", adminCookie, { action: "event.publish" })).status).toBe(405);
-		expect((await post("/api/collections/notification_outbox", adminCookie, { kind: "ticket" })).status).toBe(405);
-		expect((await post("/api/collections/event_waitlist", plainCookie, { status: "accepted" })).status).toBe(405);
+		expect(await patch(`/api/records/admin_audit_log/${auditId}`, adminCookie, { note: "rewritten" })).toBe(405);
+		expect(await remove(`/api/records/admin_audit_log/${auditId}`, adminCookie)).toBe(405);
+		expect((await post("/api/records/admin_audit_log", adminCookie, { action: "event.publish" })).status).toBe(405);
+		expect((await post("/api/records/notification_outbox", adminCookie, { kind: "ticket" })).status).toBe(405);
+		expect((await post("/api/records/event_waitlist", plainCookie, { status: "accepted" })).status).toBe(405);
 	});
 
 	test("a new event is created as a draft, whatever the body says", async () => {
 		// Publishing is the workflow command's decision. The collection create
 		// applies the policy default, so a body that asks for `status` still lands
 		// in `draft`; the admin UI then publishes from the event workspace.
-		const created = await post("/api/collections/events", adminCookie, {
+		const created = await post("/api/records/events", adminCookie, {
 			title: `Policy probe ${Date.now()}`,
 			slug: `policy-probe-${Date.now()}`,
 			date: new Date().toISOString(),
@@ -185,25 +185,25 @@ test.describe("collection endpoint authorization", () => {
 		// An edit that only names columns the policy does not allow is a 400, and
 		// the event survives it (the admin UI never sends those columns). A
 		// collection with no update allow-list at all is the 405 case instead.
-		expect(await patch(`/api/collections/events/${body.id}`, adminCookie, { approval_status: "approved" })).toBe(400);
-		expect(await get(`/api/collections/events/${body.id}`, adminCookie)).toBe(200);
+		expect(await patch(`/api/records/events/${body.id}`, adminCookie, { approval_status: "approved" })).toBe(400);
+		expect(await get(`/api/records/events/${body.id}`, adminCookie)).toBe(200);
 		// An allowed column still edits the row.
-		expect(await patch(`/api/collections/events/${body.id}`, adminCookie, { title: "probe renamed" })).toBe(200);
+		expect(await patch(`/api/records/events/${body.id}`, adminCookie, { title: "probe renamed" })).toBe(200);
 		// After the delete the id is gone for everyone, staff included.
-		expect(await remove(`/api/collections/events/${body.id}`, adminCookie)).toBe(204);
-		expect(await patch(`/api/collections/events/${body.id}`, adminCookie, { title: "x" })).toBe(404);
+		expect(await remove(`/api/records/events/${body.id}`, adminCookie)).toBe(204);
+		expect(await patch(`/api/records/events/${body.id}`, adminCookie, { title: "x" })).toBe(404);
 	});
 
 	test("execom contact details are staff-only", async () => {
 		// `email` is not in the public projection, so a non-staff caller cannot
 		// even filter on it: the column is not part of the readable grammar.
 		const filter = encodeURIComponent("email != ''");
-		expect((await fetch(`${BASE}/api/collections/execom?perPage=1&filter=${filter}`)).status).toBe(400);
+		expect((await fetch(`${BASE}/api/records/execom?perPage=1&filter=${filter}`)).status).toBe(400);
 		expect(
-			(await fetch(`${BASE}/api/collections/execom?perPage=1&filter=${filter}`, { headers: { Cookie: `${COOKIE}=${plainCookie}` } }))
+			(await fetch(`${BASE}/api/records/execom?perPage=1&filter=${filter}`, { headers: { Cookie: `${COOKIE}=${plainCookie}` } }))
 				.status,
 		).toBe(400);
-		const staffResponse = await fetch(`${BASE}/api/collections/execom?perPage=1&filter=${filter}`, {
+		const staffResponse = await fetch(`${BASE}/api/records/execom?perPage=1&filter=${filter}`, {
 			headers: { Cookie: `${COOKIE}=${adminCookie}` },
 		});
 		expect(staffResponse.status).toBe(200);
@@ -211,7 +211,7 @@ test.describe("collection endpoint authorization", () => {
 		// And when the rows themselves are listed, the contact columns are absent
 		// for anonymous and member callers, present for staff.
 		async function firstItem(cookie: string) {
-			const response = await fetch(`${BASE}/api/collections/execom?perPage=1`, {
+			const response = await fetch(`${BASE}/api/records/execom?perPage=1`, {
 				headers: cookie ? { Cookie: `${COOKIE}=${cookie}` } : {},
 			});
 			expect(response.status).toBe(200);

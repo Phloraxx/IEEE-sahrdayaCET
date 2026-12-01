@@ -7,7 +7,7 @@ import {
 	sameFieldValue,
 	updateEntries,
 	type CollectionPolicy,
-} from "@/server/collections/policy";
+} from "@/server/records/policy";
 
 /**
  * The submit paths of the admin editors against the collection write policy.
@@ -198,7 +198,7 @@ describe("event create: the form's `society` reaches `society_id`", () => {
 		});
 	});
 
-	it("translates a camelCase form field and the PocketBase date aliases", () => {
+	it("translates a camelCase form field and the legacy date aliases", () => {
 		const body = canonicalWriteBody(eventPolicy, { endDate: "2026-12-01", updated: "x" }, EVENT_COLUMNS);
 		expect(body.body).toEqual({ end_date: "2026-12-01", updated_at: "x" });
 	});

@@ -11,7 +11,7 @@ import type { CouponLookup, CouponRow } from "./pricing";
 
 export const couponLookup: CouponLookup = {
 	async find(eventId: string, code: string): Promise<CouponRow | null> {
-		// Mirrors the PocketBase filter: active, and either no expiry or a future one.
+		// Mirrors the legacy backend filter: active, and either no expiry or a future one.
 		const result = await query<CouponRow>(
 			`SELECT id, code, discount_percent, max_uses, used_count
 			   FROM coupons

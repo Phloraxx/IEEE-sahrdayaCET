@@ -1,8 +1,8 @@
 /**
  * The registration create command.
  *
- * Port of `POST /api/app/events/{id}/register` from
- * `pb_hooks/registration-create.pb.js`.
+ * Port of `POST /api/events/{id}/register` from
+ * the legacy helper.
  *
  * Everything below runs inside **one** `withTransaction` (BEGIN IMMEDIATE), so
  * the capacity check, the insert, the waitlist reconciliation and the counter

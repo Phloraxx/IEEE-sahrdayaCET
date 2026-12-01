@@ -5,7 +5,7 @@
  * `hasEventCapability` matches a society assignment by comparing the
  * assignment's society with the *event's* society, so the workspace service has
  * to resolve the event row. It used to pass `{ id }` alone, which silently
- * denied every society-scoped manager — a regression against the PocketBase
+ * denied every society-scoped manager — a regression against the previous
  * rules, which loaded the event.
  */
 
@@ -91,7 +91,7 @@ test.describe("scoped reporting reads", () => {
 		test.skip(!scope, "no society-scoped assignment with an event in the fixture");
 
 		const chair = mintSession(scope!.userId);
-		const own = await fetch(`${BASE}/api/collections/notification_outbox?perPage=1`, {
+		const own = await fetch(`${BASE}/api/records/notification_outbox?perPage=1`, {
 			headers: { Cookie: `${COOKIE}=${chair}` },
 		});
 		expect(own.status, "scoped read allowed").toBe(200);
@@ -106,7 +106,7 @@ test.describe("scoped reporting reads", () => {
 			db.close();
 		}
 		const plain = mintSession(plainUserId);
-		const denied = await fetch(`${BASE}/api/collections/notification_outbox?perPage=1`, {
+		const denied = await fetch(`${BASE}/api/records/notification_outbox?perPage=1`, {
 			headers: { Cookie: `${COOKIE}=${plain}` },
 		});
 		expect(denied.status, "no capability at all").toBe(403);

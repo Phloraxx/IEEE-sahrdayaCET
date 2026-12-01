@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
-async function firstGenericSocietyHref(page: import("@playwright/test").Page) {
+async function firstGenericSocietyHref(page: Page) {
   await page.goto("/societies");
   const link = page.locator('a[href^="/societies/"]:not([href="/societies/wie"])').first();
   if (!(await link.count())) return null;

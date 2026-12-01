@@ -3,7 +3,7 @@
  *
  * Claims a small batch of due rows, sends them, and records the outcome. It runs
  * as a separate process (`scripts/send-notifications.ts`) on a one-minute timer,
- * exactly like PocketBase's cron did, so a slow SMTP relay can never hold a web
+ * exactly like the previous scheduler did, so a slow SMTP relay can never hold a web
  * request open.
  *
  * Claiming uses a conditional `UPDATE`: the row is moved to `sending` only if it

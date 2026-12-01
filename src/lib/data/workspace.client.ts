@@ -1,4 +1,4 @@
-import { getPbClient } from "@/lib/pb-client";
+import { getRecordsClient } from "@/lib/records-client";
 import type {
   WorkspaceAssignment,
   WorkspaceMe,
@@ -17,13 +17,13 @@ function toAssignmentDate(value: string | undefined, endOfDay = false): string |
 }
 
 export async function getWorkspaceMe(): Promise<WorkspaceMe> {
-  return getPbClient().send("/api/workspace/me", {}) as Promise<WorkspaceMe>;
+  return getRecordsClient().send("/api/workspace/me", {}) as Promise<WorkspaceMe>;
 }
 
 export async function listWorkspaceAssignments(scopeType: WorkspaceScopeType, scopeId = "") {
   const query = new URLSearchParams({ scopeType });
   if (scopeId) query.set("scopeId", scopeId);
-  return getPbClient().send(`/api/workspace/assignments?${query.toString()}`, {}) as Promise<{ assignments: WorkspaceAssignment[] }>;
+  return getRecordsClient().send(`/api/workspace/assignments?${query.toString()}`, {}) as Promise<{ assignments: WorkspaceAssignment[] }>;
 }
 
 export interface CreateWorkspaceAssignmentInput {
@@ -40,7 +40,7 @@ export interface CreateWorkspaceAssignmentInput {
 }
 
 export async function createWorkspaceAssignment(input: CreateWorkspaceAssignmentInput) {
-  return getPbClient().send("/api/workspace/assignments", {
+  return getRecordsClient().send("/api/workspace/assignments", {
     method: "POST",
     body: {
       ...input,
@@ -51,7 +51,7 @@ export async function createWorkspaceAssignment(input: CreateWorkspaceAssignment
 }
 
 export async function deactivateWorkspaceAssignment(id: string) {
-  return getPbClient().send(`/api/workspace/assignments/${encodeURIComponent(id)}`, {
+  return getRecordsClient().send(`/api/workspace/assignments/${encodeURIComponent(id)}`, {
     method: "DELETE",
   }) as Promise<{ assignment: WorkspaceAssignment }>;
 }
@@ -59,7 +59,7 @@ export async function deactivateWorkspaceAssignment(id: string) {
 export async function searchWorkspaceUsers(input: { q: string; scopeType: WorkspaceScopeType; scopeId?: string }) {
   const query = new URLSearchParams({ q: input.q, scopeType: input.scopeType });
   if (input.scopeId) query.set("scopeId", input.scopeId);
-  return getPbClient().send(`/api/workspace/users/search?${query.toString()}`, {}) as Promise<{
+  return getRecordsClient().send(`/api/workspace/users/search?${query.toString()}`, {}) as Promise<{
     users: Array<{ id: string; name: string; email: string }>;
   }>;
 }
@@ -68,14 +68,14 @@ export async function runEventWorkflow(
   eventId: string,
   action: "publish" | "unpublish" | "complete",
 ) {
-  return getPbClient().send(`/api/workspace/events/${encodeURIComponent(eventId)}/workflow`, {
+  return getRecordsClient().send(`/api/workspace/events/${encodeURIComponent(eventId)}/workflow`, {
     method: "POST",
     body: { action },
   }) as Promise<{ event: Record<string, unknown> }>;
 }
 
 export async function checkInWorkspaceTicket(ticketId: string, eventId = "") {
-  return getPbClient().send("/api/workspace/check-in", {
+  return getRecordsClient().send("/api/workspace/check-in", {
     method: "POST",
     body: { ticketId, eventId },
   }) as Promise<{

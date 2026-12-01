@@ -1,7 +1,7 @@
 /**
  * `POST /api/webhooks/paygate` — PayGate v4 webhook.
  *
- * Port of `pb_hooks/paygate.pb.js`. The signed webhook is an optimisation;
+ * Port of the legacy helper. The signed webhook is an optimisation;
  * reconciliation is the independent correctness path, and both share
  * `applyProviderState`.
  *

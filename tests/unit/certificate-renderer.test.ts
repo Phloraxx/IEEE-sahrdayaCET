@@ -16,11 +16,11 @@ const describeWithFonts = certificateRendererFontsAvailable() ? describe : descr
 const STRESS_NAMES = [
   "A. B. Roy",
   "Alexandra Joseph",
-  "Mohammed Abdul Rahman Kizhakkedath",
+  "Maximilian A. Fitzwilliam-Hartley",
   "Anne-Marie O'Connor",
   "Sourav P Bijoy",
   "José María Fernández",
-  "Nivedita Krishnakumar Varghese",
+  "Katarzyna Zielinska-Borkowska",
 ];
 
 function sha256(value: Buffer) {
@@ -43,7 +43,7 @@ async function fixture(): Promise<CertificateRenderInput> {
     renderBase,
     canvasWidth,
     canvasHeight,
-    recipientName: "Mohammed Abdul Rahman Kizhakkedath",
+    recipientName: "Maximilian A. Fitzwilliam-Hartley",
     credentialId: "IEEESB-2026-COMP-ABC1234567",
     verificationToken: "Ab8kP2x9Qm7Vr4sL1Cd3Ef5Gh7Jk9Mn2Pq4Rs6Tu8Vw0Xy2Za",
     layout: {

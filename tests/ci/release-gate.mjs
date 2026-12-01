@@ -17,7 +17,7 @@
  *
  * Safety: loopback only; a temporary data directory; the seed refuses any path
  * that is not named `release-gate*.sqlite`; nothing reads an environment file,
- * a backup or a PocketBase volume.
+ * a backup or a production volume.
  */
 
 import { spawn } from "node:child_process";

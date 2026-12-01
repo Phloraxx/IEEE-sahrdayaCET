@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/server/audit", () => ({ audit: vi.fn() }));
 
-import { collectionAuditInput } from "@/server/collections/audit";
+import { collectionAuditInput } from "@/server/records/audit";
 
 /**
  * The generic collection surface is how the admin UI saves societies, execom

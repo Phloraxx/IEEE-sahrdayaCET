@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
+import { signInAs } from "./support/session";
 
 type Fixture = {
   token: string;
@@ -18,10 +19,7 @@ const fixture: Fixture | null = existsSync(fixturePath)
 test.describe("coupon redemption", () => {
   test.skip(!fixture, "Coupon redemption fixture is not configured");
 
-  test("previews a discount and completes a 100%-off registration", async ({ page }) => {
-    await page.addInitScript(({ token, record }) => {
-      localStorage.setItem("pocketbase_auth", JSON.stringify({ token, record }));
-    }, { token: fixture!.token, record: fixture!.record });
+  test("previews a discount and completes a 100%-off registration", async ({ page }) => {    await signInAs(page.context(), String(fixture!.record.email ?? ""));
 
     await page.goto(`/register/${fixture!.eventId}`);
     await expect(page.getByText("Have a coupon?")).toBeVisible();    await page.getByPlaceholder("Your full name").fill("Coupon Browser");

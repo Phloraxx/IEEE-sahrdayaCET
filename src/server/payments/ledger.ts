@@ -1,5 +1,5 @@
 /**
- * Payment ledger — port of `syncPaymentLedger` from `pb_hooks/paygate-helpers.js`.
+ * Payment ledger — port of `syncPaymentLedger` from the legacy helper.
  *
  * One ledger row per provider payment. The lookup order is what makes webhook
  * replay idempotent:

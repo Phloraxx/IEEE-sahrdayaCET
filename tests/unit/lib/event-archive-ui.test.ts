@@ -61,7 +61,7 @@ describe("event programme UI", () => {
     const styles = read("src/styles/events.css");
     const fallback = read("src/components/events/EventBannerFallback.tsx");
     const artworkPreview = read("src/components/events/EventArtworkPreview.tsx");
-    const barrel = read("src/components/events/index.ts");
+    const barrel = read("src/components/events/EventListSection.tsx");
 
     expect(barrel).not.toContain("EventHeroSection");
     expect(list).toContain("Programme / {year}");

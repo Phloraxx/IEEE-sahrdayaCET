@@ -1,4 +1,4 @@
-import { getPbClient } from "@/lib/pb-client";
+import { getRecordsClient } from "@/lib/records-client";
 
 export type CertificateAudienceType = "selected" | "checked_in" | "confirmed" | "attendance_qualified";
 
@@ -107,8 +107,8 @@ export interface CertificateIssueResult {
 }
 
 export async function listCertificateCandidates(eventId: string) {
-  return getPbClient().send(
-    `/api/app/events/${encodeURIComponent(eventId)}/certificates/candidates`,
+  return getRecordsClient().send(
+    `/api/events/${encodeURIComponent(eventId)}/certificates/candidates`,
     {},
   ) as Promise<{ candidates: CertificateCandidate[]; volunteers: CertificateVolunteer[] }>;
 }
@@ -117,8 +117,8 @@ export async function previewCertificateAudience(
   eventId: string,
   input: { templateId: string; audienceType: CertificateAudienceType; audienceConfig?: { registrationIds?: string[] } },
 ) {
-  return getPbClient().send(
-    `/api/app/events/${encodeURIComponent(eventId)}/certificates/audience/preview`,
+  return getRecordsClient().send(
+    `/api/events/${encodeURIComponent(eventId)}/certificates/audience/preview`,
     { method: "POST", body: input },
   ) as Promise<CertificateAudiencePreview>;
 }
@@ -133,8 +133,8 @@ export async function issueCertificates(
     note?: string;
   },
 ) {
-  return getPbClient().send(
-    `/api/app/events/${encodeURIComponent(eventId)}/certificates/issue`,
+  return getRecordsClient().send(
+    `/api/events/${encodeURIComponent(eventId)}/certificates/issue`,
     { method: "POST", body: input },
   ) as Promise<CertificateIssueResult>;
 }

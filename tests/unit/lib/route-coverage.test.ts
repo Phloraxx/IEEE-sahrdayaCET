@@ -63,7 +63,7 @@ function clientPaths(): Map<string, string> {
 			if (raw.includes("*") || raw.includes("...") || raw === "/api/") continue;
 			const path = normalize(raw);
 			if (!path.startsWith("/api/") || path.split("/").length < 3) continue;
-			if (!found.has(path)) found.set(path, file.replace(process.cwd() + "/", ""));
+			if (!found.has(path)) found.set(path, file.replace(`${process.cwd()  }/`, ""));
 		}
 	}
 	return found;

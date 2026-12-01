@@ -1,4 +1,4 @@
-import { getPbClient } from "@/lib/pb-client";
+import { getRecordsClient } from "@/lib/records-client";
 
 export type CertificateTemplateStatus = "draft" | "published" | "archived";
 export type CertificateType =
@@ -80,8 +80,8 @@ export interface CertificateTemplateDraftInput {
 }
 
 export async function listCertificateTemplates(eventId: string) {
-  return getPbClient().send(
-    `/api/app/events/${encodeURIComponent(eventId)}/certificate-templates`,
+  return getRecordsClient().send(
+    `/api/events/${encodeURIComponent(eventId)}/certificate-templates`,
     {},
   ) as Promise<{ templates: CertificateTemplate[] }>;
 }
@@ -90,8 +90,8 @@ export async function createCertificateTemplate(
   eventId: string,
   input: { name: string; certificateType: CertificateType },
 ) {
-  return getPbClient().send(
-    `/api/app/events/${encodeURIComponent(eventId)}/certificate-templates`,
+  return getRecordsClient().send(
+    `/api/events/${encodeURIComponent(eventId)}/certificate-templates`,
     { method: "POST", body: input },
   ) as Promise<{ template: CertificateTemplate }>;
 }
@@ -106,50 +106,47 @@ export async function updateCertificateTemplate(
   body.set("emailText", input.emailText);
   if (input.renderBase) body.set("renderBase", input.renderBase);
   if (input.removeRenderBase) body.set("removeRenderBase", "true");
-  return getPbClient().send(
-    `/api/app/certificate-templates/${encodeURIComponent(templateId)}`,
+  return getRecordsClient().send(
+    `/api/certificate-templates/${encodeURIComponent(templateId)}`,
     { method: "PATCH", body },
   ) as Promise<{ template: CertificateTemplate }>;
 }
 export async function publishCertificateTemplate(templateId: string) {
-  return getPbClient().send(
-    `/api/app/certificate-templates/${encodeURIComponent(templateId)}/publish`,
+  return getRecordsClient().send(
+    `/api/certificate-templates/${encodeURIComponent(templateId)}/publish`,
     { method: "POST" },
   ) as Promise<{ template: CertificateTemplate }>;
 }
 
 export async function sendCertificateTemplateTestEmail(templateId: string) {
-  return getPbClient().send(
-    `/api/app/certificate-templates/${encodeURIComponent(templateId)}/test-email`,
+  return getRecordsClient().send(
+    `/api/certificate-templates/${encodeURIComponent(templateId)}/test-email`,
     { method: "POST" },
   ) as Promise<{ success: boolean; recipient: string; deliveryMode: string; provider?: string }>;
 }
 
 export async function archiveCertificateTemplate(templateId: string) {
-  return getPbClient().send(
-    `/api/app/certificate-templates/${encodeURIComponent(templateId)}/archive`,
+  return getRecordsClient().send(
+    `/api/certificate-templates/${encodeURIComponent(templateId)}/archive`,
     { method: "POST" },
   ) as Promise<{ template: CertificateTemplate }>;
 }
 
 export async function createCertificateTemplateVersion(templateId: string) {
-  return getPbClient().send(
-    `/api/app/certificate-templates/${encodeURIComponent(templateId)}/new-version`,
+  return getRecordsClient().send(
+    `/api/certificate-templates/${encodeURIComponent(templateId)}/new-version`,
     { method: "POST" },
   ) as Promise<{ template: CertificateTemplate }>;
 }
 
 export async function deleteCertificateTemplate(templateId: string) {
-  return getPbClient().send(
-    `/api/app/certificate-templates/${encodeURIComponent(templateId)}`,
+  return getRecordsClient().send(
+    `/api/certificate-templates/${encodeURIComponent(templateId)}`,
     { method: "DELETE" },
   ) as Promise<{ success: boolean }>;
 }
 export async function fetchCertificateTemplateAsset(asset: CertificateTemplateAsset) {
-  const pb = getPbClient();
-  const headers: HeadersInit = {};
-  if (pb.authStore.token) headers.Authorization = pb.authStore.token;
-  const response = await fetch(asset.url, { headers });
+  const response = await fetch(asset.url, { credentials: "same-origin" });
   if (!response.ok) {
     throw new Error(`Could not load certificate artwork (${response.status})`);
   }

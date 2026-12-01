@@ -1,5 +1,5 @@
 /**
- * Registration primitives — TypeScript port of `pb_hooks/registration-helpers.js`.
+ * Registration primitives — TypeScript port of the legacy helper.
  *
  * These are the pieces the create command depends on for idempotent replay and
  * money handling. They are pure: no database, no I/O.
@@ -71,7 +71,7 @@ export function replayCompatible(stored: unknown, incoming: unknown): boolean {
  *
  * `final_fee_paise` is authoritative. The legacy `amount` column holds rupees
  * and is only consulted when the paise column is zero, which is how the
- * PocketBase helper kept pre-port rows readable.
+ * the legacy backend helper kept pre-port rows readable.
  */
 export function finalFeePaise(row: {
 	final_fee_paise?: number | null;

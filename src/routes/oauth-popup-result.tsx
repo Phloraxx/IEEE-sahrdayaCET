@@ -60,7 +60,7 @@ export default function OAuthPopupResult() {
             ? "This window should close automatically. You can close it and return to IEEE Sahrdaya if it stays open."
             : failure
               ? "Close this window and try Google sign-in again from IEEE Sahrdaya."
-              : "This page is used only to finish authentication. No PocketBase administration interface is exposed here."}
+              : "This page exists only to finish authentication. There is no administration interface here."}
         </p>
         <Link
           to="/"

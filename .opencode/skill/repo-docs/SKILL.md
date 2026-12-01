@@ -70,9 +70,8 @@ Check these with `rg` before declaring docs done:
 - **Audit trail** — command routes, generic collection create/update/delete and
   image uploads all write `admin_audit_log` in the same transaction.
 - **CI jobs** — `checks`, `integration`, `release-gate`, `web-image`.
-  PocketBase smoke, clean-room and Dockerfile validation are retired; run the
-  suites by hand with `scripts/legacy-pocketbase-ci.sh` (see
-  `docs/legacy-tooling.md`). The full browser suite is local.
+  The retired backend's smoke, clean-room and Dockerfile jobs were removed with
+  it on 2026-12-01. The full browser suite is local.
 - **Versions** — read `package.json`; do not trust prose. Vite is 8.3,
   React Router 7.18, React 19, Bun 1.4.5 in CI.
 - **Health and discovery** — `/healthz` exists and is a readiness signal (503

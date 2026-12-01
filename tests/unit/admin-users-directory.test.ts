@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 /**
  * `listAdminUsers` backs `/api/admin/users`.
  *
- * The bug this replaced: the page listed through `collection("users")`, which is
+ * The bug this replaced: the page listed through `records("users")`, which is
  * a self policy, so an admin saw exactly one row and the search box could never
  * match anything else. These tests pin the admin-only guard, the search
  * semantics, and the fact that a `%` in the query is a literal, not a wildcard.

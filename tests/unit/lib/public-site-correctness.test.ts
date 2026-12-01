@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
 
 const read = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8");
 
@@ -38,33 +38,6 @@ describe("public site correctness invariants", () => {
     expect(note).not.toContain("date.getDate()");
     expect(row).toContain("formatWeekdayShort(event.date)");
     expect(row).not.toContain("date.getDate()");
-  });
-  it("uses structured time-TBC data from schema through public and registration paths", () => {
-    const migration = read("pb_migrations/202608280001_event_time_tbc.js");
-    const publicEvents = read("src/server/public/events.server.ts");
-    const registration = read("src/server/public/registration.server.ts");
-    const form = read("src/features/admin/events/event-form.tsx");
-    expect(migration).toContain('new BoolField({ name: "timeTbc" })');
-    expect(migration).toContain('"hardware-hackathon-2026"');
-    expect(publicEvents).toContain("timeTbc");
-    expect(registration).toContain("timeTbc");
-    expect(form).toContain("Time to be confirmed");
-    expect(form).toContain("timeTbc: form.timeTbc");
-  });
-
-  it("keeps PocketBase registration/payment expiry semantics aligned with time-TBC events", () => {
-    const helper = read("pb_hooks/event-time-helpers.js");
-    expect(helper).toContain('event.getBool("timeTbc")');
-    for (const path of [
-      "pb_hooks/registration-create.pb.js",
-      "pb_hooks/registration-status.pb.js",
-      "pb_hooks/pricing-preview.pb.js",
-    ]) {
-      const source = read(path);
-      expect(source).toContain('event-time-helpers.js');
-      expect(source).toContain('eventTime.eventEndDate(event)');
-    }
-    expect(existsSync(resolve(process.cwd(), "pb_hooks/coupon-preview.pb.js"))).toBe(false);
   });
 });
 

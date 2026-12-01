@@ -7,17 +7,9 @@
 # work needs only this one service: it runs the image the deployment runs
 # (Dockerfile, Node 22 SSR runtime) against a bind-mounted SQLite file.
 #
-# PocketBase is deliberately not part of the default stack. It is the rollback
-# target, not a backend this app talks to: nothing on the host or in the app
-# calls it, and the Vite dev server has no proxy to it (see vite.config.ts).
-# When the migration tooling has to be exercised against a live PocketBase, use
-# the labelled profile, or `scripts/legacy-pocketbase-ci.sh` for the full
-# populated-migration rehearsal:
-#
-#   docker compose -f docker-compose.local.yml --profile legacy-pocketbase up -d --build
-#
-# Both services bind to loopback only. Neither reads a deployment environment
-# file: the values below are local development defaults.
+# This is the whole local stack: one service, the same image the deployment
+# runs, against a bind-mounted SQLite file. Nothing else is started, and the
+# Vite dev server proxies nothing.
 
 services:
   web:
@@ -58,7 +50,7 @@ services:
       # `paymentConfigured` is false without a URL and a 32+ character key.
       MAIL_DELIVERY_MODE: disabled
       JOBS_ENABLED: "0"
-      # Required by certificate resources, not by PocketBase: signed render URLs
+      # Required by certificate resources: signed render URLs
       # are refused without it (src/server/public/certificate.server.ts). A
       # local-only value; a real environment sets its own.
       CERTIFICATE_RENDER_CAPABILITY_KEY: ${LOCAL_CERTIFICATE_RENDER_CAPABILITY_KEY:-local-certificate-render-capability-key}
@@ -73,36 +65,3 @@ services:
       retries: 10
       start_period: 20s
 
-  # Historical, opt-in. See the header above and docs/legacy-tooling.md.
-  pocketbase:
-    profiles: ["legacy-pocketbase"]
-    build:
-      context: .
-      dockerfile: pocketbase/Dockerfile
-      args:
-        PB_VERSION: "0.39.9"
-    environment:
-      DEPLOY_ENV: development
-      PB_ENCRYPTION_KEY: ${LOCAL_PB_ENCRYPTION_KEY:-0123456789abcdef0123456789abcdef}
-      PAYGATE_URL: ${PAYGATE_URL:-}
-      PAYGATE_API_KEY: ${PAYGATE_API_KEY:-}
-      PAYGATE_WEBHOOK_SECRET: ${PAYGATE_WEBHOOK_SECRET:-}
-      PAYGATE_REGISTRATION_GRACE_SECONDS: ${PAYGATE_REGISTRATION_GRACE_SECONDS:-600}
-      PAYGATE_WEBHOOK_TOLERANCE_SECONDS: ${PAYGATE_WEBHOOK_TOLERANCE_SECONDS:-300}
-      PAYGATE_CLIENT_NAMESPACE: ${PAYGATE_CLIENT_NAMESPACE:-}
-      FOOTBALL_DATA_API_TOKEN: ${FOOTBALL_DATA_API_TOKEN:-}
-    ports:
-      - "127.0.0.1:8090:8090"
-    volumes:
-      - local_pb_data:/pb/pb_data
-      - ./pb_hooks:/pb/pb_hooks:ro
-      - ./pb_migrations:/pb/pb_migrations:ro
-    healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8090/api/health"]
-      interval: 10s
-      timeout: 3s
-      retries: 10
-      start_period: 5s
-
-volumes:
-  local_pb_data:

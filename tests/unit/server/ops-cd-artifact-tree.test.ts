@@ -26,7 +26,7 @@ function extract(text: string): string {
 describe("CD artifact tree extraction", () => {
 	it("reads the colon form imagetools prints", () => {
 		const inspect = [
-			"Name:      ghcr.io/phloraxx/ieee-sahrdaya-web:tree-" + TREE,
+			`Name:      ghcr.io/phloraxx/ieee-sahrdaya-web:tree-${  TREE}`,
 			"Manifests:",
 			"  Annotations:",
 			"    org.opencontainers.image.revision: 1111111111111111111111111111111111111111",
@@ -40,7 +40,7 @@ describe("CD artifact tree extraction", () => {
 	});
 
 	it("does not mistake the revision label for the tree", () => {
-		const inspect = "    org.opencontainers.image.revision: " + "1".repeat(40);
+		const inspect = `    org.opencontainers.image.revision: ${  "1".repeat(40)}`;
 		expect(extract(inspect)).toBe("");
 	});
 

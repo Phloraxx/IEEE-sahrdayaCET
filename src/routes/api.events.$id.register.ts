@@ -1,7 +1,7 @@
 /**
  * `POST /api/events/:id/register` — the registration command.
  *
- * Replaces `POST /api/app/events/{id}/register`. The whole command (capacity,
+ * Replaces `POST /api/events/{id}/register`. The whole command (capacity,
  * insert, waitlist, counters) runs in one transaction inside
  * `createRegistration`, so this route only handles auth, parsing and status.
  *

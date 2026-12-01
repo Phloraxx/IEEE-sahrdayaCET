@@ -17,12 +17,12 @@ export const meta = () => [
   { name: "description", content: description },
   { property: "og:title", content: "Societies | IEEE Sahrdaya Student Branch" },
   { property: "og:description", content: description },
-  { property: "og:image", content: `${APP_URL}/web.png` },
+  { property: "og:image", content: `${APP_URL}/og.png` },
   { property: "og:url", content: `${APP_URL}/societies` },
   { name: "twitter:card", content: "summary_large_image" },
   { name: "twitter:title", content: "Societies | IEEE Sahrdaya Student Branch" },
   { name: "twitter:description", content: description },
-  { name: "twitter:image", content: `${APP_URL}/web.png` },
+  { name: "twitter:image", content: `${APP_URL}/og.png` },
 ];
 
 export async function loader(): Promise<{ societies: Society[]; activityBySociety: Record<string, SocietyActivitySignal>; upcomingEvents: UpcomingSocietyEvent[] }> {

@@ -34,5 +34,5 @@ export function resolveEventSocialImagePath(event: EventArtworkInput): string {
   if (artwork) return artwork.src;
   return getEventSocietySlug(event) === "wie"
     ? WIE_SOCIAL_IMAGE_PATH
-    : "/web.png";
+    : "/og.png";
 }

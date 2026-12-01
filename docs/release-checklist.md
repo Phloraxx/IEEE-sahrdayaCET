@@ -27,9 +27,8 @@ Read the production advisory surface in the `integration` job log. Every
 production advisory must have a recorded disposition in
 `tests/ci/audit-runtime.mjs`.
 
-PocketBase smoke and clean-room no longer run in CI. When a change touches the
-migration tooling, run `scripts/legacy-pocketbase-ci.sh` yourself
-([legacy-tooling.md](legacy-tooling.md)).
+The retired backend's suites no longer exist. When a change touches the schema
+upgrade path, run `bun run test:integration` yourself.
 
 The full browser suite is not in CI; run `bun run test:e2e` locally when the
 change touches browser behaviour.
@@ -136,8 +135,8 @@ Certificate-platform releases must also follow `docs/certificate-production-runb
 Also verify:
 
 - production Google OAuth redirect/origin configuration;
-- `/` and `/api` are served by the app server, with no proxy to PocketBase;
-- PocketBase's administration paths are not routed on the public host;
+- `/` and `/api` are served by the app server, with no proxy in front of it;
+- Nothing but the app server is routed on the public host;
 - production and staging use different databases, uploads and encryption keys;
 - the production web container has no PocketBase superuser credential.
 

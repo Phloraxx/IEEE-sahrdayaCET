@@ -26,8 +26,8 @@ for the whole app" assumption.
 
 ### 2. The collection policy
 
-`src/server/collections/policy.ts` is the allow-list behind
-`/api/collections/:name`:
+`src/server/records/policy.ts` is the allow-list behind
+`/api/records/:name`:
 
 - only listed collections and live table columns are reachable;
 - `read: "public"` collections carry a predicate and a field projection, so an
@@ -60,7 +60,7 @@ transaction as the change:
 
 - command routes call `audit()` (`src/server/audit.ts`);
 - generic collection creates, edits and deletes, and image uploads, call
-  `auditCollectionWrite()` (`src/server/collections/audit.ts`), recording `<entity>.<kind>`, the entity
+  `auditCollectionWrite()` (`src/server/records/audit.ts`), recording `<entity>.<kind>`, the entity
   id, event/registration links, and only the changed columns.
 
 The table is readable only with `reports.view`, scoped by the caller's

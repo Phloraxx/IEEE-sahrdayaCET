@@ -1,24 +1,14 @@
-import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { hasSessionFixture, signIn } from "./support/session";
 
-const adminToken = process.env.E2E_ADMIN_TOKEN || "";
 const eventId = process.env.E2E_ATTENDANCE_QUALIFICATION_EVENT_ID || "";
 
-async function signIn(page: Page, request: APIRequestContext) {
-  const response = await request.post("/api/collections/users/auth-refresh", {
-    headers: { Authorization: adminToken },
-  });
-  expect(response.ok()).toBeTruthy();
-  const auth = await response.json();
-  await page.addInitScript(({ token, record }) => {
-    localStorage.setItem("pocketbase_auth", JSON.stringify({ token, record }));
-  }, { token: auth.token, record: auth.record });
-}
 
 test.describe("Attendance qualification closeout", () => {
-  test.skip(!adminToken || !eventId, "Attendance qualification fixture is not configured");
+  test.skip(!hasSessionFixture() || !eventId, "Attendance qualification fixture is not configured");
 
-  test("shows locked qualification consistently across attendance, certificates and closeout", async ({ page, request }) => {
-    await signIn(page, request);
+  test("shows locked qualification consistently across attendance, certificates and closeout", async ({ page }) => {
+    await signIn(page.context());
 
     await page.goto(`/admin/events/${eventId}?tab=attendance`);
     await expect(page.getByText("Certificate attendance locked · v2", { exact: true })).toBeVisible();
