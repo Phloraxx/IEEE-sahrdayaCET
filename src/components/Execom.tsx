@@ -430,7 +430,7 @@ export const Execom: React.FC<{ members: ExecomMemberDoc[] }> = ({
       <div className="absolute -top-20 -right-20 w-64 h-64 bg-ieee-blue/5 rounded-full blur-3xl" />
       <div className="absolute -bottom-20 -left-20 w-64 h-64 bg-ieee-blue/5 rounded-full blur-3xl" />
 
-      <div className="mx-auto max-w-[1320px] px-5 sm:px-6 lg:px-10 relative z-10">
+      <div className="mx-auto max-w-[1600px] px-5 sm:px-6 lg:px-10 relative z-10">
         {/* Header */}
         <div className="mb-16 md:mb-20">
           <div className="flex items-center space-x-2 mb-6">
