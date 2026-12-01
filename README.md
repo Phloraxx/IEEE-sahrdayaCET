@@ -1,6 +1,6 @@
 <div align="center">
 
-<img width="1200" height="475" alt="IEEE Sahrdaya" src="./public/web.png" />
+<img width="1200" height="630" alt="IEEE Sahrdaya" src="./public/og.png" />
 
 # IEEE Sahrdaya Student Branch
 
