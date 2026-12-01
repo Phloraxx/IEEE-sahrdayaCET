@@ -243,9 +243,8 @@ try {
 
 	section("a populated v2 database with no version marker is stamped, not emptied");
 	{
-		// The shape `scripts/migrate-pb-to-sqlite.ts` leaves if it writes with its
-		// own code and never bumps `user_version`: current tables, real rows,
-		// marker 0. It must be recognised as a baseline to stamp — never as an
+		// The shape a database has after a data import that wrote the tables
+		// without bumping `user_version`: current tables, real rows, marker 0. It must be recognised as a baseline to stamp — never as an
 		// empty file to create, which would either fail or wipe it.
 		const populated = join(workDir, "cutover-without-marker.db");
 		provisionDatabase(populated);

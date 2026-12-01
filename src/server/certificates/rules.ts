@@ -37,11 +37,11 @@ export const ALLOWED_PLACEHOLDERS = [
 export const TEMPLATE_STRESS_NAMES = [
 	"A. B. Roy",
 	"Alexandra Joseph",
-	"Mohammed Abdul Rahman Kizhakkedath",
+	"Maximilian A. Fitzwilliam-Hartley",
 	"Anne-Marie O'Connor",
 	"Sourav P Bijoy",
 	"José María Fernández",
-	"Nivedita Krishnakumar Varghese",
+	"Katarzyna Zielinska-Borkowska",
 ];
 
 /** Coerce a JSON-ish column value to an object. */
