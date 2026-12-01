@@ -1,5 +1,5 @@
 /**
- * `GET|PATCH|DELETE /api/collections/:name/:id` — one record.
+ * `GET|PATCH|DELETE /api/records/:name/:id` — one record.
  *
  * Ownership is enforced in the WHERE clause, not by a post-fetch comparison, so
  * a "self" policy cannot be bypassed by guessing an id. A record the actor does
@@ -20,7 +20,7 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { getSessionUser } from "@/server/auth/session.server";
 import { query, withTransaction } from "@/lib/db.server";
-import { auditCollectionWrite } from "@/server/collections/audit";
+import { auditCollectionWrite } from "@/server/records/audit";
 import {
 	COLLECTION_POLICIES,
 	actorAllows,
@@ -36,7 +36,7 @@ import {
 	updateEntries,
 	validateWriteBody,
 	type CollectionPolicy,
-} from "@/server/collections/policy";
+} from "@/server/records/policy";
 import { json, readJsonBody } from "@/server/http/api";
 
 function notFound(): Response {
@@ -57,7 +57,7 @@ const TABLES = new Set(Object.values(COLLECTION_POLICIES).map((entry) => entry.t
  *
  * Identical to the list read: the static predicate, the publication policy, and
  * the unconditional owner scope. A detail read used to skip `publicRead`, so
- * `GET /api/collections/events/<draft-id>` returned an unpublished draft.
+ * `GET /api/records/events/<draft-id>` returned an unpublished draft.
  */
 function scopedWhere(
 	policy: CollectionPolicy,

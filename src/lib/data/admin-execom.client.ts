@@ -2,7 +2,7 @@ import { getRecordsClient } from "@/lib/records-client";
 import { splitFormData, uploadFile } from "@/lib/data/upload.client";
 
 export async function listAdminExecom() {
-  const records = await getRecordsClient().collection("execom").getFullList({
+  const records = await getRecordsClient().records("execom").getFullList({
     sort: "order",
     expand: "society",
     fields: "id,name,position,department,batch,section,sectionId,order,photo,linkedin,instagram,portfolio,email,phone,society,user,term,roleCode,activeFrom,activeUntil,assignment,created,updated,expand.society.id,expand.society.name",
@@ -44,7 +44,7 @@ export async function listAdminExecom() {
 }
 
 export async function getAdminExecomMember(id: string) {
-  const member = await getRecordsClient().collection("execom").getOne(id, {
+  const member = await getRecordsClient().records("execom").getOne(id, {
     expand: "society",
     fields: "id,name,position,department,batch,section,sectionId,order,photo,linkedin,instagram,portfolio,email,phone,society,user,term,roleCode,activeFrom,activeUntil,assignment,created,updated",
   });
@@ -55,8 +55,8 @@ export async function saveAdminExecomMember(id: string | undefined, body: FormDa
   const client = getRecordsClient();
   const { payload, files } = splitFormData(body);
   const member = id
-    ? await client.collection("execom").update(id, payload)
-    : await client.collection("execom").create(payload);
+    ? await client.records("execom").update(id, payload)
+    : await client.records("execom").create(payload);
   for (const item of files) {
     await uploadFile("execom", String(member.id), item.field, item.file);
   }
@@ -64,5 +64,5 @@ export async function saveAdminExecomMember(id: string | undefined, body: FormDa
 }
 
 export async function deleteAdminExecomMember(id: string) {
-  await getRecordsClient().collection("execom").delete(id);
+  await getRecordsClient().records("execom").delete(id);
 }

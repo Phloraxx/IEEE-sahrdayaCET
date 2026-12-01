@@ -75,7 +75,7 @@ scripts/audit/              staging audit harness: fixtures, HTTP/API, admin rou
 `/api` belongs exclusively to the app server.
 
 Normal record operations go through the policy-gated collection surface
-(`/api/collections/:name`), which enforces an allow-list of collections and
+(`/api/records/:name`), which enforces an allow-list of collections and
 fields and compiles a small filter grammar to bound parameters. Dedicated
 command routes exist only for operations that need transactional or privileged
 semantics, including:

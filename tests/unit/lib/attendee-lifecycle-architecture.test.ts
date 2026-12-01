@@ -15,9 +15,9 @@ describe("attendee cancellation and waitlist architecture", () => {
     expect(publicClient).toContain("/waitlist/leave");
     expect(myEventsPage).toContain("Request cancellation");
     expect(myEventsPage).toContain("Claim seat");
-    expect(myEventsClient).not.toContain('collection("registration_cancellation_requests")');
-    expect(publicClient).not.toContain('collection("event_waitlist")');
-    expect(publicClient).not.toContain('collection("registrations")');
+    expect(myEventsClient).not.toContain('records("registration_cancellation_requests")');
+    expect(publicClient).not.toContain('records("event_waitlist")');
+    expect(publicClient).not.toContain('records("registrations")');
     expect(publicClient).toContain('/api/tickets/lookup');
   });
 

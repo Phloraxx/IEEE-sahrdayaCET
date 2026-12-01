@@ -1295,9 +1295,9 @@ Confirm She Leads source/document:
 
 ### Live production data
 
-- `https://ieeesahrdaya.com/api/collections/societies/records`
-- `https://ieeesahrdaya.com/api/collections/events/records`
-- `https://ieeesahrdaya.com/api/collections/execom/records`
+- `https://ieeesahrdaya.com/api/records/societies/records`
+- `https://ieeesahrdaya.com/api/records/events/records`
+- `https://ieeesahrdaya.com/api/records/execom/records`
 - Audited specifically for WIE society ID `xzuz8gi78qe3b0s`
 
 ### Official IEEE WIE references

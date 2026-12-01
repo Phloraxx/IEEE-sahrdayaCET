@@ -46,7 +46,7 @@ export async function getAdminStats(): Promise<AdminStats> {
   const auditScope = "";
   const withScope = (filter: string | undefined, scope: string) => [scope ? `(${scope})` : "", filter ? `(${filter})` : ""].filter(Boolean).join(" && ") || undefined;
   const count = async (collection: string, filter?: string, scope = "") =>
-    (await client.collection(collection).getList(1, 1, { filter: withScope(filter, scope), fields: "id", requestKey: null })).totalItems;
+    (await client.records(collection).getList(1, 1, { filter: withScope(filter, scope), fields: "id", requestKey: null })).totalItems;
 
   // The outbox is a branch reporting surface: the collection endpoint requires
   // `reports.view` at branch scope, and a society- or event-scoped actor cannot
@@ -116,13 +116,13 @@ export async function getAdminStats(): Promise<AdminStats> {
   ]);
 
   const [eventResult, auditResult] = await Promise.all([
-    client.collection("events").getList(1, 6, {
+    client.records("events").getList(1, 6, {
       filter: withScope(`isDeleted != true && status = 'published' && (endDate >= ${escapeFilterValue(nowIso)} || date >= ${escapeFilterValue(nowIso)})`, eventScope),
       sort: "date",
       fields: "id,title,date,endDate,registeredCount,maxCapacity,status",
       requestKey: null,
     }).catch(() => ({ items: [] })),
-    client.collection("admin_audit_log").getList(1, 8, {
+    client.records("admin_audit_log").getList(1, 8, {
       filter: withScope(undefined, auditScope),
       sort: "-created",
       expand: "actor,event",

@@ -437,7 +437,7 @@ the declared MIME type. PNG, JPEG, WebP and GIF are accepted; SVG and HTML are
 rejected even when declared as `image/png`, so librsvg never sees browser-uploaded
 markup.
 
-**Collection visibility.** `/api/collections/*` applies publication state, not
+**Collection visibility.** `/api/records/*` applies publication state, not
 only deletion: events are public only when published/completed, societies only
 when not hidden, and execom `email`/`phone` are omitted. Staff
 with the matching capability (or an assignment scoped to the row) see the full

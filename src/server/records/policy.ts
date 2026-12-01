@@ -1,7 +1,7 @@
 /**
  * Collection access policy and filter translation.
  *
- * The browser client keeps a record-shaped surface (`collection("events")
+ * The browser client keeps a record-shaped surface (`records("events")
  * .getList({ filter, sort, expand })`), so this module turns that surface into
  * parameterised SQL. Two rules keep it safe:
  *
@@ -542,7 +542,7 @@ export const COLLECTION_POLICIES: Record<string, CollectionPolicy> = {
 	// It used to be listed as `read: "self"` with no `ownerColumn`, which made the
 	// self-scope a no-op: every signed-in user could list and read every
 	// registration, including name, email, phone, form answers and ticket ids.
-	// Nothing in the client ever called `collection("registrations")` — the
+	// Nothing in the client ever called `records("registrations")` — the
 	// attendee surfaces go through `/api/my-events` and
 	// `/api/events/:id/my-registration`, which scope by `user_id = ?` in SQL — so
 	// the entry was pure attack surface. Re-adding it needs a capability plus a
