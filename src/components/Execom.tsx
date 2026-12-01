@@ -5,8 +5,8 @@ import { Link } from "react-router";
 import { ArrowUpRight, Globe2, Users } from "lucide-react";
 import { Linkedin } from "@/components/icons";
 import type { ExecomMemberDoc } from "@/features/execom/ExecomClient";
-import { SpecChips } from "@/components/home/SpecChips";
 import { RAIL_PX_PER_SECOND } from "@/lib/marquee";
+import { buildSrcSet } from "@/lib/image-srcset";
 
 /* Restored original Execom carousel, with the current public directory as its source. */
 interface Member {
@@ -27,12 +27,21 @@ const taglines: Record<string, string> = {
   "secretary": "KEEPING IT TOGETHER",
   "joint secretary": "BRIDGING THE GAP",
   "treasurer": "NUMBERS & BEYOND",
+  "web master": "DIGITAL ARCHITECT",
   "webmaster": "DIGITAL ARCHITECT",
   "mdc": "MEMBERSHIP DRIVE",
   "ecc": "ELECTRONICS & COMM",
   "technical coordinator": "TECH WIZARD",
   "link rep": "LINKING MINDS"
 };
+
+/**
+ * Portraits are 200px wide on phones and 270px above `sm`, in a 3:4 frame
+ * (`object-cover`), so a 320-480px upload variant is the largest that can be
+ * painted. Without this the browser downloaded the organiser's original —
+ * 1.1 MB and 505 KB for two ~200px cards (see `buildSrcSet`).
+ */
+const PORTRAIT_SIZES = "(min-width: 640px) 270px, 200px";
 
 /* ── Marquee Text ── */
 const MarqueeText: React.FC<{ text: string }> = ({ text }) => {
@@ -70,6 +79,9 @@ const MemberCard: React.FC<{ member: Member; index: number; duplicate?: boolean 
   const [isHovered, setIsHovered] = useState(false);
   const [imgError, setImgError] = useState(false);
   const reduceMotion = useHydratedReducedMotion();
+  // Portraits are uploads whose original is often several megabytes; the
+  // carousel only ever paints them at card size.
+  const portraitSrcSet = buildSrcSet(member.image);
 
   return (
     <motion.div
@@ -86,16 +98,21 @@ const MemberCard: React.FC<{ member: Member; index: number; duplicate?: boolean 
       onMouseLeave={() => setIsHovered(false)}
     >
       <div className="relative overflow-hidden rounded-xl aspect-[3/4] mb-4 bg-gray-100">
-        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent z-10 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent z-10 opacity-60 group-hover:opacity-100 transition-opacity duration-500" />
 
         <div className="relative w-full h-full">
           {member.image && !imgError ? (
+            // Every card is inside an eagerly-observed strip, so the two
+            // decorative copies would otherwise fetch each portrait again.
             <img
               src={member.image}
+              srcSet={portraitSrcSet}
+              sizes={portraitSrcSet ? PORTRAIT_SIZES : undefined}
               alt={member.name}
               loading="lazy"
+              decoding="async"
               onError={() => setImgError(true)}
-              className={`absolute inset-0 w-full h-full object-cover transition-transform duration-[600ms] ease-[cubic-bezier(0.2,0.65,0.3,0.9)] ${isHovered ? "scale-105" : "scale-100"}`}
+              className={`absolute inset-0 w-full h-full object-cover transition-transform duration-[600ms] ease-out ${isHovered ? "scale-105" : "scale-100"}`}
             />
           ) : (
             <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-gray-100 to-gray-200">
@@ -118,12 +135,7 @@ const MemberCard: React.FC<{ member: Member; index: number; duplicate?: boolean 
         </div>
 
         <motion.div
-          className="absolute bottom-4 left-4 right-4 z-20 flex items-center justify-between"
-          initial={{ opacity: 0, y: 20 }}
-          animate={reduceMotion
-            ? { opacity: isHovered ? 1 : 0, y: 0 }
-            : { opacity: isHovered ? 1 : 0, y: isHovered ? 0 : 20 }}
-          transition={{ duration: reduceMotion ? 0 : 0.3 }}
+          className="absolute bottom-4 left-4 right-4 z-20 flex items-center justify-between opacity-100 transition-opacity duration-300 sm:opacity-0 sm:group-hover:opacity-100"
         >
           <div className="flex gap-2">
             {member.linkedin && (
@@ -349,7 +361,7 @@ const DragCarousel: React.FC<{ members: Member[] }> = ({ members }) => {
   };
 
   return (
-    <div ref={sectionRef} role="list" aria-label="Core executive committee" className="relative w-full select-none">
+    <div ref={sectionRef} role="group" aria-label="Core executive committee" className="relative w-full select-none">
       <div
         tabIndex={0}
         aria-label="Executive committee carousel. Drag, or use the arrow keys."
@@ -372,6 +384,8 @@ const DragCarousel: React.FC<{ members: Member[] }> = ({ members }) => {
         <div
           ref={trackRef}
           data-home-execom-track
+          role="list"
+          aria-label="Executive committee members"
           className="flex will-change-transform"
           style={{ gap: `${gap}px` }}
         >
@@ -394,7 +408,9 @@ const DragCarousel: React.FC<{ members: Member[] }> = ({ members }) => {
 };
 
 /* ── Main Execom Section ── */
-export const Execom: React.FC<{ members: ExecomMemberDoc[] }> = ({ members }) => {
+export const Execom: React.FC<{ members: ExecomMemberDoc[] }> = ({
+  members,
+}) => {
   const reduceMotion = useHydratedReducedMotion();
   const membersList: Member[] = members.map(member => ({
     id: member.id,
@@ -408,22 +424,21 @@ export const Execom: React.FC<{ members: ExecomMemberDoc[] }> = ({ members }) =>
 
   return (
     <section
-      className="bg-white py-20 md:py-32 relative overflow-hidden"
+      className="bg-white pt-14 pb-20 md:pt-20 md:pb-32 relative overflow-hidden"
       id="execom"
     >
-      <div className="absolute top-0 left-0 w-full h-px bg-gray-200" />
       <div className="absolute -top-20 -right-20 w-64 h-64 bg-ieee-blue/5 rounded-full blur-3xl" />
       <div className="absolute -bottom-20 -left-20 w-64 h-64 bg-ieee-blue/5 rounded-full blur-3xl" />
 
-      <div className="container mx-auto px-4 relative z-10">
+      <div className="mx-auto max-w-[1320px] px-5 sm:px-6 lg:px-10 relative z-10">
         {/* Header */}
         <div className="mb-16 md:mb-20">
           <div className="flex items-center space-x-2 mb-6">
             <Users className="w-5 h-5 text-ieee-blue" aria-hidden="true" />
-            <h3 className="font-pixel text-lg md:text-xl text-gray-800">
+            <p className="font-pixel text-lg md:text-xl text-gray-800">
               THE EXECOM
-            </h3>
-            <div className="h-px grow bg-gray-300 ml-4" />
+            </p>
+            <div className="h-px grow bg-gray-200 ml-4" />
           </div>
 
           <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
@@ -452,23 +467,6 @@ export const Execom: React.FC<{ members: ExecomMemberDoc[] }> = ({ members }) =>
           </div>
         </div>
 
-        {/* Stats */}
-        <motion.div
-          className="mb-16 md:mb-20"
-          initial={reduceMotion ? false : { opacity: 0 }}
-          whileInView={reduceMotion ? undefined : { opacity: 1 }}
-          viewport={{ once: true }}
-          transition={reduceMotion ? { duration: 0 } : { duration: 0.6 }}
-        >
-          <SpecChips
-            items={[
-              { value: 80, label: "Roster" },
-              { value: "100+", label: "Events led" },
-              { value: 14, label: "Societies" },
-            ]}
-          />
-        </motion.div>
-
         {/* Carousel */}
         <div>
           {membersList.length ? <DragCarousel members={membersList} /> : <p className="mt-8 rounded-xl bg-gray-50 p-6 text-sm text-gray-600">The core team roster is not available here yet. Visit the full directory or contact the branch for current committee details.</p>}
@@ -493,7 +491,7 @@ export const Execom: React.FC<{ members: ExecomMemberDoc[] }> = ({ members }) =>
           viewport={{ once: true }}
           transition={reduceMotion ? { duration: 0 } : { duration: 0.6 }}
         >
-          <div className="h-px w-16 bg-gray-300 hidden md:block" />
+          <div className="h-px w-16 bg-gray-200 hidden md:block" />
           <p className="font-mono text-xs text-gray-600 tracking-[0.2em] uppercase">
             Want to be part of the team?
           </p>
@@ -505,7 +503,7 @@ export const Execom: React.FC<{ members: ExecomMemberDoc[] }> = ({ members }) =>
           >
             Join IEEE <ArrowUpRight className="w-3.5 h-3.5" />
           </a>
-          <div className="h-px w-16 bg-gray-300 hidden md:block" />
+          <div className="h-px w-16 bg-gray-200 hidden md:block" />
         </motion.div>
       </div>
     </section>

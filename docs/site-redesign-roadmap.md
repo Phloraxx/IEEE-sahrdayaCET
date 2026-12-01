@@ -431,7 +431,7 @@ Tests:
 
 ### Visual homogenization
 
-Do not make every page use the Blog star field or the Events cream surface. Cohesion should come from shared brand, type, metadata discipline, navigation, controls, and quality—not identical backgrounds.
+Do not make every page use the Blog star field or copy the Events cover wholesale. Cohesion should come from shared brand, type, metadata discipline, navigation, controls, and quality—not identical backgrounds.
 
 ### Replacing curated content accidentally
 

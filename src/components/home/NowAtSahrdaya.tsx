@@ -2,38 +2,59 @@ import { ArrowRight, ArrowUpRight, CalendarDays, MapPin } from "lucide-react";
 import { Link } from "react-router";
 import { HomeSectionHeading } from "@/components/home/HomeSectionHeading";
 import { SpecChips } from "@/components/home/SpecChips";
+import { SocietyStrip } from "@/components/SocietyStrip";
 import { formatDateLong, formatEventTime, formatWeekdayShort } from "@/lib/dates";
+import { buildSrcSet } from "@/lib/image-srcset";
 import type { HomeEventSummary } from "@/server/public/home.server";
+import type { Society } from "@/types";
 
 interface Props {
   events: HomeEventSummary[];
+  societies: Society[];
   upcomingCount: number;
+  pastCount: number;
   societyCount: number;
   execomCount: number;
 }
 
+/* The lead card spans the content column on phones and two of three columns
+   from `lg`; the share image is never rendered here. */
+const LEAD_VISUAL_SIZES = "(min-width: 1320px) 900px, (min-width: 1024px) 68vw, 100vw";
+
 /* The pre-rewrite home always showed a real college photograph behind the
    lead card; fall back to the branch AGM photo when an event has no banner. */
 function EventVisual({ event }: { event: HomeEventSummary }) {
-  if (event.bannerUrl) {
-    return <img src={event.bannerUrl} alt="" className="h-full w-full object-cover transition duration-700 group-hover:scale-[1.025]" />;
-  }
-  return <img src="/AGM.webp" alt="" aria-hidden="true" className="h-full w-full object-cover transition duration-700 group-hover:scale-[1.025]" />;
+  const src = event.bannerUrl || "/AGM.webp";
+  // Event banners are uploads, so they get the existing `?w=` variants; the
+  // static AGM fallback is served as exported (it is a single share image).
+  const srcSet = buildSrcSet(src);
+  return (
+    <img
+      src={src}
+      srcSet={srcSet}
+      sizes={srcSet ? LEAD_VISUAL_SIZES : undefined}
+      alt=""
+      aria-hidden="true"
+      loading="lazy"
+      decoding="async"
+      className="h-full w-full object-cover transition duration-700 group-hover:scale-[1.025]"
+    />
+  );
 }
 
-export function NowAtSahrdaya({ events, upcomingCount, societyCount, execomCount }: Props) {
+export function NowAtSahrdaya({ events, societies, upcomingCount, pastCount, societyCount, execomCount }: Props) {
   const lead = events[0];
   const rail = events.slice(1, 4);
   // [desktop label, mobile label, value] — the mobile chip row is tighter.
   const stats = [
-    ["Communities", "Communities", societyCount],
-    ["Upcoming", "Upcoming", upcomingCount],
+    ["Societies", "Societies", societyCount],
+    ["Events held", "Events held", pastCount],
     ["Execom roster", "Execom", execomCount],
   ] as const;
 
   return (
-    <section id="events" className="relative bg-white px-5 pt-20 pb-12 sm:px-6 sm:pt-24 sm:pb-14 lg:px-10 lg:pt-28 lg:pb-16">
-      <div className="mx-auto max-w-[1320px]">
+    <section id="events" className="relative bg-white pt-20 pb-12 sm:pt-24 sm:pb-14 lg:pt-28 lg:pb-16">
+      <div className="mx-auto max-w-[1320px] px-5 sm:px-6 lg:px-10">
         <HomeSectionHeading
           
           label="Now at Sahrdaya"
@@ -87,9 +108,9 @@ export function NowAtSahrdaya({ events, upcomingCount, societyCount, execomCount
             </aside>
           </div>
         ) : (
-          <div className="mt-10 overflow-hidden rounded-2xl bg-gray-950 text-white">
+          <div className="group mt-10 overflow-hidden rounded-2xl bg-gray-950 text-white">
             <div className="relative min-h-[430px] sm:min-h-[520px]">
-              <img src="/AGM.webp" alt="The IEEE Sahrdaya student branch community gathered at the college" className="absolute inset-0 h-full w-full object-cover" />
+              <img src="/AGM.webp" alt="The IEEE Sahrdaya student branch community gathered at the college" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-[1.025]" />
               <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-black/10" />
               <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-4 p-5 font-mono text-[8px] font-semibold uppercase tracking-[0.18em] text-white/65 sm:p-7">
                 <span>Sahrdaya · Student branch</span>
@@ -98,24 +119,27 @@ export function NowAtSahrdaya({ events, upcomingCount, societyCount, execomCount
               <div className="absolute inset-x-0 bottom-0 p-5 sm:p-7 lg:p-8">
                 <p className="font-mono text-[9px] font-semibold uppercase tracking-[0.18em] text-blue-200">IEEE Sahrdaya</p>
                 <h3 className="mt-3 max-w-4xl text-4xl font-bold leading-[0.96] tracking-[-0.045em] sm:text-5xl lg:text-6xl">More events are on the way.</h3>
-                <p className="mt-4 max-w-2xl text-sm leading-6 text-white/68 sm:text-base">Workshops, builds and sessions are being scheduled across the branch. Browse the archive for everything the branch has run so far.</p>
                 <div className="mt-6 flex flex-wrap items-center gap-3">
                   <Link to="/events" className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-xs font-semibold backdrop-blur-sm transition hover:bg-white hover:text-gray-950">Browse past events <ArrowRight className="h-4 w-4" /></Link>
-                  <Link to="/societies" className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-xs font-semibold backdrop-blur-sm transition hover:bg-white hover:text-gray-950">Explore communities</Link>
+                  <Link to="/societies" className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-xs font-semibold backdrop-blur-sm transition hover:bg-white hover:text-gray-950">Explore societies</Link>
                 </div>
               </div>
             </div>
           </div>
         )}
 
-        {/* Mobile: quiet mono spec chips, the way mistral.ai lists model figures
-            (`1.05T` / `52 ACTIVE`) rather than three full-width ledger rows.
-            Desktop keeps the hairline ledger. */}
+        {/* Phones: quiet mono chips, the way mistral.ai lists model figures
+            (`1.05T` / `52 ACTIVE`). From `md` up: the branch's hairline ledger. */}
         <SpecChips
           className="mt-6"
-          items={stats.map(([, shortLabel, value]) => ({ value, label: shortLabel }))}
+          items={stats.map(([label, shortLabel, value]) => ({ value, label, shortLabel }))}
         />
+
       </div>
+
+      {/* Outside the content column: the rail runs edge to edge. The section
+          carries no horizontal padding now, so there is nothing to cancel. */}
+      <SocietyStrip societies={societies} className="mt-12 md:mt-16" />
     </section>
   );
 }
