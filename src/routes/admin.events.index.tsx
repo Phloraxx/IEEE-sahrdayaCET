@@ -25,7 +25,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/lib/auth-context";
 import { archiveAdminEvent, listAdminEvents, type AdminEventListItem, type AdminEventsResponse } from "@/lib/data/admin-events.client";
-import { formatDateShort } from "@/lib/dates";
+import { formatDateCell} from "@/lib/dates";
 import { getRecordsClient } from "@/lib/records-client";
 import { streamAdminEventsCSV } from "@/lib/csv-export";
 import { getWorkspaceMe } from "@/lib/data/workspace.client";
@@ -43,9 +43,6 @@ function EventsSkeleton() {
 }
 
 
-function formatDate(d: string): string {
-  return d ? formatDateShort(d) || d : "—";
-}
 export default function AdminEvents() {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -232,14 +229,14 @@ function EventsList({
               {event.title}
             </Link>
             <p className="mt-0.5 text-xs text-muted-foreground md:hidden">
-              {event.societyName || "—"} · {formatDate(event.date)}
+              {event.societyName || "—"} · {formatDateCell(event.date)}
             </p>
           </div>
           <div className="text-xs text-muted-foreground line-clamp-1">
             {event.societyName || "—"}
           </div>
           <div className="font-mono text-xs tabular-nums text-muted-foreground">
-            {formatDate(event.date)}
+            {formatDateCell(event.date)}
           </div>
           <div>
             <StatusBadge status={event.status} kind="event" />

@@ -14,7 +14,7 @@ type SocietyDetailLoaderData = {
 };
 
 function absoluteImage(value: string) {
-  if (!value) return `${APP_URL}/web.png`;
+  if (!value) return `${APP_URL}/og.png`;
   return value.startsWith("http") ? value : `${APP_URL}${value}`;
 }
 

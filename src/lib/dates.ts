@@ -105,6 +105,19 @@ export function formatDate(dateString: string): string {
   return `${value('weekday')}, ${value('day')} ${value('month')} ${value('year')}`;
 }
 
+/**
+ * A table cell's date: the short form, the raw value when it cannot be parsed,
+ * and an em dash when there is nothing to show.
+ */
+export function formatDateCell(value: string | null | undefined): string {
+  return value ? formatDateShort(value) || value : "—";
+}
+
+/** The date-and-time twin of formatDateCell. */
+export function formatDateTimeCell(value: string | null | undefined): string {
+  return value ? formatDateTime(value) || value : "—";
+}
+
 export function formatDateTime(dateString: string): string {
   const date = parseDate(dateString);
   if (!date) return '';
