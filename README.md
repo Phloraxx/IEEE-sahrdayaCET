@@ -27,10 +27,9 @@ Cloudflare / Dokploy / Traefik
 - **better-sqlite3** is the single database, opened as one process-wide connection in WAL mode.
 - Sessions are opaque tokens in an HttpOnly `__Host-` cookie, stored as a sha256 hash so logout is a delete and a database leak does not hand out live sessions.
 - Every privileged mutation — workflow commands, ordinary collection creates/edits/deletes, and image uploads — appends one `admin_audit_log` row in the same transaction, with the actor, the changed columns and before/after values.
-- `sqlite/schema.sql` is the only schema source of truth, and `src/lib/db-migrate.server.ts` upgrades an existing database in place.
-- One runtime, one database. There is no second service to keep alive, and no network hop between the app and its data.
+- `sqlite/schema.sql` is the only schema source of truth, and `src/lib/db-migrate.server.ts` upgrades an existing database in place. There is no second service to keep alive and no network hop between the app and its data.
 
-See [docs/architecture.md](docs/architecture.md), [docs/security-architecture.md](docs/security-architecture.md), [docs/deployment.md](docs/deployment.md), and [docs/release-checklist.md](docs/release-checklist.md).
+Start with [docs/](./docs/README.md): architecture, security, deployment, migrations and the certificate runbook, with dated planning notes kept separately in `docs/archive/`.
 
 ## Stack
 
