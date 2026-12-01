@@ -118,7 +118,7 @@ async function main() {
   const fixtures = [
     "A. B. Roy",
     "Sourav P Bijoy",
-    "Mohammed Abdul Rahman Kizhakkedath",
+    "Maximilian A. Fitzwilliam-Hartley",
     "Anne-Marie O'Connor",
     "José Álvarez",
   ];
@@ -130,7 +130,7 @@ async function main() {
   }
 
   const input = {
-    name: "Mohammed Abdul Rahman Kizhakkedath",
+    name: "Maximilian A. Fitzwilliam-Hartley",
     credentialId: "IEEESB-CERT-2026-000154",
     verificationUrl: "https://ieeesahrdaya.com/c/Ab8kP2x9Qm7Vr4sL",
   };

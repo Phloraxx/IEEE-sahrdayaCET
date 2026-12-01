@@ -7,7 +7,7 @@ This runbook prepares the certificate platform for production without issuing a 
 - `dev`/staging is the acceptance environment.
 - `main`/production must not move until the exact release candidate has passed CI and staging acceptance.
 - Do not issue or send real certificates as part of the application deployment itself.
-- Back up production PocketBase data and files before the first certificate migration reaches production.
+- Back up the production database (`portal.db`) and the uploads directory before any schema-sensitive release.
 - Keep **Issue** and **Send** as separate operator actions after release.
 
 ## Required production configuration
@@ -27,7 +27,7 @@ If live certificate email is separately authorized later, configure Gmail SMTP a
 MAIL_DELIVERY_MODE=live
 ```
 
-PocketBase SMTP is applied at bootstrap from environment variables:
+Mail is configured at bootstrap from environment variables:
 
 ```text
 SMTP_HOST=smtp.gmail.com
@@ -48,7 +48,7 @@ Before enabling live production mail, enable Google 2-Step Verification and crea
 2. Confirm the release candidate is a reviewed fast-forward/merge from the staging-accepted code.
 3. Confirm CI is green for the exact candidate SHA.
 4. Confirm staging `/`, `/healthz`, `/verify`, and an ACTIVE synthetic `/c/:token` have passed browser acceptance.
-5. Confirm staging `/_/` renders the IEEE OAuth completion page and is not routed to PocketBase administration.
+5. Confirm staging `/_/` renders the IEEE OAuth completion page.
 6. Confirm no synthetic staging data remains after acceptance restores.
 7. From the exact release-candidate working tree, run the certificate release preflight against the intended production environment file:
 
@@ -67,13 +67,13 @@ The environment file must stay outside Git. This pre-deploy pass requires a clea
 
 Immediately before production deployment:
 
-- create a full backup of the production PocketBase volume, including database and uploaded files;
+- create a full backup of the production database and uploads (`scripts/ieee-backup-export.sh`), and confirm it restores;
 - store it outside the live volume;
 - record its path, byte size, checksum, and creation time;
 - verify the archive can be listed/read before deployment;
 - record the pre-deploy `main` SHA.
 
-Application rollback and data rollback are separate operations. Code can be rolled back through Git/Dokploy; restore PocketBase data only when the migration/data state requires it and only from the recorded backup.
+Application rollback and data rollback are separate operations. Code rolls back through Git/Dokploy; data is restored from backup only when the migration state requires it, and only from the recorded archive.
 
 ## Post-deploy, before any issuance
 
@@ -82,8 +82,8 @@ Verify all of the following while the certificate registry may still be empty:
 - `/` → HTTP 200;
 - `/healthz` → HTTP 200;
 - `/verify` renders with production site design language;
-- `/api/health` → HTTP 200;
-- `/_/` renders the IEEE OAuth completion page, not PocketBase administration;
+- `/healthz` → HTTP 200 with `ok: true` (503 means a check failed);
+- `/_/` renders the IEEE OAuth completion page;
 - `/admin/certificates` loads for a role with `certificates.view`;
 - the registry remains read-only: lifecycle changes still happen only in the event-scoped certificate workflow;
 - registry recipient email is present only where that event also grants `registrations.view`;
@@ -103,7 +103,7 @@ ENV_FILE=/path/to/rendered-production.env \
 ./scripts/certificate-release-preflight.sh
 ```
 
-This post-deploy pass must prove root/health/verification HTTP success, the verification UI marker, the app-owned OAuth landing at `/_/`, continued PocketBase-admin isolation, and continued mail-disabled safety before any certificate issuance.
+This post-deploy pass must prove root/health/verification HTTP success, the verification UI marker, the app-owned OAuth landing at `/_/`, and mail-disabled safety before any certificate issuance.
 
 ## Optional future live-mail activation
 
@@ -150,10 +150,10 @@ A user without the relevant capability must not gain access by deep-linking dire
 
 Stop the release and consider rollback if any of these occur:
 
-- PocketBase migration/startup errors;
+- Migration or boot-refusal errors in the web log;
 - certificate renderer returns 5xx or mismatched dimensions;
 - public verification exposes private recipient data;
-- `/_/` stops rendering the IEEE OAuth completion page or exposes PocketBase administration;
+- `/_/` stops rendering the IEEE OAuth completion page;
 - certificate permissions are broader than intended;
 - SMTP readiness reports ready when SMTP host/port/sender are incomplete;
 - existing registration/payment/event workflows regress.
