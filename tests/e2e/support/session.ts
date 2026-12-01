@@ -86,6 +86,12 @@ export async function signIn(context: BrowserContext, options: { where?: string;
 	return session;
 }
 
+/** Sign in as the user with this email (how fixture-driven specs identify a persona). */
+export async function signInAs(context: BrowserContext, email: string): Promise<MintedSession> {
+	if (!email) throw new Error("signInAs needs an email; the fixture has no record.email");
+	return signIn(context, { where: "email = ?", params: [email] });
+}
+
 /** Remove the sessions this helper created, so a run leaves no trace. */
 export function clearPlaywrightSessions(): void {
 	if (!DB_PATH) return;

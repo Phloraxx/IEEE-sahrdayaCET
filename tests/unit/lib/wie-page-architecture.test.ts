@@ -74,7 +74,7 @@ describe("WIE society page architecture", () => {
     expect(page).toContain("ACTIVITY ARCHIVE · {archiveYears}");
   });
 
-  it("does not render the unapproved PocketBase society banner", () => {
+  it("does not render the old society banner", () => {
     const page = read("src/features/societies/wie/WIEPage.tsx");
     const route = read("src/routes/societies_.wie.tsx");
     expect(page).not.toContain("data.society.bannerUrl");
