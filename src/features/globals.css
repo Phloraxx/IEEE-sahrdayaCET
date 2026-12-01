@@ -121,6 +121,21 @@
     100% { transform: translateX(-33.33%); }
   }
 
+  /* The page scrollbar is hidden. The Appwrite-era build did this for every
+     element; here it is only the document, so the light page runs flush to
+     the viewport edge instead of showing a dark bar over the hero while inner
+     scrollers (modals, rails, admin lists) keep theirs. Scrolling is
+     unchanged — the wheel, trackpad and keyboard all still move the page. */
+  html,
+  body {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  html::-webkit-scrollbar,
+  body::-webkit-scrollbar {
+    display: none;
+  }
+
   .no-scrollbar::-webkit-scrollbar {
     display: none;
   }
