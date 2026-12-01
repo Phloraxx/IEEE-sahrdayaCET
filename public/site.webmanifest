@@ -10,7 +10,7 @@
   "theme_color": "#00629B",
   "icons": [
     {
-      "src": "/icon-512.png",
+      "src": "/ieee-logo-square.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"

@@ -93,12 +93,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta name="theme-color" content="#00629B" />
         <Meta />
         <Links />
-        {/* The branch mark, as the pre-rewrite site used it. The SVG carries
-            light/dark handling itself; the .ico and the touch icon are the same
-            mark rasterised for browsers and iOS that want a bitmap. */}
+        {/* Exactly how the pre-rewrite site shipped the icon: one transparent
+            SVG that paints the mark white and inverts itself to black under
+            prefers-color-scheme: light. No .ico, no raster apple icon. */}
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-        <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48 64x64" />
-        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+        <link rel="apple-touch-icon" href="/favicon.svg" />
         <link rel="manifest" href="/site.webmanifest" />
         <script
           type="application/ld+json"
