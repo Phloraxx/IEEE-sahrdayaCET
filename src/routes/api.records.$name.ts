@@ -1,5 +1,5 @@
 /**
- * `GET|POST /api/collections/:name` — the generic collection endpoint.
+ * `GET|POST /api/records/:name` — the generic collection endpoint.
  *
  * This is what replaced the browser's direct Record collection access. It is
  * deliberately narrow: a collection must be listed in `COLLECTION_POLICIES`, the
@@ -17,7 +17,7 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { getSessionUser } from "@/server/auth/session.server";
 import { query, withTransaction } from "@/lib/db.server";
-import { auditCollectionWrite } from "@/server/collections/audit";
+import { auditCollectionWrite } from "@/server/records/audit";
 import {
 	COLLECTION_POLICIES,
 	actorAllows,
@@ -38,7 +38,7 @@ import {
 	validateWriteBody,
 	type CollectionPolicy,
 	type ExpandSpec,
-} from "@/server/collections/policy";
+} from "@/server/records/policy";
 import { json, readJsonBody } from "@/server/http/api";
 
 function badRequest(message: string, code = "INVALID_QUERY"): Response {

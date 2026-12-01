@@ -15,8 +15,8 @@ describe("certificate event-admin UI architecture", () => {
   it("uses the command surface instead of certificate collection CRUD", () => {
     expect(client).toContain("/api/certificate-templates/");
     expect(client).toContain("/api/events/");
-    expect(client).not.toContain('collection("certificate_templates")');
-    expect(client).not.toContain('collection("certificates")');
+    expect(client).not.toContain('records("certificate_templates")');
+    expect(client).not.toContain('records("certificates")');
   });
 
   it("keeps the editor constrained to dynamic certificate fields", () => {
@@ -53,7 +53,7 @@ describe("certificate event-admin UI architecture", () => {
     expect(issuanceClient).toContain("/certificates/candidates");
     expect(issuanceClient).toContain("/certificates/audience/preview");
     expect(issuanceClient).toContain("/certificates/issue");
-    expect(issuanceClient).not.toContain('collection("registrations")');
+    expect(issuanceClient).not.toContain('records("registrations")');
     expect(issuancePanel).not.toContain("Send certificates");
   });
 });

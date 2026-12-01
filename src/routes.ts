@@ -34,8 +34,8 @@ export default [
 
   // Generic collection surface (phase 4). Replaces the browser's direct
   // Record collection access; policy-gated and filter-allow-listed.
-  route("api/collections/:name", "routes/api.collections.$name.ts"),
-  route("api/collections/:name/:id", "routes/api.collections.$name.$id.ts"),
+  route("api/records/:name", "routes/api.records.$name.ts"),
+  route("api/records/:name/:id", "routes/api.records.$name.$id.ts"),
 
   // Workspace surface (phase 4). Same authorization calls the legacy hooks
   // made, so the rules did not drift.
@@ -55,7 +55,7 @@ export default [
   route("api/admin/payments", "routes/api.admin.payments.ts"),
   route("api/admin/payments/summary", "routes/api.admin.payments.summary.ts"),
   route("api/admin/data-health", "routes/api.admin.data-health.ts"),
-  // The branch user directory. `/api/collections/users` is a self policy and
+  // The branch user directory. `/api/records/users` is a self policy and
   // cannot back the admin list, so this is its own admin-only route.
   route("api/admin/users", "routes/api.admin.users.ts"),
   route("api/admin/events/:id/archive", "routes/api.admin.events.$id.archive.ts"),

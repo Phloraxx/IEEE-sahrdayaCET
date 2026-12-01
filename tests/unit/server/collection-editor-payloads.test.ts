@@ -7,7 +7,7 @@ import {
 	sameFieldValue,
 	updateEntries,
 	type CollectionPolicy,
-} from "@/server/collections/policy";
+} from "@/server/records/policy";
 
 /**
  * The submit paths of the admin editors against the collection write policy.

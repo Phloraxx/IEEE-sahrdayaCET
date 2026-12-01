@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { COLLECTION_POLICIES } from "@/server/collections/policy";
+import { COLLECTION_POLICIES } from "@/server/records/policy";
 
 /**
  * Structural invariants for the generic collection endpoint.
  *
- * These are the rules that, when broken, turn `/api/collections/:name` into an
+ * These are the rules that, when broken, turn `/api/records/:name` into an
  * open reader. They are asserted over the whole policy table rather than one
  * entry at a time, so a policy added later cannot reintroduce the bug.
  */
@@ -32,7 +32,7 @@ describe("collection policy invariants", () => {
 	});
 
 	it("does not expose registrations through the collection endpoint", () => {
-		// Nothing in the client reads `collection("registrations")`; the attendee
+		// Nothing in the client reads `records("registrations")`; the attendee
 		// surfaces go through /api/my-events and /api/events/:id/my-registration,
 		// which scope by `user_id = ?` in SQL. The policy entry was pure attack
 		// surface and leaked every row.

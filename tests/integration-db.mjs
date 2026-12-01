@@ -1138,7 +1138,7 @@ try {
 	// phase 4 — collection policy and admin/workspace authorization
 	// -----------------------------------------------------------------------
 	{
-		const policy = await import("../src/server/collections/policy.ts");
+		const policy = await import("../src/server/records/policy.ts");
 		const admin = await import("../src/server/admin/service.ts");
 		const workspace = await import("../src/server/workspace/service.ts");
 

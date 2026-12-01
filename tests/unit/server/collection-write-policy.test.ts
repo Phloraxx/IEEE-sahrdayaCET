@@ -14,12 +14,12 @@ import {
 	validateWriteBody,
 	type CollectionPolicy,
 	type ExpandSpec,
-} from "@/server/collections/policy";
-import { collectionAuditInput } from "@/server/collections/audit";
+} from "@/server/records/policy";
+import { collectionAuditInput } from "@/server/records/audit";
 import { parseRegistrationBody } from "@/routes/api.events.$id.register";
 
 /**
- * The access policy of `/api/collections/:name`.
+ * The access policy of `/api/records/:name`.
  *
  * Every assertion is a documented allow/deny decision, written from the
  * outside: what an anonymous visitor, a member, a scoped organiser and a

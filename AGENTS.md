@@ -26,7 +26,7 @@ database rollback is a restore from backup, not a swap back to that service.
 2. Browser authentication is an opaque session token in an HttpOnly `__Host-` cookie. The browser never holds a readable credential, and logout is a server-side delete.
 3. Public SSR reads use `src/server/public/*.server.ts`, which query SQLite directly. There is no credential-free HTTP client and no internal API base URL.
 4. Never expose the session token to JavaScript, and never put a signing key in the browser bundle.
-5. Ordinary single-record CRUD goes through the policy-gated collection surface (`/api/collections/:name`). Use a dedicated command route only for a real transaction, privileged command, webhook, or server-only integration. Every collection create, edit and delete must append an `admin_audit_log` row in the same transaction.
+5. Ordinary single-record CRUD goes through the policy-gated collection surface (`/api/records/:name`). Use a dedicated command route only for a real transaction, privileged command, webhook, or server-only integration. Every collection create, edit and delete must append an `admin_audit_log` row in the same transaction.
 6. `sqlite/schema.sql` is the only schema source of truth. A change to an existing table needs a forward step in `src/lib/db-migrate.server.ts` and a `SCHEMA_VERSION` bump; the database is upgraded in place, never rebuilt.
 7. Financial, ticket, capacity, coupon, role, and check-in invariants must remain correct when the React UI is bypassed.
 8. Staging and production databases, files, OAuth configuration, encryption keys, payment secrets, and domains are isolated.
