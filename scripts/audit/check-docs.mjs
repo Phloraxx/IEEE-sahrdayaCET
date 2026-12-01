@@ -15,10 +15,15 @@ const problems = [];
 const LIVE_DOCS = [
 	"README.md",
 	"AGENTS.md",
+	"PRODUCT.md",
+	"DESIGN.md",
+	"docs/README.md",
 	"docs/architecture.md",
 	"docs/security-architecture.md",
 	"docs/deployment.md",
 	"docs/release-checklist.md",
+	"docs/sqlite-migrations.md",
+	"docs/certificate-production-runbook.md",
 	".opencode/skill/repo-docs/SKILL.md",
 	".opencode/skill/ops-watchdog/SKILL.md",
 ];
@@ -30,6 +35,11 @@ const STALE = [
 	[/DOCKPLOY_WEBHOOK_DEV/, "only DOCKPLOY_WEBHOOK_PROD remains"],
 	[/dev\s*(?:→|->)\s*(?:CI\s*(?:→|->)\s*)?deploy\/staging|dev\s*(?:→|->)\s*staging/, "dev no longer deploys staging through CD"],
 	[/\/api\s*(?:→|->)\s*PocketBase/, "the app server serves /api"],
+	[/PocketBase\s+(?:is|remains|still)\s+(?:the|a)\s+(?:live|only|current)/i, "PocketBase was removed on 2026-12-01; SQLite is the data plane"],
+	[/pb_hooks|pb_migrations|legacy-tooling\.md/, "the PocketBase tree and its docs were removed; the tag legacy/pocketbase-final preserves them"],
+	[/Bun 1\.2\.9/, "Bun is 1.4.5"],
+	[/localhost:5173/, "the dev server is on port 3000"],
+	[/APP_URL=http:\/\/localhost:5173/, "APP_URL is port 3000"],
 	[
 		/\/healthz[^\n]{0,80}(?:unconditionally|always returns 200|(?:returns|answers) \{? ?ok: ?true ?\}?)/i,
 		"/healthz is a readiness signal that answers 503; it is not unconditional",

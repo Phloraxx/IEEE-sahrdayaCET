@@ -1,4 +1,4 @@
-import { getPbClient } from "@/lib/pb-client";
+import { getRecordsClient } from "@/lib/records-client";
 
 export interface RegistrationPaymentSession {
   registrationId: string;
@@ -88,11 +88,9 @@ function normalizePaymentSession(value: unknown): RegistrationPaymentSession {
 export async function createOrResumePayment(
   registrationId: string,
 ): Promise<RegistrationPaymentSession> {
-  const pb = getPbClient();
-  if (!pb.authStore.isValid)
-    throw new Error("Please sign in to continue payment");
-  const response = await pb.send(
-    `/api/app/registrations/${encodeURIComponent(registrationId)}/payment`,
+  const client = getRecordsClient();
+  const response = await client.send(
+    `/api/registrations/${encodeURIComponent(registrationId)}/payment`,
     { method: "POST" },
   );
   return normalizePaymentSession(response);
@@ -101,11 +99,9 @@ export async function createOrResumePayment(
 export async function getPaymentSession(
   registrationId: string,
 ): Promise<RegistrationPaymentSession> {
-  const pb = getPbClient();
-  if (!pb.authStore.isValid)
-    throw new Error("Please sign in to view this payment");
-  const response = await pb.send(
-    `/api/app/registrations/${encodeURIComponent(registrationId)}/payment`,
+  const client = getRecordsClient();
+  const response = await client.send(
+    `/api/registrations/${encodeURIComponent(registrationId)}/payment`,
     { method: "GET" },
   );
   return normalizePaymentSession(response);
@@ -114,11 +110,9 @@ export async function getPaymentSession(
 export async function reconcilePaymentSession(
   registrationId: string,
 ): Promise<RegistrationPaymentSession> {
-  const pb = getPbClient();
-  if (!pb.authStore.isValid)
-    throw new Error("Please sign in to check this payment");
-  const response = await pb.send(
-    `/api/app/registrations/${encodeURIComponent(registrationId)}/payment/reconcile`,
+  const client = getRecordsClient();
+  const response = await client.send(
+    `/api/registrations/${encodeURIComponent(registrationId)}/payment/reconcile`,
     { method: "POST" },
   );
   return normalizePaymentSession(response);

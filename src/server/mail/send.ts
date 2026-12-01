@@ -30,7 +30,7 @@ export interface SendOutcome {
 	permanent?: boolean;
 }
 
-/** Backoff after a failed attempt, in seconds. Matches the PocketBase rule. */
+/** Backoff after a failed attempt, in seconds. Matches the legacy backend rule. */
 const RETRY_DELAYS_SECONDS = [60, 300, 900, 3600, 10_800, 21_600];
 const MAX_ATTEMPTS = 8;
 

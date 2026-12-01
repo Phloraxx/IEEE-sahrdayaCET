@@ -2,7 +2,7 @@
  * `POST /api/uploads/:collection/:recordId/:field` — one image, one column.
  *
  * Why this exists: the admin forms used to post `multipart/form-data` straight
- * to `/api/collections/:name`, which only parses JSON, so every event, society
+ * to `/api/records/:name`, which only parses JSON, so every event, society
  * and execom save was a 400. Files now go through this route and the row is
  * written with JSON, which is the same split the certificate template assets
  * already use (row in the database, bytes on the volume, filename on the row).
@@ -18,7 +18,7 @@ import { join, resolve, sep } from "node:path";
 import type { ActionFunctionArgs } from "react-router";
 import { query, withTransaction } from "@/lib/db.server";
 import { getEnv } from "@/lib/env.server";
-import { auditCollectionWrite } from "@/server/collections/audit";
+import { auditCollectionWrite } from "@/server/records/audit";
 import { requireApiUser } from "@/server/auth/session.server";
 import { hasCapability, hasEventCapability, type Actor } from "@/server/authz/capabilities";
 import { loadAssignments } from "@/server/workspace/service";

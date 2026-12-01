@@ -1,4 +1,4 @@
-import { getPbClient } from "@/lib/pb-client";
+import { getRecordsClient } from "@/lib/records-client";
 
 export interface AttendanceSession {
   id: string;
@@ -117,35 +117,35 @@ export function attendanceRequestError(error: unknown): AttendanceRequestError {
 }
 
 export async function listEventAttendanceSessions(eventId: string) {
-  return getPbClient().send(`/api/app/events/${encodeURIComponent(eventId)}/attendance/sessions`, {}) as Promise<AttendanceSessionsResponse>;
+  return getRecordsClient().send(`/api/events/${encodeURIComponent(eventId)}/attendance/sessions`, {}) as Promise<AttendanceSessionsResponse>;
 }
 
 export async function createAttendanceSession(eventId: string, input: AttendanceSessionInput) {
-  return getPbClient().send(`/api/app/events/${encodeURIComponent(eventId)}/attendance/sessions`, {
+  return getRecordsClient().send(`/api/events/${encodeURIComponent(eventId)}/attendance/sessions`, {
     method: "POST",
     body: input,
   }) as Promise<{ session: AttendanceSession }>;
 }
 
 export async function updateAttendanceSession(sessionId: string, input: Partial<AttendanceSessionInput>) {
-  return getPbClient().send(`/api/app/event-sessions/${encodeURIComponent(sessionId)}`, {
+  return getRecordsClient().send(`/api/event-sessions/${encodeURIComponent(sessionId)}`, {
     method: "PUT",
     body: input,
   }) as Promise<{ session: AttendanceSession }>;
 }
 
 export async function deleteAttendanceSession(sessionId: string) {
-  return getPbClient().send(`/api/app/event-sessions/${encodeURIComponent(sessionId)}`, {
+  return getRecordsClient().send(`/api/event-sessions/${encodeURIComponent(sessionId)}`, {
     method: "DELETE",
   }) as Promise<{ deleted: boolean }>;
 }
 
 export async function getAttendanceContext() {
-  return getPbClient().send("/api/workspace/attendance/context", {}) as Promise<{ events: AttendanceContextEvent[] }>;
+  return getRecordsClient().send("/api/workspace/attendance/context", {}) as Promise<{ events: AttendanceContextEvent[] }>;
 }
 
 export async function getAttendanceSessionState(sessionId: string) {
-  return getPbClient().send(`/api/workspace/attendance/sessions/${encodeURIComponent(sessionId)}/state`, {}) as Promise<{
+  return getRecordsClient().send(`/api/workspace/attendance/sessions/${encodeURIComponent(sessionId)}/state`, {}) as Promise<{
     session: AttendanceSession;
     recent: AttendanceRecentRow[];
   }>;
@@ -158,7 +158,7 @@ export async function recordSessionAttendance(input: {
   idempotencyKey: string;
   deviceId?: string;
 }) {
-  return getPbClient().send("/api/workspace/attendance/check-in", {
+  return getRecordsClient().send("/api/workspace/attendance/check-in", {
     method: "POST",
     body: input,
   }) as Promise<AttendanceCheckInResponse>;
@@ -171,7 +171,7 @@ export async function correctSessionAttendance(input: {
   note: string;
   deviceId?: string;
 }) {
-  return getPbClient().send("/api/workspace/attendance/correct", {
+  return getRecordsClient().send("/api/workspace/attendance/correct", {
     method: "POST",
     body: input,
   }) as Promise<{
@@ -184,13 +184,13 @@ export async function correctSessionAttendance(input: {
 }
 
 export async function lockAttendanceQualification(eventId: string, note = "") {
-  return getPbClient().send(`/api/app/events/${encodeURIComponent(eventId)}/attendance/qualification/lock`, {
+  return getRecordsClient().send(`/api/events/${encodeURIComponent(eventId)}/attendance/qualification/lock`, {
     method: "POST", body: { note },
   }) as Promise<{ qualification: AttendanceQualificationStatus }>;
 }
 
 export async function reopenAttendanceQualification(eventId: string, note = "") {
-  return getPbClient().send(`/api/app/events/${encodeURIComponent(eventId)}/attendance/qualification/reopen`, {
+  return getRecordsClient().send(`/api/events/${encodeURIComponent(eventId)}/attendance/qualification/reopen`, {
     method: "POST", body: { note },
   }) as Promise<{ qualification: AttendanceQualificationStatus }>;
 }

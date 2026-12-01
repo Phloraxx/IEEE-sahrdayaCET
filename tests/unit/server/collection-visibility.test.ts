@@ -6,7 +6,7 @@ import {
 	projectRow,
 	resolveProjection,
 	scopePredicate,
-} from "../../../src/server/collections/policy";
+} from "../../../src/server/records/policy";
 
 describe("collection publication visibility", () => {
 	it("declares publication state for the content collections", () => {

@@ -94,9 +94,8 @@ a startup failure.
 
 - It never deletes, truncates or recreates a database. A database it does not
   understand is named in the error and left alone.
-- It does not read `pb_migrations/`. PocketBase's history is frozen.
-- It does not replace the cutover script. `scripts/migrate-pb-to-sqlite.ts`
-  still builds a fresh database from a `pb_data` directory; this layer only moves
+- It does not rebuild a database from an archive. A fresh database comes from
+  `sqlite/schema.sql`; this layer only moves
   a database that already exists from one version to the next.
 
 ## Operator procedures

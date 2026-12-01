@@ -1,4 +1,4 @@
-import { buildFileUrl } from "@/lib/pb";
+import { buildFileUrl } from "@/lib/records";
 import { canUseInternalRegistration, isPublicEvent } from "@/lib/event-lifecycle";
 import { getEventAttendanceMode } from "@/lib/event-presentation";
 import { normalizeEligibleProgrammes, normalizeEligibleSemesters } from "@/lib/event-audience";

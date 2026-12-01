@@ -1,4 +1,4 @@
-import type { AppClient } from "@/lib/pb-client";
+import type { AppClient } from "@/lib/records-client"
 import { getField } from './safe-get'
 import { formatDateShort } from './dates'
 import { registrationReportingSnapshot } from './registration-reporting'
@@ -109,7 +109,7 @@ export async function streamRegistrationsCSV(
 
   let customFields: FormFieldDef[] = []
   try {
-    const event = options?.event ?? await pb.collection('events').getOne<EventLite>(eventId, { fields: 'id,formTemplate,title' })
+    const event = options?.event ?? await pb.records('events').getOne<EventLite>(eventId, { fields: 'id,formTemplate,title' })
     if (Array.isArray(event.formTemplate)) customFields = event.formTemplate as FormFieldDef[]
   } catch {
     // Non-fatal — proceed with static columns only.
@@ -319,7 +319,7 @@ export async function streamAdminEventsCSV(pb: AppClient): Promise<ReadableStrea
   let exhausted = false
   const pullBatch = async () => {
     if (exhausted) return
-    const result = await pb.collection('events').getList(page, CSV_BATCH_SIZE, {
+    const result = await pb.records('events').getList(page, CSV_BATCH_SIZE, {
       filter: 'isDeleted = false',
       sort: '-date',
       expand: 'society',

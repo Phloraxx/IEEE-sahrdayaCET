@@ -21,7 +21,7 @@ export const meta = ({ data }: { data?: ReturnType<typeof loader> }) => {
     { property: "og:title", content: `${edition.title} · ${edition.year}` },
     { property: "og:description", content: edition.summary },
     { property: "og:url", content: `${APP_URL}${href}` },
-    { property: "og:image", content: `${APP_URL}${edition.image?.src || "/web.png"}` },
+    { property: "og:image", content: `${APP_URL}${edition.image?.src || "/og.png"}` },
     { name: "twitter:card", content: "summary_large_image" },
   ];
 };

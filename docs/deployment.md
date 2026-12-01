@@ -4,51 +4,21 @@
 
 ### Web
 
-The web image installs and builds with Bun 1.2.9. The final SSR runtime is Node 22 Alpine.
+The web image installs and builds with Bun 1.4.5. The final SSR runtime is Node 22 Alpine.
 
 Node is intentional: runtime smoke testing showed that serving React Router SSR under Bun selected React DOM's Bun server build, which did not provide the stream API expected by `@react-router/serve`.
 
-### PocketBase
+### Retired backend
 
-`pocketbase/Dockerfile` pins PocketBase 0.39.9, supports amd64/arm64, and verifies the downloaded release archive by SHA-256 before extraction.
+The pre-SQLite backend (PocketBase) was removed from the repository on
+2026-12-01, together with its hooks, migrations, runtime image and Compose
+service. Its last tree is preserved by the git tag `legacy/pocketbase-final`,
+which is where an operator finds it if a rollback rehearsal ever needs it.
 
-Hooks and migrations are baked into the image. Only `/pb/pb_data` is persistent.
-
-PocketBase is **retired from the default stack** (2026-11-23). The live site runs
-entirely on the app server and its SQLite database. The service stays defined in
-`docker-compose.yml` behind an explicit Compose profile, so the `pb_data` volume
-keeps a definition and the old API can be brought back on purpose, but it does
-not start with a normal deploy:
-
-```text
-docker compose --profile legacy-pocketbase up -d pocketbase
-```
-
-Nothing routes to it, the app server does not read from it, and it takes no mail
-or payment: its `SMTP_*` and `PAYGATE_*` values are inherited from the same
-environment file, but no traffic reaches its hooks. Two details matter:
-
-- **No healthcheck.** PocketBase 0.39 has no `/api/health` route, so the old probe docs:retired-ok
-  reported it unhealthy from the first tick. "The container runs" is the only
-  meaningful signal, and the watchdog checks that only when
-  `IEEE_PB_CONTAINER` names it. docs:retired-ok
-- **Legacy-only secrets are optional in the tracked file.** Compose interpolates
-  every service during `config`, including one behind a profile that will not
-  start, so `${PB_ENCRYPTION_KEY:?…}` there would break a normal deploy on a host
-  that no longer has the variable. A deliberate start goes through
-  `docker-compose.legacy-pocketbase.yml`, which requires the original key.
-  PocketBase 0.39.9 starts with an empty key and then has no at-rest encryption
-  (verified against the pinned binary), so that override is a real guard rail,
-  not ceremony.
-
-The volume key is unchanged, so the existing `<project>_pb_data` volume and its
-archive names are preserved. Do not remove the service or the volume as a side
-effect of a documentation or compose tidy-up.
-
-**A rollback does not mean switching back to PocketBase.** Its data has been
-frozen since the cutover, so returning traffic to it would strand every write
-made since. See **Rollback** below.
-documentation change.
+The host still carries the frozen `<project>_pb_data` volumes from before the
+cutover. Nothing starts, routes to or reads them. Do not delete them as part of
+a tidy-up: their data is the record of what the old service held, and a database
+rollback is a restore from backup (see **Rollback**), never a swap back.
 
 ## Dokploy Compose projects
 
@@ -105,7 +75,7 @@ SMTP_FROM
 900 seconds by the runtime. `PAYGATE_URL` must be HTTPS except for loopback
 or `host.docker.internal` fake-provider endpoints used by local/CI tests.
 
-Never reuse a production encryption key, OAuth application, payment secret, SMTP credential, or `pb_data` volume in staging.
+Never reuse a production encryption key, OAuth application, payment secret, SMTP credential, database directory or uploads directory in staging.
 
 ### Staging integration isolation
 
@@ -148,14 +118,14 @@ unchanged by this section, and the guard never contacts a provider.
 ## Outbound mail
 
 Ticket, receipt and certificate email is sent by the app server through the
-shared mail worker (`src/server/mail`). PocketBase is no longer in the path.
+shared mail worker (`src/server/mail`).
 
 The relay is Google Workspace: `smtp.gmail.com:587`, STARTTLS, the full Gmail
 address as `SMTP_USERNAME`, and a Google App Password as `SMTP_PASSWORD`.
 Keeping the relay means Google still signs the messages, so SPF and DKIM do not
 change.
 
-The safety policy is the same one PocketBase enforced:
+The safety policy:
 
 | `MAIL_DELIVERY_MODE` | Behaviour |
 | --- | --- |
@@ -239,7 +209,7 @@ per-table row counts and the uploads checksums with the live data, then swap
 reports `PRAGMA integrity_check`, so a failed copy is never mistaken for a
 backup.
 
-`scripts/ieee-backup-export.sh` stays for the pre-cutover PocketBase volume and
+`scripts/ieee-backup-export.sh` covers the SQLite database and the uploads directory and
 for offsite copies; once the SQLite deployment is live, the in-app archive is the
 primary one.
 
@@ -421,24 +391,24 @@ Host(`<SITE_HOST>`) → web:3000
 
 The router is declared as labels in `docker-compose.yml` and keyed by
 `ROUTER_KEY`, so the same file deploys to both environments without carrying a
-hostname across branches. The PocketBase service is retired behind a profile and
+hostname across branches. The retired backend is not part of the stack and
 **carries no router**: a `/api` router there would compete with the web router
 for the same paths, and it does not run by default. Do not move the router to
-PocketBase as a rollback: its data is frozen at the cutover (see **Rollback**).
+a swap back to the retired backend: its data is frozen at the cutover (see **Rollback**).
 
 Do not publish application host ports from Compose. Public `/_/` is an IEEE-owned
-OAuth completion route; never map it to PocketBase or expose the PocketBase
+OAuth completion route; never map it to a second service or expose an
 administration UI through a public hostname.
 
 The web service joins Dokploy's proxy network, the private `app-internal`
 network (kept for the legacy profile) and the Compose `default` network.
 
 Do not publish application host ports from Compose. Public `/_/` is an IEEE-owned
-OAuth completion route; never map it to PocketBase or expose the PocketBase
+OAuth completion route; never map it to a second service or expose an
 administration UI through a public hostname.
 
 The web service joins Dokploy's proxy network, the private `app-internal`
-network (still shared with PocketBase for rollback) and the Compose `default`
+network and the Compose `default`
 network.
 
 `ALLOWED_ORIGINS` must list the public origin, and `APP_URL` must be the same
@@ -467,7 +437,7 @@ the declared MIME type. PNG, JPEG, WebP and GIF are accepted; SVG and HTML are
 rejected even when declared as `image/png`, so librsvg never sees browser-uploaded
 markup.
 
-**Collection visibility.** `/api/collections/*` applies publication state, not
+**Collection visibility.** `/api/records/*` applies publication state, not
 only deletion: events are public only when published/completed, societies only
 when not hidden, and execom `email`/`phone` are omitted. Staff
 with the matching capability (or an assignment scoped to the row) see the full
@@ -488,7 +458,7 @@ than joining an unbounded wait. Certificate rendering keeps its 30/minute rule.
 branch: main
 host:   https://ieeesahrdaya.com
 app:    ieee-rewrite-i9ir8q
-volume: ieee-rewrite-i9ir8q_pb_data (frozen; legacy profile only)
+frozen legacy volume: ieee-rewrite-i9ir8q_pb_data (unused)
 ```
 
 Compose environment:
@@ -510,7 +480,7 @@ Production uses production-only OAuth/integration configuration and must never c
 branch: dev
 host:   https://staging.ieeesahrdaya.com
 app:    ieee-dev-staging
-volume: ieee-dev-staging_pb_data (frozen; legacy profile only)
+frozen legacy volume: ieee-dev-staging_pb_data (unused)
 ```
 
 Staging is a separate Dokploy environment and Compose project. Its code is
@@ -549,7 +519,7 @@ run in parallel jobs so wall time is the slowest job, not the sum.
    production Vite build in one job, so one checkout, one install and one cache
    restore cover all of it.
 2. `integration` — `bun run test:integration`: the repository and schema
-   invariants against a real SQLite file, the PocketBase-to-SQLite cutover
+   invariants against a real SQLite file, the schema upgrade path
    against a populated fixture, the versioned forward migration across the
    shipped schema shapes, and the production storage guard.
 3. `release-gate` — the compiled app, not the dev server. `tests/ci/seed.mjs`
@@ -582,13 +552,10 @@ committed database or uploads tree fails the gate instead of reaching a build.
 4. `web-image` — the web image on **arm64**, published to GHCR (see below). It
    runs on `main` pushes too, because that is the image the deploy pulls.
 
-The PocketBase smoke (`smoke-backend`), clean-room (`clean-room-backend`) and
-Dockerfile-validation (`container-builds`) jobs are retired as of 2026-11-24:
-the app server owns `/api`, so exercising PocketBase proved nothing about the
-merged code. The same suites still run by hand —
-`scripts/legacy-pocketbase-ci.sh`, including the populated migration — and
-nothing was deleted. Build and run PocketBase from that script, not from CI. See
-[legacy-tooling.md](legacy-tooling.md).
+The retired backend's smoke, clean-room and Dockerfile-validation jobs were
+removed with the code they exercised on 2026-12-01: the app server owns `/api`,
+so those suites proved nothing about the merged build. If a rollback rehearsal
+ever needs them, check out `legacy/pocketbase-final`.
 
 A push to `main` runs `checks`, `integration`, `release-gate` and `web-image`
 before CD deploys. A direct push to `main` still skips pull-request review, so
@@ -610,11 +577,11 @@ image installs from — and collapses it to the packages the image actually gets
 with no recorded disposition fails the step. The step is a report: a registry
 outage does not fail a release.
 
-CI and the Dockerfile use Bun **1.4.5**. Bun 1.2.9's better-sqlite3 postinstall
-never returns under BuildKit on arm64; keeping the versions aligned means CI and
+CI and the Dockerfile use Bun **1.4.5**. Older Bun releases' better-sqlite3
+postinstall never returned under BuildKit on arm64; keeping the versions aligned means CI and
 the image build exercise the same installer. `setup-bun` restores
 `~/.bun/install/cache` on its own, so no separate `actions/cache` step is
-needed. `scripts/check-runtime-syntax.sh` checks its 124 files in parallel.
+needed. `scripts/check-runtime-syntax.sh` checks the runtime scripts in parallel.
 
 The release gate starts from a database the seed created in the same job, never
 from a copy of a deployment. A successful run proves the build serves public
@@ -650,8 +617,7 @@ branch, so this definition must exist on `main`.
 CD run finishes. It asserts `/healthz` readiness, the build identity when CD has
 just deployed, the public routes, the security headers, TLS validity, the
 `/verify` page and the public OAuth landing. It probes `/healthz`, not
-`/api/health`: that route has not existed since the SQLite cutover, and the old docs:retired-ok
-probe was asserting a 200 no healthy deployment could return.
+The old health probe is gone with the service that owned it: it could only ever fail.
 
 ### Prevent native pre-CI deployments
 
@@ -857,7 +823,7 @@ If an environment appears stale, verify the running container labels before debu
 3. Let `dev` CI pass and CD deploy `staging.ieeesahrdaya.com`.
 4. Perform public, responsive, schema-sensitive, and authenticated acceptance on staging.
 5. Open and review the `dev` → `main` production PR.
-6. Take a fresh production PocketBase/files backup for schema-sensitive releases.
+6. Take a fresh production backup (`portal.db` + uploads) for schema-sensitive releases.
 7. Merge to `main`; successful main CI deploys production.
 8. Verify production health and critical user flows.
 
@@ -1105,17 +1071,16 @@ Application rollback is a Git/Dokploy deployment operation.
 
 **Database rollback is not.** Once the SQLite app server takes a write — a
 registration, a payment, a check-in — that write exists only in `portal.db`.
-The PocketBase container is retired behind the `legacy-pocketbase` profile and its
-volume has been frozen since the cutover, so returning traffic to it would strand
-every write made since. Past that point, rollback means *restore from backup*,
+The retired backend's volumes have been frozen since the cutover, so returning
+traffic to it would strand every write made since. Past that point, rollback means *restore from backup*,
 not *swap the service*:
 
 ```bash
 scripts/ieee-backup-export.sh restore <archive.zip> <scratch-dir>   # verify first
 ```
 
-The `legacy-pocketbase` profile exists to inspect or export that frozen volume
-during an investigation (see **PocketBase** above). It is not a rollback path.
+If a frozen volume has to be inspected, check out `legacy/pocketbase-final` and
+run its Compose file against a copy. It is not a rollback path.
 
 Migrations must be forward-safe on a recent copy of production data before
 rollout. Prefer additive migrations and explicit data migrations; do not assume

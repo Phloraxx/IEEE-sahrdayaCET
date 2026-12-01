@@ -63,7 +63,7 @@ test.describe("Infinia showcase and independent Altair archive", () => {
         const link = timeline.getByRole("link", { name: name! }).first();
         await expect(link).toHaveAttribute("href", href!);
         await link.click();
-        await expect(page).toHaveURL(new RegExp(href + "$"));
+        await expect(page).toHaveURL(new RegExp(`${href  }$`));
         await expect(page.getByRole("heading", { level: 1 })).toHaveText(title!);
         await expect(page.getByRole("region", { name: "Flagship timeline", exact: true })).toHaveCount(0);
       }
@@ -215,7 +215,7 @@ test.describe("Infinia showcase and independent Altair archive", () => {
       expect(await word.evaluate(e=>getComputedStyle(e).animationName)).toBe("none");
       expect(parseFloat(await hero.locator(".infinia-hero-enter").evaluate(e=>getComputedStyle(e).borderRadius))).toBeGreaterThan(30);
       for(const selector of ["#expo-floor"]) {
-        const stage=page.locator(selector+" .infinia-scene-stage");
+        const stage=page.locator(`${selector} .infinia-scene-stage`);
         const frame=await stage.boundingBox();
         const media=await stage.locator(".infinia-scene-media").boundingBox();
         expect(media!.width).toBeGreaterThanOrEqual(frame!.width-1);
@@ -320,9 +320,9 @@ test.describe("Infinia showcase and independent Altair archive", () => {
     ]) {
       await page.goto(path!);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(title!);
-      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://ieeesahrdaya.com" + path);
-      await expect(page.locator('meta[property="og:url"]')).toHaveAttribute("content", "https://ieeesahrdaya.com" + path);
-      await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", new RegExp("-" + year + "-"));
+      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", `https://ieeesahrdaya.com${  path}`);
+      await expect(page.locator('meta[property="og:url"]')).toHaveAttribute("content", `https://ieeesahrdaya.com${  path}`);
+      await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", new RegExp(`-${  year  }-`));
       // Infinia's explicitly labelled next-edition card is separate from this chapter's gallery.
       const images = await page.locator(path!.startsWith("/infinia") ? ".infinia-photo-grid img" : "main img").evaluateAll(elements => elements.map(element => element.getAttribute("src")));
       for (const src of images) expect(src).toContain(year!);

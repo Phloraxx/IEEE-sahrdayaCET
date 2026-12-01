@@ -1,7 +1,7 @@
 /**
  * `GET /files/{collection}/{recordId}/{filename}` — serve a stored file.
  *
- * Replaces PocketBase's `/api/files/...`. The security model is the portal's:
+ * Replaces the legacy backend's `/api/files/...`. The security model is the portal's:
  *
  *   1. **Collection allow-list.** Only the four public file collections are
  *      reachable here. Protected certificate artwork is *not* served by this
@@ -37,7 +37,7 @@ const PUBLIC_COLLECTIONS: Record<
 	societies: { dir: "societies", table: "societies", columns: ["logo", "banner"] },
 	execom: { dir: "execom", table: "execom", columns: ["photo"] },
 	// Avatars are public by design: they are the Google profile photos already
-	// shown on the public execom and society pages, and PocketBase served them
+	// shown on the public execom and society pages, and the legacy backend served them
 	// from a public file route too. The filename is a generated UUID and the
 	// record id is not a secret, so this exposes nothing the directory does not.
 	users: { dir: "users", table: "users", columns: ["avatar"] },

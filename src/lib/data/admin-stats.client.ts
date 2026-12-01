@@ -1,5 +1,5 @@
-import { getPbClient } from "@/lib/pb-client";
-import { escapeFilterValue } from "@/lib/pb";
+import { getRecordsClient } from "@/lib/records-client";
+import { escapeFilterValue } from "@/lib/records";
 import { MS_PER_DAY, RECENT_WINDOW_DAYS, UPCOMING_WINDOW_DAYS } from "@/lib/constants";
 import { getAppDayBounds, toIso } from "@/lib/dates";
 import { getField } from "@/lib/safe-get";
@@ -18,9 +18,12 @@ export interface AdminStats {
 }
 
 export async function getAdminStats(): Promise<AdminStats> {
-  const pb = getPbClient();
-  const role = String(pb.authStore.record?.role || "");
+  const client = getRecordsClient();
   const workspace = await getWorkspaceMe();
+  const branchWide =
+    workspace.branchCapabilities.includes("reports.view") ||
+    workspace.branchCapabilities.includes("registrations.view") ||
+    workspace.branchCapabilities.includes("technical.manage");
   const canReadRegistrations = workspace.capabilities.includes("registrations.view");
   if (!canReadRegistrations && !workspace.capabilities.includes("reports.view") && !workspace.branchCapabilities.includes("technical.manage")) {
     throw new Error("Workspace reporting access required");
@@ -33,7 +36,6 @@ export async function getAdminStats(): Promise<AdminStats> {
   const futureIso = toIso(new Date(now.getTime() + UPCOMING_WINDOW_DAYS * MS_PER_DAY));
   const pastIso = toIso(new Date(now.getTime() - RECENT_WINDOW_DAYS * MS_PER_DAY));
   const { startIso: startOfToday, endIso: endOfToday } = getAppDayBounds(now);
-  const branchWide = workspace.branchCapabilities.includes("reports.view") || workspace.branchCapabilities.includes("registrations.view") || workspace.branchCapabilities.includes("technical.manage");
   const societyIds = branchWide ? [] : Array.from(new Set(workspace.assignments.filter((a) => a.active && a.scopeType === "society" && (a.capabilities.includes("reports.view") || a.capabilities.includes("registrations.view"))).map((a) => a.societyId).filter(Boolean)));
   const eventIds = branchWide ? [] : Array.from(new Set(workspace.assignments.filter((a) => a.active && a.scopeType === "event" && (a.capabilities.includes("reports.view") || a.capabilities.includes("registrations.view"))).map((a) => a.eventId).filter(Boolean)));
   const eventScope = branchWide ? "" : ([...societyIds.map((id) => `society = ${escapeFilterValue(id)}`), ...eventIds.map((id) => `id = ${escapeFilterValue(id)}`)].join(" || ") || 'id = ""');
@@ -44,11 +46,11 @@ export async function getAdminStats(): Promise<AdminStats> {
   const auditScope = "";
   const withScope = (filter: string | undefined, scope: string) => [scope ? `(${scope})` : "", filter ? `(${filter})` : ""].filter(Boolean).join(" && ") || undefined;
   const count = async (collection: string, filter?: string, scope = "") =>
-    (await pb.collection(collection).getList(1, 1, { filter: withScope(filter, scope), fields: "id", requestKey: null })).totalItems;
+    (await client.records(collection).getList(1, 1, { filter: withScope(filter, scope), fields: "id", requestKey: null })).totalItems;
 
   // The outbox is a branch reporting surface: the collection endpoint requires
   // `reports.view` at branch scope, and a society- or event-scoped actor cannot
-  // read it (PocketBase's rules allowed a scoped read; the port does not yet).
+  // read it (the legacy rules allowed a scoped read; the port does not yet).
   // Degrade to zero the way the audit feed already does, so one unreadable
   // counter does not take the whole dashboard down with it.
   const notificationCount = async (filter: string): Promise<number> => {
@@ -114,13 +116,13 @@ export async function getAdminStats(): Promise<AdminStats> {
   ]);
 
   const [eventResult, auditResult] = await Promise.all([
-    pb.collection("events").getList(1, 6, {
+    client.records("events").getList(1, 6, {
       filter: withScope(`isDeleted != true && status = 'published' && (endDate >= ${escapeFilterValue(nowIso)} || date >= ${escapeFilterValue(nowIso)})`, eventScope),
       sort: "date",
       fields: "id,title,date,endDate,registeredCount,maxCapacity,status",
       requestKey: null,
     }).catch(() => ({ items: [] })),
-    pb.collection("admin_audit_log").getList(1, 8, {
+    client.records("admin_audit_log").getList(1, 8, {
       filter: withScope(undefined, auditScope),
       sort: "-created",
       expand: "actor,event",
@@ -130,7 +132,7 @@ export async function getAdminStats(): Promise<AdminStats> {
   ]);
 
   let execomTotal: number | null = null, societiesTotal: number | null = null, societiesActive: number | null = null;
-  if (role === "admin") {
+  if (branchWide) {
     [execomTotal, societiesTotal, societiesActive] = await Promise.all([
       count("execom"), count("societies"), count("societies", "isHidden != true"),
     ]);

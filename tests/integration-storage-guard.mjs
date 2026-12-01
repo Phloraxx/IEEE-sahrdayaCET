@@ -14,7 +14,7 @@
  *   is not a database — and refuses *without creating anything*;
  * - an unrecognised file keeps its bytes, its journal mode and its contents;
  * - a populated v2 database whose version marker is missing (the shape a
- *   PocketBase cutover leaves when it writes with its own code) is stamped, not
+ *   data import left behind when it wrote with its own code) is stamped, not
  *   treated as empty: its rows are still there afterwards;
  * - staging and test keep creating their database, so the deliberate reset and
  *   the synthetic suites are unchanged;
@@ -243,9 +243,8 @@ try {
 
 	section("a populated v2 database with no version marker is stamped, not emptied");
 	{
-		// The shape `scripts/migrate-pb-to-sqlite.ts` leaves if it writes with its
-		// own code and never bumps `user_version`: current tables, real rows,
-		// marker 0. It must be recognised as a baseline to stamp — never as an
+		// The shape a database has after a data import that wrote the tables
+		// without bumping `user_version`: current tables, real rows, marker 0. It must be recognised as a baseline to stamp — never as an
 		// empty file to create, which would either fail or wipe it.
 		const populated = join(workDir, "cutover-without-marker.db");
 		provisionDatabase(populated);

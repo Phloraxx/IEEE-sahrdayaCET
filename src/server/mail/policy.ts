@@ -1,7 +1,7 @@
 /**
  * Outbound-mail safety policy and envelope preparation.
  *
- * Ported from `pb_hooks/mail-delivery.js` (125 LOC). The invariant is unchanged:
+ * Ported from the legacy helper (125 LOC). The invariant is unchanged:
  * **a non-production deployment must never send to a real recipient by
  * accident**. `MAIL_DELIVERY_MODE` decides:
  *

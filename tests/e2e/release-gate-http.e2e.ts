@@ -46,14 +46,6 @@ async function anonymous(request: APIRequestContext, path: string) {
 	return request.get(path, { maxRedirects: 0 });
 }
 
-async function asAdmin(request: APIRequestContext, path: string, headers: Record<string, string> = {}) {
-	const session = await mintSession(ADMIN_EMAIL);
-	return request.get(path, {
-		headers: { cookie: cookieHeader(session), origin: appUrl(), ...headers },
-		maxRedirects: 0,
-	});
-}
-
 test.describe("release gate — HTTP contract", () => {
 	test.beforeAll(() => {
 		requireReleaseGate();
@@ -107,7 +99,7 @@ test.describe("release gate — HTTP contract", () => {
 		const draft = await anonymous(request, "/events/ci-draft-should-not-list");
 		expect(draft.status()).toBe(404);
 
-		const events = await anonymous(request, "/api/collections/events?perPage=50");
+		const events = await anonymous(request, "/api/records/events?perPage=50");
 		expect(events.status()).toBe(200);
 		const body = (await events.json()) as { items: Array<{ slug: string }> };
 		const slugs = body.items.map((item) => item.slug);
@@ -168,7 +160,7 @@ test.describe("release gate — HTTP contract", () => {
 		const session = await mintSession(ADMIN_EMAIL);
 		const headers = { cookie: cookieHeader(session), origin: appUrl() };
 
-		const bySlug = await request.get("/api/collections/events?filter=" + encodeURIComponent("slug='ci-release-gate-demo'"), {
+		const bySlug = await request.get(`/api/records/events?filter=${  encodeURIComponent("slug='ci-release-gate-demo'")}`, {
 			headers,
 		});
 		expect(bySlug.status()).toBe(200);
@@ -177,13 +169,13 @@ test.describe("release gate — HTTP contract", () => {
 		expect(bySlugBody.items[0]?.title).toBe("CI Release Gate Demo Event");
 
 		for (const filter of ["1=1;DROP TABLE users", "status='draft'||1=1", "title=1''; --"]) {
-			const rejected = await request.get("/api/collections/events?filter=" + encodeURIComponent(filter), { headers });
+			const rejected = await request.get(`/api/records/events?filter=${  encodeURIComponent(filter)}`, { headers });
 			expect(rejected.status(), `filter ${filter}`).toBe(400);
 		}
 
-		const unknown = await request.get("/api/collections/not-a-collection", { headers });
+		const unknown = await request.get("/api/records/not-a-collection", { headers });
 		expect(unknown.status()).toBe(404);
-		const missing = await request.get("/api/collections/events/no-such-event", { headers });
+		const missing = await request.get("/api/records/events/no-such-event", { headers });
 		expect(missing.status()).toBe(404);
 	});
 

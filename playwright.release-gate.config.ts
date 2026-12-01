@@ -4,7 +4,7 @@ import { defineConfig, devices } from '@playwright/test'
  * Playwright config for the release gate only.
  *
  * Separate from `playwright.config.ts` on purpose. The default config starts the
- * dev server, and in CI it started `production-proxy.mjs`, which forwarded
+ * dev server. It used to start a proxy that forwarded
  * `/api/*` to PocketBase — an architecture the app no longer has. The gate runs
  * against a compiled app started by `tests/ci/release-gate.mjs` (local) or by
  * the `release-gate` CI job, so there is no `webServer` here at all.

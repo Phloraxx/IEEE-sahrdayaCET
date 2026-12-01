@@ -46,8 +46,7 @@ services:
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:?ALLOWED_ORIGINS is required}
       SESSION_COOKIE_NAME: ${SESSION_COOKIE_NAME:-__Host-ieee_session}
       SESSION_TTL_DAYS: ${SESSION_TTL_DAYS:-30}
-      # Payments (paygate) and mail are handled by the app server, not
-      # PocketBase hooks.
+      # Payments (paygate) and mail run inside the app server.
       PAYGATE_URL: ${PAYGATE_URL:-}
       PAYGATE_API_KEY: ${PAYGATE_API_KEY:-}
       PAYGATE_WEBHOOK_SECRET: ${PAYGATE_WEBHOOK_SECRET:-}
@@ -107,87 +106,6 @@ services:
       - traefik.http.routers.${ROUTER_KEY:?ROUTER_KEY is required}.entrypoints=web
       - traefik.http.services.${ROUTER_KEY:?ROUTER_KEY is required}.loadbalancer.server.port=3000
       - traefik.http.routers.${ROUTER_KEY:?ROUTER_KEY is required}.service=${ROUTER_KEY:?ROUTER_KEY is required}
-
-  # PocketBase is RETIRED from the default stack (2026-11-23). The live site
-  # runs entirely on the app server and its SQLite database; nothing routes to
-  # this service, the app server does not read from it, and it must not start
-  # with a normal deploy. It is kept, behind an explicit Compose profile, so the
-  # `pb_data` volume stays attached to a definition and the old API can be
-  # brought back deliberately:
-  #
-  #   docker compose --profile legacy-pocketbase up -d pocketbase
-  #
-  # The volume key and service name are unchanged, so the existing
-  # `<project>_pb_data` volume and its archive names are preserved. Do not remove
-  # the volume, and do not "roll back" to this container: its data has been
-  # frozen since the cutover, so a database rollback is a restore from backup
-  # (docs/deployment.md § Rollback), not a swap back to PocketBase.
-  #
-  # Because a profile is not started by default, nothing in the default path may
-  # require PocketBase-only values.
-  #
-  # Compose interpolates *every* service during `config`, including one behind a
-  # profile that will not start, so `${PB_ENCRYPTION_KEY:?...}` here would break a
-  # normal `docker compose config` / `up` on a host that has no such variable.
-  # The legacy-only values are therefore optional here.
-  #
-  # PB_ENCRYPTION_KEY being absent does not stop PocketBase 0.39.9 — verified
-  # against the pinned binary: it starts and serves with an empty
-  # --encryptionEnv value. What it does mean is that there is no at-rest
-  # encryption, so settings written earlier under a real key are not readable.
-  # That is why the legacy profile is a diagnosed inspection tool, not a normal
-  # start: an operator bringing it back must set the original key from their
-  # secret store first. `docker-compose.legacy-pocketbase.yml` is the guard rail:
-  # it is only read when an operator asks for it, so there the variable can be
-  # genuinely required. docs:retired-ok
-  #
-  # Validate the default path with:
-  #
-  #   docker compose --env-file .env config -q      # web only; legacy not required
-  #   docker compose --profile legacy-pocketbase --env-file .env config  # adds PB
-  pocketbase:
-    profiles:
-      - legacy-pocketbase
-    build:
-      context: .
-      dockerfile: pocketbase/Dockerfile
-      args:
-        PB_VERSION: "0.39.9"
-    restart: "no"
-    environment:
-      DEPLOY_ENV: ${DEPLOY_ENV:?DEPLOY_ENV is required}
-      SITE_URL: ${SITE_URL:?SITE_URL is required}
-      PB_ENCRYPTION_KEY: ${PB_ENCRYPTION_KEY:-}
-      CERTIFICATE_RENDER_CAPABILITY_KEY: ${CERTIFICATE_RENDER_CAPABILITY_KEY:-}
-      PAYGATE_URL: ${PAYGATE_URL:-}
-      PAYGATE_API_KEY: ${PAYGATE_API_KEY:-}
-      PAYGATE_WEBHOOK_SECRET: ${PAYGATE_WEBHOOK_SECRET:-}
-      PAYGATE_CLIENT_NAMESPACE: ${PAYGATE_CLIENT_NAMESPACE:-}
-      FOOTBALL_DATA_API_TOKEN: ${FOOTBALL_DATA_API_TOKEN:-}
-      SMTP_HOST: ${SMTP_HOST:-}
-      SMTP_PORT: ${SMTP_PORT:-587}
-      SMTP_USERNAME: ${SMTP_USERNAME:-}
-      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
-      SMTP_FROM: ${SMTP_FROM:-}
-      SMTP_TLS: ${SMTP_TLS:-}
-      MAIL_DELIVERY_MODE: ${MAIL_DELIVERY_MODE:-}
-      MAIL_ALLOWLIST: ${MAIL_ALLOWLIST:-}
-      MAIL_REDIRECT_TO: ${MAIL_REDIRECT_TO:-}
-    volumes:
-      - pb_data:/pb/pb_data
-    expose:
-      - "8090"
-    # No healthcheck: PocketBase 0.39 has no `/api/health` route, so the old
-    # probe reported this container unhealthy from the first tick. Nothing routes
-    # to it, so "running" is the only meaningful signal. docs:retired-ok
-    networks:
-      app-internal:
-        aliases:
-          - pocketbase-internal
-      dokploy-network:
-
-volumes:
-  pb_data:
 
 networks:
   app-internal:

@@ -1,5 +1,5 @@
 /**
- * Pricing — TypeScript port of `pb_hooks/event-pricing-helpers.js`.
+ * Pricing — TypeScript port of the legacy helper.
  *
  * Phase 2 uses this read-only (preview + the fee snapshot written on a
  * registration). No charge, no provider call: `validateProvider` defaults to

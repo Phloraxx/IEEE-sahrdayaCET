@@ -1,6 +1,6 @@
 <div align="center">
 
-<img width="1200" height="475" alt="IEEE Sahrdaya" src="./public/web.png" />
+<img width="1200" height="630" alt="IEEE Sahrdaya" src="./public/og.png" />
 
 # IEEE Sahrdaya Student Branch
 
@@ -27,10 +27,9 @@ Cloudflare / Dokploy / Traefik
 - **better-sqlite3** is the single database, opened as one process-wide connection in WAL mode.
 - Sessions are opaque tokens in an HttpOnly `__Host-` cookie, stored as a sha256 hash so logout is a delete and a database leak does not hand out live sessions.
 - Every privileged mutation — workflow commands, ordinary collection creates/edits/deletes, and image uploads — appends one `admin_audit_log` row in the same transaction, with the actor, the changed columns and before/after values.
-- `sqlite/schema.sql` is the only schema source of truth. `pb_migrations/` is PocketBase's frozen history and is not applied to this database.
-- PocketBase is retired from the default stack (behind the `legacy-pocketbase` Compose profile); the app does not read from it.
+- `sqlite/schema.sql` is the only schema source of truth, and `src/lib/db-migrate.server.ts` upgrades an existing database in place. There is no second service to keep alive and no network hop between the app and its data.
 
-See [docs/architecture.md](docs/architecture.md), [docs/security-architecture.md](docs/security-architecture.md), [docs/deployment.md](docs/deployment.md), and [docs/release-checklist.md](docs/release-checklist.md).
+Start with [docs/](./docs/README.md): architecture, security, deployment, migrations and the certificate runbook, with dated planning notes kept separately in `docs/archive/`.
 
 ## Stack
 
@@ -61,14 +60,11 @@ src/
   features/                 feature UI
 
 sqlite/schema.sql           the only schema source of truth
-scripts/migrate-pb-to-sqlite.ts   PocketBase -> SQLite cutover
 scripts/ieee-backup-export.sh     database + uploads backup and restore
-pb_migrations/              PocketBase's frozen history (rollback reference only)
-pocketbase/Dockerfile       pinned PocketBase runtime image (rollback target)
 Dockerfile                  app server build + Node 22 SSR runtime
 docker-compose.yml          production/staging stack
 tests/integration-db.mjs    repository + schema invariants against real SQLite
-tests/integration-migrate.mjs  cutover migration against a PocketBase fixture
+tests/integration-migrate.mjs  schema upgrade path against a v1 fixture
 tests/e2e/                  browser/SSR/SEO tests
 scripts/audit/              staging audit harness: fixtures, HTTP/API, admin routes, UI, axe
 .opencode/skill/            project skills, including staging-audit and repo-docs
@@ -79,7 +75,7 @@ scripts/audit/              staging audit harness: fixtures, HTTP/API, admin rou
 `/api` belongs exclusively to the app server.
 
 Normal record operations go through the policy-gated collection surface
-(`/api/collections/:name`), which enforces an allow-list of collections and
+(`/api/records/:name`), which enforces an allow-list of collections and
 fields and compiles a small filter grammar to bound parameters. Dedicated
 command routes exist only for operations that need transactional or privileged
 semantics, including:
@@ -91,7 +87,7 @@ semantics, including:
 
 ## Local development
 
-Requirements: Bun 1.2.9+ and Node 22. No Docker is needed for the app itself —
+Requirements: Bun 1.4.5 and Node 22. No Docker is needed for the app itself —
 it creates its own SQLite database on first request.
 
 ```bash
@@ -135,8 +131,8 @@ production; see `.opencode/skill/staging-audit/SKILL.md`.
 
 `test:integration` runs against real databases, not mocks: `tests/integration-db.mjs`
 applies `sqlite/schema.sql` to a fresh file and exercises every repository method,
-and `tests/integration-migrate.mjs` runs the PocketBase → SQLite migration against
-a fixture that includes the data shapes staging never had.
+and `tests/integration-migrate.mjs` upgrades a v1 database fixture through the same
+forward steps production runs, including rows staging never had.
 
 ## Database changes
 
@@ -151,7 +147,6 @@ Do not create one-off schema scripts or edit production first.
 3. Run `bun run test:integration` against a fresh database.
 4. Run the change against a recent copy of production data before rollout.
 
-`pb_migrations/` is PocketBase's frozen history. Do not add to it.
 
 ## Authorization model
 
@@ -195,8 +190,9 @@ CI runs on every push and pull request:
 
 Pull requests into `main` and `main` pushes also build the arm64 container and
 publish the web image once per commit tree (`GIT_COMMIT`/`GIT_TREE` build args).
-The full browser suite is local (`bun run test:e2e`); PocketBase suites are run
-by hand — see [docs/legacy-tooling.md](docs/legacy-tooling.md).
+The full browser suite is local (`bun run test:e2e`): 40 specs run against a
+staging-shaped database, and the three `release-gate-*` specs are the ones that
+block a deploy.
 
 Production CD reacts only to successful CI on `main`. It verifies the tested SHA
 is still `main`'s head, pins it to `deploy/production`, retags the image and
@@ -227,7 +223,7 @@ The canonical deployment remains the Dokploy-managed `docker-compose.yml`; do no
 
 ## Environment isolation
 
-Production and staging must use different Compose projects, volumes, OAuth configuration, encryption keys, payment secrets, and domains. Never point staging at production `pb_data` or the production `portal.db`.
+Production and staging use different Compose projects, data directories, OAuth configuration, encryption keys, payment secrets, and domains. Never point staging at the production `portal.db` or the production uploads directory.
 
 Dokploy routes everything to the app server:
 
@@ -237,8 +233,6 @@ The app serves `/api` itself. Do not reintroduce a proxy for `/api`: it would
 shadow the app's own routes, which is the dev-time mirror of the production
 Traefik bypass that broke the cutover once already.
 
-The PocketBase container stays on the private network as a rollback target and
-must not be exposed through the public host.
 
 ## Release process
 
@@ -253,3 +247,7 @@ Read [AGENTS.md](AGENTS.md) before architectural, backend, deployment, or securi
 ## License
 
 © 2025–2026 IEEE Sahrdaya Student Branch. Proprietary — all rights reserved.
+See [LICENSE](./LICENSE) for what publication permits.
+
+Security reports: [SECURITY.md](./SECURITY.md) — please use GitHub's private
+reporting rather than a public issue.

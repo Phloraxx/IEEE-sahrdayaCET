@@ -94,7 +94,7 @@ CREATE TABLE IF NOT EXISTS events (
 	location_address                TEXT,
 	price                           INTEGER,
 	base_fee_paise                  INTEGER NOT NULL DEFAULT 0 CHECK (base_fee_paise >= 0),
-	-- Nullable: 9 of 82 staging events have no society despite the PocketBase
+	-- Nullable: 9 of 82 staging events have no society despite the previous
 	-- field being marked required. 8 of those are publicly visible completed
 	-- events, so they must survive the migration. The app renders them without a
 	-- society rather than inventing one.

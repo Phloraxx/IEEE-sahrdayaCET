@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { signInAs } from "./support/session";
 
 type Persona = { token: string; record: Record<string, unknown> };
 type Fixtures = {
@@ -14,9 +15,7 @@ const fixtures: Fixtures | null = existsSync(fixturePath)
   : null;
 
 async function signIn(page: Page, persona: Persona) {
-  await page.addInitScript(({ token, record }) => {
-    localStorage.setItem("pocketbase_auth", JSON.stringify({ token, record }));
-  }, persona);
+  await signInAs(page.context(), String(persona.record?.email ?? ""));
 }
 const checkInUrl = /\/admin\/check-in(?:\?[^#]+)?$/;
 

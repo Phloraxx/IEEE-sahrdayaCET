@@ -17,7 +17,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/lib/auth-context";
 import { listAdminUsers, updateAdminUserRole } from "@/lib/data/admin-users.client";
-import { formatDateShort } from "@/lib/dates";
+import { formatDateCell} from "@/lib/dates";
 import { adminMeta } from "@/lib/admin-meta";
 
 interface UserRow {
@@ -56,9 +56,6 @@ function UsersSkeleton() {
       ))}
     </div>
   );
-}
-function formatDate(d: string): string {
-  return d ? formatDateShort(d) || d : "—";
 }
 
 export default function AdminUsers() {
@@ -241,7 +238,7 @@ function UserList({
               <span className="md:hidden text-[10px] font-medium uppercase tracking-wider text-muted-foreground/70">
                 Joined ·{" "}
               </span>
-              {formatDate(u.created)}
+              {formatDateCell(u.created)}
             </div>
           </div>
         );

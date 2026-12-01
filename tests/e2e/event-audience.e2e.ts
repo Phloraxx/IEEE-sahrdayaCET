@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { signInAs } from "./support/session";
 
 type Fixture = {
   token: string;
@@ -16,9 +17,7 @@ const fixture: Fixture | null = existsSync(fixturePath)
   : null;
 
 async function signIn(page: Page, input: Fixture) {
-  await page.addInitScript(({ token, record }) => {
-    localStorage.setItem("pocketbase_auth", JSON.stringify({ token, record }));
-  }, input);
+  await signInAs(page.context(), String(input.record?.email ?? ""));
 }
 test.describe("event audience registration UX", () => {
   test.skip(!fixture, "Audience fixture is not configured");

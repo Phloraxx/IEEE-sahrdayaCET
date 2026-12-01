@@ -13,14 +13,12 @@ The application has **one** runtime service per environment: the `web` app serve
 It owns HTML, SSR, `/api/*`, authentication, file serving, and the SQLite
 database. There is no separate backend process.
 
-PocketBase is **retired from the default stack**. It stays defined in
-`docker-compose.yml` behind the `legacy-pocketbase` Compose profile so the
-`pb_data` volume keeps a definition, and it does not start on a normal deploy. The
-app server does not read from it and must not be made to; nothing routes to it,
-and it deliberately has no healthcheck (PocketBase 0.39 has no `/api/health` route). A docs:retired-ok
-deliberate start uses `docker-compose.legacy-pocketbase.yml`, which requires the
-original `PB_ENCRYPTION_KEY`. Removing the service or the volume is a separate
-decision, never a side effect of a tidy-up. docs:retired-ok
+The pre-SQLite backend (PocketBase) was removed from the repository on
+2026-12-01. Its last tree, including hooks, migrations and the Compose service,
+is preserved by the git tag `legacy/pocketbase-final` — that tag, not a file on
+`main`, is the rollback reference. The `<project>_pb_data` volume still exists on
+the production host and must never be deleted as a side effect of a tidy-up; a
+database rollback is a restore from backup, not a swap back to that service.
 
 ## Non-negotiable boundaries
 
@@ -28,8 +26,8 @@ decision, never a side effect of a tidy-up. docs:retired-ok
 2. Browser authentication is an opaque session token in an HttpOnly `__Host-` cookie. The browser never holds a readable credential, and logout is a server-side delete.
 3. Public SSR reads use `src/server/public/*.server.ts`, which query SQLite directly. There is no credential-free HTTP client and no internal API base URL.
 4. Never expose the session token to JavaScript, and never put a signing key in the browser bundle.
-5. Ordinary single-record CRUD goes through the policy-gated collection surface (`/api/collections/:name`). Use a dedicated command route only for a real transaction, privileged command, webhook, or server-only integration. Every collection create, edit and delete must append an `admin_audit_log` row in the same transaction.
-6. `sqlite/schema.sql` is the only schema source of truth. `pb_migrations/` is PocketBase's history and is frozen — it is not applied to the new database.
+5. Ordinary single-record CRUD goes through the policy-gated collection surface (`/api/records/:name`). Use a dedicated command route only for a real transaction, privileged command, webhook, or server-only integration. Every collection create, edit and delete must append an `admin_audit_log` row in the same transaction.
+6. `sqlite/schema.sql` is the only schema source of truth. A change to an existing table needs a forward step in `src/lib/db-migrate.server.ts` and a `SCHEMA_VERSION` bump; the database is upgraded in place, never rebuilt.
 7. Financial, ticket, capacity, coupon, role, and check-in invariants must remain correct when the React UI is bypassed.
 8. Staging and production databases, files, OAuth configuration, encryption keys, payment secrets, and domains are isolated.
 9. Do not edit application source on the deployment host. Source changes go through Git/GitHub and the repository branch workflow.
@@ -48,7 +46,6 @@ src/server/http/              shared HTTP helpers and the public cache policy
 src/lib/db.server.ts          the single SQLite connection and statement cache
 sqlite/schema.sql             the only schema source of truth
 src/lib/db-migrate.server.ts  schema version, forward migrations, boot refusals
-scripts/migrate-pb-to-sqlite.ts   PocketBase -> SQLite cutover
 scripts/ieee-backup-export.sh     database + uploads backup and restore
 scripts/backup-offsite-verify.sh  verified-offsite-copy marker (watchdog reads it)
 scripts/ieee-ops-watchdog.sh      host watchdog: disk, containers, backups, offsite
@@ -169,9 +166,9 @@ PORT=3000 bun run dev
 
 A change is not complete until it can survive a fresh SQLite database.
 
-`bun run test:integration` runs two suites against real databases: `tests/integration-db.mjs` exercises every repository method and schema invariant, and `tests/integration-migrate.mjs` proves the PocketBase → SQLite migration handles the data shapes staging never had.
+`bun run test:integration` runs two suites against real databases: `tests/integration-db.mjs` exercises every repository method and schema invariant, and `tests/integration-migrate.mjs` upgrades a v1 fixture through the same forward steps production runs.
 
-CI runs `checks` (lint, typecheck, docs, unit, build) and `integration` (`test:integration` against real databases) on every push and PR, plus `release-gate`: the compiled app, seeded with a synthetic database, exercised over HTTP and in Chromium on loopback with providers faked or disabled. PRs into `main` and `main` pushes add arm64 container builds and publish the web image per commit tree. It does not run the full Playwright suite; run `bun run test:e2e` locally when the change touches browser behaviour. PocketBase suites are run by hand — see `docs/legacy-tooling.md`.
+CI runs `checks` (lint, typecheck, docs, unit, build) and `integration` (`test:integration` against real databases) on every push and PR, plus `release-gate`: the compiled app, seeded with a synthetic database, exercised over HTTP and in Chromium on loopback with providers faked or disabled. PRs into `main` and `main` pushes add arm64 container builds and publish the web image per commit tree. It does not run the full Playwright suite; run `bun run test:e2e` locally when the change touches browser behaviour.
 
 Put backend authorization and transaction assertions in the integration suites. Browser E2E should cover SSR/navigation/SEO/guards and user-visible integration behavior.
 
@@ -210,8 +207,8 @@ only.
 The projects and persistent volumes are distinct:
 
 ```text
-production app/volume: ieee-rewrite-i9ir8q / ieee-rewrite-i9ir8q_pb_data  (frozen, legacy profile)
-staging app/volume:    ieee-dev-staging     / ieee-dev-staging_pb_data     (frozen, legacy profile)
+production app:        ieee-rewrite-i9ir8q   (frozen legacy volume: ieee-rewrite-i9ir8q_pb_data)
+staging app:           ieee-dev-staging      (frozen legacy volume: ieee-dev-staging_pb_data)
 
 Application data lives on host bind mounts, not in those volumes:
 production  SQLITE_DATA_DIR + UPLOADS_HOST_DIR
@@ -248,10 +245,9 @@ fingerprint that both deploy lanes compare against the release they shipped.
 Keep its body free of paths, hosts, error strings and commit SHAs; reasons belong
 on the admin data-health page.
 
-PocketBase does not run in the default stack: it is behind the
-`legacy-pocketbase` profile, nothing routes to it, and the app server does not read
-from it. Do not add a dependency edge from `web` to it, and do not treat starting
-it as a rollback. docs:retired-ok
+The retired backend's volumes are frozen and unused. Nothing starts that service,
+nothing routes to it, and the app does not read from it; do not add a dependency
+edge from `web` to it, and do not treat starting it as a rollback.
 
 Staging must not act on production integration credentials. Paid registration
 initiation requires `PAYGATE_SANDBOX=true`, and `live` mail is refused outside

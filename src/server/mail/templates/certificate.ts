@@ -1,7 +1,7 @@
 /**
  * Certificate email.
  *
- * Ported from `pb_hooks/certificate-delivery-helpers.js#certificateEmail`. The
+ * Ported from the legacy helper. The
  * subject and body are authored in the template with `{{placeholders}}`; the
  * surrounding shell is fixed so every credential email looks the same and always
  * carries the credential id, the authoritative verification link and a PDF link.
