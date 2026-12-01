@@ -1,19 +1,9 @@
-import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { hasSessionFixture, signIn } from "./support/session";
+import { expect, test, type Page } from "@playwright/test";
 import sharp from "sharp";
 
-const adminToken = process.env.E2E_ADMIN_TOKEN || "";
 const eventId = process.env.E2E_EVENT_ID || "";
 
-async function authenticateAdmin(page: Page, request: APIRequestContext) {
-  const authResponse = await request.post("/api/collections/users/auth-refresh", {
-    headers: { Authorization: adminToken },
-  });
-  expect(authResponse.ok()).toBeTruthy();
-  const auth = await authResponse.json();
-  await page.addInitScript(({ token, record }: { token: string; record: unknown }) => {
-    localStorage.setItem("pocketbase_auth", JSON.stringify({ token, record }));
-  }, { token: auth.token, record: auth.record });
-}
 
 async function createDraft(page: Page, name: string) {
   await page.getByRole("button", { name: /New template|Create first template/i }).first().click();
@@ -39,10 +29,10 @@ async function dragPlacement(page: Page, testId: string, inputId: string, dx: nu
 }
 
 test.describe("Certificate editor real interactions", () => {
-  test.skip(!adminToken || !eventId, "Certificate editor fixture is not configured");
+  test.skip(!hasSessionFixture() || !eventId, "Certificate editor fixture is not configured");
 
-  test("persists real editor controls, drag changes, email copy, and a new version", async ({ page, request }) => {
-    await authenticateAdmin(page, request);
+  test("persists real editor controls, drag changes, email copy, and a new version", async ({ page }) => {
+    await signIn(page.context());
     const browserErrors: string[] = [];
     page.on("console", (message) => {
       if (message.type() === "error") browserErrors.push(message.text());

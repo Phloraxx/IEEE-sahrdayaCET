@@ -1,25 +1,15 @@
-import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { hasSessionFixture, signIn } from "./support/session";
+import { expect, test } from "@playwright/test";
 import sharp from "sharp";
 
-const adminToken = process.env.E2E_ADMIN_TOKEN || "";
 const eventId = process.env.E2E_EVENT_ID || "";
 
-async function authenticateAdmin(page: Page, request: APIRequestContext) {
-  const authResponse = await request.post("/api/collections/users/auth-refresh", {
-    headers: { Authorization: adminToken },
-  });
-  expect(authResponse.ok()).toBeTruthy();
-  const auth = await authResponse.json();
-  await page.addInitScript(({ token, record }: { token: string; record: unknown }) => {
-    localStorage.setItem("pocketbase_auth", JSON.stringify({ token, record }));
-  }, { token: auth.token, record: auth.record });
-}
 
 test.describe("Certificate Template Studio", () => {
-  test.skip(!adminToken || !eventId, "Admin certificate fixture is not configured");
+  test.skip(!hasSessionFixture() || !eventId, "Admin certificate fixture is not configured");
 
-  test("creates, saves, publishes, and versions an event certificate template", async ({ page, request }, testInfo) => {
-    await authenticateAdmin(page, request);
+  test("creates, saves, publishes, and versions an event certificate template", async ({ page }, testInfo) => {
+    await signIn(page.context());
     const errors: string[] = [];
     page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
 
@@ -100,9 +90,9 @@ test.describe("Certificate Template Studio", () => {
     expect(errors, errors.join("\n")).toEqual([]);
   });
 
-  test("keeps the certificate studio usable on mobile", async ({ page, request }) => {
+  test("keeps the certificate studio usable on mobile", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await authenticateAdmin(page, request);
+    await signIn(page.context());
     await page.goto(`/admin/events/${eventId}?tab=certificates`);
     await expect(page.getByRole("heading", { name: "Template Studio" })).toBeVisible();
     const geometry = await page.evaluate(() => {
