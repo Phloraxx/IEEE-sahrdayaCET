@@ -1,5 +1,5 @@
 /**
- * PayGate v4 integration — TypeScript port of `pb_hooks/paygate-helpers.js`.
+ * PayGate v4 integration — TypeScript port of the legacy helper.
  *
  * The parts that matter and are ported verbatim:
  *   - **Signature**: HMAC-SHA256 over `timestamp + "." + rawBody`, hex, compared
@@ -450,7 +450,7 @@ export interface ProviderReadOptions {
 	/**
 	 * Identity and amount to validate the response against. When omitted the
 	 * response is validated structurally only (the caller re-validates inside
-	 * its transaction against live state, like the PocketBase hook did).
+	 * its transaction against live state, like the legacy hook did).
 	 */
 	paymentId?: string;
 	externalId?: string;

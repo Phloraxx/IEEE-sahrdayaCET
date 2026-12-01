@@ -5,13 +5,13 @@
  *
  * Ports of:
  *   GET  /api/tickets/lookup                                    (registrations.pb.js)
- *   GET  /api/app/events/{id}/join-details                      (event-private-details.pb.js)
- *   GET  /api/app/events/{id}/private-details                   (event-private-details.pb.js)
- *   PUT  /api/app/events/{id}/private-details                   (event-private-details.pb.js)
- *   GET  /api/app/events/{id}/waitlist                          (attendee-lifecycle.pb.js)
- *   POST /api/app/events/{id}/waitlist/join                     (attendee-lifecycle.pb.js)
- *   POST /api/app/events/{id}/waitlist/leave                    (attendee-lifecycle.pb.js)
- *   PUT  /api/app/events/{id}/coupons                           (coupon-sync.pb.js)
+ *   GET  /api/events/{id}/join-details                      (event-private-details.pb.js)
+ *   GET  /api/events/{id}/private-details                   (event-private-details.pb.js)
+ *   PUT  /api/events/{id}/private-details                   (event-private-details.pb.js)
+ *   GET  /api/events/{id}/waitlist                          (attendee-lifecycle.pb.js)
+ *   POST /api/events/{id}/waitlist/join                     (attendee-lifecycle.pb.js)
+ *   POST /api/events/{id}/waitlist/leave                    (attendee-lifecycle.pb.js)
+ *   PUT  /api/events/{id}/coupons                           (coupon-sync.pb.js)
  *
  * Every one of these is an authorization surface, so the rules are ported with
  * the same strictness as the hooks: a ticket lookup is public only for a real

@@ -1,4 +1,4 @@
-import { buildFileUrl } from "@/lib/pb";
+import { buildFileUrl } from "@/lib/records";
 import { canRegisterForEvent, getRegistrationMode, type EventRegistrationMode } from "@/lib/event-lifecycle";
 import { getEventAttendanceMode, type EventAttendanceMode } from "@/lib/event-presentation";
 import { normalizeEligibleProgrammes, normalizeEligibleSemesters } from "@/lib/event-audience";

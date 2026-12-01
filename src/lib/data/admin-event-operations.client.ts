@@ -1,4 +1,4 @@
-import { getPbClient } from "@/lib/pb-client";
+import { getRecordsClient } from "@/lib/records-client";
 
 export interface AdminRegistrationOperationRow {
   id: string;
@@ -188,14 +188,14 @@ export interface PaymentDeskResponse {
 }
 
 export async function getAdminEventOperations(eventId: string) {
-  return getPbClient().send(
+  return getRecordsClient().send(
     `/api/admin/events/${encodeURIComponent(eventId)}/operations`,
     {},
   ) as Promise<AdminEventOperations>;
 }
 
 export async function getAdminPaymentDesk() {
-  return getPbClient().send(
+  return getRecordsClient().send(
     "/api/admin/payments/summary",
     {},
   ) as Promise<PaymentDeskResponse>;
@@ -219,7 +219,7 @@ export async function createManualRegistration(
   eventId: string,
   input: ManualRegistrationInput,
 ) {
-  return getPbClient().send(
+  return getRecordsClient().send(
     `/api/admin/events/${encodeURIComponent(eventId)}/registrations/manual`,
     { method: "POST", body: input },
   ) as Promise<{ registration: AdminRegistrationOperationRow }>;
@@ -242,14 +242,14 @@ export async function runAdminRegistrationCommand(
     capacityOverride?: boolean;
   },
 ) {
-  return getPbClient().send(
+  return getRecordsClient().send(
     `/api/admin/registrations/${encodeURIComponent(registrationId)}/command`,
     { method: "POST", body: input },
   ) as Promise<{ registration: AdminRegistrationOperationRow }>;
 }
 
 export async function recomputeEventOperations(eventId: string) {
-  return getPbClient().send(
+  return getRecordsClient().send(
     `/api/admin/events/${encodeURIComponent(eventId)}/recompute`,
     { method: "POST" },
   ) as Promise<{ success: boolean; event: AdminEventOperations["event"] }>;
@@ -258,7 +258,7 @@ export async function decideCancellationRequest(
   requestId: string,
   input: { action: "accept" | "decline"; note: string },
 ) {
-  return getPbClient().send(
+  return getRecordsClient().send(
     `/api/admin/cancellation-requests/${encodeURIComponent(requestId)}/decision`,
     { method: "POST", body: input },
   ) as Promise<{ request: AdminCancellationRequest["request"] }>;

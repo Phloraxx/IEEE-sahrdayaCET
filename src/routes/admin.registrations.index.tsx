@@ -32,7 +32,7 @@ import {
   runRegistrationAdminCommand,
 } from "@/lib/data/admin-registrations.client";
 import { listAdminEvents } from "@/lib/data/admin-events.client";
-import { getPbClient } from "@/lib/pb-client";
+import { getRecordsClient } from "@/lib/records-client";
 import { streamAdminRegistrationsCSV } from "@/lib/csv-export";
 import { formatDateTime } from "@/lib/dates";
 import { getWorkspaceMe } from "@/lib/data/workspace.client";
@@ -133,7 +133,7 @@ export default function AdminRegistrations() {
   });
 
   const exportLedger = async () => {
-    const stream = await streamAdminRegistrationsCSV(getPbClient(), {
+    const stream = await streamAdminRegistrationsCSV(getRecordsClient(), {
       financeAuthorized: canFilterFinance,
     });
     const blob = await new Response(stream).blob();

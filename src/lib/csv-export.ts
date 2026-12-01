@@ -1,4 +1,4 @@
-import type { AppClient } from "@/lib/pb-client";
+import type { AppClient } from "@/lib/records-client"
 import { getField } from './safe-get'
 import { formatDateShort } from './dates'
 import { registrationReportingSnapshot } from './registration-reporting'
