@@ -3,7 +3,7 @@
  *
  * Public for a real `ticket_id` (the printed id is the capability). The
  * temporary `payment_ticket_id` is resolved only for its owner or an admin, and
- * identity fields are projected only for those two, exactly as the PocketBase
+ * identity fields are projected only for those two, exactly as the legacy backend
  * hook did.
  */
 

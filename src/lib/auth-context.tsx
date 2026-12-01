@@ -1,14 +1,12 @@
 /**
  * Client auth context.
  *
- * Phase 4 removes the last PocketBase dependency from the browser. The old
- * implementation held a PocketBase JWT in `pb.authStore` (localStorage) and
- * validated it with `authRefresh()`. That is gone: the session is an HttpOnly
- * cookie the client cannot read, so this context simply asks the server who the
- * user is.
+ * The session is an HttpOnly cookie the browser cannot read, so this context
+ * has no token to hold and no JWT to validate: it asks the server who the user
+ * is (`/api/session`) and exposes the answer to the tree.
  *
- * The public surface is unchanged — `user`, `status`, `signIn`, `signOut`,
- * `signInError` — so the 20+ routes that call `useAuth()` keep working.
+ * The public surface — `user`, `status`, `signIn`, `signOut`, `signInError` —
+ * is what the routes call; nothing here knows how the session is stored.
  */
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";

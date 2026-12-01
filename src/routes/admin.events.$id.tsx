@@ -54,7 +54,7 @@ import {
   type ResolutionState,
 } from "@/features/admin/events/event-operations-components";
 import { useAuth } from "@/lib/auth-context";
-import { getPbClient } from "@/lib/pb-client";
+import { getRecordsClient } from "@/lib/records-client";
 import { csvFilename, streamRegistrationsCSV } from "@/lib/csv-export";
 import { formatDateTime } from "@/lib/dates";
 import {
@@ -251,7 +251,7 @@ export default function AdminEventOperationsRoute() {
     const data = operations.data;
     if (!data) return;
     try {
-      const stream = await streamRegistrationsCSV(getPbClient(), id, {
+      const stream = await streamRegistrationsCSV(getRecordsClient(), id, {
         adminFormat: true,
         financeAuthorized: canViewFinance,
         event: { id, title: data.event.title },

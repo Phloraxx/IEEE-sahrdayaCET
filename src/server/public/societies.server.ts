@@ -1,5 +1,5 @@
 import { logError } from "@/lib/logger";
-import { buildFileUrl } from "@/lib/pb";
+import { buildFileUrl } from "@/lib/records";
 import { publicDataUnavailable } from "./errors.server";
 import { listPublicSocieties } from "./repo.server";
 import type { Society } from "@/types";

@@ -1,11 +1,10 @@
-import { getPbClient } from "@/lib/pb-client";
+import { getRecordsClient } from "@/lib/records-client";
 
 export async function downloadRegistrationReceipt(registrationId: string): Promise<void> {
-  const pb = getPbClient();
-  if (!pb.authStore.isValid) throw new Error("Please sign in to download this receipt");
+  const client = getRecordsClient();
   const response = await fetch(
-    `${pb.baseURL}/api/app/registrations/${encodeURIComponent(registrationId)}/receipt`,
-    { headers: { Authorization: pb.authStore.token } },
+    `${client.baseURL}/api/registrations/${encodeURIComponent(registrationId)}/receipt`,
+    { credentials: "same-origin" },
   );
   if (!response.ok) {
     const body = await response.json().catch(() => ({})) as { error?: string };

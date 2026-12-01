@@ -164,7 +164,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 	const body = await readJsonBody(request);
 	if (!body.ok) return json({ error: body.error, code: body.code }, body.status);
 
-	// The client keeps PocketBase's field names; the write half of that
+	// The client keeps legacy field names; the write half of that
 	// translation is validated here (an alias and its column that disagree are
 	// a 400, not an arbitrary winner).
 	const canonical = canonicalWriteBody(policy, body.body, columns);

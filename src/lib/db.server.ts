@@ -312,7 +312,7 @@ type BindValue = string | number | bigint | Buffer | null;
  *
  * SQLite has no boolean type and better-sqlite3 rejects `true`/`false`
  * outright, so they become 1/0 here rather than at every call site. `undefined`
- * binds as NULL, matching how an absent optional column behaved in PocketBase.
+ * binds as NULL, matching how an absent optional column behaved in the legacy backend.
  */
 function bindable(value: unknown): BindValue {
 	if (value === null || value === undefined) return null;

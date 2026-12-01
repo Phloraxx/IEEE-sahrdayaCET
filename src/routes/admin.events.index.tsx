@@ -26,7 +26,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/lib/auth-context";
 import { archiveAdminEvent, listAdminEvents, type AdminEventListItem, type AdminEventsResponse } from "@/lib/data/admin-events.client";
 import { formatDateShort } from "@/lib/dates";
-import { getPbClient } from "@/lib/pb-client";
+import { getRecordsClient } from "@/lib/records-client";
 import { streamAdminEventsCSV } from "@/lib/csv-export";
 import { getWorkspaceMe } from "@/lib/data/workspace.client";
 import { hasScopedWorkspaceCapability } from "@/lib/workspace-permissions";
@@ -78,7 +78,7 @@ export default function AdminEvents() {
 
   const canCreate = Boolean(workspace.data?.capabilities.includes("events.create"));
   const exportEvents = async () => {
-    const stream = await streamAdminEventsCSV(getPbClient());
+    const stream = await streamAdminEventsCSV(getRecordsClient());
     const blob = await new Response(stream).blob();
     const href = URL.createObjectURL(blob);
     const anchor = document.createElement("a");

@@ -14,7 +14,7 @@
  *    replaying an older baseline over its tables.
  * 3. It had no path forward for a column change. The shipped v2 database
  *    (`certificates.registration_id` made nullable, `volunteer_id` added) could
- *    only be rebuilt by re-running the PocketBase cutover, which means data loss
+ *    only be rebuilt by re-running the legacy backend cutover, which means data loss
  *    for anything written after cutover.
  * 4. Nothing validated the shape before writing, so the first symptom was a
  *    runtime failure on the one code path that touches a newer column.
@@ -69,7 +69,7 @@ export const SCHEMA_VERSION = 2;
  */
 export const MIN_SUPPORTED_VERSION = 1;
 
-/** The marker for "never initialised". Also what PocketBase-era files carry. */
+/** The marker for "never initialised". Also what pre-SQLite era files carry. */
 const UNINITIALISED = 0;
 
 /** `:memory:` opens a private in-memory database — used by tests. */

@@ -2,7 +2,7 @@
  * SMTP transport.
  *
  * Production sends through Google Workspace — `smtp.gmail.com:587` with
- * STARTTLS and an App Password — exactly as PocketBase did. Keeping the relay
+ * STARTTLS and an App Password — exactly as the legacy backend did. Keeping the relay
  * means SPF and DKIM stay Google's, so the change is where the message is
  * handed over, not how it is signed.
  *
@@ -48,7 +48,7 @@ export function smtpSettings(): SmtpSettings | null {
 	return {
 		host,
 		port: Number.isFinite(port) && port > 0 ? port : 587,
-		// PocketBase's SMTP_TLS=true meant implicit TLS; port 587 is STARTTLS.
+		// SMTP_TLS=true meant implicit TLS; port 587 is STARTTLS.
 		secure: tls === "true" || port === 465,
 		user,
 		pass,

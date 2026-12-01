@@ -1,4 +1,4 @@
-import { buildFileUrl } from "@/lib/pb";
+import { buildFileUrl } from "@/lib/records";
 import { listExecom } from "./repo.server";
 import type { ExecomMemberDoc } from "@/features/execom/ExecomClient";
 

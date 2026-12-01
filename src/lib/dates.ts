@@ -80,7 +80,7 @@ export function getAppDayBounds(date: Date = new Date()): { startIso: string; en
   };
 }
 
-/** ISO string helper for building PocketBase date filters. */
+/** ISO string helper for building date filters. */
 export function toIso(date: Date): string {
   return date.toISOString();
 }
