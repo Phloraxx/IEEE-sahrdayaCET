@@ -248,3 +248,7 @@ Read [AGENTS.md](AGENTS.md) before architectural, backend, deployment, or securi
 ## License
 
 © 2025–2026 IEEE Sahrdaya Student Branch. Proprietary — all rights reserved.
+See [LICENSE](./LICENSE) for what publication permits.
+
+Security reports: [SECURITY.md](./SECURITY.md) — please use GitHub's private
+reporting rather than a public issue.
