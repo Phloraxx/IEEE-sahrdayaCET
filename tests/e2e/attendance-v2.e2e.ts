@@ -1,35 +1,24 @@
-import { expect, test, type Page, type APIRequestContext } from "@playwright/test";
+import { hasSessionFixture, signIn } from "./support/session";
+import { expect, test } from "@playwright/test";
 
-const ADMIN_TOKEN = process.env.E2E_ADMIN_TOKEN || "";
 const fixture = {
   eventId: process.env.E2E_ATTENDANCE_EVENT_ID || "",
   ticketId: process.env.E2E_ATTENDANCE_TICKET_ID || "",
   attendeeName: process.env.E2E_ATTENDANCE_ATTENDEE_NAME || "",
 };
 
-async function signInAdmin(page: Page, request: APIRequestContext) {
-  if (!ADMIN_TOKEN) throw new Error("Attendance E2E requires E2E_ADMIN_TOKEN");
-  const response = await request.post("/api/collections/users/auth-refresh", {
-    headers: { Authorization: ADMIN_TOKEN },
-  });
-  expect(response.ok()).toBeTruthy();
-  const auth = await response.json();
-  await page.addInitScript(({ token, record }) => {
-    localStorage.setItem("pocketbase_auth", JSON.stringify({ token, record }));
-  }, { token: auth.token, record: auth.record });
-}
 
 test.describe("Attendance V2 browser lifecycle", () => {
   test.skip(
-    !ADMIN_TOKEN || !fixture.eventId || !fixture.ticketId || !fixture.attendeeName,
+    !hasSessionFixture() || !fixture.eventId || !fixture.ticketId || !fixture.attendeeName,
     "Attendance browser fixtures are not configured",
   );
   test.describe.configure({ mode: "serial" });
 
   let scannerHref = "";
 
-  test("organizer turns a sessionless event into session attendance", async ({ page, request }) => {
-    await signInAdmin(page, request);
+  test("organizer turns a sessionless event into session attendance", async ({ page }) => {
+    await signIn(page.context());
     await page.goto(`/admin/events/${fixture.eventId}?tab=attendance`);
     await expect(page.getByText("Legacy single check-in is active", { exact: true })).toBeVisible({ timeout: 10_000 });
     await page.getByRole("button", { name: "Add session" }).click();
@@ -49,8 +38,8 @@ test.describe("Attendance V2 browser lifecycle", () => {
     await expect(page.getByRole("button", { name: "Check in", exact: true })).toHaveCount(0);
   });
 
-  test("session scanner records, corrects, restores and rejects duplicates", async ({ page, request }) => {
-    await signInAdmin(page, request);
+  test("session scanner records, corrects, restores and rejects duplicates", async ({ page }) => {
+    await signIn(page.context());
     expect(scannerHref).not.toBe("");
     await page.goto(scannerHref);
     await expect(page.getByRole("heading", { name: "Attendance console" })).toBeVisible();
@@ -89,9 +78,9 @@ test.describe("Attendance V2 browser lifecycle", () => {
     await expect(page.getByRole("status")).toContainText("Already recorded");
   });
 
-  test("session scanner remains usable without horizontal overflow on mobile", async ({ page, request }) => {
+  test("session scanner remains usable without horizontal overflow on mobile", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await signInAdmin(page, request);
+    await signIn(page.context());
     await page.goto(scannerHref);
     await expect(page.getByRole("heading", { name: "Attendance console" })).toBeVisible();
     await expect(page.getByPlaceholder("TKT-…")).toBeVisible();
