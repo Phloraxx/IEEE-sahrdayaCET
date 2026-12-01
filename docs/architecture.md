@@ -19,14 +19,16 @@ There is one deployable service and two pieces of persistent state per
 environment. The app server owns HTML, SSR, `/api/*`, authentication, file
 serving, and the database.
 
-A PocketBase container still runs on the private network as a **rollback
-target**. The app server does not read from it and has no dependency edge to it.
+The pre-SQLite backend was removed from the repository on 2026-12-01 and its
+frozen volumes are unused. The app server does not read from them and has no
+dependency edge to them; `legacy/pocketbase-final` is the tag that preserves the
+old tree.
 
 ## Web service
 
 React Router v7 Framework Mode owns HTML routes, SSR loaders, metadata/resource routes, the React UI, and the `/api/*` namespace.
 
-Public SSR loaders read SQLite directly through `src/server/public/*.server.ts`. Those queries encode the old PocketBase rules as `WHERE` clauses, so the rule that used to live in collection config now lives next to the query and there is no second path to the data.
+Public SSR loaders read SQLite directly through `src/server/public/*.server.ts`. Those queries encode the visibility rules as `WHERE` clauses, so the rule that used to live in collection config now lives next to the query and there is no second path to the data.
 
 The browser calls the same origin for everything. Authenticated and admin data is loaded in the browser and authorized per request by the app server.
 
@@ -48,9 +50,7 @@ Sessions are opaque random tokens in an HttpOnly `__Host-` cookie. Only the
 sha256 of the token is stored, so logout is a `DELETE` and a database leak does
 not hand out live sessions. The browser never holds a readable credential.
 
-The PocketBase container is pinned at 0.39.9 in `pocketbase/Dockerfile` and keeps
-`/pb/pb_data` persistent. It exists so the cutover can be reversed; it is not
-part of the request path.
+Sessions, uploads and the database all live on host bind mounts, so a container replacement never moves state.
 
 ## Request ownership
 
@@ -115,7 +115,6 @@ A fresh database file must become a usable backend from `schema.sql` alone.
 booting it through the real path, and exercising every repository method on the
 upgraded file.
 
-`pb_migrations/` is PocketBase's frozen history. Do not add to it.
 
 ## Authentication
 
@@ -197,9 +196,9 @@ Public SSR /infinia and /infinia/:year use curated src/lib/infinia.ts and src/li
 
 Production sitemap lists only canonical Infinia URLs plus Altair URLs. Staging remains noindex. Local optimised media under public/media/infinia includes full-frame WebP images and a user-initiated WebM/VP9 film with an H.264 fallback with VTT descriptions. InfiniaHero and InfiniaScene render a three-film portrait introduction (Lantern Fest, RC car and flight) and one independent 2024 robot-football scene using distinct footage on the hub/2024 leaf. Each scene has a server-rendered corresponding poster, heading, description and native skip link. The existing framer-motion dependency links frame transforms/progress to scroll; CSS adds short sticky spans only on desktop viewports at least 850px tall after motion enhancement is allowed. The hero renders three curved-seam panels with rainbow typography and a rounded CTA. On enhanced tall desktops its side panels open outward and the centre panel widens via object-fit reframing. Each separate chapter keeps full-stage footage and a modest inset reveal. Mobile hero panels retain all three stills but mount only the RC video; desktop mounts its two companion videos, controlled by the same active/visible/pause lifecycle. Reduced motion also disables spectrum and hover animation; forced colours restore system text and borders. Workshops use two-column photo-led layouts; programme days use three image-led columns. No media derivatives or new runtime dependencies were introduced. The route-scoped hero preloads a self-hosted Latin Bricolage Grotesque WOFF2 (display optical size 96, weight 600–800) with font-display:swap. Only hero titles use it; the hub renders lowercase through CSS while preserving its semantic heading. The included OFL licence and source README document provenance. The portrait sources are exclusive to the hero and are not repeated as follow-up chapters. A passive, requestAnimationFrame-throttled viewport-centre check grants at most one stage playback. Sources mount lazily after entering a stage. Visibility, connection and reduced-motion changes suspend playback; manual pause persists; failed media retains the still. Videos play normally; no scroll seeking or input interception is used. The hero flight panel's time-update handler loops only the clear opening three seconds of the existing native 1080p SDR source. Robot football adds a metadata-free 1920×1080 WebM/H.264 derivative of the genuine 4K HLG original, tone-mapped to BT.709. The three other source videos are native 1080×1920 SDR derivatives. The actual shared Footer remains outside the Infinia wrapper. The full narrative highlights player remains user-initiated; the 2025 leaf uses exclusively its own photographs and no 2024 scenes.
 
-No API, PocketBase schema/data mutation, registration, financial, notification or email pathway is introduced. Shared navigation alone gains INFINIA rainbow text; experience styling is scoped. Source provenance, privacy exclusions and Awwwards component mapping are recorded in docs/infinia-showcase-20261004.md.
+No API, schema/data mutation, registration, financial, notification or email pathway is introduced. Shared navigation alone gains INFINIA rainbow text; experience styling is scoped. Source provenance and privacy exclusions are recorded in `docs/archive/infinia-showcase-20261004.md`.
 
-Current component sequencing, reference review and performance/accessibility acceptance are recorded in docs/infinia-playful-20261005.md; the prior cinema, immersive and blue-canvas plans are historical.
+Component sequencing and the performance/accessibility acceptance are archived in `docs/archive/infinia-playful-20261005.md`; the cinema, immersive and blue-canvas plans are historical.
 ## Public frontend performance (November 2026)
 
 The staging audit measured the homepage at ~4.1 MB on a phone, 3.4 MB of it images, with two Execom portraits alone at ~1.68 MB, and a cold 1.6 Mbps / 4x-CPU LCP of 4.26 s on the H1 while TTFB was 0.26 s: the wordmark shipped as `opacity: 0` and waited for hydration.
