@@ -234,7 +234,7 @@ export default function Navbar() {
         to={href}
         onClick={() => returnToTop(isActive)}
         aria-current={isActive ? "page" : undefined}
-        className={`${mobileCellClass} ${isActive ? "text-[#111315]" : "text-[#6f7983] hover:text-[#111315]"}`}
+        className={`${mobileCellClass} ${isActive ? "text-[#111315]" : "text-[#646d77] hover:text-[#111315]"}`}
       >
         <span aria-hidden="true" className="mobile-dock-glyph flex h-7 items-center justify-center">
           <Glyph className="h-5 w-5" />
@@ -286,7 +286,7 @@ export default function Navbar() {
                   aria-current={isMoreActive ? "page" : undefined}
                   aria-controls="mobile-site-navigation"
                   aria-expanded={mobileMenuOpen}
-                  className={`${mobileCellClass} ${isMoreActive ? "text-[#111315]" : "text-[#6f7983] hover:text-[#111315]"}`}
+                  className={`${mobileCellClass} ${isMoreActive ? "text-[#111315]" : "text-[#646d77] hover:text-[#111315]"}`}
                 >
                   <span aria-hidden="true" className="mobile-dock-glyph flex h-7 items-center justify-center">
                     <MobileMascot pixel={2} placement="dock" />
