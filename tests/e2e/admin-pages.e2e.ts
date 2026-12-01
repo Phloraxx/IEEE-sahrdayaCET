@@ -1,11 +1,9 @@
 /**
  * Admin pages against the ported app.
  *
- * The older `admin-authenticated.e2e.ts` targets the PocketBase architecture:
- * it refreshes a JWT at `/api/collections/users/auth-refresh` and drops
- * `pocketbase_auth` into localStorage. Neither exists any more — auth is an
- * opaque token in a `__Host-` cookie, verified server-side — so that spec cannot
- * pass and is skipped without a fixture token.
+ * Auth is an opaque token in a `__Host-` cookie, verified server-side, so this
+ * spec mints a session row and installs the cookie rather than seeding a token
+ * into localStorage.
  *
  * This spec proves what the port actually needs: every admin page renders, and
  * every data call it makes answers. Any non-2xx on an `/api/` request is a
@@ -15,14 +13,9 @@
  */
 
 import { expect, test } from "@playwright/test";
-import Database from "better-sqlite3";
-import { createHash, randomBytes } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-
-const DB_PATH = process.env.E2E_SQLITE_PATH || "";
-const COOKIE = process.env.E2E_SESSION_COOKIE || "__Host-ieee_session";
-const COOKIE_DOMAIN = process.env.E2E_COOKIE_DOMAIN || "127.0.0.1";
+import { BASE_URL, COOKIE, DB_PATH, mintSession } from "./support/session";
 const OUT_DIR = process.env.E2E_NETWORK_LOG_DIR || "runs/playwright-admin";
 
 const PAGES: Array<[string, RegExp]> = [
@@ -50,51 +43,21 @@ interface NetworkEntry {
 test.describe("Admin pages on the ported app", () => {
 	test.skip(!DB_PATH, "E2E_SQLITE_PATH is not configured");
 
-	let token = "";
 	const network: NetworkEntry[] = [];
 
 	test.beforeAll(() => {
-		// Mint a session directly in the database. The app stores only the sha256
-		// of the token, so the plaintext never has to leave this process.
-		const db = new Database(DB_PATH, { readonly: false });
-		try {
-			const admin = db
-				.prepare("SELECT id FROM users WHERE role = 'admin' ORDER BY id LIMIT 1")
-				.get() as { id: string } | undefined;
-			if (!admin) throw new Error("no admin user in the migrated database");
-
-			token = randomBytes(32).toString("base64url");
-			const hash = createHash("sha256").update(token).digest("hex");
-			const now = new Date();
-			const expires = new Date(now.getTime() + 24 * 60 * 60 * 1000);
-			db.prepare(
-				`INSERT INTO sessions (id, token_hash, user_id, created_at, expires_at, last_seen_at, user_agent, ip_hash)
-				 VALUES (?,?,?,?,?,?,?,?)`,
-			).run(
-				randomBytes(16).toString("hex"),
-				hash,
-				admin.id,
-				now.toISOString(),
-				expires.toISOString(),
-				now.toISOString(),
-				"playwright",
-				"",
-			);
-		} finally {
-			db.close();
-		}
 		mkdirSync(OUT_DIR, { recursive: true });
 	});
 
 	test.beforeEach(async ({ context }) => {
+		const { token } = mintSession();
 		await context.addCookies([
 			{
 				name: COOKIE,
-				value: Buffer.from(JSON.stringify(token)).toString("base64"),
-				domain: COOKIE_DOMAIN,
-				path: "/",
+				value: token,
+				url: BASE_URL,
 				httpOnly: true,
-				secure: true,
+				secure: BASE_URL.startsWith("https://"),
 				sameSite: "Lax",
 			},
 		]);

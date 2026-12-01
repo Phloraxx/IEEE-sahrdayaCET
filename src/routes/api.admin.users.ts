@@ -6,7 +6,7 @@ import { json, toErrorResponse } from "@/server/http/api";
 /**
  * `GET /api/admin/users` — the branch user directory.
  *
- * The admin page cannot use `/api/collections/users`: that collection is a
+ * The admin page cannot use `/api/records/users`: that collection is a
  * `self` policy, so it always answers with the caller's own row and an admin
  * capability deliberately does not widen it. This route is the admin seam.
  */

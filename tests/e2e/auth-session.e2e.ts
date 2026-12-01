@@ -1,92 +1,48 @@
-import { expect, test, type Page } from "@playwright/test";
+/**
+ * Session behaviour in the browser.
+ *
+ * The app has no client-side auth state to get wrong: the session is an opaque
+ * HttpOnly cookie the browser cannot read, and the UI asks `/api/session` who
+ * the user is. These cases pin what a visitor sees before and after that
+ * answer, and that the OAuth popup lands on an app-owned page.
+ */
+import { expect, test } from "@playwright/test";
+import { hasSessionFixture, signIn } from "./support/session";
 
-function fakeToken(seconds = 3600) {
-  const payload = Buffer.from(
-    JSON.stringify({ exp: Math.floor(Date.now() / 1000) + seconds, type: "auth" }),
-  ).toString("base64url");
-  return `fake.${payload}.signature`;
-}
+test.describe("session-aware UI", () => {
+	test("an anonymous visitor sees sign-in and no account menu", async ({ page }) => {
+		let workspaceRequests = 0;
+		await page.route("**/api/workspace/me", (route) => {
+			workspaceRequests += 1;
+			return route.fulfill({ status: 500, body: "must not run for an anonymous visitor" });
+		});
 
-const cachedRecord = {
-  id: "cached-user",
-  collectionId: "users",
-  collectionName: "users",
-  email: "cached@example.test",
-  name: "Cached User",
-  role: "admin",
-};
+		await page.goto("/pricing");
+		await expect(page.getByRole("button", { name: "SIGN IN" })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Open account menu" })).toHaveCount(0);
+		await expect(page.getByRole("menuitem", { name: "My Events" })).toHaveCount(0);
+		expect(workspaceRequests).toBe(0);
+	});
 
-async function seedCachedSession(page: Page) {
-  const token = fakeToken();
-  await page.addInitScript(({ token, record }) => {
-    localStorage.setItem("pocketbase_auth", JSON.stringify({ token, record }));
-  }, { token, record: cachedRecord });
-  return token;
-}
+	test("a signed-in visitor gets the account and workspace actions", async ({ page }) => {
+		test.skip(!hasSessionFixture(), "E2E_SQLITE_PATH is not configured");
+		await signIn(page.context());
 
-test.describe("validated authentication state", () => {
-  test("does not expose a stale cached user when auth refresh is rejected", async ({ page }) => {
-    await seedCachedSession(page);
-    let workspaceRequests = 0;
-    await page.route("**/api/collections/users/auth-refresh", (route) =>
-      route.fulfill({
-        status: 401,
-        contentType: "application/json",
-        body: JSON.stringify({ code: 401, message: "Invalid authentication token.", data: {} }),
-      }),
-    );
-    await page.route("**/api/workspace/me", (route) => {
-      workspaceRequests += 1;
-      return route.fulfill({ status: 500, body: "must not run" });
-    });
+		await page.goto("/pricing");
+		await expect(page.getByRole("button", { name: "Open account menu" })).toBeVisible();
+		await page.getByRole("button", { name: "Open account menu" }).click();
+		await expect(page.getByRole("menuitem", { name: "My Events" })).toBeVisible();
+		await expect(page.getByRole("menuitem", { name: "IEEE Workspace" })).toBeVisible();
+		await expect(page.getByRole("button", { name: "SIGN IN" })).toHaveCount(0);
+	});
 
-    await page.goto("/pricing");
-    await expect(page.getByRole("button", { name: "SIGN IN" })).toBeVisible();
-    await expect(page.getByText("Cached User", { exact: true })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Open account menu" })).toHaveCount(0);
-    await expect(page.getByRole("menuitem", { name: "My Events" })).toHaveCount(0);
-    expect(workspaceRequests).toBe(0);
-  });
+	test("the OAuth popup lands on an app-owned page, not an admin console", async ({ page }) => {
+		const response = await page.goto("/_/#/auth/oauth2-redirect-failure");
+		expect(response?.status()).toBe(200);
+		await expect(page.locator("[data-oauth-popup-result]")).toBeVisible();
+		await expect(page.getByRole("heading", { name: "Sign-in did not complete." })).toBeVisible();
 
-  test("shows account and workspace actions only after refresh validates the session", async ({ page }) => {
-    const token = await seedCachedSession(page);
-    await page.route("**/api/collections/users/auth-refresh", (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({ token, record: cachedRecord }),
-      }),
-    );
-    await page.route("**/api/workspace/me", (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          hasWorkspace: true,
-          legacyRole: "admin",
-          capabilities: ["workspace.view", "events.view"],
-          branchCapabilities: ["workspace.view", "events.view"],
-          assignments: [],
-        }),
-      }),
-    );
-
-    await page.goto("/pricing");
-    await expect(page.getByRole("button", { name: "Open account menu" })).toBeVisible();
-    await page.getByRole("button", { name: "Open account menu" }).click();
-    await expect(page.getByText("Cached User", { exact: true })).toBeVisible();
-    await expect(page.getByRole("menuitem", { name: "My Events" })).toBeVisible();
-    await expect(page.getByRole("menuitem", { name: "IEEE Workspace" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "SIGN IN" })).toHaveCount(0);
-  });
-
-  test("uses an app-owned landing page for PocketBase OAuth popup redirects", async ({ page }) => {
-    const response = await page.goto("/_/#/auth/oauth2-redirect-failure");
-    expect(response?.status()).toBe(200);
-    await expect(page.locator("[data-oauth-popup-result]")).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Sign-in did not complete." })).toBeVisible();
-
-    await page.goto("/_/");
-    await expect(page.getByText("No PocketBase administration interface is exposed here.")).toBeVisible();
-  });
+		await page.goto("/_/");
+		await expect(page.getByText(/This page exists only to finish authentication/i)).toBeVisible();
+	});
 });

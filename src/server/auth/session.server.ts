@@ -3,7 +3,7 @@
  *
  * Why not a JWT
  * -------------
- * PocketBase issued a JWT that the browser stored and sent as `Authorization`.
+ * the legacy backend issued a JWT that the browser stored and sent as `Authorization`.
  * That cannot survive the mediated port: the token must not be readable by
  * JavaScript, and it must be revocable. An opaque random token in an HttpOnly
  * cookie, with only its sha256 in the database, gives both — logout is a DELETE,

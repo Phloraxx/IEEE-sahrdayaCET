@@ -94,8 +94,8 @@ describe("rate limiting", () => {
 		const req = (path: string, method = "GET") => new Request(`http://x${path}`, { method });
 		expect(ruleFor(req("/auth/google"))?.limit).toBe(20);
 		expect(ruleFor(req("/api/webhooks/paygate", "POST"))?.limit).toBe(120);
-		expect(ruleFor(req("/api/collections/events", "POST"))?.limit).toBe(120);
-		expect(ruleFor(req("/api/collections/events"))).toBeNull();
+		expect(ruleFor(req("/api/records/events", "POST"))?.limit).toBe(120);
+		expect(ruleFor(req("/api/records/events"))).toBeNull();
 		expect(ruleFor(req("/events"))).toBeNull();
 	});
 });

@@ -10,7 +10,7 @@ const HOUR = 60 * 60 * 1000;
 
 function deps(overrides: Partial<ReadinessDependencies> = {}): ReadinessDependencies {
 	return {
-		probeDatabase: async () => {},
+		probeDatabase: async () => undefined,
 		lastTickMs: () => 1_000,
 		lastError: () => "",
 		expectJobs: true,

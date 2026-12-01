@@ -15,10 +15,9 @@
  * looks healthy. Provisioning is therefore a deliberate operator action, taken
  * after checking that `SQLITE_DATA_DIR` is the mount meant for this environment.
  *
- * This does **not** replace the cutover. To adopt existing data, use
- * `scripts/migrate-pb-to-sqlite.ts` (PocketBase → SQLite) or
- * `scripts/restore-backup.ts` (a SQLite backup). Provisioning an empty database
- * where a populated one was expected silently serves an empty site.
+ * This does **not** adopt existing data. To adopt it, restore a backup with
+ * `scripts/restore-backup.ts`. Provisioning an empty database where a populated
+ * one was expected silently serves an empty site.
  *
  * Safety
  * ------

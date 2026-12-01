@@ -1,8 +1,8 @@
-import type { AppClient } from "@/lib/pb-client";
+import type { AppClient } from "@/lib/records-client";
 
-/** Atomically reconciles the coupon set for one event through PocketBase. */
+/** Atomically reconcile one event's coupon set through its command route. */
 export async function reconcileCoupons(
-  pb: AppClient,
+  client: AppClient,
   eventId: string,
   incoming: Array<{
     id?: string;
@@ -13,7 +13,7 @@ export async function reconcileCoupons(
     isActive: boolean;
   }>,
 ): Promise<void> {
-  await pb.send(`/api/app/events/${encodeURIComponent(eventId)}/coupons`, {
+  await client.send(`/api/events/${encodeURIComponent(eventId)}/coupons`, {
     method: "PUT",
     body: { coupons: incoming },
   });

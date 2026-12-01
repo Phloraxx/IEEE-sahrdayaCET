@@ -1,8 +1,8 @@
 /**
  * Registration status reads — ports of:
- *   GET /api/app/events/{id}/my-registration   (registration-status.pb.js)
- *   GET /api/app/registration-memory           (registration-status.pb.js)
- *   GET /api/app/my-events                     (my-events.pb.js + helpers)
+ *   GET /api/events/{id}/my-registration   (registration-status.pb.js)
+ *   GET /api/registration-memory           (registration-status.pb.js)
+ *   GET /api/my-events                     (my-events.pb.js + helpers)
  *
  * Every query is scoped by `user_id = ?` in SQL. A registration id is never a
  * capability, and the user id always comes from the session — never from the
@@ -296,7 +296,7 @@ function societyLogoUrl(societyId: string, logo: string | null): string {
  * Attendance as the attendee sees it. Session-based events report per-session
  * presence from the attendance V2 derivation; everything else falls back to the
  * legacy single `checked_in` flag. Ported from `attendanceSnapshot` in the
- * PocketBase helpers — the SQLite port had dropped it, which crashed the page.
+ * the legacy backend helpers — the SQLite port had dropped it, which crashed the page.
  */
 async function attendanceSnapshot(
 	eventId: string,
@@ -369,7 +369,7 @@ async function activeCertificates(registrationId: string): Promise<MyEventCertif
 /**
  * Online access for a confirmed attendee of a published online/hybrid event.
  * Returns null when there is nothing to hand out, so the client never renders an
- * empty join card. Ported from `privateAccess` in the PocketBase helpers.
+ * empty join card. Ported from `privateAccess` in the legacy backend helpers.
  */
 async function privateAccess(
 	event: EventRow,

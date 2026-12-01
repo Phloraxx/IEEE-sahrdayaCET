@@ -1,9 +1,8 @@
 /**
  * Certificate verification and rendering for the public pages.
  *
- * This module used to call PocketBase over HTTP. It now calls the certificate
- * service in-process, which is both faster and the last step in removing the
- * PocketBase dependency from the app entirely.
+ * Rendering happens in-process against the certificate service — no network hop
+ * to a second HTTP service, and no second runtime to keep alive.
  *
  * The public contract is unchanged: an unknown token is `INVALID`, never an
  * error, and a render request without the capability key is a hard failure

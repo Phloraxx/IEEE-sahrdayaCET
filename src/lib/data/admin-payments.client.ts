@@ -1,4 +1,4 @@
-import { getPbClient } from "@/lib/pb-client";
+import { getRecordsClient } from "@/lib/records-client";
 
 export interface AdminPaymentLedgerRow {
   id: string;
@@ -38,7 +38,7 @@ export async function listAdminPayments(input: { page?: number; perPage?: number
   });
   if (input.search?.trim()) params.set("search", input.search.trim());
   if (input.attentionOnly) params.set("attention", "1");
-  return getPbClient().send(
+  return getRecordsClient().send(
     `/api/admin/payments?${params.toString()}`,
     {},
   ) as Promise<AdminPaymentLedgerPage>;

@@ -56,7 +56,7 @@ interface Database {
 const { query, closeDatabase } = await import("@/lib/db.server");
 const { startPayment, buildCreateBody, idempotencyKeyFor } = await import("@/server/payments/initiate");
 const { readProviderPayment, getConfig } = await import("@/server/payments/paygate");
-const { classifyProviderFailure, providerFailureOf, ProviderHttpError } = await import(
+const { classifyProviderFailure, providerFailureOf } = await import(
 	"@/server/payments/contract"
 );
 const { action: webhookAction } = await import("@/routes/api.webhooks.paygate");
@@ -118,7 +118,6 @@ function paymentResponse(
 	overrides: Record<string, unknown> = {},
 ) {
 	const now = new Date("2026-11-24T12:00:00.000Z");
-	const payable = FEE_PAISE + FINGERPRINT_PAISE;
 	return {
 		id: paymentId,
 		object: "payment",

@@ -25,8 +25,8 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/lib/auth-context";
 import { archiveAdminEvent, listAdminEvents, type AdminEventListItem, type AdminEventsResponse } from "@/lib/data/admin-events.client";
-import { formatDateShort } from "@/lib/dates";
-import { getPbClient } from "@/lib/pb-client";
+import { formatDateCell} from "@/lib/dates";
+import { getRecordsClient } from "@/lib/records-client";
 import { streamAdminEventsCSV } from "@/lib/csv-export";
 import { getWorkspaceMe } from "@/lib/data/workspace.client";
 import { hasScopedWorkspaceCapability } from "@/lib/workspace-permissions";
@@ -43,9 +43,6 @@ function EventsSkeleton() {
 }
 
 
-function formatDate(d: string): string {
-  return d ? formatDateShort(d) || d : "—";
-}
 export default function AdminEvents() {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -78,7 +75,7 @@ export default function AdminEvents() {
 
   const canCreate = Boolean(workspace.data?.capabilities.includes("events.create"));
   const exportEvents = async () => {
-    const stream = await streamAdminEventsCSV(getPbClient());
+    const stream = await streamAdminEventsCSV(getRecordsClient());
     const blob = await new Response(stream).blob();
     const href = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
@@ -232,14 +229,14 @@ function EventsList({
               {event.title}
             </Link>
             <p className="mt-0.5 text-xs text-muted-foreground md:hidden">
-              {event.societyName || "—"} · {formatDate(event.date)}
+              {event.societyName || "—"} · {formatDateCell(event.date)}
             </p>
           </div>
           <div className="text-xs text-muted-foreground line-clamp-1">
             {event.societyName || "—"}
           </div>
           <div className="font-mono text-xs tabular-nums text-muted-foreground">
-            {formatDate(event.date)}
+            {formatDateCell(event.date)}
           </div>
           <div>
             <StatusBadge status={event.status} kind="event" />

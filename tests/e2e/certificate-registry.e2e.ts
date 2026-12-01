@@ -1,23 +1,13 @@
-import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { hasSessionFixture, signIn } from "./support/session";
+import { expect, test } from "@playwright/test";
 
-const adminToken = process.env.E2E_ADMIN_TOKEN || "";
 
-async function authenticateAdmin(page: Page, request: APIRequestContext) {
-  const authResponse = await request.post("/api/collections/users/auth-refresh", {
-    headers: { Authorization: adminToken },
-  });
-  expect(authResponse.ok()).toBeTruthy();
-  const auth = await authResponse.json();
-  await page.addInitScript(({ token, record }: { token: string; record: unknown }) => {
-    localStorage.setItem("pocketbase_auth", JSON.stringify({ token, record }));
-  }, { token: auth.token, record: auth.record });
-}
 
 test.describe("Certificate Registry", () => {
-  test.skip(!adminToken, "Admin certificate fixture is not configured");
+  test.skip(!hasSessionFixture(), "Admin certificate fixture is not configured");
 
-  test("lists issued credentials and exports the filtered ledger", async ({ page, request }) => {
-    await authenticateAdmin(page, request);
+  test("lists issued credentials and exports the filtered ledger", async ({ page }) => {
+    await signIn(page.context());
     const errors: string[] = [];
     page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
     await page.goto("/admin/certificates");
@@ -41,9 +31,9 @@ test.describe("Certificate Registry", () => {
     expect(errors, errors.join("\n")).toEqual([]);
   });
 
-  test("stays overflow-free and actionable on mobile", async ({ page, request }) => {
+  test("stays overflow-free and actionable on mobile", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await authenticateAdmin(page, request);
+    await signIn(page.context());
     await page.goto("/admin/certificates");
     await expect(page.getByRole("heading", { name: "Certificate Registry" })).toBeVisible();
     await expect(page.getByRole("link", { name: /Verify/ }).first()).toBeVisible({ timeout: 15_000 });

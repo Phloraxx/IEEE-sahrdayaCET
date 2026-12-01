@@ -1,8 +1,8 @@
 /**
  * Self-service cancellation.
  *
- * Port of `POST /api/app/registrations/{id}/cancel` from
- * `pb_hooks/attendee-lifecycle.pb.js`.
+ * Port of `POST /api/registrations/{id}/cancel` from
+ * the legacy helper.
  *
  * Two outcomes, decided by the event's policy:
  *   - `cancelled` (200): an unpaid registration is released immediately, the

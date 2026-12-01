@@ -80,7 +80,7 @@ export function getAppDayBounds(date: Date = new Date()): { startIso: string; en
   };
 }
 
-/** ISO string helper for building PocketBase date filters. */
+/** ISO string helper for building date filters. */
 export function toIso(date: Date): string {
   return date.toISOString();
 }
@@ -103,6 +103,19 @@ export function formatDate(dateString: string): string {
     parts.find((part) => part.type === type)?.value ?? '';
 
   return `${value('weekday')}, ${value('day')} ${value('month')} ${value('year')}`;
+}
+
+/**
+ * A table cell's date: the short form, the raw value when it cannot be parsed,
+ * and an em dash when there is nothing to show.
+ */
+export function formatDateCell(value: string | null | undefined): string {
+  return value ? formatDateShort(value) || value : "—";
+}
+
+/** The date-and-time twin of formatDateCell. */
+export function formatDateTimeCell(value: string | null | undefined): string {
+  return value ? formatDateTime(value) || value : "—";
 }
 
 export function formatDateTime(dateString: string): string {

@@ -1,11 +1,11 @@
 /**
- * Waitlist and cancellation semantics — port of `pb_hooks/attendee-lifecycle-helpers.js`.
+ * Waitlist and cancellation semantics — port of the legacy helper.
  *
  * These functions read and write the database directly. They are only called
  * from inside `withTransaction`, so `query()` joins the ambient transaction and
  * a reconcile is atomic with the registration that triggered it.
  *
- * The model, unchanged from PocketBase:
+ * The model, unchanged from the legacy backend:
  *   - A seat is occupied by an *active registration* (pending or confirmed) or
  *     by an unexpired *offer* to a waitlisted attendee.
  *   - `registered_count` counts active registrations; `waitlist_reserved_count`
@@ -248,7 +248,7 @@ export async function updateSeatCounters(event: EventRow, nowMs: number): Promis
  * Bring the waitlist into a consistent state and offer any free seats.
  *
  * Called at the start of the create command (before capacity is decided) and
- * after a cancellation, exactly as the PocketBase hook did.
+ * after a cancellation, exactly as the legacy hook did.
  */
 export async function reconcileEventWaitlist(
 	eventId: string,

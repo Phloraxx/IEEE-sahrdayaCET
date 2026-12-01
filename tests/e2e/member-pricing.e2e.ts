@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
+import { signInAs } from "./support/session";
 
 type Fixture = {
   token: string;
@@ -21,10 +22,7 @@ const fixture: Fixture | null = existsSync(fixturePath)
 test.describe("IEEE member pricing", () => {
   test.skip(!fixture, "Member pricing fixture is not configured");
 
-  test("shows the better server-calculated member or coupon price", async ({ page }) => {
-    await page.addInitScript(({ token, record }) => {
-      localStorage.setItem("pocketbase_auth", JSON.stringify({ token, record }));
-    }, { token: fixture!.token, record: fixture!.record });
+  test("shows the better server-calculated member or coupon price", async ({ page }) => {    await signInAs(page.context(), String(fixture!.record.email ?? ""));
 
     await page.goto(`/register/${fixture!.eventId}`);
     await page.getByPlaceholder("Your full name").fill("Pricing Browser");

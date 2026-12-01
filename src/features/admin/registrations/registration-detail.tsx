@@ -17,7 +17,7 @@ import { getWorkspaceMe } from "@/lib/data/workspace.client";
 import { hasScopedWorkspaceCapability } from "@/lib/workspace-permissions";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { ConfirmButton } from "@/components/admin/confirm-button";
-import { formatDateTime } from "@/lib/dates";
+import { formatDateTimeCell} from "@/lib/dates";
 
 interface PayGateRecordData {
   provider: string;
@@ -32,9 +32,6 @@ interface PayGateRecordData {
   reviewReason: string;
 }
 
-function formatDate(d: string | null): string {
-  return d ? formatDateTime(d) || d : "—";
-}
 
 function paymentDataValue(data: Record<string, unknown> | null | undefined, key: string): unknown {
   return data && typeof data === "object" ? data[key] : undefined;
@@ -336,7 +333,7 @@ export function RegistrationDetail({ registrationId }: RegistrationDetailProps) 
                     <div>
                       <div className="flex items-center gap-2"><Icon className="h-4 w-4 text-primary" /><p className="text-sm font-semibold">{label}</p></div>
                       <p className="mt-2 text-xs text-muted-foreground">
-                        {state?.status === "sent" ? `Sent${state.sentAt ? ` · ${formatDate(state.sentAt)}` : ""}` : state?.status === "failed" ? `Failed after ${state.attempts} attempt${state.attempts === 1 ? "" : "s"}` : state?.status ? state.status.charAt(0).toUpperCase() + state.status.slice(1) : available ? "Not queued yet" : "Not available"}
+                        {state?.status === "sent" ? `Sent${state.sentAt ? ` · ${formatDateTimeCell(state.sentAt)}` : ""}` : state?.status === "failed" ? `Failed after ${state.attempts} attempt${state.attempts === 1 ? "" : "s"}` : state?.status ? state.status.charAt(0).toUpperCase() + state.status.slice(1) : available ? "Not queued yet" : "Not available"}
                       </p>
                     </div>
                     {available && (
@@ -400,9 +397,9 @@ export function RegistrationDetail({ registrationId }: RegistrationDetailProps) 
                 {payGateRecord.payableAmount ? `₹${payGateRecord.payableAmount}` : formatPaise(payGateRecord.payableAmountPaise)}
               </dd>
               <dt className="text-muted-foreground">Expires</dt>
-              <dd className="font-mono text-xs text-foreground">{formatDate(payGateRecord.expiresAt || null)}</dd>
+              <dd className="font-mono text-xs text-foreground">{formatDateTimeCell(payGateRecord.expiresAt || null)}</dd>
               <dt className="text-muted-foreground">Paid at</dt>
-              <dd className="font-mono text-xs text-foreground">{formatDate(payGateRecord.paidAt || null)}</dd>
+              <dd className="font-mono text-xs text-foreground">{formatDateTimeCell(payGateRecord.paidAt || null)}</dd>
             </dl>
           </CardContent>
         </Card>
@@ -445,11 +442,11 @@ export function RegistrationDetail({ registrationId }: RegistrationDetailProps) 
           <dl className="mt-4 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-2 text-sm border-t border-border pt-4">
             <dt className="text-muted-foreground">Registered</dt>
             <dd className="font-mono tabular-nums text-foreground">
-              {formatDate(reg.createdAt)}
+              {formatDateTimeCell(reg.createdAt)}
             </dd>
             <dt className="text-muted-foreground">Checked in</dt>
             <dd className="font-mono tabular-nums text-foreground">
-              {formatDate(reg.checkedInAt)}
+              {formatDateTimeCell(reg.checkedInAt)}
             </dd>
           </dl>
         </CardContent>
