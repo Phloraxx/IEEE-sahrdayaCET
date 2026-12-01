@@ -5,11 +5,9 @@ import { DropdownMenu, Dialog as DialogPrimitive } from "radix-ui";
 import {
   CalendarDays,
   ChevronRight,
-  Home,
   LayoutDashboard,
   LogOut,
   User,
-  UsersRound,
   X,
 } from "lucide-react";
 import { type NavItem } from "@/types";
@@ -17,7 +15,9 @@ import { useAuth } from "@/lib/auth-context";
 import { getWorkspaceMe } from "@/lib/data/workspace.client";
 import { preferredWorkspacePath } from "@/lib/workspace-permissions";
 import LoginModal from "./LoginModal";
-import { MASCOT_BODY, MASCOT_HEAD, PixelGrid } from "./mascot";
+import { IeeeMark } from "./IeeeMark";
+import { DockEvents, DockHome, DockSocieties } from "./MobileDockGlyphs";
+import { MobileMascot } from "./MobileMascot";
 
 const navItems: NavItem[] = [
   { label: "HOME", href: "/" },
@@ -28,9 +28,9 @@ const navItems: NavItem[] = [
 ];
 
 const mobilePrimaryItems = [
-  { label: "Home", href: "/", Icon: Home },
-  { label: "Events", href: "/events", Icon: CalendarDays },
-  { label: "Societies", href: "/societies", Icon: UsersRound },
+  { label: "Home", href: "/", Glyph: DockHome },
+  { label: "Events", href: "/events", Glyph: DockEvents },
+  { label: "Societies", href: "/societies", Glyph: DockSocieties },
 ] as const;
 
 const mobileHelpItems = [
@@ -40,34 +40,29 @@ const mobileHelpItems = [
   { label: "About the branch", href: "/about" },
 ] as const;
 
-function MobileMascot({
-  pixel = 3,
-  placement,
-}: {
-  pixel?: number;
-  placement: "dock" | "sheet";
-}) {
-  const sectionSize = pixel * 8;
+/**
+ * One cell of the dock. The label sits with the same 32px icon slot in every
+ * cell so the four baselines line up — the mascot is 16x32 and the glyphs are
+ * 20px, and without the slot the "More" label rides higher than the rest.
+ *
+ * The active state is the plate + glyph pop defined by `.mobile-dock-cell` in
+ * globals.css: a tinted rounded plate behind the solid glyph, keyed off
+ * `aria-current`, so the shape carries the state and not the colour alone.
+ */
+const mobileCellClass =
+  "mobile-dock-cell relative flex min-w-0 flex-1 select-none touch-manipulation flex-col items-center justify-center gap-1 rounded-[18px] px-0.5 py-1.5 text-[9px] font-semibold uppercase leading-none tracking-[0.03em] transition duration-150 min-[380px]:text-[10px] min-[380px]:tracking-[0.06em] [-webkit-tap-highlight-color:transparent] active:scale-[0.97] focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00629B]";
 
-  return (
-    <span
-      aria-hidden="true"
-      data-mobile-mascot={placement}
-      className="relative block shrink-0"
-      style={{ width: sectionSize, height: sectionSize * 2 }}
-    >
-      <span className="absolute left-1/2 top-0 -translate-x-1/2">
-        <PixelGrid grid={MASCOT_HEAD} size={pixel} />
-      </span>
-      <span
-        className="absolute left-1/2 -translate-x-1/2"
-        style={{ top: sectionSize }}
-      >
-        <PixelGrid grid={MASCOT_BODY} size={pixel} />
-      </span>
-    </span>
-  );
+/**
+ * Tapping the tab you are already on scrolls back to the top, the way native
+ * docks behave. A tab that is not current navigates as usual and leaves the
+ * scroll position alone.
+ */
+function returnToTop(isActive: boolean) {
+  if (!isActive) return;
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
 }
+
 
 export default function Navbar() {
   const [activeSection, setActiveSection] = useState("/");
@@ -78,6 +73,7 @@ export default function Navbar() {
   const loginFromMobile = useRef(false);
   const mobileMoreRef = useRef<HTMLButtonElement>(null);
   const { pathname, hash } = useLocation();
+  const [navHidden, setNavHidden] = useState(false);
   const { user, status, signOut } = useAuth();
   const authenticatedUser = status === "authenticated" ? user : null;
   const workspace = useQuery({
@@ -93,6 +89,32 @@ export default function Navbar() {
     setActiveSection(`${pathname || "/"}${hash || ""}`);
     setMobileMenuOpen(false);
   }, [hash, pathname]);
+
+  /*
+    The floating pill reserves no height of its own, so content scrolling under
+    it is simply covered. Step out of the way on the way down, come back on the
+    way up.
+  */
+  useEffect(() => {
+    let lastY = window.scrollY;
+    let frame = 0;
+    const onScroll = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        const y = window.scrollY;
+        const delta = y - lastY;
+        if (Math.abs(delta) < 6) return;
+        setNavHidden(delta > 0 && y > 160);
+        lastY = y;
+      });
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, []);
 
   useEffect(() => {
     const closeDesktopMenu = () => {
@@ -193,15 +215,34 @@ export default function Navbar() {
     `relative inline-flex min-h-11 items-center whitespace-nowrap rounded-full px-3 py-2 text-[10px] font-bold tracking-wide transition-all md:px-5 md:text-xs ${
       active
         ? "bg-white text-gray-900 shadow-xs"
-        : "text-gray-500 hover:bg-white/50 hover:text-blue-600"
+        : "text-gray-600 hover:bg-white/50 hover:text-blue-600"
     }`;
+  const onInfinia = pathname === "/infinia" || pathname.startsWith("/infinia/");
   const isMoreActive =
     pathname === "/full-execom" ||
-    pathname === "/infinia" || pathname.startsWith("/infinia/") ||
     pathname === "/flagships" || pathname.startsWith("/flagships/") ||
     pathname.startsWith("/my-events") ||
     mobileHelpItems.some((item) => pathname === item.href) ||
     (pathname === "/" && hash === "#execom");
+
+  /** One tab of the floating dock: glyph over label, ink when current. */
+  const renderMobileTab = ({ label, href, Glyph }: (typeof mobilePrimaryItems)[number]) => {
+    const isActive = isNavItemActive({ label: label.toUpperCase(), href });
+    return (
+      <Link
+        key={label}
+        to={href}
+        onClick={() => returnToTop(isActive)}
+        aria-current={isActive ? "page" : undefined}
+        className={`${mobileCellClass} ${isActive ? "text-[#111315]" : "text-[#646d77] hover:text-[#111315]"}`}
+      >
+        <span aria-hidden="true" className="mobile-dock-glyph flex h-7 items-center justify-center">
+          <Glyph className="h-5 w-5" />
+        </span>
+        <span className="truncate">{label}</span>
+      </Link>
+    );
+  };
 
   return (
     <>
@@ -214,46 +255,46 @@ export default function Navbar() {
       >
         <nav
           aria-label="Mobile site navigation"
-          className={`fixed inset-x-0 bottom-0 z-[101] border-t border-black/10 bg-white/[0.96] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] shadow-[0_-10px_30px_rgba(6,17,29,0.08)] backdrop-blur-xl transition-opacity md:hidden ${mobileMenuOpen ? "pointer-events-none opacity-0" : "opacity-100"}`}
+          className={`fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] z-[101] transition-opacity md:hidden ${mobileMenuOpen ? "pointer-events-none opacity-0" : "opacity-100"}`}
         >
-          <div className="grid min-h-16 w-full grid-cols-5 pb-[env(safe-area-inset-bottom)]">
-            {mobilePrimaryItems.map(({ label, href, Icon }) => {
-              const isActive = isNavItemActive({ label: label.toUpperCase(), href });
-              return (
-                <Link
-                  key={label}
-                  to={href}
-                  aria-current={isActive ? "page" : undefined}
-                  className={`relative flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 px-1 pt-1 text-[9px] font-bold uppercase tracking-[0.08em] transition-colors focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#00629B] ${isActive ? "text-[#00629B]" : "text-black/58 hover:text-[#00629B]"}`}
-                >
-                  <span
-                    aria-hidden="true"
-                    className={`absolute inset-x-3 top-0 h-0.5 transition-colors ${isActive ? "bg-[#00629B]" : "bg-transparent"}`}
-                  />
-                  <Icon className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
-                  <span className="truncate">{label}</span>
-                </Link>
-              );
-            })}
-            <DialogPrimitive.Trigger asChild>
-              <button
-                type="button"
-                ref={mobileMoreRef}
-                data-mobile-more-trigger
-                aria-label="Open more navigation"
-                aria-current={isMoreActive ? "page" : undefined}
-                aria-controls="mobile-site-navigation"
-                aria-expanded={mobileMenuOpen}
-                className={`relative flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 px-1 pt-1 text-[9px] font-bold uppercase tracking-[0.08em] transition-colors focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#00629B] ${isMoreActive ? "text-[#00629B]" : "text-black/58 hover:text-[#00629B]"}`}
+          <div className="relative">
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 rounded-[26px] border border-black/[0.06] bg-white shadow-[0_12px_28px_rgba(6,17,29,0.14)]"
+            />
+            <div className="relative flex items-center gap-0.5 p-1.5">
+              {mobilePrimaryItems.slice(0, 2).map(renderMobileTab)}
+              {/* The flagship, sitting in the row: the desktop rainbow, masked
+                  to the IEEE diamond. Temporary placement while we judge it. */}
+              <Link
+                to="/infinia"
+                aria-label="Infinia"
+                aria-current={onInfinia ? "page" : undefined}
+                className={`${mobileCellClass} text-[#111315]`}
               >
-                <span
-                  aria-hidden="true"
-                  className={`absolute inset-x-3 top-0 h-0.5 transition-colors ${isMoreActive ? "bg-[#00629B]" : "bg-transparent"}`}
-                />
-                <MobileMascot pixel={2} placement="dock" />
-                <span>More</span>
-              </button>
-            </DialogPrimitive.Trigger>
+                <span aria-hidden="true" className="mobile-dock-glyph flex h-7 items-center justify-center">
+                  <IeeeMark className="h-7 w-7" />
+                </span>
+              </Link>
+              {mobilePrimaryItems.slice(2).map(renderMobileTab)}
+              <DialogPrimitive.Trigger asChild>
+                <button
+                  type="button"
+                  ref={mobileMoreRef}
+                  data-mobile-more-trigger
+                  aria-label="Open more navigation"
+                  aria-current={isMoreActive ? "page" : undefined}
+                  aria-controls="mobile-site-navigation"
+                  aria-expanded={mobileMenuOpen}
+                  className={`${mobileCellClass} ${isMoreActive ? "text-[#111315]" : "text-[#646d77] hover:text-[#111315]"}`}
+                >
+                  <span aria-hidden="true" className="mobile-dock-glyph flex h-7 items-center justify-center">
+                    <MobileMascot pixel={2} placement="dock" />
+                  </span>
+                  <span>More</span>
+                </button>
+              </DialogPrimitive.Trigger>
+            </div>
           </div>
         </nav>
 
@@ -262,8 +303,12 @@ export default function Navbar() {
           target — it never animated anything. Keeping it meant every page that
           renders the navbar carried framer-motion for a no-op wrapper.
         */}
-        <div className="pointer-events-none fixed left-0 right-0 top-6 z-[100] hidden justify-center px-4 md:flex">
-          <div className="pointer-events-auto flex max-w-[98vw] items-center gap-1 rounded-full border border-white/20 bg-white/70 px-2 py-1.5 shadow-lg shadow-black/5 backdrop-blur-md">
+        <div
+          className={`pointer-events-none fixed left-0 right-0 top-6 z-[100] hidden justify-center px-4 transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none md:flex ${
+            navHidden ? "-translate-y-[160%] opacity-0" : "translate-y-0 opacity-100"
+          }`}
+        >
+          <div className="pointer-events-auto flex max-w-[98vw] items-center gap-1 rounded-full border border-white/20 bg-white/95 px-2 py-1.5 shadow-lg shadow-black/5 backdrop-blur-md">
             <nav
               aria-label="Primary navigation"
               className="flex min-w-0 items-center gap-1 overflow-x-auto no-scrollbar"
@@ -316,22 +361,15 @@ export default function Navbar() {
               <Link
                 to="/"
                 onClick={() => setMobileMenuOpen(false)}
-                className="flex min-h-11 min-w-0 items-center gap-3 rounded-xl pr-3"
+                className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-xl pr-3"
+                aria-label="IEEE Sahrdaya SB — home"
               >
-                <img
-                  src="/emblem.png"
-                  alt=""
-                  aria-hidden="true"
-                  className="h-9 w-9 shrink-0 object-contain"
-                />
-                <div className="min-w-0 leading-tight">
-                  <p className="truncate text-[13px] font-bold tracking-[-0.01em] text-[#111315]">
-                    IEEE Sahrdaya
-                  </p>
-                  <p className="mt-0.5 text-[9px] font-semibold uppercase tracking-[0.16em] text-black/58">
-                    Student Branch
-                  </p>
-                </div>
+                {/* Mark and wordmark are separate: the diamond stays a crisp
+                    24px square, the branch name is set as type. */}
+                <IeeeMark className="h-6 w-6 shrink-0 text-[#00629B]" />
+                <span className="truncate text-[11px] font-bold uppercase tracking-[0.16em] text-[#111315]">
+                  IEEE Sahrdaya SB
+                </span>
               </Link>
               <div className="flex items-center gap-3">
                 <MobileMascot placement="sheet" />

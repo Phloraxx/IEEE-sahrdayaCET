@@ -58,13 +58,13 @@ export const TechnicalDetails: React.FC = () => {
         />
       </motion.div>
 
-      {/* Bottom Right - BUILD_VER (development aid, hidden in production) */}
+      {/* Bottom Right - BUILD_VER (shown in every environment by design) */}
       {showBuildVersion ? (
         <motion.div
           initial={reduceMotion ? false : { opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: reduceMotion ? 0 : 1.2, duration: reduceMotion ? 0 : 0.8 }}
-          className="absolute bottom-24 right-4 z-10 text-right md:bottom-6 md:right-6"
+          className="absolute bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] right-4 z-10 text-right md:bottom-6 md:right-6"
         >
           <p className="font-mono text-[9px] text-gray-600 md:text-[10px]">
             BUILD_VER: {__BUILD_INFO__.display}
@@ -77,7 +77,7 @@ export const TechnicalDetails: React.FC = () => {
         initial={reduceMotion ? false : { opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: reduceMotion ? 0 : 1.2, duration: reduceMotion ? 0 : 0.8 }}
-        className="absolute bottom-24 left-4 z-10 md:bottom-6 md:left-6"
+        className="absolute bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] left-4 z-10 md:bottom-6 md:left-6"
       >
         <p className="font-mono text-[9px] text-gray-600 md:text-[10px]">
           &copy; {year} IEEE SAHRDAYA SB
