@@ -402,7 +402,7 @@ export function planSchema(database: Database, schemaSql: string): SchemaPlan {
 			throw new SchemaMigrationError(
 				"DB_TOO_OLD",
 				`This database is schema version ${userVersion}; the oldest this build can migrate is ` +
-					`${MIN_SUPPORTED_VERSION}. Rebuild it with scripts/migrate-pb-to-sqlite.ts. ` +
+					`${MIN_SUPPORTED_VERSION}. Restore it from a backup this build supports. ` +
 					"Nothing was changed.",
 				{ userVersion, floor: MIN_SUPPORTED_VERSION },
 			);
