@@ -715,7 +715,7 @@ export interface AdminUserRow {
 /**
  * `GET /api/admin/users` — the branch user directory.
  *
- * This exists because `/api/collections/users` is a **self** policy: it is
+ * This exists because `/api/records/users` is a **self** policy: it is
  * always filtered to the caller's own row, and an admin capability deliberately
  * does not widen it (see `collections/policy.ts` and the e2e test that pins
  * that behaviour). The admin page therefore needs its own route, the same way

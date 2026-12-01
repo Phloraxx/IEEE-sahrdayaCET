@@ -1,7 +1,7 @@
 /**
  * Audit rows for the generic collection surface.
  *
- * `/api/collections/:name` is how the admin UI saves societies, execom members,
+ * `/api/records/:name` is how the admin UI saves societies, execom members,
  * events and coupons. Those writes used to leave no trace, so "Recent admin
  * activity" only showed workflow, certificate, check-in and role actions. This
  * maps a collection write onto the same `admin_audit_log` shape, with only the

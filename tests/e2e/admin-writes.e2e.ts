@@ -1,7 +1,7 @@
 /**
  * Admin create/edit, end to end.
  *
- * The forms used to post `multipart/form-data` to `/api/collections/:name`,
+ * The forms used to post `multipart/form-data` to `/api/records/:name`,
  * which only parses JSON, so every event, society and execom save was a 400.
  * The fix splits the write: JSON for the row, then the image through
  * `/api/uploads/:collection/:recordId/:field`.
@@ -75,7 +75,7 @@ test.describe("admin writes", () => {
 
 	test.afterAll(async () => {
 		if (createdId) {
-			await fetch(`${BASE}/api/collections/societies/${createdId}`, {
+			await fetch(`${BASE}/api/records/societies/${createdId}`, {
 				method: "DELETE",
 				headers: { Cookie: `${COOKIE}=${cookie}` },
 			});
@@ -85,7 +85,7 @@ test.describe("admin writes", () => {
 	test("creates a row with JSON, edits it, then uploads an image to it", async () => {
 		const slug = `audit-write-${Date.now()}`;
 
-		const created = await fetch(`${BASE}/api/collections/societies`, {
+		const created = await fetch(`${BASE}/api/records/societies`, {
 			method: "POST",
 			headers: { "Content-Type": "application/json", Cookie: `${COOKIE}=${cookie}` },
 			body: JSON.stringify({ name: "Write Probe", slug }),
@@ -94,7 +94,7 @@ test.describe("admin writes", () => {
 		const row = (await created.json()) as { id: string };
 		createdId = row.id;
 
-		const edited = await fetch(`${BASE}/api/collections/societies/${createdId}`, {
+		const edited = await fetch(`${BASE}/api/records/societies/${createdId}`, {
 			method: "PATCH",
 			headers: { "Content-Type": "application/json", Cookie: `${COOKIE}=${cookie}` },
 			body: JSON.stringify({ bio: "edited by the audit spec" }),
@@ -121,7 +121,7 @@ test.describe("admin writes", () => {
 		const form = new FormData();
 		form.append("name", "Multipart Probe");
 		form.append("slug", `multipart-${Date.now()}`);
-		const response = await fetch(`${BASE}/api/collections/societies`, {
+		const response = await fetch(`${BASE}/api/records/societies`, {
 			method: "POST",
 			headers: { Cookie: `${COOKIE}=${cookie}` },
 			body: form,

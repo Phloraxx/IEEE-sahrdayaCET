@@ -38,7 +38,7 @@ export interface PublicRegistrationEvent {
 }
 
 export async function getPublicEvent(id: string): Promise<PublicRegistrationEvent> {
-  const record = await getRecordsClient().collection("events").getOne(id, {
+  const record = await getRecordsClient().records("events").getOne(id, {
     fields: "id,slug,title,description,date,endDate,timeTbc,venue,timezone,attendanceMode,locationAddress,price,banner,status,registrationOpen,registrationStart,registrationDeadline,isDeleted,maxCapacity,registeredCount,waitlistEnabled,waitlistReservedCount,formTemplate,collectIeeeMember,ieeeMemberDiscountPercent,eligibleSemesters,eligibleProgrammes,requirements,attendeeNote",
   });
   const lifecycle = {

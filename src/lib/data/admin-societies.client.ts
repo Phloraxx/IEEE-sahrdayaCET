@@ -9,7 +9,7 @@ export async function listAdminSocieties(input: { search?: string; page?: number
   const filters: string[] = [];
   if (input.search) filters.push(`name ~ ${escapeFilterValue(input.search)}`);
   if (input.allowedIds) filters.push(input.allowedIds.length ? `(${input.allowedIds.map((id) => `id = ${escapeFilterValue(id)}`).join(" || ")})` : 'id = ""');
-  const result = await client.collection("societies").getList(page, perPage, {
+  const result = await client.records("societies").getList(page, perPage, {
     filter: filters.join(" && ") || undefined,
     sort: "name",
     fields: "id,name,slug,bio,isHidden,chairs,defaultWhatsappLink,logo,banner",
@@ -34,7 +34,7 @@ export async function listAdminSocieties(input: { search?: string; page?: number
 }
 
 export async function getAdminSociety(id: string) {
-  const record = await getRecordsClient().collection("societies").getOne(id, {
+  const record = await getRecordsClient().records("societies").getOne(id, {
     fields: "id,name,slug,bio,chairs,isHidden,logo,banner,defaultWhatsappLink,created,updated",
   });
   return {
@@ -88,12 +88,12 @@ export async function saveAdminSociety(input: {
     delete payload.chairs;
   }
   const society = input.id
-    ? await client.collection("societies").update(input.id, payload)
-    : await client.collection("societies").create(payload);
+    ? await client.records("societies").update(input.id, payload)
+    : await client.records("societies").create(payload);
   await uploadSocietyFiles(String(society.id), { logo: input.logo, banner: input.banner });
   return { society };
 }
 
 export async function archiveAdminSociety(id: string) {
-  await getRecordsClient().collection("societies").update(id, { isHidden: true });
+  await getRecordsClient().records("societies").update(id, { isHidden: true });
 }

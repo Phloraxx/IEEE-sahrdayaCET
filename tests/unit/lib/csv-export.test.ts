@@ -18,7 +18,7 @@ function makeMockPB(registrations: Record<string, unknown>[], formTemplate?: unk
       })) : []
       return { registrations: rows, total: registrations.length, page, perPage, hasMore: false }
     }),
-    collection: vi.fn((name: string) => {
+    records: vi.fn((name: string) => {
       if (name === 'events') {
         return {
           getOne: vi.fn().mockResolvedValue({
@@ -244,7 +244,7 @@ describe('streamRegistrationsCSV', () => {
   it('handles formTemplate fetch failure gracefully', async () => {
     const pb = {
       send: vi.fn().mockResolvedValue({ registrations: [], total: 0, page: 1, perPage: 500, hasMore: false }),
-      collection: vi.fn(() => ({
+      records: vi.fn(() => ({
         getOne: vi.fn().mockRejectedValue(new Error('Not found')),
       })),
     }

@@ -20,7 +20,7 @@ interface AdminUserResponse {
 /**
  * The branch user directory.
  *
- * Goes to `/api/admin/users`, not `collection("users")`. The `users` collection
+ * Goes to `/api/admin/users`, not `records("users")`. The `users` collection
  * is a **self** policy — it always filters to the caller's own row and an admin
  * capability deliberately does not widen it — so listing through it returned
  * exactly one user and made the search box and role filter useless.

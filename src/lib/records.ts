@@ -25,7 +25,7 @@ export function buildFileUrl(collection: string, recordId: string, filename: str
 }
 
 /**
- * Escape a value for the record filter grammar (`src/server/collections/filter.ts`).
+ * Escape a value for the record filter grammar (`src/server/records/filter.ts`).
  *
  * Strings are single-quoted with internal quotes doubled, which is both the
  * grammar's rule and SQLite's literal syntax — the server binds the value rather

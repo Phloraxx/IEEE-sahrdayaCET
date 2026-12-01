@@ -9,12 +9,12 @@ describe("My Events architecture", () => {
     const client = read("src/lib/data/my-events.client.ts");
     const page = read("src/routes/my-events.tsx");
     expect(client).toContain('client.send("/api/my-events"');
-    expect(client).not.toContain('collection("registrations")');
-    expect(client).not.toContain('collection("attendance_records")');
-    expect(client).not.toContain('collection("certificates")');
-    expect(page).not.toContain('collection("registrations")');
-    expect(page).not.toContain('collection("attendance_records")');
-    expect(page).not.toContain('collection("certificates")');
+    expect(client).not.toContain('records("registrations")');
+    expect(client).not.toContain('records("attendance_records")');
+    expect(client).not.toContain('records("certificates")');
+    expect(page).not.toContain('records("registrations")');
+    expect(page).not.toContain('records("attendance_records")');
+    expect(page).not.toContain('records("certificates")');
   });
 
   it("makes attendee continuity reachable from navigation and ticket surfaces", () => {

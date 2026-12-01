@@ -8,7 +8,7 @@
  * back the admin tables (list, get, create, update, delete).
  *
  * The `{ filter, sort, expand }` options are this app's own grammar: the server
- * parses them in `src/server/collections/` and compiles them to bound SQLite
+ * parses them in `src/server/records/` and compiles them to bound SQLite
  * parameters. Nothing here depends on a third-party SDK.
  */
 
@@ -101,7 +101,7 @@ class CollectionRef {
 		const suffix = queryString(options);
 		const joiner = suffix ? "&" : "?";
 		return request<ListResult<T>>(
-			`/api/collections/${this.name}${suffix}${joiner}page=${page}&perPage=${perPage}`,
+			`/api/records/${this.name}${suffix}${joiner}page=${page}&perPage=${perPage}`,
 		);
 	}
 
@@ -111,7 +111,7 @@ class CollectionRef {
 	}
 
 	async getOne<T = RecordModel>(id: string, options: QueryOptions = {}): Promise<T> {
-		return request<T>(`/api/collections/${this.name}/${encodeURIComponent(id)}${queryString(options)}`);
+		return request<T>(`/api/records/${this.name}/${encodeURIComponent(id)}${queryString(options)}`);
 	}
 
 	async getFirstListItem<T = RecordModel>(filter: string, options: QueryOptions = {}): Promise<T> {
@@ -125,7 +125,7 @@ class CollectionRef {
 		body: Record<string, unknown> | FormData,
 		_options: QueryOptions = {},
 	): Promise<T> {
-		return request<T>(`/api/collections/${this.name}`, {
+		return request<T>(`/api/records/${this.name}`, {
 			method: "POST",
 			body: body instanceof FormData ? body : JSON.stringify(body),
 		});
@@ -136,14 +136,14 @@ class CollectionRef {
 		body: Record<string, unknown> | FormData,
 		_options: QueryOptions = {},
 	): Promise<T> {
-		return request<T>(`/api/collections/${this.name}/${encodeURIComponent(id)}`, {
+		return request<T>(`/api/records/${this.name}/${encodeURIComponent(id)}`, {
 			method: "PATCH",
 			body: body instanceof FormData ? body : JSON.stringify(body),
 		});
 	}
 
 	async delete(id: string): Promise<boolean> {
-		await request<void>(`/api/collections/${this.name}/${encodeURIComponent(id)}`, {
+		await request<void>(`/api/records/${this.name}/${encodeURIComponent(id)}`, {
 			method: "DELETE",
 		});
 		return true;
@@ -156,7 +156,7 @@ export interface AppClient {
 		path: string,
 		options?: Omit<RequestInit, "body"> & { body?: unknown },
 	): Promise<T>;
-	collection: (name: string) => CollectionRef;
+	records: (name: string) => CollectionRef;
 }
 
 let instance: AppClient | null = null;
@@ -190,7 +190,7 @@ export function getRecordsClient(): AppClient {
 				}
 				return request<T>(path, init as RequestInit);
 			},
-			collection: (name: string) => new CollectionRef(name),
+			records: (name: string) => new CollectionRef(name),
 		};
 	}
 	return instance;

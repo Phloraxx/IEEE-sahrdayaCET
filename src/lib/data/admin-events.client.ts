@@ -52,7 +52,7 @@ export async function listAdminEvents(input: {
     filters.push(scopes.length ? `(${scopes.join(" || ")})` : 'id = ""');
   }
 
-  const result = await client.collection("events").getList(input.page, input.perPage, {
+  const result = await client.records("events").getList(input.page, input.perPage, {
     filter: filters.join(" && "),
     sort: "-date",
     expand: "society",
@@ -91,7 +91,7 @@ export async function listAdminEvents(input: {
 
 export async function getAdminEvent(id: string) {
   const client = getRecordsClient();
-  const event = await client.collection("events").getOne(id, { expand: "society" });
+  const event = await client.records("events").getOne(id, { expand: "society" });
   return {
     event: {
       ...event,
@@ -124,7 +124,7 @@ export async function saveAdminEventPrivateDetails(
 
 export async function listEventCoupons(eventId: string): Promise<{ coupons: Coupon[] }> {
   const client = getRecordsClient();
-  const records = await client.collection("coupons").getFullList({
+  const records = await client.records("coupons").getFullList({
     filter: `event = ${escapeFilterValue(eventId)}`,
     sort: "created",
   });
@@ -175,9 +175,9 @@ export async function saveAdminEvent(input: {
 
   let event: RecordModel;
   if (input.id) {
-    event = await client.collection("events").update(input.id, body);
+    event = await client.records("events").update(input.id, body);
   } else {
-    event = await client.collection("events").create(body);
+    event = await client.records("events").create(body);
   }
 
   if (input.bannerFile) {
@@ -198,7 +198,7 @@ export async function saveAdminEvent(input: {
     // the just-created event; on edits, the event update remains and the coupon
     // reconciliation can be retried without partially applying the coupon set.
     if (!input.id) {
-      try { await client.collection("events").delete(event.id); } catch { /* best effort */ }
+      try { await client.records("events").delete(event.id); } catch { /* best effort */ }
     }
     throw error;
   }
