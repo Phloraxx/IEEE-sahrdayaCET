@@ -1,4 +1,4 @@
-import { buildFileUrl } from "@/lib/pb";
+import { buildFileUrl } from "@/lib/records";
 import { isPublicDisplayEvent } from "@/lib/public-event-filter";
 import { publicDataUnavailable } from "./errors.server";
 import {

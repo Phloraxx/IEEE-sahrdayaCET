@@ -197,7 +197,7 @@ async function outboxRows(batchId: string): Promise<OutboxRow[]> {
 	return result.rows;
 }
 
-/** A failed row is terminal after 8 attempts, matching the PocketBase rule. */
+/** A failed row is terminal after 8 attempts, matching the legacy backend rule. */
 function terminalFailure(row: OutboxRow): boolean {
 	return row.status === "failed" && (row.attempts ?? 0) >= 8;
 }

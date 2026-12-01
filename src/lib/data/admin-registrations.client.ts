@@ -1,4 +1,4 @@
-import { getPbClient } from "@/lib/pb-client";
+import { getRecordsClient } from "@/lib/records-client";
 import { checkInWorkspaceTicket } from "@/lib/data/workspace.client";
 import {
   runAdminRegistrationCommand,
@@ -97,14 +97,14 @@ function registrationQuery(input: AdminRegistrationFilters): string {
 export async function listAdminRegistrations(
   input: AdminRegistrationFilters,
 ): Promise<AdminRegistrationPage> {
-  return getPbClient().send(
+  return getRecordsClient().send(
     `/api/admin/registrations?${registrationQuery(input)}`,
     {},
   ) as Promise<AdminRegistrationPage>;
 }
 
 export async function getAdminRegistration(id: string): Promise<{ registration: AdminRegistration }> {
-  return getPbClient().send(
+  return getRecordsClient().send(
     `/api/admin/registrations/${encodeURIComponent(id)}`,
     {},
   ) as Promise<{ registration: AdminRegistration }>;
@@ -134,13 +134,13 @@ export interface RegistrationNotificationState {
 }
 
 export async function getRegistrationNotificationState(id: string): Promise<RegistrationNotificationState> {
-  const pb = getPbClient();
-  return pb.send(`/api/admin/registrations/${encodeURIComponent(id)}/notifications`, {}) as Promise<RegistrationNotificationState>;
+  const client = getRecordsClient();
+  return client.send(`/api/admin/registrations/${encodeURIComponent(id)}/notifications`, {}) as Promise<RegistrationNotificationState>;
 }
 
 export async function resendRegistrationNotification(id: string, kind: "ticket" | "receipt") {
-  const pb = getPbClient();
-  return pb.send(
+  const client = getRecordsClient();
+  return client.send(
     `/api/admin/registrations/${encodeURIComponent(id)}/notifications/${kind}/resend`,
     { method: "POST" },
   ) as Promise<{ success: boolean; status: string }>;

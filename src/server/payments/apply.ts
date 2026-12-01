@@ -1,6 +1,6 @@
 /**
  * Apply a provider state to a registration — port of `applyProviderState` from
- * `pb_hooks/paygate-helpers.js`, plus the one transaction all three payment
+ * the legacy helper, plus the one transaction all three payment
  * paths use.
  *
  * The signed webhook, the reconciliation pass's provider read and the attendee's

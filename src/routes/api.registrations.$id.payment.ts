@@ -1,7 +1,7 @@
 /**
  * `GET|POST /api/registrations/:id/payment` — payment state and initiation.
  *
- * Replaces `GET/POST /api/app/registrations/{id}/payment`. Both verbs are scoped
+ * Replaces `GET/POST /api/registrations/{id}/payment`. Both verbs are scoped
  * to the session user; a foreign registration answers 404.
  */
 

@@ -5,7 +5,7 @@
  * writes a row here, inside the same transaction as the change it describes, so
  * the log cannot disagree with the data.
  *
- * The PocketBase version tolerated a missing collection (it returned early). That
+ * The previous version tolerated a missing collection (it returned early). That
  * tolerance is gone: the table is part of the schema, and silently dropping an
  * audit row is worse than failing the request.
  */

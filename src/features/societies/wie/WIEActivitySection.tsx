@@ -274,7 +274,7 @@ export function WIEActivitySection({
             </h3>
             <p className="mx-auto mt-3 max-w-lg text-[#6e6172]">
               Published and completed WIE events will appear here
-              automatically from PocketBase.
+              automatically.
             </p>
           </div>
         )}

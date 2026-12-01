@@ -1,4 +1,4 @@
-import { buildFileUrl } from "@/lib/pb";
+import { buildFileUrl } from "@/lib/records";
 import { htmlToPlainText } from "@/lib/rich-text";
 import { canRegisterForEvent, isPastEvent } from "@/lib/event-lifecycle";
 import { isPublicDisplayEvent } from "@/lib/public-event-filter";
@@ -82,7 +82,7 @@ function mapHomeEvent(row: EventRow): HomeEventSummary {
  *
  * Each section is fetched independently and failures are reported per section
  * (`unavailable`) rather than failing the whole page — the same behaviour the
- * PocketBase version had, where one rejected promise degraded one section.
+ * previous version had, where one rejected promise degraded one section.
  */
 export async function fetchHomeData(): Promise<HomeData> {
   const fallback: HomeData = {

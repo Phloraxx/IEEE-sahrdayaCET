@@ -1,7 +1,7 @@
 /**
  * Collection access policy and filter translation.
  *
- * The browser client keeps a PocketBase-shaped surface (`collection("events")
+ * The browser client keeps a record-shaped surface (`collection("events")
  * .getList({ filter, sort, expand })`), so this module turns that surface into
  * parameterised SQL. Two rules keep it safe:
  *
@@ -153,10 +153,10 @@ export interface CollectionPolicy {
 	 */
 	publicOmit?: readonly string[];
 	/**
-	 * PocketBase field names this collection answers to, mapped to the real
+	 * legacy field names this collection answers to, mapped to the real
 	 * column. The schema renamed `created`/`updated` to `created_at`/`updated_at`
 	 * and `execom.order` to `sort_order`; the client data modules still sort and
-	 * filter by the PocketBase names, so the translation happens here instead of
+	 * filter by the legacy backend names, so the translation happens here instead of
 	 * in every call site.
 	 */
 	aliases?: Readonly<Record<string, string>>;
@@ -172,7 +172,7 @@ export interface CollectionPolicy {
 	 * Read access for an actor who holds `capability` only through a scoped
 	 * assignment.
 	 *
-	 * PocketBase's rules for the reporting collections allowed a society- or
+	 * the legacy rules for the reporting collections allowed a society- or
 	 * event-scoped read; the branch-only check denied it. The predicate is built
 	 * from the actor's *own* assignments, never from the request, so a client
 	 * filter can only narrow it further.
@@ -214,7 +214,7 @@ export const COLLECTION_POLICIES: Record<string, CollectionPolicy> = {
 		read: "public",
 		write: "capability",
 		writeCapability: "events.edit",
-		// PocketBase exposed the relation as `society`; the column is `society_id`.
+		// The legacy API exposed the relation as `society`; the column is `society_id`.
 		aliases: { society: "society_id" },
 		readPredicate: "is_deleted = 0",
 		publicRead: {
@@ -515,7 +515,7 @@ export const COLLECTION_POLICIES: Record<string, CollectionPolicy> = {
 			],
 		},
 		maxTextBytes: { name: 120, position: 120, department: 120, section: 80, term: 80 },
-		// PocketBase's `order` field is `sort_order` in the schema.
+		// the legacy `order` field is `sort_order` in the schema.
 		aliases: { order: "sort_order" },
 	},
 	users: {
@@ -800,11 +800,11 @@ export const COLLECTION_POLICIES: Record<string, CollectionPolicy> = {
 };
 
 /**
- * PocketBase field names that mean a column with a different name.
+ * legacy field names that mean a column with a different name.
  *
  * Applied to every collection: the schema uses the `_at` suffix throughout, and
  * the client modules still ask for `created` / `updated` because that is what
- * PocketBase exposed. A collection can add its own aliases on top.
+ * The legacy API exposed. A collection can add its own aliases on top.
  */
 const FIELD_ALIASES: Readonly<Record<string, string>> = {
 	created: "created_at",
@@ -875,7 +875,7 @@ function tokenize(filter: string): Token[] {
 			tokens.push({ kind: "value", text: value });
 			continue;
 		}
-		// Operator or bare word/number. `~` / `!~` are PocketBase's contains and
+		// Operator or bare word/number. `~` / `!~` are the legacy backend's contains and
 		// not-contains operators; the admin event and society searches still use
 		// them, so the grammar has to accept what the client modules emit.
 		const operatorMatch = /^(>=|<=|!=|!~|=|>|<|~)/.exec(filter.slice(index));
@@ -905,7 +905,7 @@ export interface TranslatedFilter {
 }
 
 /**
- * Resolve a PocketBase field name to the column it means, or null.
+ * Resolve a legacy backend field name to the column it means, or null.
  *
  * Validation stays here: an alias only ever yields a column that the live table
  * schema actually has, so a crafted alias cannot reach the query.
@@ -923,10 +923,10 @@ export function resolveColumn(
 }
 
 /**
- * Translate a PocketBase-style filter into SQL.
+ * Translate a record-style filter into SQL.
  *
  * Supports `field <op> value` joined by `&&` / `||` and parentheses, with the
- * comparison operators `= != > >= < <=` and PocketBase's `~` / `!~` contains
+ * comparison operators `= != > >= < <=` and the grammar's `~` / `!~` contains
  * operators. Field names are validated against `allowedColumns`; values are
  * always bound.
  */
@@ -1446,7 +1446,7 @@ function isJson(value: string): boolean {
 /**
  * Map a client write body onto the collection's canonical field names.
  *
- * The browser client keeps PocketBase's field names (`society`, `created`,
+ * The browser client keeps legacy field names (`society`, `created`,
  * `order`). Filters and sorts already translate them; writes did not, so a
  * create that posted `society` silently lost the society and landed an event
  * with no host. This is the write half of the same translation, and it validates

@@ -1,5 +1,5 @@
 /**
- * Payment confirmation guard — port of `pb_hooks/paygate-registration-guard.js`.
+ * Payment confirmation guard — port of the legacy helper.
  *
  * The scenario this exists for: a payment is real, but the seat it was meant to
  * buy is gone. The event was cancelled, the registration was cancelled and its

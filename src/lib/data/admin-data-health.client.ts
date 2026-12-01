@@ -1,4 +1,4 @@
-import { getPbClient } from "@/lib/pb-client";
+import { getRecordsClient } from "@/lib/records-client";
 
 export type HealthSeverity = "critical" | "warning";
 
@@ -31,12 +31,11 @@ export interface DataHealthReport {
 /**
  * `GET /api/admin/data-health`.
  *
- * There is deliberately no client-side role check. The session cookie is
- * HttpOnly, so `pb.authStore.record` is always null and a `role !== "admin"`
- * guard throws for everyone — including admins. The server already enforces
- * `reports.view` and answers 403, so the pre-check cannot work and is not needed.
+ * There is deliberately no client-side role check: the session cookie is
+ * HttpOnly, so the browser cannot read a role. The server enforces `reports.view`
+ * and answers 403, which is the only signal that matters.
  */
 export async function getAdminDataHealth(): Promise<DataHealthReport> {
-  const pb = getPbClient();
-  return pb.send("/api/admin/data-health", { method: "GET" }) as Promise<DataHealthReport>;
+  const client = getRecordsClient();
+  return client.send("/api/admin/data-health", { method: "GET" }) as Promise<DataHealthReport>;
 }

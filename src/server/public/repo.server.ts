@@ -1,8 +1,8 @@
 /**
  * Public read queries against SQLite.
  *
- * Replaces the PocketBase `createPublicPB()` calls. Every query here encodes a
- * PocketBase *rule* as a WHERE clause — that is the point of the port: the rule
+ * Replaces the legacy `createPublicPB()` calls. Every query here encodes a
+ * legacy rule as a WHERE clause — that is the point of the port: the rule
  * that used to live in the collection config now lives next to the query, and
  * there is no second path to the data.
  *
@@ -89,7 +89,7 @@ export interface EventRow {
 }
 
 /**
- * Publicly visible events, oldest first (matches the PocketBase `sort: "date"`).
+ * Publicly visible events, oldest first (matches legacy `sort: "date"`).
  *
  * Memoised for `PUBLIC_DATA_TTL_MS`: this is the whole events list and it is
  * re-read on every `/events` and home render.
@@ -236,7 +236,7 @@ export interface ExecomRow {
 /**
  * The public directory.
  *
- * Contact details are deliberately excluded: the PocketBase hook
+ * Contact details are deliberately excluded: the legacy hook
  * (`execom.pb.js`) strips them from public responses, and doing it in the SELECT
  * is stronger than doing it in a hook.
  */

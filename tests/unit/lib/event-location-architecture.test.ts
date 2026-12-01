@@ -5,18 +5,6 @@ import { resolve } from "node:path";
 const read = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8");
 
 describe("event location and private access architecture", () => {
-  it("stores public location facts on events and keeps attendee access separate", () => {
-    const migration = read("pb_migrations/202609010001_event_location_model.js");
-    expect(migration).toContain('name: "timezone"');
-    expect(migration).toContain('name: "attendanceMode"');
-    expect(migration).toContain('name: "locationAddress"');
-    expect(migration).toContain('name: "event_private_details"');
-    expect(migration).toContain("listRule: null");
-    expect(migration).toContain("viewRule: null");
-    expect(migration).toContain("createRule: null");
-    expect(migration).toContain("updateRule: null");
-    expect(migration).toContain("deleteRule: null");
-  });
 
   it("never includes private join data in the public event projection", () => {
     const publicEvents = read("src/server/public/events.server.ts");
@@ -30,17 +18,6 @@ describe("event location and private access architecture", () => {
     expect(repo).not.toContain("event_private_details");
     expect(detail).toContain("Private meeting URLs are intentionally excluded from public event data");
     expect(detail).toContain("url: canonicalUrl");
-  });
-
-  it("requires organizer edit permission and confirmed attendee registration", () => {
-    const hook = read("pb_hooks/event-private-details.pb.js");
-    const helpers = read("pb_hooks/event-private-details-helpers.js");
-    expect(hook).toContain('"events.edit"');
-    expect(hook).toContain('CONFIRMED_REGISTRATION_REQUIRED');
-    expect(hook).toContain('event.private-access.updated');
-    expect(hook).toContain('require(__hooks + "/event-private-details-helpers.js")');
-    expect(helpers).toContain('registrationStatus = {:confirmed}');
-    expect(helpers).toContain('privateSummary');
   });
 
   it("keeps the event editor explicit about public and private links", () => {

@@ -16,7 +16,7 @@ import { Input } from "@/components/ui/input";
 import { ConfirmButton } from "@/components/admin/confirm-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/lib/auth-context";
-import { buildFileUrl } from "@/lib/pb";
+import { buildFileUrl } from "@/lib/records";
 import { deleteAdminExecomMember, listAdminExecom } from "@/lib/data/admin-execom.client";
 import { adminMeta } from "@/lib/admin-meta";
 

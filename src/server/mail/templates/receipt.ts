@@ -1,7 +1,7 @@
 /**
  * Payment receipt email, with a PDF copy attached.
  *
- * Ported from `pb_hooks/notification-helpers.js#receiptEmail` and
+ * Ported from the legacy helper and
  * `#receiptPdfBytes`. The PDF used to be written by hand; it is rebuilt with
  * `pdf-lib`, which produces the same single page and standard Helvetica text
  * without carrying a bespoke PDF writer.

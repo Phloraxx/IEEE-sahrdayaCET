@@ -351,7 +351,7 @@ export interface PaymentLedgerFilters {
 /**
  * Pagination guard, ported from `admin-payments-helpers.js`.
  *
- * PocketBase answered 400 for a non-integer page or perPage rather than
+ * The API answers 400 for a non-integer page or perPage rather than
  * silently clamping, and the admin page relies on that: a mistyped page must
  * not look like a short page.
  */

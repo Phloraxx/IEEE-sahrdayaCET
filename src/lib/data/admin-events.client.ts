@@ -1,7 +1,7 @@
-import type { RecordModel } from "@/lib/pb-client";
-import { getPbClient } from "@/lib/pb-client";
+import type { RecordModel } from "@/lib/records-client";
+import { getRecordsClient } from "@/lib/records-client";
 import { uploadFile } from "@/lib/data/upload.client";
-import { buildFileUrl, escapeFilterValue } from "@/lib/pb";
+import { buildFileUrl, escapeFilterValue } from "@/lib/records";
 import { reconcileCoupons } from "@/lib/coupon-service";
 import type { Coupon } from "@/types";
 
@@ -38,7 +38,7 @@ export async function listAdminEvents(input: {
   allowedSocietyIds?: string[];
   allowedEventIds?: string[];
 }): Promise<AdminEventsResponse> {
-  const pb = getPbClient();
+  const client = getRecordsClient();
   const filters = ["isDeleted = false"];
   if (input.search) filters.push(`title ~ ${escapeFilterValue(input.search)}`);
   if (input.status && input.status !== "all") {
@@ -52,7 +52,7 @@ export async function listAdminEvents(input: {
     filters.push(scopes.length ? `(${scopes.join(" || ")})` : 'id = ""');
   }
 
-  const result = await pb.collection("events").getList(input.page, input.perPage, {
+  const result = await client.collection("events").getList(input.page, input.perPage, {
     filter: filters.join(" && "),
     sort: "-date",
     expand: "society",
@@ -90,8 +90,8 @@ export async function listAdminEvents(input: {
 }
 
 export async function getAdminEvent(id: string) {
-  const pb = getPbClient();
-  const event = await pb.collection("events").getOne(id, { expand: "society" });
+  const client = getRecordsClient();
+  const event = await client.collection("events").getOne(id, { expand: "society" });
   return {
     event: {
       ...event,
@@ -107,7 +107,7 @@ export interface AdminEventPrivateDetails {
 }
 
 export async function getAdminEventPrivateDetails(eventId: string): Promise<AdminEventPrivateDetails> {
-  return getPbClient().send(`/api/app/events/${encodeURIComponent(eventId)}/private-details`, {
+  return getRecordsClient().send(`/api/events/${encodeURIComponent(eventId)}/private-details`, {
     method: "GET",
   }) as Promise<AdminEventPrivateDetails>;
 }
@@ -116,15 +116,15 @@ export async function saveAdminEventPrivateDetails(
   eventId: string,
   details: AdminEventPrivateDetails,
 ): Promise<AdminEventPrivateDetails> {
-  return getPbClient().send(`/api/app/events/${encodeURIComponent(eventId)}/private-details`, {
+  return getRecordsClient().send(`/api/events/${encodeURIComponent(eventId)}/private-details`, {
     method: "PUT",
     body: details,
   }) as Promise<AdminEventPrivateDetails>;
 }
 
 export async function listEventCoupons(eventId: string): Promise<{ coupons: Coupon[] }> {
-  const pb = getPbClient();
-  const records = await pb.collection("coupons").getFullList({
+  const client = getRecordsClient();
+  const records = await client.collection("coupons").getFullList({
     filter: `event = ${escapeFilterValue(eventId)}`,
     sort: "created",
   });
@@ -166,7 +166,7 @@ export async function saveAdminEvent(input: {
   bannerFile?: File | null;
   removeBanner?: boolean;
 }) {
-  const pb = getPbClient();
+  const client = getRecordsClient();
   const { coupons = [], ...eventFields } = input.payload;
   if (input.removeBanner && !input.bannerFile) eventFields.banner = "";
   // JSON for the row, then the banner through the upload route — the collections
@@ -175,9 +175,9 @@ export async function saveAdminEvent(input: {
 
   let event: RecordModel;
   if (input.id) {
-    event = await pb.collection("events").update(input.id, body);
+    event = await client.collection("events").update(input.id, body);
   } else {
-    event = await pb.collection("events").create(body);
+    event = await client.collection("events").create(body);
   }
 
   if (input.bannerFile) {
@@ -185,7 +185,7 @@ export async function saveAdminEvent(input: {
   }
 
   try {
-    await reconcileCoupons(pb, event.id, (coupons as Coupon[]).map((coupon) => ({
+    await reconcileCoupons(client, event.id, (coupons as Coupon[]).map((coupon) => ({
       id: coupon.id || undefined,
       code: coupon.code,
       discountPercent: coupon.discountPercent,
@@ -198,7 +198,7 @@ export async function saveAdminEvent(input: {
     // the just-created event; on edits, the event update remains and the coupon
     // reconciliation can be retried without partially applying the coupon set.
     if (!input.id) {
-      try { await pb.collection("events").delete(event.id); } catch { /* best effort */ }
+      try { await client.collection("events").delete(event.id); } catch { /* best effort */ }
     }
     throw error;
   }
@@ -208,13 +208,13 @@ export async function saveAdminEvent(input: {
 }
 
 export async function archiveAdminEvent(id: string) {
-  return getPbClient().send(`/api/admin/events/${encodeURIComponent(id)}/archive`, {
+  return getRecordsClient().send(`/api/admin/events/${encodeURIComponent(id)}/archive`, {
     method: "POST",
   }) as Promise<{ archived: boolean; alreadyArchived: boolean }>;
 }
 
 export async function cancelAdminEvent(id: string) {
-  return getPbClient().send(`/api/admin/events/${encodeURIComponent(id)}/cancel`, {
+  return getRecordsClient().send(`/api/admin/events/${encodeURIComponent(id)}/cancel`, {
     method: "POST",
   }) as Promise<{ alreadyCancelled: boolean; cancelled: number; refundReview: number; manualRefundRequired: number; releasedPending: number }>;
 }

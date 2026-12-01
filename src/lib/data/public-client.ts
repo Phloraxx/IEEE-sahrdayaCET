@@ -1,5 +1,5 @@
-import { getPbClient } from "@/lib/pb-client";
-import { buildFileUrl } from "@/lib/pb";
+import { getRecordsClient } from "@/lib/records-client";
+import { buildFileUrl } from "@/lib/records";
 import { canRegisterForEvent, isPublicEvent } from "@/lib/event-lifecycle";
 import { getEventAttendanceMode, type EventAttendanceMode } from "@/lib/event-presentation";
 import { normalizeEligibleProgrammes, normalizeEligibleSemesters } from "@/lib/event-audience";
@@ -38,7 +38,7 @@ export interface PublicRegistrationEvent {
 }
 
 export async function getPublicEvent(id: string): Promise<PublicRegistrationEvent> {
-  const record = await getPbClient().collection("events").getOne(id, {
+  const record = await getRecordsClient().collection("events").getOne(id, {
     fields: "id,slug,title,description,date,endDate,timeTbc,venue,timezone,attendanceMode,locationAddress,price,banner,status,registrationOpen,registrationStart,registrationDeadline,isDeleted,maxCapacity,registeredCount,waitlistEnabled,waitlistReservedCount,formTemplate,collectIeeeMember,ieeeMemberDiscountPercent,eligibleSemesters,eligibleProgrammes,requirements,attendeeNote",
   });
   const lifecycle = {
@@ -105,20 +105,19 @@ export interface EventWaitlistResponse {
 }
 
 export async function getEventWaitlist(eventId: string): Promise<EventWaitlistResponse> {
-  const pb = getPbClient();
-  if (!pb.authStore.isValid) throw new Error("Please sign in to view the waitlist");
-  return pb.send(`/api/app/events/${encodeURIComponent(eventId)}/waitlist`, { method: "GET" }) as Promise<EventWaitlistResponse>;
+  const client = getRecordsClient();
+  return client.send(`/api/events/${encodeURIComponent(eventId)}/waitlist`, { method: "GET" }) as Promise<EventWaitlistResponse>;
 }
 
 export async function joinEventWaitlist(eventId: string, academic: { programmeCode?: string; branch?: string; semester?: string } = {}) {
-  return getPbClient().send(`/api/app/events/${encodeURIComponent(eventId)}/waitlist/join`, {
+  return getRecordsClient().send(`/api/events/${encodeURIComponent(eventId)}/waitlist/join`, {
     method: "POST",
     body: academic,
   }) as Promise<{ joined: boolean; reused: boolean; state: EventWaitlistState }>;
 }
 
 export async function leaveEventWaitlist(eventId: string) {
-  return getPbClient().send(`/api/app/events/${encodeURIComponent(eventId)}/waitlist/leave`, { method: "POST" }) as Promise<{ left: boolean; alreadyLeft: boolean }>;
+  return getRecordsClient().send(`/api/events/${encodeURIComponent(eventId)}/waitlist/leave`, { method: "POST" }) as Promise<{ left: boolean; alreadyLeft: boolean }>;
 }
 
 export interface EventJoinDetails {
@@ -130,9 +129,8 @@ export interface EventJoinDetails {
 }
 
 export async function getEventJoinDetails(eventId: string): Promise<EventJoinDetails> {
-  const pb = getPbClient();
-  if (!pb.authStore.isValid) throw new Error("Please sign in to view attendee access");
-  return pb.send(`/api/app/events/${encodeURIComponent(eventId)}/join-details`, {
+  const client = getRecordsClient();
+  return client.send(`/api/events/${encodeURIComponent(eventId)}/join-details`, {
     method: "GET",
   }) as Promise<EventJoinDetails>;
 }
@@ -159,9 +157,8 @@ export async function previewPricing(eventId: string, input: {
   ieeeMembershipId?: string;
   couponCode?: string;
 }): Promise<PricingPreview> {
-  const pb = getPbClient();
-  if (!pb.authStore.isValid) throw new Error("Please sign in before checking event pricing");
-  return pb.send(`/api/app/events/${encodeURIComponent(eventId)}/pricing-preview`, {
+  const client = getRecordsClient();
+  return client.send(`/api/events/${encodeURIComponent(eventId)}/pricing-preview`, {
     method: "POST",
     body: {
       isIeeeMember: input.isIeeeMember === true,
@@ -177,11 +174,8 @@ export async function createRegistration(input: {
   formResponses: Record<string, unknown>;
   couponCode?: string;
 }) {
-  const pb = getPbClient();
-  if (!pb.authStore.isValid || pb.authStore.record?.id !== input.userId) {
-    throw new Error("Please sign in before registering");
-  }
-  return pb.send(`/api/app/events/${encodeURIComponent(input.eventId)}/register`, {
+  const client = getRecordsClient();
+  return client.send(`/api/events/${encodeURIComponent(input.eventId)}/register`, {
     method: "POST",
     body: {
       formResponses: input.formResponses,
@@ -212,15 +206,13 @@ export interface RegistrationMemory {
 }
 
 export async function getRegistrationMemory(): Promise<RegistrationMemory> {
-  const pb = getPbClient();
-  if (!pb.authStore.isValid) throw new Error("Please sign in to load saved registration details");
-  return pb.send("/api/app/registration-memory", {}) as Promise<RegistrationMemory>;
+  const client = getRecordsClient();
+  return client.send("/api/registration-memory", {}) as Promise<RegistrationMemory>;
 }
 
 export async function getMyEventRegistration(eventId: string): Promise<MyEventRegistration> {
-  const pb = getPbClient();
-  if (!pb.authStore.isValid) throw new Error("Please sign in to view your registration");
-  const raw = await pb.send(`/api/app/events/${encodeURIComponent(eventId)}/my-registration`, {});
+  const client = getRecordsClient();
+  const raw = await client.send(`/api/events/${encodeURIComponent(eventId)}/my-registration`, {});
   return {
     found: raw?.found === true,
     registrationId: String(raw?.registrationId || ""),
@@ -277,8 +269,8 @@ export interface PublicTicketData {
 }
 
 export async function getTicket(ticketId: string): Promise<PublicTicketData> {
-  const pb = getPbClient();
-  const data = await pb.send(`/api/tickets/lookup?ticketId=${encodeURIComponent(ticketId)}`, {});
+  const client = getRecordsClient();
+  const data = await client.send(`/api/tickets/lookup?ticketId=${encodeURIComponent(ticketId)}`, {});
   if (!data?.found || !data?.ticket) {
     return { found: false, isOwner: false, ticket: null, event: null, registration: null };
   }

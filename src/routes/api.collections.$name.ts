@@ -1,7 +1,7 @@
 /**
  * `GET|POST /api/collections/:name` — the generic collection endpoint.
  *
- * This is what replaced the browser's direct PocketBase collection access. It is
+ * This is what replaced the browser's direct Record collection access. It is
  * deliberately narrow: a collection must be listed in `COLLECTION_POLICIES`, the
  * filter grammar is small and compiled to parameterised SQL, and a "self" policy
  * is *always* filtered by its owner column so an admin capability cannot widen a
@@ -95,7 +95,7 @@ const EXPANDABLE: Record<string, ExpandSpec> = {
 const MAX_EXPAND_NAMES = 3;
 
 /**
- * Attach `expand` objects to rows, PocketBase-style.
+ * Attach `expand` objects to rows, record-style.
  *
  * Unknown names are ignored rather than rejected: the client sends a fixed set,
  * and a stale name should degrade to a flat row, not a 400 that breaks a page.
@@ -231,7 +231,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 	const context = await getSessionUser(request);
 	const actor = context ? { id: context.user.id, role: context.user.role } : null;
 
-	// Branch-wide access, or — for the reporting collections PocketBase allowed a
+	// Branch-wide access, or — for the reporting collections the legacy backend allowed a
 	// scoped read on — a predicate built from the actor's own assignments.
 	let scoped: { sql: string; params: unknown[] } | null = null;
 	if (!(await actorAllows(policy.read, policy.readCapability, actor))) {
@@ -360,7 +360,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 	const body = parsed.body;
 
 	const columns = await tableColumns(policy.table);
-	// The client keeps PocketBase's field names; the write half of that
+	// The client keeps legacy field names; the write half of that
 	// translation is validated here (an alias and its column that disagree are
 	// a 400, not an arbitrary winner).
 	const canonical = canonicalWriteBody(policy, body, columns);

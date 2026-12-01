@@ -5,7 +5,7 @@
  * boot so a missing or invalid variable fails the process there rather than
  * inside the first request.
  *
- * This module is additive: the PocketBase-era variables (`POCKETBASE_INTERNAL_URL`)
+ * This module is additive: the pre-SQLite era variables (`POCKETBASE_INTERNAL_URL`)
  * no longer exist: every surface is served by this app.
  */
 
@@ -29,7 +29,7 @@ export interface EnvConfig {
 	 * must not require re-issuing OAuth credentials.
 	 */
 	APP_SECRET: string;
-	/** Google OAuth client id. Same client PocketBase uses; not secret. */
+	/** Google OAuth client id. The same Google client the site has always used; not secret. */
 	GOOGLE_CLIENT_ID: string;
 	/** Google OAuth client secret. Never logged, never committed. */
 	GOOGLE_CLIENT_SECRET: string;

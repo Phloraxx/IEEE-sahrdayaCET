@@ -7,12 +7,12 @@ export default [
   route("auth/google", "routes/auth.google.ts"),
   route("auth/google/callback", "routes/auth.google.callback.ts"),
   route("auth/logout", "routes/auth.logout.ts"),
-  // Public file serving from the uploads volume (replaces PocketBase's /api/files).
+  // Public file serving from the uploads volume (replaces the legacy /api/files).
   route("files/:collection/:recordId/:filename", "routes/files.$collection.$recordId.$filename.ts"),
   // Admin form uploads: one image, one column, capability-checked.
   route("api/uploads/:collection/:recordId/:field", "routes/api.uploads.$collection.$recordId.$field.ts"),
 
-  // Registration command surface (phase 2). Replaces the PocketBase /api/app/*
+  // Registration command surface (phase 2). Replaces the legacy /api/*
   // routes with app-server endpoints.
   route("api/events/:id/register", "routes/api.events.$id.register.ts"),
   route("api/events/:id/my-registration", "routes/api.events.$id.my-registration.ts"),
@@ -33,11 +33,11 @@ export default [
   route("api/webhooks/paygate", "routes/api.webhooks.paygate.ts"),
 
   // Generic collection surface (phase 4). Replaces the browser's direct
-  // PocketBase collection access; policy-gated and filter-allow-listed.
+  // Record collection access; policy-gated and filter-allow-listed.
   route("api/collections/:name", "routes/api.collections.$name.ts"),
   route("api/collections/:name/:id", "routes/api.collections.$name.$id.ts"),
 
-  // Workspace surface (phase 4). Same authorization calls the PocketBase hooks
+  // Workspace surface (phase 4). Same authorization calls the legacy hooks
   // made, so the rules did not drift.
   route("api/session", "routes/api.session.ts"),
   route("api/workspace/me", "routes/api.workspace.me.ts"),

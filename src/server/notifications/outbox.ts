@@ -3,7 +3,7 @@
  *
  * Ported from `notification-helpers.js#enqueue` and `enqueueForRegistration`.
  *
- * The PocketBase hooks enqueued a `ticket` email when a registration became
+ * The legacy hooks enqueued a `ticket` email when a registration became
  * confirmed, and a `receipt` email when it became paid. Those calls were absent
  * from the port, so nothing was ever queued. This restores them.
  *
@@ -95,7 +95,7 @@ export async function enqueue(
  * Queue everything a registration is now eligible for.
  *
  * Called after a payment confirms and after a registration is created, matching
- * where the PocketBase hooks called it.
+ * where the legacy hooks called it.
  */
 export async function enqueueForRegistration(registrationId: string): Promise<{ ticket: string | null; receipt: string | null }> {
 	const result = await query<{

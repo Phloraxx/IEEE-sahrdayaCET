@@ -43,14 +43,4 @@ describe("execom architecture invariants", () => {
     expect(route).not.toContain("midhunPersonSchema");
     expect(route).not.toContain('"@type": "Person"');
   });
-
-  it("defines and edits portfolio through the PocketBase schema", () => {
-    const baseline = read("pb_migrations/202607200000_baseline_schema.js");
-    const migration = read("pb_migrations/202608030001_execom_portfolio.js");
-    const form = read("src/features/admin/execom/execom-form.tsx");
-    expect(baseline).toContain('{ type: "url", name: "portfolio" }');
-    expect(migration).toContain('new URLField({ name: "portfolio" })');
-    expect(form).toContain('fd.set("portfolio", form.portfolio.trim())');
-    expect(form).toContain('id="ex-portfolio"');
-  });
 });

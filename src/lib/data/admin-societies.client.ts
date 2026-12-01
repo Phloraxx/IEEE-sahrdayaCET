@@ -1,15 +1,15 @@
-import { getPbClient } from "@/lib/pb-client";
-import { buildFileUrl, escapeFilterValue } from "@/lib/pb";
+import { getRecordsClient } from "@/lib/records-client";
+import { buildFileUrl, escapeFilterValue } from "@/lib/records";
 import { uploadFile } from "@/lib/data/upload.client";
 
 export async function listAdminSocieties(input: { search?: string; page?: number; perPage?: number; allowedIds?: string[] } = {}) {
-  const pb = getPbClient();
+  const client = getRecordsClient();
   const page = input.page ?? 1;
   const perPage = input.perPage ?? 100;
   const filters: string[] = [];
   if (input.search) filters.push(`name ~ ${escapeFilterValue(input.search)}`);
   if (input.allowedIds) filters.push(input.allowedIds.length ? `(${input.allowedIds.map((id) => `id = ${escapeFilterValue(id)}`).join(" || ")})` : 'id = ""');
-  const result = await pb.collection("societies").getList(page, perPage, {
+  const result = await client.collection("societies").getList(page, perPage, {
     filter: filters.join(" && ") || undefined,
     sort: "name",
     fields: "id,name,slug,bio,isHidden,chairs,defaultWhatsappLink,logo,banner",
@@ -34,7 +34,7 @@ export async function listAdminSocieties(input: { search?: string; page?: number
 }
 
 export async function getAdminSociety(id: string) {
-  const record = await getPbClient().collection("societies").getOne(id, {
+  const record = await getRecordsClient().collection("societies").getOne(id, {
     fields: "id,name,slug,bio,chairs,isHidden,logo,banner,defaultWhatsappLink,created,updated",
   });
   return {
@@ -77,7 +77,7 @@ export async function saveAdminSociety(input: {
   removeBanner?: boolean;
   structuralAccess?: boolean;
 }) {
-  const pb = getPbClient();
+  const client = getRecordsClient();
   const payload = { ...input.payload };
   if (input.removeLogo && !input.logo) payload.logo = "";
   if (input.removeBanner && !input.banner) payload.banner = "";
@@ -88,12 +88,12 @@ export async function saveAdminSociety(input: {
     delete payload.chairs;
   }
   const society = input.id
-    ? await pb.collection("societies").update(input.id, payload)
-    : await pb.collection("societies").create(payload);
+    ? await client.collection("societies").update(input.id, payload)
+    : await client.collection("societies").create(payload);
   await uploadSocietyFiles(String(society.id), { logo: input.logo, banner: input.banner });
   return { society };
 }
 
 export async function archiveAdminSociety(id: string) {
-  await getPbClient().collection("societies").update(id, { isHidden: true });
+  await getRecordsClient().collection("societies").update(id, { isHidden: true });
 }
