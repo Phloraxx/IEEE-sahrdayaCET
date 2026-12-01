@@ -1,50 +1,40 @@
-import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { hasSessionFixture, signInAs } from "./support/session";
 
 const fixture = {
-  token: process.env.E2E_MY_EVENTS_TOKEN || "",
+  email: process.env.E2E_MY_EVENTS_EMAIL || "",
   eventTitle: process.env.E2E_MY_EVENTS_EVENT_TITLE || "",
   eventSlug: process.env.E2E_MY_EVENTS_EVENT_SLUG || "",
   ticketId: process.env.E2E_MY_EVENTS_TICKET_ID || "",
 };
 
 const waitlistFixture = {
-  token: process.env.E2E_WAITLIST_TOKEN || "",
+  email: process.env.E2E_WAITLIST_EMAIL || "",
   eventId: process.env.E2E_WAITLIST_EVENT_ID || "",
   eventTitle: process.env.E2E_WAITLIST_EVENT_TITLE || "",
 };
 
 const refundFixture = {
-  token: process.env.E2E_REFUND_TOKEN || "",
+  email: process.env.E2E_REFUND_EMAIL || "",
   eventTitle: process.env.E2E_REFUND_EVENT_TITLE || "",
   registrationId: process.env.E2E_REFUND_REGISTRATION_ID || "",
 };
 
 const certificateFixture = {
-  token: process.env.E2E_MY_EVENTS_CERT_TOKEN || "",
+  email: process.env.E2E_MY_EVENTS_CERT_EMAIL || "",
   eventTitle: process.env.E2E_MY_EVENTS_CERT_EVENT_TITLE || "",
   certificateToken: process.env.E2E_MY_EVENTS_CERT_TOKEN_ID || "",
 };
 
-async function signIn(page: Page, request: APIRequestContext, token: string) {
-  if (!token) throw new Error("My Events E2E requires an attendee token");
-  const response = await request.post("/api/collections/users/auth-refresh", {
-    headers: { Authorization: token },
-  });
-  expect(response.ok()).toBeTruthy();
-  const auth = await response.json();
-  await page.addInitScript(({ authToken, record }) => {
-    localStorage.setItem("pocketbase_auth", JSON.stringify({ token: authToken, record }));
-  }, { authToken: auth.token, record: auth.record });
-}
 
 test.describe("My Events attendee continuity", () => {
   test.skip(
-    !fixture.token || !fixture.eventTitle || !fixture.eventSlug || !fixture.ticketId,
+    !hasSessionFixture() || !fixture.email || !fixture.eventTitle || !fixture.eventSlug || !fixture.ticketId,
     "Upcoming My Events fixture is not configured",
   );
 
-  test("upcoming attendee sees private access, ticket and calendar continuity", async ({ page, request }) => {
-    await signIn(page, request, fixture.token);
+  test("upcoming attendee sees private access, ticket and calendar continuity", async ({ page }) => {
+    await signInAs(page.context(), fixture.email);
     await page.goto("/my-events");
 
     await expect(page.getByRole("heading", { name: "Your events, in one place." })).toBeVisible();
@@ -61,8 +51,8 @@ test.describe("My Events attendee continuity", () => {
     );
   });
 
-  test("ticket holder gets the attendee hub while private links stay owner-only", async ({ page, request }) => {
-    await signIn(page, request, fixture.token);
+  test("ticket holder gets the attendee hub while private links stay owner-only", async ({ page }) => {
+    await signInAs(page.context(), fixture.email);
     await page.goto(`/ticket/${fixture.ticketId}`);
     const hub = page.getByTestId("ticket-attendee-hub");
     await expect(hub).toBeVisible();
@@ -86,8 +76,8 @@ test.describe("My Events attendee continuity", () => {
     await expect(hub.getByRole("link", { name: "Join online" })).toHaveCount(0);
   });
 
-  test("ticket and QR survive attendee-link service failure", async ({ page, request }) => {
-    await signIn(page, request, fixture.token);
+  test("ticket and QR survive attendee-link service failure", async ({ page }) => {
+    await signInAs(page.context(), fixture.email);
     await page.route("**/api/events/*/join-details", async (route) => {
       await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "fixture outage" }) });
     });
@@ -108,18 +98,18 @@ test.describe("My Events attendee continuity", () => {
     expect(body).toContain(`URL:`);
   });
 
-  test("authenticated navbar exposes My Events", async ({ page, request }) => {
-    await signIn(page, request, fixture.token);
+  test("authenticated navbar exposes My Events", async ({ page }) => {
+    await signInAs(page.context(), fixture.email);
     await page.goto("/events");
     await page.getByRole("button", { name: "Open account menu" }).click();
     await expect(page.getByRole("menuitem", { name: "My Events" })).toBeVisible();
   });
-  test("recipient sees issued certificate from their own attendee record", async ({ page, request }) => {
+  test("recipient sees issued certificate from their own attendee record", async ({ page }) => {
     test.skip(
-      !certificateFixture.token || !certificateFixture.eventTitle || !certificateFixture.certificateToken,
+      !hasSessionFixture() || !certificateFixture.email || !certificateFixture.eventTitle || !certificateFixture.certificateToken,
       "Certificate My Events fixture is not configured",
     );
-    await signIn(page, request, certificateFixture.token);
+    await signInAs(page.context(), certificateFixture.email);
     await page.goto("/my-events");
 
     const card = page.getByRole("article").filter({ hasText: certificateFixture.eventTitle });
@@ -129,9 +119,9 @@ test.describe("My Events attendee continuity", () => {
     await expect(certificateLink).toContainText(/certificate/i);
   });
 
-  test("My Events remains usable at 390px without horizontal overflow", async ({ page, request }) => {
+  test("My Events remains usable at 390px without horizontal overflow", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await signIn(page, request, fixture.token);
+    await signInAs(page.context(), fixture.email);
     await page.goto("/my-events");
     await expect(page.getByRole("heading", { name: "Your events, in one place." })).toBeVisible();
     await expect(page.getByText(fixture.eventTitle, { exact: true }).first()).toBeVisible();
@@ -142,9 +132,9 @@ test.describe("My Events attendee continuity", () => {
     expect(geometry.document).toBeLessThanOrEqual(geometry.viewport + 1);
   });
 
-  test("reserved waitlist offer can be claimed without another attendee stealing it", async ({ page, request }) => {
-    test.skip(!waitlistFixture.token || !waitlistFixture.eventId || !waitlistFixture.eventTitle, "Waitlist fixture is not configured");
-    await signIn(page, request, waitlistFixture.token);
+  test("reserved waitlist offer can be claimed without another attendee stealing it", async ({ page }) => {
+    test.skip(!hasSessionFixture() || !waitlistFixture.email || !waitlistFixture.eventId || !waitlistFixture.eventTitle, "Waitlist fixture is not configured");
+    await signInAs(page.context(), waitlistFixture.email);
     await page.goto("/my-events");
     await expect(page.getByRole("heading", { name: "Waitlist." })).toBeVisible();
     await expect(page.getByText(waitlistFixture.eventTitle, { exact: true })).toBeVisible();
@@ -160,9 +150,9 @@ test.describe("My Events attendee continuity", () => {
     await expect(page).toHaveURL(/\/ticket\//);
   });
 
-  test("paid attendee submits a refund request without cancelling the paid registration", async ({ page, request }) => {
-    test.skip(!refundFixture.token || !refundFixture.eventTitle || !refundFixture.registrationId, "Refund request fixture is not configured");
-    await signIn(page, request, refundFixture.token);
+  test("paid attendee submits a refund request without cancelling the paid registration", async ({ page }) => {
+    test.skip(!hasSessionFixture() || !refundFixture.email || !refundFixture.eventTitle || !refundFixture.registrationId, "Refund request fixture is not configured");
+    await signInAs(page.context(), refundFixture.email);
     await page.goto("/my-events");
     const card = page.getByRole("article").filter({ hasText: refundFixture.eventTitle });
     await expect(card).toBeVisible();

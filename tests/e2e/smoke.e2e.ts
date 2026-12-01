@@ -17,7 +17,7 @@ test.describe('Public pages smoke', () => {
     expect(response?.ok()).toBeTruthy()
   })
 
-  test('full execom page SSRs PocketBase portfolio links', async ({ page }) => {
+  test('full execom page SSRs portfolio links', async ({ page }) => {
     test.setTimeout(60_000)
 
     const rawResponse = await page.request.get('/full-execom')

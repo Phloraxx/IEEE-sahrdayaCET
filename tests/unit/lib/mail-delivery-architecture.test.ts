@@ -6,7 +6,7 @@ const read = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8"
 
 describe("mail delivery architecture", () => {
 
-  it("passes mail safety configuration only to PocketBase", () => {
+  it("passes mail safety configuration to the app server", () => {
     const compose = read("docker-compose.yml");
     expect(compose).toContain("DEPLOY_ENV: ${DEPLOY_ENV:?DEPLOY_ENV is required}");
     expect(compose).toContain("MAIL_DELIVERY_MODE: ${MAIL_DELIVERY_MODE:-}");

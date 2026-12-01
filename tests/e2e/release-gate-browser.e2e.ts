@@ -8,7 +8,7 @@
  *
  * Authenticated state is created the honest way: `context.addCookies` with the
  * value the app's own serializer produces (see `release-gate-support.ts`), over
- * the loopback origin. No PocketBase JWT, no `localStorage` token, no proxy.
+ * the loopback origin. No client-side token, no localStorage, no proxy.
  */
 
 import { expect, test, type Page } from "@playwright/test";

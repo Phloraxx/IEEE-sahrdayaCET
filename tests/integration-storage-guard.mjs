@@ -14,7 +14,7 @@
  *   is not a database — and refuses *without creating anything*;
  * - an unrecognised file keeps its bytes, its journal mode and its contents;
  * - a populated v2 database whose version marker is missing (the shape a
- *   PocketBase cutover leaves when it writes with its own code) is stamped, not
+ *   data import left behind when it wrote with its own code) is stamped, not
  *   treated as empty: its rows are still there afterwards;
  * - staging and test keep creating their database, so the deliberate reset and
  *   the synthetic suites are unchanged;

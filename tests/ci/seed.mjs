@@ -3,7 +3,7 @@
  *
  * Why a seed and not a copy of anything
  * ------------------------------------
- * The gate must never touch a real database, a backup, or a PocketBase volume.
+ * The gate must never touch a real database, a backup or a production volume.
  * This file therefore only ever writes to `<dir>/release-gate.sqlite` inside a
  * fresh temporary directory (or `RELEASE_GATE_DATA_DIR`), overwriting any
  * previous gate database but nothing else.

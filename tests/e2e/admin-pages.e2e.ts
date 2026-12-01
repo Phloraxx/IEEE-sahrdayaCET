@@ -1,11 +1,9 @@
 /**
  * Admin pages against the ported app.
  *
- * The older `admin-authenticated.e2e.ts` targets the PocketBase architecture:
- * it refreshes a JWT at `/api/collections/users/auth-refresh` and drops
- * `pocketbase_auth` into localStorage. Neither exists any more — auth is an
- * opaque token in a `__Host-` cookie, verified server-side — so that spec cannot
- * pass and is skipped without a fixture token.
+ * Auth is an opaque token in a `__Host-` cookie, verified server-side, so this
+ * spec mints a session row and installs the cookie rather than seeding a token
+ * into localStorage.
  *
  * This spec proves what the port actually needs: every admin page renders, and
  * every data call it makes answers. Any non-2xx on an `/api/` request is a

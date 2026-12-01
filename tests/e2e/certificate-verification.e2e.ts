@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
+import Database from "better-sqlite3";
 import { expect, test } from "@playwright/test";
+import { DB_PATH, hasSessionFixture } from "./support/session";
 
 type CertificateRecord = {
   verificationToken: string;
@@ -10,30 +12,31 @@ type CertificateRecord = {
   status: "active" | "revoked" | "superseded";
 };
 
-const PB_BASE_URL = (process.env.PB_BASE_URL || "http://127.0.0.1:8090").replace(/\/+$/, "");
-const SUPER_EMAIL = process.env.PB_SUPERUSER_EMAIL || "";
-const SUPER_PASS = process.env.PB_SUPERUSER_PASSWORD || "";
-
-async function pbJson(path: string, init: RequestInit = {}) {
-  const response = await fetch(`${PB_BASE_URL}${path}`, init);
-  const payload = await response.json();
-  if (!response.ok) throw new Error(`PocketBase ${path} failed: ${response.status} ${JSON.stringify(payload)}`);
-  return payload;
-}
-
-async function fixtureByStatus(status: CertificateRecord["status"]): Promise<CertificateRecord> {
-  if (!SUPER_EMAIL || !SUPER_PASS) throw new Error("Certificate verification E2E requires CI superuser fixture credentials");
-  const auth = await pbJson("/api/collections/_superusers/auth-with-password", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ identity: SUPER_EMAIL, password: SUPER_PASS }),
-  });
-  const filter = encodeURIComponent(`status = "${status}"`);
-  const list = await pbJson(`/api/collections/certificates/records?perPage=1&filter=${filter}`, {
-    headers: { Authorization: auth.token },
-  });
-  if (!list.items?.length) throw new Error(`Missing ${status} certificate fixture`);
-  return list.items[0] as CertificateRecord;
+/**
+ * Certificates are read straight out of the database under test. The public
+ * surface is what these cases exercise, so the fixture only has to be a real
+ * row in whatever database the server is serving.
+ */
+function fixtureByStatus(status: CertificateRecord["status"]): CertificateRecord {
+	if (!hasSessionFixture()) throw new Error("E2E_SQLITE_PATH is not configured");
+	const db = new Database(DB_PATH, { readonly: true });
+	try {
+		const row = db
+			.prepare(
+				`SELECT verification_token AS verificationToken,
+				        recipient_name_snapshot AS recipientNameSnapshot,
+				        recipient_email_snapshot AS recipientEmailSnapshot,
+				        event_title_snapshot AS eventTitleSnapshot,
+				        credential_id AS credentialId,
+				        status
+				   FROM certificates WHERE status = ? ORDER BY issued_at DESC LIMIT 1`,
+			)
+			.get(status) as CertificateRecord | undefined;
+		if (!row) throw new Error(`No ${status} certificate in ${DB_PATH}`);
+		return row;
+	} finally {
+		db.close();
+	}
 }
 
 function sha256(value: Buffer) {
@@ -60,7 +63,7 @@ test("certificate verification uses the public-site design shell on mobile", asy
 });
 
 test("public certificate verification exposes the safe active credential projection", async ({ page }) => {
-  const certificate = await fixtureByStatus("active");
+  const certificate = fixtureByStatus("active");
   const response = await page.goto(`/c/${certificate.verificationToken}`);
   expect(response?.status()).toBe(200);
   expect(response?.headers()["x-robots-tag"]).toBe("noindex, nofollow");
@@ -75,7 +78,7 @@ test("public certificate verification exposes the safe active credential project
 });
 
 test("printed Credential IDs verify without a QR code", async ({ page }) => {
-  const certificate = await fixtureByStatus("active");
+  const certificate = fixtureByStatus("active");
   const response = await page.goto(`/verify?id=${encodeURIComponent(certificate.credentialId)}`);
   expect(response?.status()).toBe(200);
   expect(response?.headers()["x-robots-tag"]).toBe("noindex, nofollow");
@@ -86,13 +89,13 @@ test("printed Credential IDs verify without a QR code", async ({ page }) => {
 });
 
 test("revoked and superseded credentials stay publicly verifiable", async ({ page }) => {
-  const revoked = await fixtureByStatus("revoked");
+  const revoked = fixtureByStatus("revoked");
   let response = await page.goto(`/c/${revoked.verificationToken}`);
   expect(response?.status()).toBe(200);
   await expect(page.getByRole("heading", { name: "Revoked credential" })).toBeVisible();
   await expect(page.getByText("REVOKED", { exact: true })).toBeVisible();
 
-  const superseded = await fixtureByStatus("superseded");
+  const superseded = fixtureByStatus("superseded");
   response = await page.goto(`/c/${superseded.verificationToken}`);
   expect(response?.status()).toBe(200);
   await expect(page.getByRole("heading", { name: "Superseded credential" })).toBeVisible();
@@ -108,7 +111,7 @@ test("invalid tokens render an explicit invalid state without credential data", 
 });
 
 test("PNG and PDF resources are deterministic, correctly typed and never cached", async ({ request }) => {
-  const certificate = await fixtureByStatus("active");
+  const certificate = fixtureByStatus("active");
   const pngUrl = `/c/${certificate.verificationToken}/certificate.png`;
   const firstPng = await request.get(pngUrl);
   const secondPng = await request.get(pngUrl);

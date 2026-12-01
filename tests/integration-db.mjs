@@ -6,7 +6,7 @@
  * fresh temp database, seeds fixtures through the repositories, and exercises
  * every repository method plus the schema invariants.
  *
- * Self-contained: no network, no PocketBase, no external service. On success it
+ * Self-contained: no network and no external service. On success it
  * removes its temp directory; on failure it prints the database path so the
  * state can be inspected.
  *
@@ -1158,7 +1158,7 @@ try {
 		check(camel.sql.includes('"society_id" = ?'),
 			"filter fields are normalised to snake_case", camel.sql);
 
-		// The admin event and society searches emit PocketBase's `~` operator.
+		// The admin event and society searches emit the filter grammar's `~` operator.
 		const contains = policy.translateFilter("title ~ 'work'", columns);
 		check(contains.sql.includes("instr(lower(") && contains.params[0] === "work",
 			"~ compiles to a bound contains match", contains.sql);

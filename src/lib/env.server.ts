@@ -5,8 +5,7 @@
  * boot so a missing or invalid variable fails the process there rather than
  * inside the first request.
  *
- * This module is additive: the pre-SQLite era variables (`POCKETBASE_INTERNAL_URL`)
- * no longer exist: every surface is served by this app.
+ * Every surface is served by this app; there is no second service to address.
  */
 
 /** Minimum length of `APP_SECRET`, in bytes. */
