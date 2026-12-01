@@ -564,14 +564,14 @@ Completed on staging after repeated clean-room and live-browser passes. Exact de
 - staging CD `33305096213` explicitly logged `BRANCH=dev`, `TARGET=staging`, and `TESTED_SHA=90a025db081711242d62267966f086cc2f98514a` before Dokploy accepted the deployment.
 - live staging Playwright exercised create → upload → Save → Publish → Review → Issue, manual Credential-ID verification, token verification, deterministic PNG/PDF, and **Edit as new version** with carried artwork and a saved coordinate change.
 - synthetic audience: 12 recipients, 11 email-ready, one deliberate missing-email case; Send remained a separate step and was not executed.
-- QR remained off by default. Long-name preview and final render were tested with `Mohammed Abdul Rahman Kizhakkedath`; the rendered name stayed clear of the artwork emblem.
+- QR remained off by default. Long-name preview and final render were tested with `Maximilian A. Fitzwilliam-Hartley`; the rendered name stayed clear of the artwork emblem.
 - mobile geometry at 390 px was measured from actual element bounds: document 390 px, admin main 390 px, event-title right edge 349 px. Public verification also had zero horizontal overflow.
 - stable-dwell browser pass produced zero console errors and no React Router manifest failures; only Cloudflare RUM requests were aborted during intentional navigation.
 - screenshot review caught and fixed a renderer/editor mismatch: Credential ID preview anchoring now follows left/center/right semantics exactly like the production renderer. The shared mobile panel header now stacks actions instead of compressing explanatory text.
 - staging Test Email returned `409 TEST_EMAIL_BLOCKED` / `delivery_disabled`, confirming non-production mail safety. Staging remains SMTP-fallback configured with delivery disabled, so staging does not claim real inbox-delivery proof.
 - the pre-acceptance PocketBase snapshot was restored after testing. Final residue audit: zero synthetic events, societies, users, certificates, or certificate notification-outbox rows; temporary backup archive removed; staging health remained green.
 
-A physical Android acceptance pass was attempted using the previously authorized Motorola Edge 60 Stylus at `100.99.14.85:5555`. The device became unreachable at the Tailscale network layer (no ping and TCP/5555 closed from both Mac and Oracle), so no claim of physical-device Chrome acceptance is made. The emulated 390 px Chromium acceptance is complete; physical-device verification remains a follow-up once the tailnet device is reachable again.
+A physical Android acceptance pass was attempted using a previously authorized tailnet device. The device became unreachable at the Tailscale network layer (no ping and TCP/5555 closed from both Mac and Oracle), so no claim of physical-device Chrome acceptance is made. The emulated 390 px Chromium acceptance is complete; physical-device verification remains a follow-up once the tailnet device is reachable again.
 
 ## Phase 12 — Certificate mail readiness preflight
 
@@ -608,7 +608,7 @@ Current DNS audit before production mail activation:
 - production certificate mail should use the existing SMTP path with `CERTIFICATE_MAIL_PROVIDER=smtp` and `MAIL_DELIVERY_MODE=live` only after a controlled real-inbox test; Resend credentials/webhooks are not required for the selected SMTP rollout.
 
 No real certificate email was sent. Production `main` remains untouched; real transactional-mail activation and any controlled inbox-delivery test remain separate explicit release steps.
-A later physical-device follow-up reached Chrome 151 on the Motorola Edge 60 Stylus over Tailscale/ADB. An operator-supplied real-device screenshot of `/verify` confirmed the public verification layout reflows correctly without horizontal clipping. The displayed credential was intentionally INVALID because its synthetic fixture had already been restored out; therefore this is responsive-layout evidence, not an ACTIVE-credential delivery claim. Authenticated physical-admin capture remained blocked by the execution environment.
+A later physical-device follow-up reached Chrome 151 on the an Android device over Tailscale/ADB. An operator-supplied real-device screenshot of `/verify` confirmed the public verification layout reflows correctly without horizontal clipping. The displayed credential was intentionally INVALID because its synthetic fixture had already been restored out; therefore this is responsive-layout evidence, not an ACTIVE-credential delivery claim. Authenticated physical-admin capture remained blocked by the execution environment.
 
 ## Phase 13 — Public verification design-system integration
 

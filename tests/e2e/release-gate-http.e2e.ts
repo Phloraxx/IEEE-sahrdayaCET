@@ -46,14 +46,6 @@ async function anonymous(request: APIRequestContext, path: string) {
 	return request.get(path, { maxRedirects: 0 });
 }
 
-async function asAdmin(request: APIRequestContext, path: string, headers: Record<string, string> = {}) {
-	const session = await mintSession(ADMIN_EMAIL);
-	return request.get(path, {
-		headers: { cookie: cookieHeader(session), origin: appUrl(), ...headers },
-		maxRedirects: 0,
-	});
-}
-
 test.describe("release gate — HTTP contract", () => {
 	test.beforeAll(() => {
 		requireReleaseGate();
@@ -168,7 +160,7 @@ test.describe("release gate — HTTP contract", () => {
 		const session = await mintSession(ADMIN_EMAIL);
 		const headers = { cookie: cookieHeader(session), origin: appUrl() };
 
-		const bySlug = await request.get("/api/collections/events?filter=" + encodeURIComponent("slug='ci-release-gate-demo'"), {
+		const bySlug = await request.get(`/api/collections/events?filter=${  encodeURIComponent("slug='ci-release-gate-demo'")}`, {
 			headers,
 		});
 		expect(bySlug.status()).toBe(200);
@@ -177,7 +169,7 @@ test.describe("release gate — HTTP contract", () => {
 		expect(bySlugBody.items[0]?.title).toBe("CI Release Gate Demo Event");
 
 		for (const filter of ["1=1;DROP TABLE users", "status='draft'||1=1", "title=1''; --"]) {
-			const rejected = await request.get("/api/collections/events?filter=" + encodeURIComponent(filter), { headers });
+			const rejected = await request.get(`/api/collections/events?filter=${  encodeURIComponent(filter)}`, { headers });
 			expect(rejected.status(), `filter ${filter}`).toBe(400);
 		}
 

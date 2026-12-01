@@ -3,7 +3,6 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const read = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8");
-const route = read("src/routes/admin.events.$id.tsx");
 const panel = read("src/features/admin/events/certificate-template-panel.tsx");
 const editor = read("src/features/admin/events/certificate-template-editor.tsx");
 const client = read("src/lib/data/certificate-templates.client.ts");

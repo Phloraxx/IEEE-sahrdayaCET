@@ -4,7 +4,7 @@ import reactHooks from "eslint-plugin-react-hooks"
 
 export default [
   {
-    files: ["src/**/*.{ts,tsx}"],
+    files: ["src/**/*.{ts,tsx}", "tests/**/*.ts"],
     languageOptions: {
       parser: tsparser,
       parserOptions: {
@@ -55,5 +55,12 @@ export default [
       "no-var": "warn",
       "prefer-template": "warn",
     },
+  },
+  // Tests build partial fixtures (a record with three columns, a request stub, a
+  // response body). `any` is the honest type there; src/ stays strict. This
+  // block is last on purpose: flat config is applied in order.
+  {
+    files: ["tests/**/*.ts"],
+    rules: { "@typescript-eslint/no-explicit-any": "off" },
   },
 ]

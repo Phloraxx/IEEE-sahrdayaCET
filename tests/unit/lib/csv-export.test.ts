@@ -2,7 +2,6 @@ import { describe, it, expect, vi } from 'vitest'
 import { streamAdminRegistrationsCSV, streamRegistrationsCSV, csvFilename } from '@/lib/csv-export'
 
 function makeMockPB(registrations: Record<string, unknown>[], formTemplate?: unknown) {
-  let pageCalls = 0
   return {
     send: vi.fn(async (path: string) => {
       if (!path.startsWith('/api/admin/registrations?')) throw new Error(`Unexpected send: ${path}`)
@@ -31,7 +30,7 @@ function makeMockPB(registrations: Record<string, unknown>[], formTemplate?: unk
       if (name === 'registrations') {
         return {
           getList: vi.fn(async (page: number, perPage: number) => {
-            pageCalls++
+            pageCalls.push(`${page}:${perPage}`)
             if (page === 1) {
               return {
                 items: registrations,
@@ -68,6 +67,8 @@ async function readStream(stream: ReadableStream<Uint8Array>): Promise<string> {
   result += decoder.decode()
   return result
 }
+
+const pageCalls: string[] = []
 
 describe('streamRegistrationsCSV', () => {
   it('returns CSV with header and data rows', async () => {

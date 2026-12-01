@@ -19,11 +19,11 @@ export const CERTIFICATE_TYPES: Array<{ value: CertificateType; label: string }>
 const CERTIFICATE_PREVIEW_NAMES = [
   "A. B. Roy",
   "Alexandra Joseph",
-  "Mohammed Abdul Rahman Kizhakkedath",
+  "Maximilian A. Fitzwilliam-Hartley",
   "Anne-Marie O'Connor",
   "Sourav P Bijoy",
   "José María Fernández",
-  "Nivedita Krishnakumar Varghese",
+  "Katarzyna Zielinska-Borkowska",
 ] as const;
 
 type DragTarget = "name" | "credentialId" | "qr";

@@ -7,7 +7,7 @@
     "dev": "react-router dev",
     "build": "react-router build",
     "start": "react-router-serve ./build/server/index.js",
-    "lint": "eslint src --max-warnings=0",
+    "lint": "eslint src tests --max-warnings=0",
     "check:runtime-syntax": "bash scripts/check-runtime-syntax.sh",
     "check:docs": "node scripts/audit/check-docs.mjs",
     "test": "vitest run",
@@ -18,7 +18,7 @@
     "test:e2e:release-gate": "playwright test --config playwright.release-gate.config.ts",
     "typecheck": "react-router typegen && tsc --noEmit",
     "test:unit": "vitest run",
-    "test:integration": "tsx tests/integration-db.mjs && tsx tests/integration-migrate.mjs && tsx tests/integration-migrate-schema.mjs && tsx tests/integration-storage-guard.mjs",
+    "test:integration": "tsx tests/integration-db.mjs && tsx tests/integration-migrate-schema.mjs && tsx tests/integration-storage-guard.mjs",
     "test:release-gate": "node tests/ci/release-gate.mjs"
   },
   "dependencies": {

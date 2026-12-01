@@ -65,7 +65,7 @@ test.describe("Certificate Template Studio", () => {
     const stressNames = page.getByLabel("Certificate preview stress names");
     await expect(stressNames.getByRole("button", { name: "Very long" })).toBeVisible();
     await stressNames.getByRole("button", { name: "Very long" }).click();
-    const longNamePreview = page.getByRole("button", { name: "Mohammed Abdul Rahman Kizhakkedath", exact: true });
+    const longNamePreview = page.getByRole("button", { name: "Maximilian A. Fitzwilliam-Hartley", exact: true });
     await expect(longNamePreview).toBeVisible();
     const longNameFit = await longNamePreview.evaluate((node) => ({ clientWidth: node.clientWidth, scrollWidth: node.scrollWidth }));
     expect(longNameFit.scrollWidth).toBeLessThanOrEqual(longNameFit.clientWidth + 1);
