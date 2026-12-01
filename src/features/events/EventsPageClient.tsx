@@ -6,7 +6,9 @@ import Footer from "@/components/Footer";
 import { EventRow } from "@/components/events/AnnotatedEventCard";
 import { FilterRail, type ProgrammeView } from "@/components/events/FilterRail";
 import { PosterWall, type PosterGroup } from "@/components/events/PosterWall";
-import { ProgrammeCover } from "@/components/events/ProgrammeCover";
+import { EventsCover } from "@/components/events/EventsCover";
+import { CalendarSection } from "@/components/events/CalendarSection";
+import type { SocietyStripItem } from "@/components/SocietyStrip";
 import type { EventWithSociety, ExtendedEvent } from "@/types";
 import { isPastEvent } from "@/lib/event-lifecycle";
 import { formatMonthYear, formatYear } from "@/lib/dates";
@@ -18,9 +20,10 @@ const ALL_SOCIETIES = "All societies";
 
 interface EventsPageClientProps {
   initialEvents: EventWithSociety[];
+  societies: SocietyStripItem[];
 }
 
-export default function EventsPageClient({ initialEvents }: EventsPageClientProps) {
+export default function EventsPageClient({ initialEvents, societies }: EventsPageClientProps) {
   const revalidator = useRevalidator();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -61,19 +64,18 @@ export default function EventsPageClient({ initialEvents }: EventsPageClientProp
       .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   }, [extendedEvents]);
 
-  const societyOptions = useMemo(
-    () => [
-      ALL_SOCIETIES,
-      ...Array.from(
-        new Set(
-          pastEvents
-            .map((event) => (typeof event.society === "object" ? event.society.name?.trim() : ""))
-            .filter((name): name is string => Boolean(name)),
-        ),
-      ).sort((a, b) => a.localeCompare(b)),
-    ],
-    [pastEvents],
-  );
+  const societyOptions = useMemo(() => {
+    const names = new Set<string>();
+    for (const event of pastEvents) {
+      const name = typeof event.society === "object" ? event.society.name?.trim() : "";
+      if (name) names.add(name);
+    }
+    /* The strip and this filter must agree on who is in the branch: a society
+       with no events yet is still a filter option, and it lands on the empty
+       state rather than disappearing. */
+    for (const society of societies) names.add(society.name);
+    return [ALL_SOCIETIES, ...Array.from(names).sort((a, b) => a.localeCompare(b))];
+  }, [pastEvents, societies]);
 
   const yearOptions = useMemo(() => {
     const counts = new Map<string, number>();
@@ -183,35 +185,31 @@ export default function EventsPageClient({ initialEvents }: EventsPageClientProp
     );
   };
 
-  const coverEvent = upcomingEvents[0] ?? pastEvents[0];
   const hasFilters = Boolean(search) || society !== ALL_SOCIETIES || year !== ALL_YEARS;
   const currentYear = formatYear(new Date().toISOString());
+  const nextEvent = upcomingEvents[0] ?? null;
+  const lastEvent = pastEvents[0] ?? null;
 
   return (
-    <main className="events-page min-h-screen overflow-x-clip bg-[#f8f9fa] text-[#111315] selection:bg-[#00629B] selection:text-white">
+    <main className="events-page min-h-screen overflow-x-clip bg-[var(--ev-white)] text-[var(--ev-deep)] selection:bg-[var(--ev-blue)] selection:text-[var(--ev-white)]">
       <Navbar />
 
-      {coverEvent ? (
-        <ProgrammeCover
-          event={coverEvent}
-          isUpcoming={upcomingEvents.length > 0}
-          year={currentYear}
-        />
-      ) : null}
+      <EventsCover nextEvent={nextEvent} societies={societies} />
+      <CalendarSection upcoming={upcomingEvents} lastEvent={lastEvent} year={currentYear} />
 
-      <section id="event-archive" className="scroll-mt-24 px-5 pb-24 sm:px-8 lg:px-12">
+      <section id="event-archive" className="scroll-mt-24 px-5 pt-16 pb-24 sm:px-8 sm:pt-20 lg:px-12 lg:pt-24">
         <div className="mx-auto max-w-[1440px]">
-          <div id="programme-wall" className="scroll-mt-28 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-8">
+          <div id="programme-wall" className="scroll-mt-28 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between lg:gap-8">
             <div>
-              <p className="font-mono text-[9px] font-bold uppercase tracking-[0.2em] text-[#00629B]">
-                <span className="font-pixel text-[8px] text-black/55">02</span> / Archive
+              <p className="font-pixel text-[8px] uppercase leading-[1.6] tracking-[0.16em] text-[var(--ev-deep)]/75 sm:text-[9px]">
+                <span className="text-[var(--ev-blue)]">02</span> / Archive
               </p>
-              <h2 className="mt-2 text-4xl font-semibold leading-none tracking-[-0.055em] text-[#111315] sm:text-5xl">
+              <h2 className="mt-3 text-4xl font-semibold leading-none tracking-[-0.055em] text-[var(--ev-deep)] sm:text-5xl">
                 The wall
               </h2>
             </div>
-            <p className="max-w-sm text-sm leading-relaxed text-black/55 sm:text-right">
-              Every poster the branch has made — and a note where there was no poster to hang.
+            <p className="max-w-sm text-sm leading-relaxed text-black/65 sm:text-right">
+              Every poster the branch has made, and a programme note where there was no poster to hang.
             </p>
           </div>
 
@@ -248,13 +246,13 @@ export default function EventsPageClient({ initialEvents }: EventsPageClientProp
                 {listGroups.map((group) => (
                   <section key={group.label} className="grid gap-4 md:grid-cols-[190px_minmax(0,1fr)] md:gap-8">
                     <div className="lg:sticky lg:top-48 lg:self-start">
-                      <div className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-black/55">Archive / month</div>
-                      <h3 className="mt-2 text-2xl font-semibold leading-none tracking-[-0.05em] text-[#111315] sm:text-3xl">{group.label}</h3>
-                      <div className="mt-3 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#00629B]">
+                      <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-black/65">Archive / month</div>
+                      <h3 className="mt-2 text-2xl font-semibold leading-none tracking-[-0.05em] text-[var(--ev-deep)] sm:text-3xl">{group.label}</h3>
+                      <div className="mt-3 font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--ev-blue)]">
                         {String(group.events.length).padStart(2, "0")} listed
                       </div>
                     </div>
-                    <div className="border-b border-black/12">
+                    <div className="border-b border-[var(--ev-line)]">
                       {group.events.map((event) => (
                         <EventRow key={event.id} event={event} />
                       ))}
@@ -263,17 +261,17 @@ export default function EventsPageClient({ initialEvents }: EventsPageClientProp
                 ))}
               </div>
             ) : (
-              <div className="grid min-h-56 place-items-center border-y border-black/10 px-4 py-8 text-center">
+              <div className="grid min-h-56 place-items-center border-y border-[var(--ev-line)] px-4 py-8 text-center">
                 <div>
-                  <h3 className="text-xl font-semibold">{pastEvents.length === 0 ? "The event archive is growing" : "No past events match your filters"}</h3>
-                  <p className="mt-2 text-sm text-black/60">
+                  <h3 className="text-xl font-semibold text-[var(--ev-deep)]">{pastEvents.length === 0 ? "The event archive is growing" : "No past events match your filters"}</h3>
+                  <p className="mt-2 text-sm text-black/65">
                     {pastEvents.length === 0 ? "Completed programmes will appear here." : "Try another keyword or choose a different society."}
                   </p>
                   {pastEvents.length > 0 ? (
                     <button
                       type="button"
                       onClick={resetFilters}
-                      className="mt-3 inline-flex min-h-11 items-center px-3 text-xs font-bold uppercase tracking-[0.14em] text-[#00629B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00629B]"
+                      className="mt-3 inline-flex min-h-11 items-center px-3 text-xs font-bold uppercase tracking-[0.1em] text-[var(--ev-blue)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ev-blue)]"
                     >
                       Reset filters
                     </button>
@@ -288,43 +286,40 @@ export default function EventsPageClient({ initialEvents }: EventsPageClientProp
               <button
                 type="button"
                 onClick={() => setParam("limit", String(nextLimit))}
-                className="inline-flex min-h-11 items-center rounded-full bg-white px-6 text-[10px] font-bold uppercase tracking-[0.14em] text-[#111315] shadow-[0_2px_12px_rgba(6,17,29,0.08)] ring-1 ring-black/[0.06] transition-colors hover:text-[#00629B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00629B]"
+                className="inline-flex min-h-11 items-center rounded-full bg-[var(--ev-wash)] px-6 text-xs font-bold uppercase tracking-[0.1em] text-[var(--ev-deep)] shadow-[0_2px_12px_rgba(6,48,76,0.06)] ring-1 ring-[var(--ev-line-strong)] transition-colors hover:text-[var(--ev-blue)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ev-blue)]"
               >
                 {isAllYears ? "Show more from every year" : `Show more ${view === "wall" ? "posters" : "events"}`}
               </button>
             </div>
           ) : null}
 
-          <section className="relative mt-16 overflow-hidden rounded-[32px] sm:mt-24">
-            <img
-              src="/AGM.webp"
-              alt="Aerial view of the Sahrdaya College of Engineering campus"
-              loading="lazy"
-              className="h-[360px] w-full object-cover sm:h-[420px]"
-            />
-            <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-[#07131c]/95 via-[#07131c]/72 to-[#07131c]/38" />
-            <div className="absolute inset-0 flex flex-col items-center justify-center px-6 text-center text-white">
-              <p className="font-[Caveat] text-2xl text-white/55">the wall keeps growing</p>
-              <h2 className="mx-auto mt-2 max-w-2xl text-3xl font-semibold leading-[1.05] tracking-[-0.045em] sm:text-4xl">
+          <section className="relative mt-16 overflow-hidden rounded-[32px] bg-[var(--ev-deep)] px-6 py-14 text-center text-[var(--ev-white)] sm:mt-24 sm:px-10 sm:py-20">
+            <div aria-hidden="true" className="events-ripple-panel pointer-events-none absolute inset-0" />
+            <div className="relative mx-auto flex max-w-2xl flex-col items-center">
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#8fb9cf]">The wall keeps growing</p>
+              <h2 className="mt-3 text-balance text-3xl font-semibold leading-[1.02] tracking-[-0.045em] sm:text-4xl lg:text-5xl">
                 Every season hangs another row of posters.
               </h2>
-              <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-white/60">
+              <p className="mt-4 max-w-md text-sm leading-relaxed text-[var(--ev-white)]/72">
                 Want yours on this wall? Join a society, or come to the next workshop.
               </p>
-              <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+              <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
                 <Link
                   to="/societies"
-                  className="inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-5 text-xs font-bold uppercase tracking-[0.14em] text-[#0b1a26] transition-colors hover:bg-[#00629B] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  className="inline-flex min-h-12 items-center gap-2 rounded-full bg-[var(--ev-white)] px-6 text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--ev-deep)] transition-colors hover:bg-[var(--ev-wash)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--ev-white)]"
                 >
                   Meet the societies
                 </Link>
                 <Link
                   to="/contact"
-                  className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/25 px-5 text-xs font-bold uppercase tracking-[0.14em] text-white/80 transition-colors hover:border-white hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  className="inline-flex min-h-12 items-center gap-2 rounded-full border border-[var(--ev-white)]/30 px-6 text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--ev-white)]/85 transition-colors hover:border-[var(--ev-white)] hover:text-[var(--ev-white)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--ev-white)]"
                 >
                   Talk to the branch
                 </Link>
               </div>
+              <p className="mt-8 font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-[var(--ev-white)]/72">
+                Sahrdaya College of Engineering &middot; Kodakara, Thrissur
+              </p>
             </div>
           </section>
         </div>

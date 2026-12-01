@@ -1,7 +1,27 @@
 .events-page {
   --font-sans: "Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --ev-deep: #06304c;
+  --ev-blue: #00629b;
+  --ev-white: #ffffff;
+  --ev-surface: #ffffff;
+  --ev-wash: #eff5f9;
+  --ev-pale: #8fb9cf;
+  --ev-muted: #55636e;
+  --ev-line: rgb(6 48 76 / 0.14);
+  --ev-line-strong: rgb(6 48 76 / 0.22);
   font-family: var(--font-sans);
 }
+
+/* The closing panel borrows the same ripple, widened to the panel. */
+.events-ripple-panel {
+  background-image: radial-gradient(circle, rgb(255 255 255 / 0.9) 1px, transparent 1.6px);
+  background-size: 12px 12px;
+  opacity: 0.14;
+  -webkit-mask-image: repeating-radial-gradient(ellipse 60% 90% at 50% 120%, #000 0 1.5px, transparent 1.5px 16px);
+  mask-image: repeating-radial-gradient(ellipse 60% 90% at 50% 120%, #000 0 1.5px, transparent 1.5px 16px);
+}
+
 
 @keyframes event-signal-pulse {
   0%,

@@ -91,5 +91,49 @@ describe("event programme UI", () => {
     expect(fallback).not.toContain("bg-linear-to-br");
     expect(artworkPreview).toContain("object-contain");
     expect(artworkPreview).toContain("blur-2xl");
+    expect(artworkPreview).toContain("onError");
+  });
+
+  it("enforces accessible controls, a horizontal mobile year rail, and the events type system", () => {
+    const rail = read("src/components/events/FilterRail.tsx");
+    const note = read("src/components/events/FieldNote.tsx");
+    const cover = read("src/components/events/EventsCover.tsx");
+    const chapter = read("src/components/events/YearChapter.tsx");
+    const client = read("src/features/events/EventsPageClient.tsx");
+    const strip = read("src/components/SocietyStrip.tsx");
+    const home = read("src/components/home/NowAtSahrdaya.tsx");
+    const route = read("src/routes/events.tsx");
+    const styles = read("src/styles/events.css");
+
+    expect(rail).toContain('aria-label="Search past events"');
+    expect(rail).toContain('aria-label="Filter by society"');
+    expect(rail).toContain("overflow-x-auto no-scrollbar");
+    expect(rail).toContain("md:sticky");
+    expect(rail).toContain("min-h-11");
+
+    expect(note).not.toContain("Noted by hand");
+    expect(note).not.toContain("text-[8px]");
+    expect(note).not.toContain("Caveat");
+    expect(cover).toContain("Open the wall");
+    expect(cover).not.toContain("Caveat");
+    expect(client).toContain("font-pixel");
+    expect(chapter).not.toContain("Caveat");
+    expect(client).not.toContain("Caveat");
+
+    // The cover is a photograph, not a tint plate, and the page is white.
+    expect(cover).not.toContain("mix-blend");
+    expect(cover).not.toContain("clip-path");
+    expect(styles).not.toContain("--ev-cream");
+    expect(styles).not.toContain("--ev-paper");
+    expect(client).not.toContain("--ev-cream");
+
+    // The old home page's moving society marquee is restored and shared with
+    // the events cover; it is a display strip, not an archive filter.
+    expect(strip).toContain('aria-label="Branch societies"');
+    expect(strip).toContain("society-marquee-track");
+    expect(strip).toContain("ieee-student-branch");
+    expect(strip).toContain("grayscale");
+    expect(home).toContain("<SocietyStrip societies={societies}");
+    expect(route).toContain('fetchSocietiesFor("events")');
   });
 });
