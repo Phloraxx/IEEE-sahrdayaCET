@@ -1,4 +1,4 @@
-import { getPbClient } from "@/lib/pb-client";
+import { getRecordsClient } from "@/lib/records-client";
 
 export interface CertificateRegistryRow {
   certificateId: string;
@@ -48,7 +48,7 @@ export async function listCertificateRegistry(query: CertificateRegistryQuery = 
   Object.entries(query).forEach(([key, value]) => {
     if (value !== undefined && value !== null && String(value).trim()) params.set(key, String(value));
   });
-  return getPbClient().send(`/api/app/certificates/registry?${params.toString()}`, {}) as Promise<CertificateRegistryResponse>;
+  return getRecordsClient().send(`/api/certificates/registry?${params.toString()}`, {}) as Promise<CertificateRegistryResponse>;
 }
 export async function listAllCertificateRegistry(query: Omit<CertificateRegistryQuery, "page" | "perPage"> = {}) {
   const first = await listCertificateRegistry({ ...query, page: 1, perPage: 200 });

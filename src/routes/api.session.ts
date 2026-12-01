@@ -1,7 +1,7 @@
 /**
  * `GET /api/session` — who is signed in, for the client.
  *
- * Replaces the PocketBase `authStore`: the browser no longer holds a token it
+ * Replaces the legacy backend `authStore`: the browser no longer holds a token it
  * can read, only an HttpOnly cookie, so the client asks the server who it is.
  */
 

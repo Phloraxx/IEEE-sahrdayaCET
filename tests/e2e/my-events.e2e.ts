@@ -88,7 +88,7 @@ test.describe("My Events attendee continuity", () => {
 
   test("ticket and QR survive attendee-link service failure", async ({ page, request }) => {
     await signIn(page, request, fixture.token);
-    await page.route("**/api/app/events/*/join-details", async (route) => {
+    await page.route("**/api/events/*/join-details", async (route) => {
       await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "fixture outage" }) });
     });
     await page.goto(`/ticket/${fixture.ticketId}`);

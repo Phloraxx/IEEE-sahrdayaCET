@@ -1,5 +1,5 @@
 /**
- * Type-safe field accessor for PocketBase response objects.
+ * Type-safe field accessor for API response objects.
  * Avoids `as Record<string, unknown>` casts throughout the codebase.
  */
 export function getField<T = string>(obj: unknown, key: string, fallback: T): T {
@@ -18,10 +18,10 @@ export function getNumberField(obj: unknown, key: string, fallback: number): num
 }
 
 /**
- * Extracts expand data from a PocketBase record.
+ * Extracts expand data from a stored record.
  */
 /**
- * The `expand` map of a PocketBase-shaped payload.
+ * The `expand` map of a record payload.
  *
  * Typed as a record of records so `expand.society.name` reads without a cast at
  * every call site; each value is itself untyped.

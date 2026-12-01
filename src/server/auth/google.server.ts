@@ -3,9 +3,9 @@
  *
  * Why this replaces the browser flow
  * ----------------------------------
- * PocketBase's `authWithOAuth2()` runs the whole exchange in the browser: the
- * popup talks to Google, PocketBase receives the code, and the browser ends up
- * holding a PocketBase JWT. A mediated design cannot keep that — the client
+ * the legacy `authWithOAuth2()` runs the whole exchange in the browser: the
+ * popup talks to Google, the legacy backend received the code, and the browser ends up
+ * holding a database-issued JWT. A mediated design cannot keep that — the client
  * secret would have to be public, and the browser would hold a database-adjacent
  * token.
  *
@@ -15,10 +15,10 @@
  *
  * Reusing the existing OAuth client
  * ---------------------------------
- * Per the phase-0 decision, this uses the *same* Google client id PocketBase
+ * Per the phase-0 decision, this uses the *same* Google client id the legacy backend
  * uses. That means the Google console must list **both** redirect URIs:
  *
- *   https://<staging-host>/api/oauth2-redirect        (PocketBase — keep until cutover)
+ *   https://<staging-host>/api/oauth2-redirect        (retired)
  *   https://<staging-host>/auth/google/callback       (this app — add)
  *
  * `getGoogleRedirectUri()` in `env.server.ts` produces the second one, so the
