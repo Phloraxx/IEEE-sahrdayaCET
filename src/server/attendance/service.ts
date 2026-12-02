@@ -110,9 +110,10 @@ export async function attendanceRows(
 		where.push("registration_id = ?");
 		params.push(registrationId);
 	}
+	// Rows can share both timestamps. Fold ties in append order, not UUID order.
 	const result = await query<AttendanceRow>(
 		`SELECT * FROM attendance_records WHERE ${where.join(" AND ")}
-		  ORDER BY occurred_at ASC, created_at ASC, id ASC`,
+		  ORDER BY occurred_at ASC, created_at ASC, rowid ASC`,
 		params,
 	);
 	return result.rows;
@@ -186,7 +187,7 @@ export async function recentAttendance(sessionId: string, limit = 20) {
 		   FROM attendance_records a
 		   LEFT JOIN registrations r ON r.id = a.registration_id
 		  WHERE a.session_id = ?
-		  ORDER BY a.occurred_at DESC, a.created_at DESC, a.id DESC
+		  ORDER BY a.occurred_at DESC, a.created_at DESC, a.rowid DESC
 		  LIMIT ?`,
 		[sessionId, bounded],
 	);
