@@ -461,13 +461,13 @@ app:    ieee-rewrite-i9ir8q
 frozen legacy volume: ieee-rewrite-i9ir8q_pb_data (unused)
 ```
 
-Compose environment:
+Compose environment (mount paths are examples; use the host's configured paths):
 
 ```text
 ROUTER_KEY=ieee-rewrite-i9ir8q-99-web
 SITE_HOST=ieeesahrdaya.com
-SQLITE_DATA_DIR=/home/drvij/ieee-production-data
-UPLOADS_HOST_DIR=/home/drvij/ieee-production-data/uploads
+SQLITE_DATA_DIR=/srv/ieee/production/db
+UPLOADS_HOST_DIR=/srv/ieee/production/uploads
 APP_URL=https://ieeesahrdaya.com
 ALLOWED_ORIGINS=https://ieeesahrdaya.com
 ```
@@ -493,8 +493,8 @@ DEPLOY_ENV=staging
 SITE_URL=https://staging.ieeesahrdaya.com
 ROUTER_KEY=ieee-dev-staging-106-web
 SITE_HOST=staging.ieeesahrdaya.com
-SQLITE_DATA_DIR=/home/drvij/ieee-staging-data
-UPLOADS_HOST_DIR=/home/drvij/ieee-staging-data/uploads
+SQLITE_DATA_DIR=/srv/ieee/staging/db
+UPLOADS_HOST_DIR=/srv/ieee/staging/uploads
 APP_URL=https://staging.ieeesahrdaya.com
 ALLOWED_ORIGINS=https://staging.ieeesahrdaya.com
 ```
@@ -503,7 +503,11 @@ ALLOWED_ORIGINS=https://staging.ieeesahrdaya.com
 that is missing either fails before any container is created, rather than
 serving the host unregistered.
 
-The initial staging data was created from a verified, scrubbed production snapshot on 2026-08-01. The copy has its own volume and encryption key and production integrations are empty. The app server authenticates with Google OAuth through the same client as production, so the client must list both redirect URIs: `https://ieeesahrdaya.com/auth/google/callback` and `https://staging.ieeesahrdaya.com/auth/google/callback`.
+The initial staging data came from a scrubbed production snapshot. It has its
+own mounts and encryption key. For authenticated staging acceptance, configure
+a separate Google OAuth client with
+`https://staging.ieeesahrdaya.com/auth/google/callback`. Keep production
+credentials out of staging.
 
 Staging intentionally returns `X-Robots-Tag: noindex, nofollow`. Its records may be changed or deleted during testing and do not synchronize back to production.
 
@@ -547,19 +551,25 @@ because `runner.os` is `Linux` on every Ubuntu release and cannot separate them.
 `checks` also runs `scripts/check-no-runtime-data.sh` after checkout, so a
 committed database or uploads tree fails the gate instead of reaching a build.
 
-**Release gate — pull requests into `main`:**
+**Container validation and publication:**
 
-4. `web-image` — the web image on **arm64**, published to GHCR (see below). It
-   runs on `main` pushes too, because that is the image the deploy pulls.
+- `container-build` validates the proposed merge on **arm64** for pull requests
+  into `main`. It has read-only repository permissions and does not log in to
+  GHCR or publish an image.
+- `web-image` publishes the **arm64** image on pushes to `main` or a manual CI
+  run on `main`. It is the only CI job with a package-write token.
+
+Both jobs keep their build logs in Actions. They do not upload Docker build
+records as additional public artifacts.
 
 The retired backend's smoke, clean-room and Dockerfile-validation jobs were
 removed with the code they exercised on 2026-12-01: the app server owns `/api`,
 so those suites proved nothing about the merged build. If a rollback rehearsal
 ever needs them, check out `legacy/pocketbase-final`.
 
-A push to `main` runs `checks`, `integration`, `release-gate` and `web-image`
-before CD deploys. A direct push to `main` still skips pull-request review, so
-releases should go through a pull request.
+GitHub requires a pull request to update `main`, a current base, resolved
+review conversations, and passing `checks`, `integration`, and `release-gate`
+from GitHub Actions. Review the arm64 build before merging a release as well.
 
 The certificate renderer opens exactly two files, `NotoSans-Regular.ttf` and
 `NotoSerif-Regular.ttf`. They are committed under `tests/fixtures/fonts` (SIL
@@ -591,7 +601,11 @@ touching any real database.
 
 ## CD
 
-`.github/workflows/cd.yml` reacts only to successful `CI` completion on `main`:
+`.github/workflows/cd.yml` reacts only to successful `CI` from a push to this
+repository's `main`. Pull-request and manual CI runs cannot trigger deployment.
+The GitHub `Production` environment only allows the `main` branch.
+The production webhook is available only to the webhook step, and its response
+body is not printed to the public Actions log.
 
 ```text
 main → production environment → DOCKPLOY_WEBHOOK_PROD
@@ -616,8 +630,7 @@ branch, so this definition must exist on `main`.
 `.github/workflows/production-health.yml` runs every 15 minutes and again when a
 CD run finishes. It asserts `/healthz` readiness, the build identity when CD has
 just deployed, the public routes, the security headers, TLS validity, the
-`/verify` page and the public OAuth landing. It probes `/healthz`, not
-The old health probe is gone with the service that owned it: it could only ever fail.
+`/verify` page and the public OAuth landing.
 
 ### Prevent native pre-CI deployments
 
@@ -656,12 +669,9 @@ Production does not build on the deploy path. It pulls.
 4. CD verifies the origin reports the tree it attached (see **Verifying a
    deploy**). The webhook having returned `200` is not the end of the deploy.
 
-Why the tree tag: a squash merge keeps the tree of the pull request, so the
-image built on the PR is exactly the image the merged commit runs. A **merge
-commit** keeps it too, even though its SHA is new — which is why the gate compares
-trees, never commit SHAs. A merge that lands on a different tree (for example two
-PRs merging in sequence) is still covered, because CI publishes an image for
-every `main` push as well.
+Why the tree tag: commits with identical files can share an image even when their
+commit SHAs differ. CI publishes the tree that actually landed on `main`; CD and
+the running app compare that tree's fingerprint.
 
 **Failure modes**
 
@@ -854,7 +864,7 @@ containing `portal.db`, the `uploads/` tree and a `manifest.json`, plus a
 ```bash
 IEEE_SQLITE_DB=/srv/ieee/data/portal.db \
 IEEE_UPLOADS_DIR=/srv/ieee/data/uploads \
-IEEE_BACKUP_DIR=/home/drvij/ieee-backups/daily \
+IEEE_BACKUP_DIR=/srv/ieee/backups/daily \
   scripts/ieee-backup-export.sh backup
 ```
 
@@ -862,7 +872,7 @@ IEEE_BACKUP_DIR=/home/drvij/ieee-backups/daily \
 | --- | --- |
 | `IEEE_SQLITE_DB` | Required. The live database. Opened **read-only**. |
 | `IEEE_UPLOADS_DIR` | Required. The uploads directory. |
-| `IEEE_BACKUP_DIR` | Default `/home/drvij/ieee-backups/daily`. |
+| `IEEE_BACKUP_DIR` | Host directory for exported ZIP archives; set it explicitly. |
 | `IEEE_BACKUP_MAX_KEEP` | Default 30 archives. |
 
 It uses `VACUUM INTO`, not `cp`. The database runs in WAL mode with a live
@@ -1052,14 +1062,10 @@ would exhaust it. Monthly is reasonable; opt in with
 `IEEE_OFFSITE_REQUIRE_DRILL=1` once a drill schedule exists.
 ### Staging
 
-Staging additionally has a host-level nightly snapshot, independent of this
-script: `/etc/cron.d/ieee-staging-sqlite-backup` runs
-`/home/drvij/ieee-ops/backup-staging-sqlite.sh` at 02:40 UTC, writing
-`portal-YYYY-MM-DD.db` via `VACUUM INTO` into
-`/home/drvij/backups/ieee-staging-sqlite` with 14-day retention. It covers the
-database only, not uploads. Offsite copying of that directory is not asserted
-here: the verified production path is `important-backup.py`, and the staging copy
-mechanism should be read from the host job itself rather than assumed.
+Staging also has an independent host-level nightly snapshot with 14-day
+retention. The host cron job writes `portal-YYYY-MM-DD.db` via `VACUUM INTO`
+and covers the database only. Check the host job for its output directory;
+the verified production offsite copy does not establish staging coverage.
 
 Staging data is disposable but its volume must still remain separate from
 production. Refreshing staging from production is an explicit scrubbed-copy
