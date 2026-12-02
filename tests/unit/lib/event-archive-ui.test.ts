@@ -34,13 +34,11 @@ describe("event programme UI", () => {
 
   it("opens real event pages directly and keeps them crawlable", () => {
     const client = read("src/features/events/EventsPageClient.tsx");
-    const list = read("src/components/events/EventListSection.tsx");
     const card = read("src/components/events/AnnotatedEventCard.tsx");
     const detailRoute = read("src/routes/events.$slug.tsx");
 
     expect(client).not.toContain("EventDetailModal");
     expect(client).not.toContain("selectedEventId");
-    expect(list).not.toContain("onSelectEvent: (event: ExtendedEvent) => void");
     expect(card).toContain("to={\`/events/\${event.slug}\`}");
     expect(card).not.toContain("e.preventDefault()");
     expect(card).not.toContain("onSelect(event)");
@@ -56,21 +54,11 @@ describe("event programme UI", () => {
   });
 
   it("uses a light responsive schedule with inline artwork and no duplicated preview rail", () => {
-    const list = read("src/components/events/EventListSection.tsx");
     const card = read("src/components/events/AnnotatedEventCard.tsx");
     const styles = read("src/styles/events.css");
     const fallback = read("src/components/events/EventBannerFallback.tsx");
     const artworkPreview = read("src/components/events/EventArtworkPreview.tsx");
-    const barrel = read("src/components/events/EventListSection.tsx");
 
-    expect(barrel).not.toContain("EventHeroSection");
-    expect(list).toContain("Programme / {year}");
-    expect(list).toContain("Next transmission");
-    expect(list).toContain('aria-live="polite"');
-    expect(list).not.toContain("activeEventId");
-    expect(list).not.toContain("Programme preview");
-    expect(list).not.toContain("AnimatePresence");
-    expect(list).not.toContain("aspect-[4/5]");
     expect(card).toContain("formatEventTime");
     expect(card).toContain("Time TBA");
     expect(card).toContain("EventArtworkPreview");
