@@ -1,0 +1,17 @@
+name: Improvement proposal
+description: Propose a focused improvement to the site or platform.
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem to solve
+      description: Who experiences it, and what are they trying to do?
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Desired outcome
+      description: Describe what would make the experience better.
+    validations:
+      required: true

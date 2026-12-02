@@ -11,25 +11,29 @@ on:
     types: [completed]
     branches: [main]
 
-permissions:
-  contents: write
-  packages: write
+permissions: {}
 
 concurrency:
-  group: deploy-${{ github.event.workflow_run.head_branch }}
+  group: deploy-production
   cancel-in-progress: false
 
 jobs:
   deploy:
-    if: github.event.workflow_run.conclusion == 'success'
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.head_branch == 'main'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     environment: production
+    permissions:
+      contents: write
+      packages: write
     env:
-      BRANCH: ${{ github.event.workflow_run.head_branch }}
       DEPLOY_BRANCH: deploy/production
       TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
       TARGET: production
-      DEPLOY_WEBHOOK: ${{ secrets.DOCKPLOY_WEBHOOK_PROD }}
       IMAGE: ghcr.io/phloraxx/ieee-sahrdaya-web
     steps:
       - name: Verify tested SHA is still branch head
@@ -41,9 +45,9 @@ jobs:
           CURRENT_SHA=$(curl --fail-with-body --silent --show-error \
             -H "Authorization: Bearer $GH_TOKEN" \
             -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/${{ github.repository }}/commits/$BRANCH" | jq -r .sha)
+            "https://api.github.com/repos/${{ github.repository }}/commits/main" | jq -r .sha)
           if [ "$CURRENT_SHA" != "$TESTED_SHA" ]; then
-            echo "A newer commit is already on $BRANCH; its CI run will deploy instead."
+            echo "A newer commit is already on main; its CI run will deploy instead."
             echo "skip=true" >> "$GITHUB_OUTPUT"
           else
             echo "skip=false" >> "$GITHUB_OUTPUT"
@@ -86,13 +90,7 @@ jobs:
       # Resolve the tree of the image CI actually published, and attach it to the
       # mutable :production tag.
       #
-      # The tree of *main's commit* is not necessarily the tree of the image that
-      # gets deployed. A release PR merges to a **merge commit** whose SHA is new;
-      # CI built the image for the PR head's tree, and that tree is preserved by
-      # the merge, but the commit SHA the webhook deploys can differ. So the
-      # authoritative value is the artifact's own `ieee.tree` label, read from the
-      # registry after resolving the `tree-<tree>` tag. Job-level env carries it
-      # to the verification step, which compares it with what the origin reports.
+      # Verify the registry image's tree label before moving the production tag.
       - name: Attach this commit's image to the production tag
         if: steps.freshness.outputs.skip != 'true'
         env:
@@ -153,6 +151,8 @@ jobs:
 
       - name: Deploy pinned SHA through Dokploy webhook
         if: steps.freshness.outputs.skip != 'true'
+        env:
+          DEPLOY_WEBHOOK: ${{ secrets.DOCKPLOY_WEBHOOK_PROD }}
         run: |
           set -euo pipefail
           : "${DEPLOY_WEBHOOK:?Dokploy $TARGET webhook is required}"
@@ -166,12 +166,12 @@ jobs:
               --arg sha "$TESTED_SHA" \
               --arg message "CI-approved $TARGET deployment" \
               '{ref:$ref,head_commit:{id:$sha,message:$message},commits:[{added:[],modified:[],removed:[]}]}')")
-          cat /tmp/dokploy-response.json
           if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
             echo "Dokploy webhook returned HTTP $HTTP_CODE" >&2
             exit 1
           fi
-          jq -e '.message == "Compose deployed successfully"' /tmp/dokploy-response.json >/dev/null
+          jq -e '.message == "Compose deployed successfully"' /tmp/dokploy-response.json >/dev/null \
+            || { echo "::error::Dokploy did not confirm a successful deployment"; exit 1; }
 
       # The webhook's 200 means Dokploy ran `docker compose up`. It does not mean
       # the origin is serving the image CI published: it could be stale, the

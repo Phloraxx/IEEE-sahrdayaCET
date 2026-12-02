@@ -180,7 +180,7 @@ main            → CI → CD → deploy/production → production (pulls the ar
 local worktree  → scripts/deploy-local.sh --staging → staging (builds on the host)
 ```
 
-CD reacts only to successful CI on `main`, verifies the tested SHA is still the
+CD reacts only to successful CI from a push to this repository's `main`, verifies the tested SHA is still the
 branch head, pins that exact SHA to `deploy/production`, and triggers the
 production Dokploy webhook. Dokploy must deploy the pinned ref rather than
 mutable `main`.

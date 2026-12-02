@@ -166,9 +166,16 @@ PORT=3000 bun run dev
 
 A change is not complete until it can survive a fresh SQLite database.
 
-`bun run test:integration` runs two suites against real databases: `tests/integration-db.mjs` exercises every repository method and schema invariant, and `tests/integration-migrate.mjs` upgrades a v1 fixture through the same forward steps production runs.
+`bun run test:integration` runs three suites against real databases:
+`tests/integration-db.mjs` checks repository methods and schema invariants,
+`tests/integration-migrate-schema.mjs` checks forward migrations, and
+`tests/integration-storage-guard.mjs` checks production storage safeguards.
 
-CI runs `checks` (lint, typecheck, docs, unit, build) and `integration` (`test:integration` against real databases) on every push and PR, plus `release-gate`: the compiled app, seeded with a synthetic database, exercised over HTTP and in Chromium on loopback with providers faked or disabled. PRs into `main` and `main` pushes add arm64 container builds and publish the web image per commit tree. It does not run the full Playwright suite; run `bun run test:e2e` locally when the change touches browser behaviour.
+CI runs `checks`, `integration`, and the compiled HTTP/Chromium `release-gate`
+on pushes to `main` or `dev` and on pull requests. PRs into `main` validate the
+arm64 container without publishing it. Only `main` publishes the web image by
+commit tree. Run `bun run test:e2e` locally when the change touches browser
+behaviour; CI runs the deterministic release gate.
 
 Put backend authorization and transaction assertions in the integration suites. Browser E2E should cover SSR/navigation/SEO/guards and user-visible integration behavior.
 
@@ -191,8 +198,12 @@ main        → CI → CD → production (Dokploy pulls the arm64 image)
 local worktree → scripts/deploy-local.sh --staging → staging
 ```
 
-Production CD reacts to successful CI on `main` only. It verifies that the SHA
-tested by CI is still the current `main` head, pins it to `deploy/production`,
+`main` requires a pull request, resolved review conversations, and green
+`checks`, `integration`, and `release-gate` checks from GitHub Actions.
+Neither `main` nor `dev` can be deleted or force-pushed under the branch rules.
+
+Production CD reacts to successful CI from a push to this repository's `main`.
+It verifies that the tested SHA is still the current `main` head, pins it to `deploy/production`,
 retags the image, calls the production Dokploy webhook and then verifies that
 `/healthz` reports the tested release's build fingerprint. A `dev` push runs CI
 but deploys nothing.
@@ -212,7 +223,7 @@ staging app:           ieee-dev-staging      (frozen legacy volume: ieee-dev-sta
 
 Application data lives on host bind mounts, not in those volumes:
 production  SQLITE_DATA_DIR + UPLOADS_HOST_DIR
-staging     /home/drvij/ieee-staging-data/{db,uploads}
+staging     its own SQLITE_DATA_DIR + UPLOADS_HOST_DIR
 ```
 
 Required deployment secret:
@@ -225,6 +236,10 @@ DOCKPLOY_WEBHOOK_PROD
 two-lane split. Because CD uses `workflow_run`, the trigger workflow must exist
 on the repository default branch. Do not replace this with an independent
 repository auto-deploy path that can deploy untested pushes.
+
+The `Production` GitHub environment only accepts `main`. Privileged CD runs
+must also validate the triggering event, repository, and branch before doing
+any work.
 
 The Dokploy records intentionally use the public repository as a custom Git source (`sourceType=git`) with `customGitBranch=main|dev` and no GitHub App association (`githubId` is unset). Do not reconnect the Dokploy GitHub App or switch the records back to `sourceType=github`: the production record would then react to pushes before CI and create a second deployment, bypassing the gate. The Dokploy deployment toggle remains enabled only because its project-token webhook requires it; the missing GitHub App association is what prevents native pre-CI deployment. After deployment-infrastructure changes, verify there is exactly one deployment record per pushed SHA.
 
@@ -239,8 +254,8 @@ The web service reads its database from a bind mount, not from another container
 `/app/data/uploads`. They are separate mounts and can drift, so back them up
 together — see `docs/deployment.md` § Backup and rollback.
 
-`GET /healthz` is readiness, not liveness: it returns 503 when the database, the
-job runner or the backup cadence is unhealthy, and it publishes a build
+`GET /healthz` returns 503 when database readiness fails. An unhealthy job
+runner or overdue backup is diagnostic. The response publishes a build
 fingerprint that both deploy lanes compare against the release they shipped.
 Keep its body free of paths, hosts, error strings and commit SHAs; reasons belong
 on the admin data-health page.
