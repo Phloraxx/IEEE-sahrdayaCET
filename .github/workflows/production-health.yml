@@ -38,6 +38,7 @@ on:
         type: string
 
 permissions:
+  actions: read
   contents: read
 
 concurrency:
@@ -59,8 +60,22 @@ jobs:
       INPUT_COMMIT: ${{ inputs.expected_commit }}
       # CD reports the SHA it deployed; that is the release this run verifies.
       DEPLOYED_COMMIT: ${{ github.event.workflow_run.head_sha }}
+      CD_RUN_ID: ${{ github.event.workflow_run.id }}
     steps:
+      - name: Check whether CD deployed a release
+        if: github.event_name == 'workflow_run'
+        id: deploy
+        run: |
+          set -euo pipefail
+          jobs=$(curl --fail-with-body --silent --show-error \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$REPO/actions/runs/$CD_RUN_ID/jobs?filter=latest")
+          # A skipped CD job or a stale-SHA run can finish without deploying.
+          deployed=$(jq -r 'any(.jobs[]; .name == "deploy" and
+            any(.steps[]?; .name == "Verify the deployed build is the tested release" and .conclusion == "success"))' <<<"$jobs")
+          echo "deployed=$deployed" >> "$GITHUB_OUTPUT"
       - name: Probe production
+        if: github.event_name != 'workflow_run' || steps.deploy.outputs.deployed == 'true'
         shell: bash
         run: |
           set -euo pipefail

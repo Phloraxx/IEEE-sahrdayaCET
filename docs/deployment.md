@@ -627,8 +627,8 @@ Staging is not in this workflow. It deploys from the machine you are working on
 runner. `workflow_run` workflows are evaluated from the repository default
 branch, so this definition must exist on `main`.
 
-`.github/workflows/production-health.yml` runs every 15 minutes and again when a
-CD run finishes. It asserts `/healthz` readiness, the build identity when CD has
+`.github/workflows/production-health.yml` probes every 15 minutes and after CD
+successfully deploys a release. It asserts `/healthz` readiness, the build identity when CD has
 just deployed, the public routes, the security headers, TLS validity, the
 `/verify` page and the public OAuth landing.
 
