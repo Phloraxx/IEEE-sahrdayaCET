@@ -20,8 +20,9 @@ The required CI jobs must all succeed:
   browser, on every push and PR. It runs on the literally pinned `ubuntu-24.04`
   image because Playwright does not support Ubuntu 26.04; do not "fix" a
   failure there by removing the browser step;
-- the arm64 `web-image` on PRs into `main` and `main` pushes. The image carries
-  `GIT_COMMIT` and `GIT_TREE`; CD compares the baked tree with the tree CI tested.
+- `container-build`: read-only arm64 build for PRs into `main`;
+- `web-image`: publish the arm64 image on `main`. The image carries `GIT_COMMIT`
+  and `GIT_TREE`; CD compares the baked tree with the tree CI tested.
 
 Read the production advisory surface in the `integration` job log. Every
 production advisory must have a recorded disposition in
