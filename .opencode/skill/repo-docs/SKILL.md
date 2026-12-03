@@ -69,7 +69,8 @@ Check these with `rg` before declaring docs done:
   sitemap entries or JSON-LD for it. Historical rows still exist in the database.
 - **Audit trail** — command routes, generic collection create/update/delete and
   image uploads all write `admin_audit_log` in the same transaction.
-- **CI jobs** — `checks`, `integration`, `release-gate`, `web-image`.
+- **CI jobs** — `checks`, `integration`, `release-gate`, `container-build` for
+  PRs into `main`, and `web-image` to publish from `main`.
   The retired backend's smoke, clean-room and Dockerfile jobs were removed with
   it on 2026-12-01. The full browser suite is local.
 - **Versions** — read `package.json`; do not trust prose. Vite is 8.3,

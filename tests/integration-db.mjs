@@ -1475,6 +1475,23 @@ try {
 		check(state.present === true,
 			"derived state folds the history to present", state);
 
+		// Opposite ID order ensures identical timestamps exercise the tie-breaker.
+		const tiedAt = "2026-11-01T10:00:00.000Z";
+		for (const [id, type] of [["tie-z", "manual_remove"], ["tie-a", "manual_add"]]) {
+			await db.query(
+				`INSERT INTO attendance_records
+				   (id, event_id, session_id, registration_id, type, occurred_at, source, created_at)
+				 VALUES (?, 'ev-att-1', ?, 'reg-att-2', ?, ?, 'manual', ?)`,
+				[id, sessionId, type, tiedAt, tiedAt],
+			);
+		}
+		const tiedState = await attendance.registrationSessionState(sessionId, "reg-att-2");
+		check(tiedState.present && tiedState.lastType === "manual_add",
+			"same-time corrections fold in append order", tiedState);
+		const recent = await attendance.recentAttendance(sessionId);
+		check(recent.find((row) => row.registrationId === "reg-att-2")?.id === "tie-a",
+			"the latest same-time correction appears first");
+
 		// --- qualification lock blocks configuration and corrections ----------
 		await attendance.lockQualification(adminActor, "ev-att-1", "results frozen");
 		let lockedCreate = null;
