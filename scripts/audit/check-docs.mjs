@@ -14,6 +14,8 @@ const problems = [];
 
 const LIVE_DOCS = [
 	"README.md",
+	"CONTRIBUTING.md",
+	"SECURITY.md",
 	"AGENTS.md",
 	"PRODUCT.md",
 	"DESIGN.md",
@@ -68,7 +70,8 @@ function markdownFiles(dir) {
 }
 
 const allDocs = [
-	...["README.md", "AGENTS.md", "DESIGN.md", "PRODUCT.md"].filter((f) => existsSync(join(ROOT, f))),
+	...["README.md", "CONTRIBUTING.md", "SECURITY.md", "AGENTS.md", "DESIGN.md", "PRODUCT.md"]
+		.filter((f) => existsSync(join(ROOT, f))),
 	...markdownFiles("docs"),
 ];
 

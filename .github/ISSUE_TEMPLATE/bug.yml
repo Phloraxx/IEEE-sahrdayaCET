@@ -1,0 +1,28 @@
+name: Bug report
+description: Report a reproducible problem with the IEEE Sahrdaya site or application.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For vulnerabilities, [report privately](https://github.com/Phloraxx/IEEE-sahrdayaCET/security/advisories/new).
+        For problems with your own registration, payment, or certificate, use the [branch contact page](https://ieeesahrdaya.com/contact).
+        This issue is public. Remove personal data, credentials, and private links.
+  - type: input
+    id: location
+    attributes:
+      label: Page or feature
+      description: Give a public URL or a short description of the affected area.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Steps, expected result, and actual result
+      description: Include the shortest steps to reproduce the problem. Use synthetic records if data is needed.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Browser and device
+      placeholder: Chrome on Android
