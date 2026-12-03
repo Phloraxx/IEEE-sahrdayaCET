@@ -1,19 +1,16 @@
-import { ArrowDown, ArrowRight, ArrowUpRight, CalendarDays, MapPin } from "lucide-react";
+import { ArrowRight, ArrowUpRight, CalendarDays, MapPin } from "lucide-react";
 import { Link } from "react-router";
-import { Instagram, Linkedin } from "@/components/icons";
-import { BRANCH_SOCIAL_LINKS } from "@/lib/social-links";
 import type { ExtendedEvent } from "@/types";
-import { formatDay, formatEventTime, formatMonth, formatMonthYear, formatWeekdayShort } from "@/lib/dates";
+import { formatDay, formatEventTime, formatMonth, formatWeekdayShort } from "@/lib/dates";
 import { canRegisterForEvent } from "@/lib/event-lifecycle";
 import { getEventAvailability } from "@/lib/event-availability";
+import { CalendarTicket } from "@/components/events/CalendarTicket";
 
 interface CalendarSectionProps {
   upcoming: ExtendedEvent[];
   lastEvent: ExtendedEvent | null;
   year: string;
 }
-
-const BARS = [2, 1, 3, 1, 2, 1, 1, 3, 2, 1, 3, 1, 2, 1];
 
 function registerHref(event: ExtendedEvent): { href: string; external: boolean } {
   if (event.externalFormUrl) return { href: event.externalFormUrl, external: true };
@@ -148,108 +145,6 @@ function SessionRow({ event }: { event: ExtendedEvent }) {
   );
 }
 
-function BetweenSeasons({ lastEvent, year }: { lastEvent: ExtendedEvent | null; year: string }) {
-  const instagram = BRANCH_SOCIAL_LINKS.find((link) => link.label === "Instagram");
-  const linkedin = BRANCH_SOCIAL_LINKS.find((link) => link.label === "LinkedIn");
-
-  return (
-    <div className="overflow-hidden rounded-[28px] border border-[var(--ev-deep)]/15 bg-[var(--ev-surface)]">
-      <div className="grid lg:grid-cols-[minmax(0,1.3fr)_minmax(0,0.7fr)]">
-        <div className="p-6 sm:p-9 lg:p-10">
-          <p className="font-pixel text-[8px] uppercase leading-[1.6] tracking-[0.16em] text-[var(--ev-deep)]/75 sm:text-[9px]">
-            <span className="text-[var(--ev-blue)]">01</span> / On the calendar
-          </p>
-          <h2 className="mt-4 max-w-lg text-balance text-[clamp(2.1rem,4.6vw,3.5rem)] font-semibold leading-[0.9] tracking-[-0.05em] text-[var(--ev-deep)]">
-            Between seasons.
-          </h2>
-          <p className="mt-4 max-w-lg text-sm leading-relaxed text-black/65 sm:text-base">
-            Nothing is on the calendar right now. The next season is being finalised &mdash; until the first date is
-            announced, the wall below holds every programme the branch has run.
-          </p>
-          <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-            <a
-              href="#event-archive"
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[var(--ev-blue)] px-6 text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--ev-white)] transition-colors hover:bg-[var(--ev-deep)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--ev-blue)]"
-            >
-              Open the wall <ArrowDown aria-hidden="true" className="h-4 w-4" />
-            </a>
-            <Link
-              to="/contact"
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-[var(--ev-blue)]/35 px-6 text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--ev-blue)] transition-colors hover:border-[var(--ev-blue)] hover:bg-[var(--ev-wash)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--ev-blue)]"
-            >
-              Talk to the branch <ArrowUpRight aria-hidden="true" className="h-4 w-4" />
-            </Link>
-          </div>
-          <div className="mt-8 flex flex-col gap-2 border-t border-[var(--ev-line)] pt-5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:gap-y-3">
-            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-black/60">
-              Follow the branch
-            </span>
-            <div className="flex flex-wrap items-center gap-x-4">
-              {instagram ? (
-                <a
-                  href={instagram.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-11 items-center gap-2 rounded-full text-[11px] font-bold uppercase tracking-[0.1em] text-[var(--ev-deep)]/70 transition-colors hover:text-[var(--ev-blue)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--ev-blue)]"
-                >
-                  <Instagram className="h-4 w-4" aria-hidden="true" /> Instagram
-                </a>
-              ) : null}
-              {linkedin ? (
-                <a
-                  href={linkedin.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-11 items-center gap-2 rounded-full text-[11px] font-bold uppercase tracking-[0.1em] text-[var(--ev-deep)]/70 transition-colors hover:text-[var(--ev-blue)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--ev-blue)]"
-                >
-                  <Linkedin className="h-4 w-4" aria-hidden="true" /> LinkedIn
-                </a>
-              ) : null}
-            </div>
-          </div>
-        </div>
-
-        <div className="relative flex flex-col justify-center border-t border-[var(--ev-line)] p-6 sm:p-9 lg:border-l lg:border-t-0 lg:p-10">
-          <div className="-rotate-[1.2deg] rounded-[20px] bg-[var(--ev-deep)] p-5 text-[var(--ev-white)] shadow-[0_24px_50px_-30px_rgba(6,48,76,0.9)] sm:p-6">
-            <div className="flex items-baseline justify-between gap-4 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--ev-white)]/72">
-              <span>Next season</span>
-              <span>{year}</span>
-            </div>
-            <div className="mt-5 flex items-end gap-4">
-              <span className="font-mono text-5xl font-semibold leading-none tracking-[-0.1em] text-[var(--ev-white)]/72">&mdash;</span>
-              <div className="pb-1">
-                <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--ev-white)]/85">Date TBA</div>
-                <div className="mt-1 text-xs text-[var(--ev-white)]/72">Not announced yet</div>
-              </div>
-            </div>
-            <div className="mt-6 flex items-center justify-between gap-4 border-t border-dashed border-[var(--ev-white)]/25 pt-4">
-              <span className="font-mono text-[9px] font-semibold uppercase leading-relaxed tracking-[0.12em] text-[var(--ev-white)]/72">
-                Admit one, when it&rsquo;s announced
-              </span>
-              <div aria-hidden="true" className="flex h-7 shrink-0 items-end gap-[1.5px]">
-                {BARS.map((width, index) => (
-                  <span key={index} style={{ width }} className="h-full bg-[var(--ev-white)]/55" />
-                ))}
-              </div>
-            </div>
-          </div>
-          {lastEvent ? (
-            <p className="mt-5 font-mono text-[10px] font-medium uppercase leading-relaxed tracking-[0.08em] text-black/65">
-              Last on the wall
-              <Link
-                to={`/events/${lastEvent.slug}`}
-                className="mt-1 block text-[11px] font-semibold normal-case tracking-normal text-[var(--ev-deep)] underline decoration-[var(--ev-deep)]/25 underline-offset-4 transition-colors hover:text-[var(--ev-blue)] hover:decoration-[var(--ev-blue)]"
-              >
-                {lastEvent.title} &middot; {formatMonthYear(lastEvent.date)}
-              </Link>
-            </p>
-          ) : null}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 /**
  * Section 01. With sessions ahead it leads with the next one and lists the
  * rest; without any it becomes the next-season stub instead of an empty grid.
@@ -296,7 +191,7 @@ export function CalendarSection({ upcoming, lastEvent, year }: CalendarSectionPr
             ) : null}
           </>
         ) : (
-          <BetweenSeasons lastEvent={lastEvent} year={year} />
+          <CalendarTicket lastEvent={lastEvent} year={year} />
         )}
       </div>
     </section>

@@ -77,3 +77,365 @@
     opacity: 0.42;
   }
 }
+
+/* ── Quiet-calendar ticket ──────────────────────────────────
+   Section 01 becomes two stacked tickets when nothing is scheduled.
+   Type and placement are container-relative, so the ticket keeps its
+   proportions from the phone card up to the 820px desktop version. */
+.calendar-ticket-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.calendar-ticket-stack {
+  position: relative;
+  width: min(100%, 820px);
+  aspect-ratio: 1036 / 362;
+}
+
+.calendar-ticket-layer {
+  position: absolute;
+  inset: 0;
+}
+
+.calendar-ticket-layer--back {
+  z-index: 1;
+  animation: calendar-ticket-back-in 0.75s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.calendar-ticket-layer--front {
+  z-index: 2;
+  animation: calendar-ticket-front-in 0.75s 0.16s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes calendar-ticket-back-in {
+  from { opacity: 0; transform: translate(96px, -58px) rotate(9deg); }
+  to { opacity: 1; transform: translate(0, 0) rotate(0); }
+}
+@keyframes calendar-ticket-front-in {
+  from { opacity: 0; transform: translate(0, 38px) rotate(-7deg); }
+  to { opacity: 1; transform: translate(0, 0) rotate(0); }
+}
+
+.calendar-ticket {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  container-type: inline-size;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 2.7% / 7.7%;
+  transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.calendar-ticket--front {
+  transform: rotate(-3deg);
+  background: #2b2e33;
+  color: #fcfbfc;
+}
+
+.calendar-ticket--front::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0.24;
+  mix-blend-mode: soft-light;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+
+.calendar-ticket--back {
+  transform: translate(38px, -26px) rotate(3.5deg);
+  background: #000;
+  color: #fff;
+}
+
+.calendar-ticket-stack:hover .calendar-ticket {
+  transform: translate(0, 0) rotate(0deg);
+}
+
+.calendar-ticket-art {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 78.28%;
+  height: 100%;
+}
+
+.calendar-ticket-perforation {
+  position: absolute;
+  left: 72%;
+  top: 0;
+  bottom: 0;
+  width: 0.3cqw;
+  transform: translateX(-50%);
+  background: radial-gradient(circle, currentColor 0 35%, transparent 49%) center top / 100% 0.64cqw repeat-y;
+}
+
+.calendar-ticket--back .calendar-ticket-perforation {
+  left: 78.28%;
+}
+
+.calendar-ticket-notch {
+  position: absolute;
+  width: 1.05cqw;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--ev-white);
+  transform: translateX(-50%);
+}
+
+.calendar-ticket-notch--front-top,
+.calendar-ticket-notch--front-bottom {
+  left: 72%;
+}
+.calendar-ticket-notch--back-top,
+.calendar-ticket-notch--back-bottom {
+  left: 78.28%;
+}
+.calendar-ticket-notch--front-top,
+.calendar-ticket-notch--back-top {
+  top: -0.52cqw;
+}
+.calendar-ticket-notch--front-bottom,
+.calendar-ticket-notch--back-bottom {
+  bottom: -0.52cqw;
+}
+
+.calendar-ticket-main {
+  position: absolute;
+  inset: 0 28% 0 0;
+  z-index: 2;
+  padding: 4.6cqw 3cqw 4cqw 4.4cqw;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.calendar-ticket-micro {
+  display: block;
+  font-size: 1.25cqw;
+  line-height: 1.6;
+  letter-spacing: 0.02em;
+  opacity: 0.85;
+}
+
+.calendar-ticket-branch {
+  display: block;
+  margin-top: 0.7cqw;
+  font-size: 1.3cqw;
+  line-height: 1.6;
+  letter-spacing: 0.06em;
+  opacity: 0.8;
+}
+
+.calendar-ticket-wordmark {
+  position: absolute;
+  left: 3.6cqw;
+  bottom: 0;
+  z-index: 0;
+  font-family: "Press Start 2P", "Courier New", monospace;
+  font-size: 7cqw;
+  line-height: 1;
+  letter-spacing: -0.06em;
+  white-space: nowrap;
+  color: rgb(252 251 252 / 0.45);
+  transform: translateY(30%);
+  pointer-events: none;
+}
+
+.calendar-ticket-infinia {
+  position: absolute;
+  left: 36%;
+  top: 50%;
+  z-index: 2;
+  width: 48cqw;
+  height: auto;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.calendar-ticket-stub {
+  position: absolute;
+  inset: 0 0 0 72%;
+  z-index: 2;
+  padding: 4.6cqw 3cqw 4cqw 3.4cqw;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.calendar-ticket-stub--back {
+  inset: 0 0 0 78.28%;
+  padding: 0 0 0 2.7cqw;
+}
+
+.calendar-ticket-stub-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6cqw;
+  font-size: 1.2cqw;
+  line-height: 1.5;
+  opacity: 0.85;
+}
+
+.calendar-ticket-date {
+  text-align: center;
+}
+.calendar-ticket-date strong {
+  display: block;
+  font-size: 3.4cqw;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+}
+.calendar-ticket-date p {
+  margin: 1cqw 0 0;
+  font-size: 1.5cqw;
+  line-height: 1.2;
+  opacity: 0.8;
+}
+
+.calendar-ticket-rule {
+  margin: 0 0 1.2cqw;
+  border: 0;
+  border-top: 1px dashed rgb(252 251 252 / 0.55);
+}
+
+.calendar-ticket-bars {
+  display: flex;
+  width: 100%;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.5px;
+  height: 2.4cqw;
+  color: inherit;
+}
+.calendar-ticket-bars span {
+  height: 100%;
+  background: currentColor;
+  opacity: 0.9;
+}
+
+.calendar-ticket-serial {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.5cqw;
+  font-size: 1.1cqw;
+  line-height: 1.4;
+  opacity: 0.9;
+}
+
+.calendar-ticket-field {
+  position: absolute;
+  left: 2.7cqw;
+  right: 2.5cqw;
+}
+.calendar-ticket-field--request { top: 8%; }
+.calendar-ticket-field--timeline { top: 38%; }
+.calendar-ticket-field--services { top: 52%; }
+.calendar-ticket-field--code { top: 81.5%; }
+
+.calendar-ticket-eyebrow {
+  display: block;
+  margin-bottom: 0.34cqw;
+  font-size: 1.2cqw;
+  line-height: 1.15;
+  opacity: 0.85;
+}
+.calendar-ticket-title {
+  margin: 0;
+  font-family: "Times New Roman", Times, serif;
+  font-size: 4.55cqw;
+  font-weight: 400;
+  line-height: 0.98;
+  letter-spacing: -0.19cqw;
+}
+.calendar-ticket-copy {
+  margin: 0;
+  font-size: 2.03cqw;
+  line-height: 1.04;
+  letter-spacing: -0.095cqw;
+}
+.calendar-ticket-serial:not(.font-pixel) {
+  font-size: 1.04cqw;
+}
+
+.calendar-ticket-last {
+  display: flex;
+  width: min(100%, 820px);
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 18px 0 0;
+}
+.calendar-ticket-last span {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ev-muted);
+}
+.calendar-ticket-last a {
+  font-family: "Times New Roman", Times, serif;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ev-deep);
+  text-underline-offset: 4px;
+}
+.calendar-ticket-last a:hover {
+  color: var(--ev-blue);
+}
+
+@media (max-width: 700px) {
+  .calendar-ticket-stack {
+    width: 100%;
+    aspect-ratio: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+  .calendar-ticket-layer {
+    position: relative;
+    inset: auto;
+  }
+  .calendar-ticket {
+    aspect-ratio: 1036 / 362;
+  }
+  .calendar-ticket--front,
+  .calendar-ticket--back,
+  .calendar-ticket-stack:hover .calendar-ticket {
+    transform: none;
+  }
+  .calendar-ticket-perforation,
+  .calendar-ticket-notch {
+    display: none;
+  }
+  .calendar-ticket-micro,
+  .calendar-ticket-branch,
+  .calendar-ticket-stub-top,
+  .calendar-ticket-serial,
+  .calendar-ticket-eyebrow {
+    font-size: 10px;
+  }
+  .calendar-ticket-wordmark {
+    left: 26px;
+    font-size: 50px;
+  }
+  .calendar-ticket-infinia {
+    width: 52%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .calendar-ticket-layer,
+  .calendar-ticket {
+    animation: none;
+    transition: none;
+  }
+  .calendar-ticket-stack {
+    transform: none !important;
+  }
+}
