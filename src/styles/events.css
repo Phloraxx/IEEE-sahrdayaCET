@@ -219,6 +219,7 @@
   font-size: 1.25cqw;
   line-height: 1.6;
   letter-spacing: 0.02em;
+  text-transform: uppercase;
   opacity: 0.85;
 }
 
@@ -228,6 +229,7 @@
   font-size: 1.3cqw;
   line-height: 1.6;
   letter-spacing: 0.06em;
+  text-transform: uppercase;
   opacity: 0.8;
 }
 
@@ -278,6 +280,7 @@
   gap: 0.6cqw;
   font-size: 1.2cqw;
   line-height: 1.5;
+  text-transform: uppercase;
   opacity: 0.85;
 }
 
@@ -324,6 +327,7 @@
   margin-top: 0.5cqw;
   font-size: 1.1cqw;
   line-height: 1.4;
+  text-transform: uppercase;
   opacity: 0.9;
 }
 
@@ -342,6 +346,7 @@
   margin-bottom: 0.34cqw;
   font-size: 1.2cqw;
   line-height: 1.15;
+  text-transform: uppercase;
   opacity: 0.85;
 }
 .calendar-ticket-title {
