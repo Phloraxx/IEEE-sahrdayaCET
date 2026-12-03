@@ -8,7 +8,6 @@ import { CalendarTicket } from "@/components/events/CalendarTicket";
 
 interface CalendarSectionProps {
   upcoming: ExtendedEvent[];
-  lastEvent: ExtendedEvent | null;
   year: string;
 }
 
@@ -149,7 +148,7 @@ function SessionRow({ event }: { event: ExtendedEvent }) {
  * Section 01. With sessions ahead it leads with the next one and lists the
  * rest; without any it becomes the next-season stub instead of an empty grid.
  */
-export function CalendarSection({ upcoming, lastEvent, year }: CalendarSectionProps) {
+export function CalendarSection({ upcoming, year }: CalendarSectionProps) {
   const [next, ...rest] = upcoming;
 
   return (
@@ -191,7 +190,7 @@ export function CalendarSection({ upcoming, lastEvent, year }: CalendarSectionPr
             ) : null}
           </>
         ) : (
-          <CalendarTicket lastEvent={lastEvent} year={year} />
+          <CalendarTicket year={year} />
         )}
       </div>
     </section>

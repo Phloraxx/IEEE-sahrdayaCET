@@ -1,11 +1,6 @@
 import { useEffect, useRef } from "react";
-import { Link } from "react-router";
-import { formatMonthYear } from "@/lib/dates";
-import type { ExtendedEvent } from "@/types";
-
 interface CalendarTicketProps {
   year: string;
-  lastEvent: ExtendedEvent | null;
 }
 
 const BARS = [2, 1, 3, 1, 2, 1, 1, 3, 2, 1, 3, 1, 2, 1];
@@ -13,7 +8,7 @@ const BARS = [2, 1, 3, 1, 2, 1, 1, 3, 2, 1, 3, 1, 2, 1];
 /** Section 01 when the calendar is quiet: the season card becomes a ticket.
  *  The dark stub is the project-request ticket the design grew out of; the
  *  grey one in front is the branch's season pass. */
-export function CalendarTicket({ year, lastEvent }: CalendarTicketProps) {
+export function CalendarTicket({ year }: CalendarTicketProps) {
   const stackRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -109,8 +104,10 @@ export function CalendarTicket({ year, lastEvent }: CalendarTicketProps) {
         <div className="calendar-ticket-layer calendar-ticket-layer--front">
           <article className="calendar-ticket calendar-ticket--front" aria-label="IEEE Sahrdaya season ticket">
             <div className="calendar-ticket-main">
-              <span className="font-pixel calendar-ticket-micro">Next season / {year}</span>
-              <span className="font-pixel calendar-ticket-branch">Student branch</span>
+              <div>
+                <span className="font-pixel calendar-ticket-micro">Next season / {year}</span>
+                <span className="font-pixel calendar-ticket-branch">Student branch</span>
+              </div>
             </div>
             <div className="calendar-ticket-wordmark" aria-hidden="true">
               IEEE SAHRDAYA
@@ -151,14 +148,6 @@ export function CalendarTicket({ year, lastEvent }: CalendarTicketProps) {
         </div>
       </div>
 
-      {lastEvent ? (
-        <p className="calendar-ticket-last">
-          <span>Last on the wall</span>
-          <Link to={`/events/${lastEvent.slug}`}>
-            {lastEvent.title} &middot; {formatMonthYear(lastEvent.date)}
-          </Link>
-        </p>
-      ) : null}
     </div>
   );
 }

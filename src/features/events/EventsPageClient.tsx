@@ -188,14 +188,13 @@ export default function EventsPageClient({ initialEvents, societies }: EventsPag
   const hasFilters = Boolean(search) || society !== ALL_SOCIETIES || year !== ALL_YEARS;
   const currentYear = formatYear(new Date().toISOString());
   const nextEvent = upcomingEvents[0] ?? null;
-  const lastEvent = pastEvents[0] ?? null;
 
   return (
     <main className="events-page min-h-screen overflow-x-clip bg-[var(--ev-white)] text-[var(--ev-deep)] selection:bg-[var(--ev-blue)] selection:text-[var(--ev-white)]">
       <Navbar />
 
       <EventsCover nextEvent={nextEvent} societies={societies} />
-      <CalendarSection upcoming={upcomingEvents} lastEvent={lastEvent} year={currentYear} />
+      <CalendarSection upcoming={upcomingEvents} year={currentYear} />
 
       <section id="event-archive" className="scroll-mt-24 px-5 pt-16 pb-24 sm:px-8 sm:pt-20 lg:px-12 lg:pt-24">
         <div className="mx-auto max-w-[1440px]">

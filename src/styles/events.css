@@ -90,7 +90,8 @@
 
 .calendar-ticket-stack {
   position: relative;
-  width: min(100%, 820px);
+  width: 100%;
+  max-width: 1180px;
   aspect-ratio: 1036 / 362;
 }
 
@@ -239,7 +240,7 @@
   bottom: 0;
   z-index: 0;
   font-family: "Press Start 2P", "Courier New", monospace;
-  font-size: 7cqw;
+  font-size: 7.4cqw;
   line-height: 1;
   letter-spacing: -0.06em;
   white-space: nowrap;
@@ -253,7 +254,7 @@
   left: 36%;
   top: 50%;
   z-index: 2;
-  width: 48cqw;
+  width: 54cqw;
   height: auto;
   transform: translate(-50%, -50%);
   pointer-events: none;
@@ -365,33 +366,6 @@
 }
 .calendar-ticket-serial:not(.font-pixel) {
   font-size: 1.04cqw;
-}
-
-.calendar-ticket-last {
-  display: flex;
-  width: min(100%, 820px);
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 16px;
-  margin: 18px 0 0;
-}
-.calendar-ticket-last span {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--ev-muted);
-}
-.calendar-ticket-last a {
-  font-family: "Times New Roman", Times, serif;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ev-deep);
-  text-underline-offset: 4px;
-}
-.calendar-ticket-last a:hover {
-  color: var(--ev-blue);
 }
 
 @media (max-width: 700px) {
