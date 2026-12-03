@@ -34,12 +34,10 @@ env:
 # Jobs and what they are for
 # --------------------------
 # checks       every push and PR: lint, typecheck, docs, unit, build.
-# integration  every push and PR: the SQLite suites against real databases
-#              (`test:integration`), then the release gate — the compiled app
-#              seeded with a synthetic database and exercised over HTTP and in a
-#              browser. Both are deterministic and need no staging fixtures.
-# web-image    main pushes and PRs into main: the arm64 image production pulls,
-#              published per commit tree. CD resolves `tree-<tree>`.
+# integration  every push and PR: the SQLite suites against real databases.
+# release-gate every push and PR: the compiled app over HTTP and in Chromium.
+# container-build PRs into main: validate the arm64 image without publishing.
+# web-image    pushes to main or a manual run on main: publish by commit tree.
 #
 # PocketBase is not built or booted in CI (removed 2026-11-24). Its smoke,
 # clean-room and Dockerfile-validation jobs exercised a backend that serves
@@ -63,8 +61,10 @@ jobs:
       # from apt (which took 7-26 s depending on the mirror).
       CERTIFICATE_FONT_DIR: ${{ github.workspace }}/tests/fixtures/fonts
     steps:
-      - uses: actions/checkout@v7
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: ${{ env.BUN_VERSION }}
       # setup-bun restores the Bun package cache itself (keyed on bun.lock), so
@@ -112,15 +112,15 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: ${{ env.BUN_VERSION }}
       - name: Install dependencies
         run: bun install --frozen-lockfile
-      # `test:integration` runs two suites in sequence: integration-db (every
-      # repository method and schema invariant) and integration-migrate (the
-      # PocketBase -> SQLite cutover against a populated fixture).
+      # Exercises repository methods, schema upgrades and production storage guards.
       - name: SQLite integration suites
         run: bun run test:integration
       # The production dependency surface, decided by Bun's own audit: it reads
@@ -160,7 +160,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       # Which image this job actually got. If the pin is ever wrong or removed,
       # the log names the operating system before Playwright fails on it.
       - name: Runner image
@@ -168,10 +170,10 @@ jobs:
           set -euo pipefail
           echo "runner.os=${{ runner.os }} runner.arch=${{ runner.arch }}"
           echo "Playwright runner pin=${{ env.PLAYWRIGHT_RUNNER }}"
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: ${{ env.BUN_VERSION }}
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: "22"
       - name: Install dependencies
@@ -182,7 +184,7 @@ jobs:
         # key can hand this job a browser tree and dependency set downloaded for
         # a different distribution. PLAYWRIGHT_RUNNER is the pinned image name,
         # so the key moves when the pin does.
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ env.PLAYWRIGHT_CACHE_VERSION }}-${{ env.PLAYWRIGHT_RUNNER }}-${{ runner.arch }}-${{ hashFiles('bun.lock') }}
@@ -232,7 +234,7 @@ jobs:
         run: |
           ls -la "$RUNNER_TEMP/release-gate" 2>/dev/null || true
           cat test-results/*/error-context.md 2>/dev/null | head -200 || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: failure()
         with:
           name: release-gate-artifacts
@@ -241,29 +243,54 @@ jobs:
             playwright-report/
           retention-days: 7
 
-  # The web image, built on arm64 (the architecture production runs) and
-  # published to GHCR per commit tree. Production deploys pull it, so the server
-  # no longer compiles anything on the deploy path. The tree tag is what CD
-  # resolves: a squash merge keeps the tree of the pull request, so the image
-  # built here is the image the merged commit deploys.
-  web-image:
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
-      (github.event_name == 'pull_request' && github.base_ref == 'main')
+  # Validate the proposed merge on the production architecture. PRs, including
+  # forks, get neither a registry login nor a package-write token.
+  container-build:
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
+    env:
+      DOCKER_BUILD_RECORD_UPLOAD: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Record the commit tree
+        id: tree
+        run: echo "tree=$(git rev-parse HEAD^{tree})" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: Dockerfile
+          push: false
+          build-args: |
+            GIT_COMMIT=${{ github.sha }}
+            GIT_TREE=${{ steps.tree.outputs.tree }}
+          cache-from: type=gha,scope=web
+
+  # Publish only from main. CD resolves the tested tree's image from GHCR.
+  web-image:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    env:
+      DOCKER_BUILD_RECORD_UPLOAD: "false"
     permissions:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - name: Record the commit tree
         id: tree
         run: echo "tree=$(git rev-parse HEAD^{tree})" >> "$GITHUB_OUTPUT"
-      - uses: docker/setup-buildx-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
       - name: Log in to GHCR
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -280,7 +307,6 @@ jobs:
       # always runs from the tree this job checked out with this run's args.
       - name: Check whether this tree is already published
         id: published
-        if: github.event_name != 'pull_request'
         env:
           # Part of the skip decision: bump it whenever the image contract
           # changes (build args, labels, or how the Dockerfile cooks them).
@@ -291,14 +317,11 @@ jobs:
       # container can prove which commit and tree it was built from without
       # trusting its tag. The same values go into the OCI labels so a registry
       # inspection answers the same question.
-      - uses: docker/build-push-action@v7
-        if: github.event_name == 'pull_request' || steps.published.outputs.exists != 'true'
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        if: steps.published.outputs.exists != 'true'
         with:
           context: .
           file: Dockerfile
-          # Every run of this job publishes: a PR into main builds the image the
-          # merged commit will deploy, and a main push publishes the image for
-          # its own tree when the release PR did not cover it.
           push: true
           build-args: |
             GIT_COMMIT=${{ github.sha }}
