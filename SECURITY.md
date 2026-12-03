@@ -9,13 +9,14 @@ proprietary software that is published for reading, not for reuse (see
 
 **Do not open a public issue, and do not test against production.**
 
-Use GitHub's private reporting: *Security → Report a vulnerability* on this
-repository. If that is unavailable, write to the webmaster address published on
-the site and say you have a security report, without details.
+Use [GitHub private vulnerability reporting](https://github.com/Phloraxx/IEEE-sahrdayaCET/security/advisories/new).
+If you cannot use GitHub, contact the branch through the
+[contact page](https://ieeesahrdaya.com/contact) and ask for a private channel
+before sharing details.
 
-Please include: what you found, the URL or file, the steps to reproduce, and
-what an attacker could achieve. A proof of concept is welcome; a working
-exploit against production user data is not.
+Include the affected route or file, the version or commit if known, the expected
+and observed behavior, and potential impact. Use synthetic data and redact
+credentials, tokens, and personal information from any attachments.
 
 ## What is in scope
 

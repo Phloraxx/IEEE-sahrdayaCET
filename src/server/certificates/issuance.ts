@@ -115,7 +115,8 @@ interface QualificationResult {
  * Did this registration attend every required session?
  *
  * State is the fold of the attendance history (phase 5), so a removal followed
- * by a re-add counts as present.
+ * by a re-add counts as present. Break timestamp ties in append order, as the
+ * attendance service does.
  */
 async function registrationQualification(
 	eventId: string,
@@ -132,7 +133,7 @@ async function registrationQualification(
 	const rows = await query<{ session_id: string; type: string }>(
 		`SELECT session_id, type FROM attendance_records
 		  WHERE event_id = ? AND registration_id = ?
-		  ORDER BY occurred_at ASC, created_at ASC, id ASC`,
+		  ORDER BY occurred_at ASC, created_at ASC, rowid ASC`,
 		[eventId, registrationId],
 	);
 
