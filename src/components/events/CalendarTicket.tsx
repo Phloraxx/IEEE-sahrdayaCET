@@ -15,44 +15,116 @@ export function CalendarTicket({ year }: CalendarTicketProps) {
     const stack = stackRef.current;
     if (!stack) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    if (!window.matchMedia("(pointer: fine)").matches) return;
 
+    const finePointer = window.matchMedia("(pointer: fine)").matches;
     let tx = 0;
     let ty = 0;
     let cx = 0;
     let cy = 0;
-    let hovering = false;
+    let engaged = false;
+    let pressAt = 0;
+    let startX = 0;
+    let startY = 0;
+    let wasEngaged = false;
+
+    const setEngaged = (next: boolean) => {
+      engaged = next;
+      stack.classList.toggle("is-engaged", next);
+    };
 
     const onEnter = () => {
-      hovering = true;
+      if (finePointer) setEngaged(true);
     };
     const onLeave = () => {
-      hovering = false;
+      if (finePointer) setEngaged(false);
     };
     const onMove = (event: PointerEvent) => {
       tx = (event.clientX / window.innerWidth - 0.5) * 2 * 16;
       ty = (event.clientY / window.innerHeight - 0.5) * 2 * 11;
     };
 
+    /* Touch has no hover: pressing tucks the stack, a tap toggles it, and
+       dragging lets it trail the finger with the same weight as the desktop
+       cursor. A quick tap while expanded collapses; a quick tap while
+       collapsed expands again. */
+    const onDown = (event: PointerEvent) => {
+      if (event.pointerType === "mouse") return;
+      pressAt = performance.now();
+      startX = event.clientX;
+      startY = event.clientY;
+      wasEngaged = engaged;
+      setEngaged(true);
+    };
+    const onUp = (event: PointerEvent) => {
+      if (event.pointerType === "mouse") return;
+      const quick =
+        performance.now() - pressAt < 320 &&
+        Math.hypot(event.clientX - startX, event.clientY - startY) < 12;
+      setEngaged(quick && !wasEngaged);
+      tx = 0;
+      ty = 0;
+    };
+    const onCancel = () => {
+      setEngaged(false);
+      tx = 0;
+      ty = 0;
+    };
+
     stack.addEventListener("pointerenter", onEnter);
     stack.addEventListener("pointerleave", onLeave);
+    stack.addEventListener("pointerdown", onDown);
     window.addEventListener("pointermove", onMove, { passive: true });
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onCancel);
 
     let frame = 0;
     const tick = () => {
       cx += (tx - cx) * 0.06;
       cy += (ty - cy) * 0.06;
-      const rotation = hovering ? 0 : cx * 0.12;
+      const rotation = engaged ? 0 : cx * 0.12;
       stack.style.transform = `translate(${cx.toFixed(2)}px, ${cy.toFixed(2)}px) rotate(${rotation.toFixed(2)}deg)`;
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
 
+    /* On touch, show the tuck/expand once when the ticket first comes into
+       view, so the interaction is discoverable without extra copy. */
+    const hintTimers: number[] = [];
+    let observer: IntersectionObserver | null = null;
+    if (!finePointer) {
+      observer = new IntersectionObserver(
+        (entries) => {
+          if (!entries.some((entry) => entry.isIntersecting)) return;
+          observer?.disconnect();
+          observer = null;
+          hintTimers.push(
+            window.setTimeout(() => {
+              if (engaged) return;
+              stack.classList.add("is-engaged");
+              hintTimers.push(
+                window.setTimeout(() => {
+                  if (!engaged) stack.classList.remove("is-engaged");
+                }, 900),
+              );
+            }, 900),
+          );
+        },
+        { threshold: 0.6 },
+      );
+      observer.observe(stack);
+    }
+
     return () => {
       cancelAnimationFrame(frame);
+      observer?.disconnect();
+      hintTimers.forEach((id) => window.clearTimeout(id));
+      stack.classList.remove("is-engaged");
       stack.removeEventListener("pointerenter", onEnter);
       stack.removeEventListener("pointerleave", onLeave);
+      stack.removeEventListener("pointerdown", onDown);
       window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onCancel);
       stack.style.transform = "";
     };
   }, []);

@@ -93,6 +93,8 @@
   width: 100%;
   max-width: 1180px;
   aspect-ratio: 1036 / 362;
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .calendar-ticket-layer {
@@ -153,7 +155,8 @@
   color: #fff;
 }
 
-.calendar-ticket-stack:hover .calendar-ticket {
+.calendar-ticket-stack:hover .calendar-ticket,
+.calendar-ticket-stack.is-engaged .calendar-ticket {
   transform: translate(0, 0) rotate(0deg);
 }
 
@@ -385,6 +388,10 @@
     display: block;
     z-index: 0;
     transform: translate(9px, -6px);
+    transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .calendar-ticket-stack.is-engaged .calendar-ticket-layer--back {
+    transform: translate(0, 0);
   }
   .calendar-ticket-layer--back .calendar-ticket-art,
   .calendar-ticket-layer--back .calendar-ticket-stub,
