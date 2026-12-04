@@ -53,18 +53,6 @@
   will-change: transform;
 }
 
-@media (max-width: 380px) {
-  .calendar-ticket-wordmark {
-    font-size: 20px;
-  }
-  .calendar-ticket-stub > div:last-child {
-    max-width: 110px;
-  }
-  .calendar-ticket-serial {
-    font-size: 7px;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .event-signal-dot,
   .sustainx-marquee-track {
@@ -432,7 +420,7 @@
     order: 3;
     padding: 0 22px;
     margin-bottom: 12px;
-    font-size: 24px;
+    font-size: clamp(20px, 6.2vw, 24px);
     letter-spacing: -0.05em;
     transform: none;
   }
