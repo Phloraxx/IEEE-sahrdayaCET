@@ -373,7 +373,7 @@
     width: 100%;
     max-width: 460px;
     margin: 0 auto;
-    aspect-ratio: 1036 / 362;
+    aspect-ratio: 1000 / 540;
     display: block;
   }
   .calendar-ticket-layer {
@@ -414,11 +414,11 @@
   }
   .calendar-ticket-wordmark {
     left: 4.6cqw;
-    font-size: clamp(18px, 5.6vw, 22px);
+    font-size: clamp(20px, 6vw, 24px);
   }
   .calendar-ticket-infinia {
     left: 33%;
-    top: 56%;
+    top: 52%;
     width: 56cqw;
     transform: translate(-50%, -50%);
   }
@@ -431,7 +431,7 @@
   }
   .calendar-ticket-stub {
     inset: 0 0 0 70%;
-    padding: 3.6cqw 3cqw 3.6cqw 3.2cqw;
+    padding: 4cqw 3cqw 4cqw 3.2cqw;
   }
   .calendar-ticket-stub-top {
     flex-direction: column;
@@ -444,8 +444,8 @@
   }
   .calendar-ticket-date p {
     margin-top: 0.8cqw;
-    font-size: 2.5cqw;
-    line-height: 1.15;
+    font-size: 2.4cqw;
+    line-height: 1.2;
   }
   .calendar-ticket-rule {
     margin-bottom: 1.1cqw;
