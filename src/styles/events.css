@@ -371,40 +371,118 @@
 @media (max-width: 700px) {
   .calendar-ticket-stack {
     width: 100%;
+    max-width: none;
     aspect-ratio: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 22px;
+    display: block;
   }
   .calendar-ticket-layer {
     position: relative;
     inset: auto;
   }
+  .calendar-ticket-layer--back {
+    display: none;
+  }
   .calendar-ticket {
-    aspect-ratio: 1036 / 362;
+    aspect-ratio: auto;
+    height: auto;
   }
   .calendar-ticket--front,
-  .calendar-ticket--back,
   .calendar-ticket-stack:hover .calendar-ticket {
     transform: none;
   }
-  .calendar-ticket-perforation,
+  .calendar-ticket-main {
+    position: relative;
+    inset: auto;
+    order: 1;
+    padding: 22px 22px 0;
+    display: block;
+  }
+  .calendar-ticket-micro {
+    font-size: 11px;
+  }
+  .calendar-ticket-branch {
+    margin-top: 6px;
+    font-size: 11px;
+  }
+  .calendar-ticket-infinia {
+    position: relative;
+    left: auto;
+    top: auto;
+    order: 2;
+    width: 74%;
+    margin: 22px auto 18px;
+    transform: none;
+  }
+  .calendar-ticket-wordmark {
+    position: relative;
+    left: auto;
+    bottom: auto;
+    order: 3;
+    padding: 0 22px;
+    margin-bottom: 12px;
+    font-size: 24px;
+    letter-spacing: -0.05em;
+    transform: none;
+  }
+  .calendar-ticket-perforation {
+    order: 4;
+    position: relative;
+    left: auto;
+    top: auto;
+    bottom: auto;
+    width: auto;
+    height: 0;
+    margin: 0 22px;
+    border-top: 1px dashed rgb(252 251 252 / 0.5);
+    background: none;
+    transform: none;
+  }
   .calendar-ticket-notch {
     display: none;
   }
-  .calendar-ticket-micro,
-  .calendar-ticket-branch,
-  .calendar-ticket-stub-top,
-  .calendar-ticket-serial,
+  .calendar-ticket-stub {
+    order: 5;
+    position: relative;
+    inset: auto;
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 16px 22px 22px;
+  }
+  .calendar-ticket-stub-top {
+    flex-direction: column;
+    gap: 2px;
+    font-size: 10px;
+    line-height: 1.5;
+  }
   .calendar-ticket-eyebrow {
     font-size: 10px;
   }
-  .calendar-ticket-wordmark {
-    left: 26px;
-    font-size: 50px;
+  .calendar-ticket-date {
+    text-align: left;
   }
-  .calendar-ticket-infinia {
-    width: 52%;
+  .calendar-ticket-date strong {
+    font-size: 28px;
+  }
+  .calendar-ticket-date p {
+    margin-top: 4px;
+    font-size: 10px;
+  }
+  .calendar-ticket-stub > div:last-child {
+    flex: 1;
+    min-width: 0;
+    max-width: 130px;
+  }
+  .calendar-ticket-rule {
+    display: none;
+  }
+  .calendar-ticket-bars {
+    height: 20px;
+  }
+  .calendar-ticket-serial {
+    margin-top: 6px;
+    font-size: 8px;
   }
 }
 
