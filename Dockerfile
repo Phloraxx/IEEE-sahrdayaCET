@@ -10,9 +10,13 @@
 # BuildKit in ~25 s). Keep this pinned at a version that builds.
 FROM oven/bun:1.4.5-alpine AS deps
 WORKDIR /app
-# better-sqlite3 has no bun prebuild path and compiles from source, so the
-# install stages need the native toolchain (node-gyp requires python3, make, g++).
-RUN apk add --no-cache python3 make g++
+# better-sqlite3 13 ships its prebuilt binaries in the package (including
+# `linuxmusl-arm64.node`), so no native toolchain is needed: with
+# oven/bun:1.4.5-alpine a full install finishes in ~1.3 s and
+# `require('better-sqlite3')` loads. The old python3/make/g++ toolchain was
+# installed for a source build the package no longer performs. If a future
+# dependency needs node-gyp the install fails here, loudly, rather than shipping
+# a silent fallback.
 COPY package.json bun.lock ./
 # Keep the registry cache across builds: a lockfile change then costs an
 # install, not a re-download. Requires BuildKit; Dokploy builds with it.
@@ -47,24 +51,63 @@ RUN bun run build \
 
 FROM oven/bun:1.4.5-alpine AS prod-deps
 WORKDIR /app
-RUN apk add --no-cache python3 make g++
 COPY package.json bun.lock ./
 # The server never imports TypeScript, and the runtime is Linux/arm64-musl:
 # the other prebuilt sqlite/sharp binaries are dead weight in the image.
+#
+# The second prune removes packages only the browser bundle needs. The SSR
+# build imports some of them, but `vite.config.ts` (`ssr.noExternal`) bundles
+# them into build/server, so the server never resolves them at runtime. Keep
+# this list in step with that config.
 RUN --mount=type=cache,id=bun-cache,target=/root/.bun/install/cache,sharing=locked \
     bun install --frozen-lockfile --production \
     && rm -rf /app/node_modules/typescript /app/node_modules/@types \
+       /app/node_modules/@fontsource /app/node_modules/@fontsource-variable \
+       /app/node_modules/lucide-react /app/node_modules/framer-motion \
+       /app/node_modules/motion-dom /app/node_modules/motion-utils \
+       /app/node_modules/radix-ui /app/node_modules/@radix-ui \
+       /app/node_modules/@floating-ui /app/node_modules/@tanstack \
+       /app/node_modules/sonner /app/node_modules/tailwind-merge \
+       /app/node_modules/clsx /app/node_modules/class-variance-authority \
+       /app/node_modules/react-remove-scroll /app/node_modules/react-remove-scroll-bar \
+       /app/node_modules/use-sidecar /app/node_modules/use-callback-ref \
+       /app/node_modules/react-style-singleton /app/node_modules/aria-hidden \
+    # Files no runtime path reads. Source maps are only consulted by
+    # source-map-support beside the executing file (the server runs from
+    # build/); type declarations are compile-time; better-sqlite3 ships C
+    # sources for a prebuild it already contains; pdf-lib's `main` is cjs/, and
+    # only the server imports it, so es/ and dist/ are dead. Do not touch
+    # react-dom: its development files are load-bearing for Node's CJS
+    # named-export detection.
+    && find /app/node_modules -name '*.map' -type f -delete \
+    && find /app/node_modules \( -name '*.d.ts' -o -name '*.d.mts' -o -name '*.d.cts' \) -type f -delete \
+    && rm -rf /app/node_modules/better-sqlite3/deps \
+       /app/node_modules/better-sqlite3/src \
+       /app/node_modules/better-sqlite3/binding.gyp \
+       /app/node_modules/csstype \
+       /app/node_modules/sharp/src \
+       /app/node_modules/pdf-lib/dist \
+       /app/node_modules/pdf-lib/es \
+       /app/node_modules/pdf-lib/src \
+       /app/node_modules/pdf-lib/ts3.4 \
+       /app/node_modules/pdf-lib/yarn.lock \
     && if [ "$(uname -m)" = "aarch64" ]; then \
          rm -rf /app/node_modules/@img/sharp-linux-arm64 /app/node_modules/@img/sharp-libvips-linux-arm64; \
          find /app/node_modules/better-sqlite3/prebuilds -type f ! -name 'linuxmusl-arm64.node' -delete; \
        fi
 
 FROM node:22-alpine AS runtime
-# Certificates only reference Noto Sans/Serif Regular (see render.server.ts).
-# The font-noto metapackage ships every script; keeping the two files the
-# renderer opens removes ~15 MB from the runtime image.
-RUN apk add --no-cache font-noto \
-    && find /usr/share/fonts -type f ! -name 'NotoSans-Regular.ttf' ! -name 'NotoSerif-Regular.ttf' -delete
+# Certificates reference Noto Sans/Serif Regular only (see render.server.ts).
+# The two TTFs and their OFL licence are committed under tests/fixtures/fonts,
+# the same files the renderer test uses, so the image copies 1.3 MB instead of
+# installing the `font-noto` metapackage (every script) and deleting all but two
+# files at build time. fontconfig stays: sharp's pango text path initializes it
+# even when `fontfile` names the TTF explicitly. License: OFL.txt ships
+# alongside the fonts.
+RUN apk add --no-cache fontconfig \
+    && mkdir -p /usr/share/fonts/noto
+COPY tests/fixtures/fonts/NotoSans-Regular.ttf tests/fixtures/fonts/NotoSerif-Regular.ttf tests/fixtures/fonts/OFL.txt /usr/share/fonts/noto/
+RUN fc-cache -f >/dev/null
 WORKDIR /app
 ENV NODE_ENV=production PORT=3000
 COPY --from=prod-deps /app/node_modules ./node_modules
