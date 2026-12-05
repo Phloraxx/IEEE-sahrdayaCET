@@ -1,10 +1,9 @@
 services:
   web:
-    # Production pulls the arm64 image CI published for the commit
-    # (ghcr.io/phloraxx/ieee-sahrdaya-web:production through the Dokploy
-    # command, which drops --build and adds --pull always). Staging and
-    # scripts/deploy-local.sh leave WEB_IMAGE unset and build locally, which
-    # needs no registry account.
+    # Production does not use this file: CD deploys an immutable GHCR digest
+    # through Levelrail. This compose topology is for local runs; the Traefik
+    # labels and ROUTER_KEY are legacy local-lane settings, not production
+    # routing (Levelrail's Caddy fronts the public hostnames).
     #
     # Build identity. GIT_COMMIT/GIT_TREE/GIT_BUILT_AT are passed as build args
     # so the image can say what it is (`/healthz` reports a fingerprint of them,

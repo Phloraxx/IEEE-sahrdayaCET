@@ -8,10 +8,12 @@ published image, with digest-pinned releases. Production deploys only through CD
 explicit image deploy after the GitHub `Production` environment gate; staging
 follows the `:production` tag by image auto-update (5-minute poll).
 
-Dokploy is retired. Its Compose records, domain rows and hook route still exist
-on the host, but nothing should call or re-enable them; see **Dokploy is retired**
-under CD. Sections below that describe Dokploy commands are historical unless they
-say otherwise.
+**Dokploy was decommissioned on 2026-12-05.** Its control-plane and PostgreSQL
+containers, Compose records, Swarm services, webhook secrets, project networks and
+`/etc/dokploy` metadata were removed after every public domain and Traefik route
+was verified unaffected. Recovery copies of its metadata, database and TLS config
+are kept under `/home/drvij/ieee-backups/dokploy-*20261205*`. Sections below that
+still mention Dokploy are historical; do not reinstall or re-enable it.
 
 ## Runtime images
 
@@ -126,7 +128,7 @@ changed, rotated or probed while writing this):
    console and stays an operator step.
 4. Rotation of any credential that was ever shared between the two environments.
 
-Each of these is a change to the Dokploy staging environment file or a provider
+Each of these is a change to the Levelrail staging app environment or a provider
 console, not to the repository. Production is unaffected: its configuration is
 unchanged by this section, and the guard never contacts a provider.
 
@@ -327,8 +329,8 @@ docker exec ieee-rewrite-i9ir8q-web-1 cat /app/build/git-tree
 
 ### Verifying a deploy
 
-A Dokploy webhook `200` means `docker compose up` ran, not that the origin serves
-the tested commit. Both deploy paths therefore verify the build:
+A successful rollout (or an old Dokploy webhook `200`) is not proof that the
+origin serves the tested commit. Both deploy paths therefore verify the build:
 
 | Lane | Where |
 | --- | --- |
@@ -398,39 +400,71 @@ rendered three documents.
 ## Routing and networks
 
 The app server owns the public host: React Router serves the pages **and**
-`/api/*` from the same process. One Traefik router per environment:
+`/api/*` from the same process. Each IEEE hostname is routed by the Cloudflare
+Tunnel directly to Levelrail's embedded Caddy ingress (`127.0.0.1:8088`); the
+container exposes no host port.
 
 ```text
-Host(`<SITE_HOST>`) → web:3000
+Cloudflare → Tunnel (remote config) → Levelrail Caddy :8088 → app container :3000
 ```
 
-The router is declared as labels in `docker-compose.yml` and keyed by
-`ROUTER_KEY`, so the same file deploys to both environments without carrying a
-hostname across branches. The retired backend is not part of the stack and
-**carries no router**: a `/api` router there would compete with the web router
-for the same paths, and it does not run by default. Do not move the router to
-a swap back to the retired backend: its data is frozen at the cutover (see **Rollback**).
+`docker-compose.yml` remains the service topology for local runs and
+`scripts/deploy-local.sh`; its Traefik labels and `ROUTER_KEY` are used only by
+that lane. Do not publish application host ports from Compose.
 
-Do not publish application host ports from Compose. Public `/_/` is an IEEE-owned
-OAuth completion route; never map it to a second service or expose an
-administration UI through a public hostname.
-
-The web service joins Dokploy's proxy network, the private `app-internal`
-network (kept for the legacy profile) and the Compose `default` network.
-
-Do not publish application host ports from Compose. Public `/_/` is an IEEE-owned
-OAuth completion route; never map it to a second service or expose an
-administration UI through a public hostname.
-
-The web service joins Dokploy's proxy network, the private `app-internal`
-network and the Compose `default`
-network.
+A standalone Traefik container still fronts a few host routes that tunnel ingress
+cannot express — `www.ieeesahrdaya.com`'s apex redirect, Dusk Bot's `/hooks/`
+path split, and two bridge-only containers (`drbijoy.in`, and formerly the IEEE
+preview). It is independent of Dokploy; its config is under
+`/etc/dokploy/traefik` for historical reasons. It is not on the IEEE request path.
 
 `ALLOWED_ORIGINS` must list the public origin, and `APP_URL` must be the same
 origin; the OAuth redirect URI is `${APP_URL}/auth/google/callback`.
 
+### Cloudflare Tunnel ingress (remote-managed)
 
-Cloudflare terminates public HTTPS for the current hosts and forwards to the matching Traefik HTTP router. Do not enable an origin redirect that sends Cloudflare back to the same HTTPS URL; that creates a redirect loop.
+The `MuLearnscet` tunnel is **remotely managed**: Cloudflare stores the
+authoritative ingress list, and the connector applies it. Editing
+`~/.cloudflared/config.yml` does not change routing. Backups and changes use the
+API:
+
+```text
+GET /accounts/{account_id}/cfd_tunnel/{tunnel_id}/configurations
+PUT /accounts/{account_id}/cfd_tunnel/{tunnel_id}/configurations   {"config": {…}}
+```
+
+- Preserve every unrelated rule and keep the catch-all last. The current export
+  is `/home/drvij/ieee-backups/cloudflare-tunnel-mulearnscet-v178.json`
+  (version 178; later versions added the direct Levelrail rules).
+- To revert one rule, fetch the current config, change that rule's `service`,
+  PUT the whole config back, then verify the hostname. A single-host change does
+  not need a cloudflared restart; the connector polls.
+- Do not restart cloudflared to apply an ingress change. A restart only reloads
+  the process, not the remote config.
+
+### Deployment edge (`deploy.drbijoy.in`)
+
+CD reaches the Levelrail control plane through a dedicated tunnel hostname. The
+control plane stays bound to `127.0.0.1:8080`; the edge enforces a path/method
+allowlist with one Cloudflare WAF custom rule (`19ca8e12…`):
+
+| Allowed | Blocked |
+| --- | --- |
+| `POST /api/v1/ci/oidc-exchange` | dashboard `/`, `/api/v1/auth/*` |
+| `GET /api/v1/apps/ieee-prod` | any other app |
+| `GET`/`POST /api/v1/apps/ieee-prod/deploys` | `/exec`, terminal, admin APIs |
+| `GET …/deploy-attempts`, `…/timeline`, `…/github-actions` | every other method/path |
+
+Authentication is Levelrail's own: a GitHub OIDC job token (trust restricted to
+this repository, `refs/heads/main`, the `production` environment and
+`ieee-prod`) is exchanged for a 15-minute app-scoped deploy token. There is no
+long-lived deploy secret. Cloudflare Access is not used because the action's CLI
+sends only `Authorization: Bearer` and cannot add `CF-Access-*` headers.
+
+To remove the deploy path safely: delete the WAF rule, revoke the CI trust
+(`lrail apps ci trust remove ieee-prod --id <id>`), delete the
+`LEVELRAIL_API_URL` repository variable and remove the tunnel hostname. Running
+deployments are unaffected.
 
 ## Security controls
 
@@ -472,54 +506,58 @@ than joining an unbounded wait. Certificate rendering keeps its 30/minute rule.
 ```text
 branch: main
 host:   https://ieeesahrdaya.com
-app:    ieee-rewrite-i9ir8q
-frozen legacy volume: ieee-rewrite-i9ir8q_pb_data (unused)
+Levelrail app: ieee-prod
+volume: app-ieee-prod-data  → /app/data   (portal.db, uploads)
+volume: app-ieee-prod-backups → /app/backups
+frozen legacy volumes: ieee-rewrite-i9ir8q_pb_data, ieee-rewrite-i9ir8q_pb_backups (unused)
 ```
 
-Compose environment (mount paths are examples; use the host's configured paths):
+Required app environment:
 
 ```text
-ROUTER_KEY=ieee-rewrite-i9ir8q-99-web
-SITE_HOST=ieeesahrdaya.com
-SQLITE_DATA_DIR=/srv/ieee/production/db
-UPLOADS_HOST_DIR=/srv/ieee/production/uploads
+DEPLOY_ENV=production
 APP_URL=https://ieeesahrdaya.com
-ALLOWED_ORIGINS=https://ieeesahrdaya.com
+SITE_URL=https://ieeesahrdaya.com
+ALLOWED_ORIGINS=https://ieeesahrdaya.com,https://www.ieeesahrdaya.com
+SQLITE_PATH=/app/data/portal.db
+UPLOADS_DIR=/app/data/uploads
 ```
 
-Production uses production-only OAuth/integration configuration and must never consume staging data or secrets.
+Do **not** set `GIT_TREE`, `GIT_COMMIT` or `GIT_IMAGE_DIGEST` at runtime: the
+image bakes them, and a runtime override makes `/healthz` report the previous
+tree. Production uses production-only OAuth/integration configuration and must
+never consume staging data or secrets.
 
 ### Staging/development
 
 ```text
 branch: dev
 host:   https://staging.ieeesahrdaya.com
-app:    ieee-dev-staging
+Levelrail app: ieee-staging
+volume: app-ieee-staging-data → /app/data   (db/portal.db, uploads)
 frozen legacy volume: ieee-dev-staging_pb_data (unused)
 ```
 
-Staging is a separate Dokploy environment and Compose project. Its code is
-deployed from the operator's worktree with `./scripts/deploy-local.sh --staging`;
-the Dokploy checkout supplies the environment file and keeps the Compose project
-identity. A `dev` push only runs CI. It uses:
+Staging follows the `:production` tag through Levelrail image auto-update
+(5-minute poll), so a promoted release reaches it without a second deploy. For an
+unmerged commit, `./scripts/deploy-local.sh --staging` builds and health-gates the
+worktree image instead. It uses:
 
 ```text
 DEPLOY_ENV=staging
 SITE_URL=https://staging.ieeesahrdaya.com
-ROUTER_KEY=ieee-dev-staging-106-web
-SITE_HOST=staging.ieeesahrdaya.com
-SQLITE_DATA_DIR=/srv/ieee/staging/db
-UPLOADS_HOST_DIR=/srv/ieee/staging/uploads
 APP_URL=https://staging.ieeesahrdaya.com
 ALLOWED_ORIGINS=https://staging.ieeesahrdaya.com
+SQLITE_PATH=/app/data/db/portal.db
+UPLOADS_DIR=/app/data/uploads
 ```
 
-`ROUTER_KEY` and `SITE_HOST` are required by `docker-compose.yml`. A deploy
-that is missing either fails before any container is created, rather than
-serving the host unregistered.
+The database lives in the `db/` subdirectory of the staging volume. A missing
+`SQLITE_PATH` makes the app create an empty `./data/portal.db` — the defect fixed
+on 2026-12-05. Keep the path explicit.
 
 The initial staging data came from a scrubbed production snapshot. It has its
-own mounts and encryption key. For authenticated staging acceptance, configure
+own volume and encryption key. For authenticated staging acceptance, configure
 a separate Google OAuth client with
 `https://staging.ieeesahrdaya.com/auth/google/callback`. Keep production
 credentials out of staging.
@@ -663,16 +701,21 @@ Prerequisites, once per repository/host:
 
 ```text
 lrail apps ci trust add ieee-prod --provider github \
-  --repo Phloraxx/IEEE-sahrdayaCET --ref refs/heads/main
+  --repo Phloraxx/IEEE-sahrdayaCET --ref refs/heads/main \
+  --environment production
 ```
 
 ```text
-GitHub repository variable: LEVELRAIL_API_URL=https://<control-plane-host>
+GitHub repository variable: LEVELRAIL_API_URL=https://deploy.drbijoy.in
+Levelrail dashboard-url:    https://deploy.drbijoy.in   (the OIDC audience)
 ```
 
-The control plane must be reachable over HTTPS from GitHub. When the variable is
-unset, CD fails **before** moving the `:production` tag, so a missing deploy path
-cannot promote an image production never receives.
+The trust is restricted to this repository, `refs/heads/main`, the `production`
+environment and `ieee-prod`. The control plane stays on `127.0.0.1:8080`; only the
+allowlisted edge endpoints are public (see **Deployment edge** under *Routing and
+networks*). When the variable is unset, CD fails **before** moving the
+`:production` tag, so a missing deploy path cannot promote an image production
+never receives.
 
 After deployment, CD does not trust the rollout result alone. It verifies that
 the origin reports the release it shipped: `/healthz` must be ready and its
@@ -690,30 +733,30 @@ commit.
 `workflow_run` workflows are evaluated from the repository default branch, so
 this definition must exist on `main`.
 
-### Dokploy is retired
+### Dokploy removal (2026-12-05)
 
-The Dokploy Compose records (`ieee-rewrite-i9ir8q`, `ieee-dev-staging`), their
-domain rows and the `hooks.ieeesahrdaya.com` route still exist on the host.
-Nothing calls them: CD has no Dokploy webhook, and neither a GitHub App
-association nor a repository webhook is configured. Do not re-enable them. A
-Dokploy deploy would start a second container with `JOBS_ENABLED=1`, live mail
-and the old host database while the Levelrail ingress keeps serving traffic; it
-would not be the deployed release.
+Dokploy is gone, not merely disabled. After the migration the following were
+verified redundant and removed: the `dokploy` and `dokploy-postgres` services,
+their volumes and images, the IEEE/PayGate deployment records, the preview
+service, the Project networks attached only to Traefik, the webhook secrets, and
+`/etc/dokploy` metadata. Recovery copies:
+
+```text
+/home/drvij/ieee-backups/dokploy-pg-20261205.sql
+/home/drvij/ieee-backups/dokploy-postgres-volume-20261205.tar.gz
+/home/drvij/ieee-backups/dokploy-etc-20261205.tar.gz
+/home/drvij/ieee-backups/traefik-dynamic-20261205.tar.gz
+```
+
+`/etc/dokploy/traefik` remains only because the standalone Traefik container
+mounts it; it is no longer a Dokploy deployment directory. Do not reinstall
+Dokploy: a second container would run production jobs and live mail against the
+old database.
 
 `.github/workflows/production-health.yml` probes every 15 minutes and after CD
 successfully deploys a release. It asserts `/healthz` readiness, the build identity when CD has
 just deployed, the public routes, the security headers, TLS validity, the
 `/verify` page and the public OAuth landing.
-
-### Dokploy record state (historical)
-
-The legacy Compose records still point at the public repository in custom-Git
-mode (`sourceType=git`, `customGitBranch=main|dev`, `githubId` unset), which is
-what kept them from reacting to pushes on their own. Do not reconnect them to
-the GitHub App, switch them back to `sourceType=github`, or call their webhook:
-that path is retired and would bypass the Levelrail release gate. Deleting the
-records is safe once the Traefik cutover files that give Levelrail priority are
-no longer needed.
 
 ## The production image flow
 
@@ -765,28 +808,11 @@ takes as a build arg. Production pulls an image it did not build, so the tree ha
 to be in the image CI published. The `tree-<tree>` tag proves which tree was
 *built*; the fingerprint proves the *running container* is that build.
 
-This branch adds the consuming side (Dockerfile args, compose pass-through, CD and
-staging verification). The producing side is `.github/workflows/ci.yml`, which
-other work in flight also edits. One interface is required, and it changes no tag
-names and nothing in the Dokploy contract:
-
-```yaml
-# .github/workflows/ci.yml, job web-image, in the docker/build-push-action step
-build-args: |
-  GIT_COMMIT=${{ github.sha }}
-  GIT_TREE=${{ steps.tree.outputs.tree }}
-  GIT_BUILT_AT=${{ github.event.repository.updated_at }}
-```
-
-`steps.tree.outputs.tree` already exists in that job. The labels
-`org.opencontainers.image.revision` and `ieee.tree` are already set and stay as
-they are; CD reads `ieee.tree` from the published image to know which tree to
-expect. `GIT_BUILT_AT` is informational (the admin data-health page); drop that
-line if the workflow schema objects to it.
-
-Until this lands, CD's verification fails after 300 s. Deploy with
-`scripts/deploy-local.sh` (which passes the args itself), or land the CI change
-first. Do not remove the verification to work around it.
+The producing side is `.github/workflows/ci.yml`'s `web-image` job: it passes
+`GIT_COMMIT`, `GIT_TREE` and `GIT_BUILT_AT` as build args and labels the image
+with `org.opencontainers.image.revision` and `ieee.tree`. CD reads `ieee.tree`
+from the published image to know which tree to expect. Do not remove the
+300-second fingerprint verification to work around a bad build; fix the build.
 
 ## Deploying
 
@@ -795,63 +821,44 @@ There are two lanes, and they are deliberately different.
 ### Staging: from your machine
 
 ```bash
-./scripts/deploy-local.sh --staging          # checks, build, switch, health gate
-./scripts/deploy-local.sh --staging --yes    # no prompt
+./scripts/deploy-local.sh --staging                 # typecheck, tests, build, deploy
+./scripts/deploy-local.sh --staging --skip-tests    # skip typecheck/tests
+./scripts/deploy-local.sh --staging --dry-run       # print the plan
 ```
 
-It deploys **the commit you have checked out**. The commit must be pushed (the
-Dokploy checkout fetches it by SHA) and the source tree must be clean, so what
-the tests cover is what goes live. It runs typecheck, the unit suite, builds the
-web image with the staging Compose project, recreates `web` only, and waits for
-`/healthz`. Measured: **35 s** end to end, against ~70 s for the old
-push → CI → CD → build path.
+It builds **the commit you have checked out** with the identity build args,
+pushes nothing, and asks the local Levelrail control plane to deploy that local
+image to `ieee-staging`. The commit must be on a remote branch and the worktree
+clean. It then waits for the rollout and verifies that `/healthz` reports the
+tree fingerprint of the commit it built; a reused or unreplaced container fails
+the check instead of being reported as success. Run as your own user (Docker
+group), not root.
 
-Every build is labelled: the script passes `GIT_COMMIT`, `GIT_TREE` and
-`GIT_BUILT_AT` as build args, so the image can say what it is. The gateway then
-does more than wait for a 200:
-
-1. prints the running container's name, image id, creation time, start time and
-   the commit baked into `/app/build/git-commit`, and fails immediately if that
-   commit is not the one being deployed (a reused image is the common cause);
-2. waits up to 120 s for `/healthz` to report `ok: true` **and** a build
-   fingerprint equal to the fingerprint of the commit and tree it built.
-
-A container that was not actually replaced, or a router still pointing at the
-old one, now fails the deploy instead of being reported as success.
-
-Staging is a playground: it does not require a green CI run, and nothing
-promotes it automatically. When the change is ready, it goes to `main` through a
-pull request.
+Staging normally needs no manual deploy at all: it follows the `:production` tag
+through Levelrail image auto-update (5-minute poll). The script exists for an
+unmerged commit that needs a real environment before it joins `main`.
 
 ### Production: through CI
 
 ```text
-dev ──PR──▶ main ──CI──▶ CD ──▶ Dokploy pulls ghcr.io/…:production
+dev ──PR──▶ main ──CI──▶ CD ──▶ Levelrail deploys the pinned digest
 ```
 
 Nobody deploys production by hand in the normal course. CI must be green on the
-exact commit, CD pins it to `deploy/production`, and the server pulls the arm64
-image CI built for that commit's tree.
+exact commit, CD pins it to `deploy/production`, and Levelrail rolls out the
+arm64 image CI built for that commit's tree.
 
 ### Production break-glass: also from your machine
 
 ```bash
-./scripts/deploy-local.sh                   # production, with tests
-./scripts/deploy-local.sh --skip-tests      # incident hotfix, no test run
+./scripts/deploy-local.sh --production
 ```
 
-Only for a CI outage or a hotfix that cannot wait. It deploys the commit CD
-pinned to `deploy/production` — not your worktree — so it can only ship what CI
-already approved, and it refuses if that checkout is on another branch. It also
-refuses when the checkout's `HEAD` is not `origin/deploy/production`, which is the
-mistake of running it from a checkout that was never fetched. It builds on the
-server instead of pulling, passes the identity build args, and the next normal
-deploy pulls and replaces it.
-
-It runs as your own user (Docker group), not root: the unit suite misbehaves
-under root and nothing here needs it. It refuses on uncommitted edits to the
-Dokploy checkout, ignoring `docker-compose.yml`, which Dokploy rewrites on every
-deploy.
+Only for a CI outage or an approved hotfix. It reads the commit pinned to
+`deploy/production`, resolves the CI-published `:tree-<tree>` image digest, and
+deploys that digest to `ieee-prod` with an explicit prompt. It never builds
+locally, so it cannot ship code CI did not produce. It does not touch
+`:production` or the deploy branch; CD and the next release are unaffected.
 
 ## Verifying staging
 
@@ -886,11 +893,11 @@ To recover from a mistake, stop the web container, remove the stale `-wal` and
 
 ## Do not manually replace a deployed service
 
-Do not launch a second Compose file, fallback image, or manually created container under the same Levelrail app or legacy Compose project name. The one exception is `scripts/deploy-local.sh`, which deliberately uses the existing Compose project and service so Dokploy still owns the record.
+Do not launch a second Compose file, fallback image, or manually created container under the same Levelrail app or legacy Compose project name. The only supported manual lane is `scripts/deploy-local.sh --staging` (builds a local image and deploys it to `ieee-staging`) and its `--production` break-glass, which deploys a digest CI already published.
 
-A manual container can appear healthy while serving stale code and can shadow the service that Dokploy believes it manages. Source deployments must be performed through the repository CI/CD path or the canonical Dokploy project Compose configuration.
+A manual container can appear healthy while serving stale code and can shadow the service Levelrail believes it manages. Source deployments must be performed through the repository CI/CD path or the deploy script.
 
-If an environment appears stale, verify the running container labels before debugging application code. The web service should point to the matching Dokploy project working directory and canonical `docker-compose.yml`, not a temporary file elsewhere on the server.
+If an environment appears stale, verify the running container's image digest and baked `git-tree` before debugging application code. The running image must be the digest Levelrail last deployed, not a temporary local build.
 
 ## Normal development/release flow
 
@@ -909,17 +916,63 @@ See `docs/release-checklist.md` for the detailed acceptance list.
 
 ### What is backed up
 
-The application server owns two pieces of state, and a backup is only complete
-with both:
+The application server owns two pieces of state in a Levelrail volume, and a
+backup is only complete with both:
 
 | State | Where |
 | --- | --- |
-| `portal.db` | `SQLITE_DATA_DIR` bind mount, `/app/data/portal.db` in the container |
-| Uploads | `UPLOADS_HOST_DIR` bind mount, nested at `/app/data/uploads` |
+| `portal.db` | production `app-ieee-prod-data` → `/app/data/portal.db`; staging `app-ieee-staging-data` → `/app/data/db/portal.db` |
+| Uploads | the same volume → `/app/data/uploads` |
 
-They are separate mounts, so they can drift. A database restored without its
-uploads renders pages whose images 404; uploads restored without the database
-leaves orphans. Back them up together.
+They live in one volume, so they are captured together. The independent nightly
+host backup below reads both through a read-only mount and SQLite's online backup
+API.
+
+### Host backup (current, offsite)
+
+`/home/drvij/bin/levelrail-backup.sh` runs daily from
+`levelrail-backup.timer` (about 04:44 UTC). It covers:
+
+- every current Levelrail data volume: `app-ieee-prod-data`,
+  `app-ieee-staging-data`, `app-paygate-api-v4data`,
+  `app-vw-test-vaultwarden-vaultwarden`, `app-pb-test-pocketbase-pocketbase-data`,
+  `app-vision-portal-data`, `app-vision-portal-uploads`,
+  `app-anythingllm-storage`;
+- the Levelrail control plane's `levelrail.db` and `master.key`;
+- databases via SQLite's online backup API (transactionally consistent, no WAL
+  sidecars) and the uploads trees;
+- one sealed archive per run, encrypted **and** authenticated (encrypt-then-MAC),
+  verified with `quick_check` before sealing, then uploaded to
+  `s3://<bucket>/levelrail/<date>/` with its sha256;
+- 14-day local retention and the bucket lifecycle rule for the `levelrail/`
+  prefix (90 days).
+
+A failed run opens/comments on one GitHub issue; a successful run closes it
+(`levelrail-backup-alert.sh`).
+
+Verify or restore-test with root, because the sealed archives are `root:root 600`:
+
+```bash
+sudo /home/drvij/bin/levelrail-backup.sh --verify
+# verified 2026-12-05: 7 database files, 251 upload files, PASSED
+```
+
+The last run's log is `/home/drvij/backups/levelrail/backup.log`; the archives
+are in `/home/drvij/backups/levelrail/`.
+
+**Encryption-key escrow is still outstanding.** `~/.config/backup/enc.key` is the
+only copy; losing it makes every archive unrecoverable. Put it in a password
+manager or offline safe. Its fingerprint is recorded in the migration report and
+in `important-backup.py`'s manifest. Do not copy it into the bucket it decrypts.
+
+### Application-level export (secondary)
+
+The repository still ships `scripts/ieee-backup-export.sh`, and the app has an
+in-app daily job writing `ieee-<env>-*.tar.gz` into `BACKUP_DIR` (`/app/backups`,
+volume `app-ieee-prod-backups`). These are useful for a quick pre-migration
+snapshot and for the data-health page; they are **not** the offsite copy, and the
+host-path examples below are historical bind-mount paths. On this host use the
+Levelrail volumes above or the in-app archive directory.
 
 ### Taking a backup
 
@@ -980,6 +1033,31 @@ against the manifest. It refuses to write over an existing `portal.db` without
 **Rehearse this before you need it.** A backup nobody has restored is a
 hypothesis. Restore the newest archive to a scratch directory and boot the app
 against it.
+
+#### Restoring a sealed Levelrail archive
+
+The offsite archives are encrypted and authenticated, not zip files. Verify
+integrity as root, then unseal into a scratch directory:
+
+```bash
+sudo /home/drvij/bin/levelrail-backup.sh --verify
+python3 /home/drvij/bin/levelrail-seal.py unseal \
+  /home/drvij/backups/levelrail/levelrail-YYYY-MM-DD.tar.gz.enc /tmp/restore.tar.gz
+mkdir -p /tmp/restore && tar -xzf /tmp/restore.tar.gz -C /tmp/restore
+```
+
+`--verify` already runs `quick_check` on every database inside the archive (the
+2026-12-05 run: 7 databases, 251 uploads). A live restore is an operator action:
+
+1. Take a fresh copy of the current production volume first.
+2. Stop the `ieee-prod` app (Levelrail), extract `portal.db` and `uploads/` from
+   the archive into `app-ieee-prod-data`, and start the app.
+3. Verify `/healthz` (`database: ok`, correct build fingerprint) and a few real
+   pages.
+
+This is a **data** restore: every write after the archive timestamp is lost.
+Never restore by starting an old container or an old Dokploy volume; those hold
+pre-cutover state and would strand later writes.
 
 ### Archive verification
 
@@ -1128,42 +1206,40 @@ would exhaust it. Monthly is reasonable; opt in with
 `IEEE_OFFSITE_REQUIRE_DRILL=1` once a drill schedule exists.
 ### Staging
 
-Staging also has an independent host-level nightly snapshot with 14-day
-retention. The host cron job writes `portal-YYYY-MM-DD.db` via `VACUUM INTO`
-and covers the database only. Check the host job for its output directory;
-the verified production offsite copy does not establish staging coverage.
-
-Staging data is disposable but its volume must still remain separate from
-production. Refreshing staging from production is an explicit scrubbed-copy
-operation, not continuous replication.
+Staging is covered by the same nightly host backup
+(`app-ieee-staging-data`, database at `db/portal.db` plus uploads), so there is no
+separate host cron to check. Staging data is disposable but its volume must remain
+separate from production. Refreshing staging from production is an explicit
+scrubbed-copy operation, not continuous replication.
 
 ### Rollback
 
 Application rollback is a Levelrail release operation: redeploy the previous
 recorded digest with `lrail apps rollback ieee-prod`, or restore application code
-through Git/CD.
+through Git/CD. A rollout that fails readiness is rolled back automatically by
+CD's `rollback-on-failure`.
 
-**Database rollback is not.** Once the SQLite app server takes a write — a
-registration, a payment, a check-in — that write exists only in `portal.db`.
-The retired backend's volumes have been frozen since the cutover, so returning
-traffic to it would strand every write made since. Past that point, rollback means *restore from backup*,
-not *swap the service*:
+**Database rollback is not an image rollback.** Once the SQLite app server takes a
+write — a registration, a payment, a check-in — that write exists only in
+`portal.db`. Deploying an older image leaves it in place; restoring an older
+database discards it. Choose deliberately:
 
-```bash
-scripts/ieee-backup-export.sh restore <archive.zip> <scratch-dir>   # verify first
-```
+- **Code rollback:** deploy the previous digest; keep the current database.
+- **Data restore:** only for corruption or a bad migration, and only after taking
+  a fresh copy of the current volume; every write after the archive's timestamp
+  is lost.
 
-If a frozen volume has to be inspected, check out `legacy/pocketbase-final` and
-run its Compose file against a copy. It is not a rollback path.
+The retired PocketBase volumes have been frozen since the cutover; starting one is
+not a rollback path and would strand every write made since. A database rollback
+is a restore from backup.
 
 Migrations must be forward-safe on a recent copy of production data before
-rollout. Prefer additive migrations and explicit data migrations; do not assume
-a schema change can be reversed.
+rollout. Prefer additive migrations and explicit data migrations; do not assume a
+schema change can be reversed.
 
-Rolling back to a commit that predates the image flow (before the GHCR pull was
-introduced) has no `:tree-` image, so CD stops with an explicit error instead of
-deploying. For those commits, deploy with `scripts/deploy-local.sh`, which builds
-on the server.
+Rolling back to a commit that predates the image flow has no `:tree-` image, so CD
+stops with an explicit error instead of deploying. Use `scripts/deploy-local.sh
+--production` only for a tree whose image exists in GHCR.
 
 ## Edge caching
 

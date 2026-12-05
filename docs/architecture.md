@@ -7,12 +7,12 @@ Internet
   │
 Cloudflare
   │
-Dokploy / Traefik
+Levelrail Caddy :8088  (Traefik only for www/Dusk/bijoy host routes)
   │
-  └── /* and /api/* ─► Levelrail ingress ─► React Router app server :3000
+  └── /* and /api/* ─► React Router app server :3000
                             │
-                            ├── portal.db   (SQLite, WAL, bind mount)
-                            └── uploads/    (bind mount)
+                            ├── portal.db   (SQLite, WAL, Levelrail volume)
+                            └── uploads/    (same volume)
 ```
 
 There is one deployable service and two pieces of persistent state per
@@ -185,12 +185,12 @@ local worktree  → Levelrail image auto-update / scripts/deploy-local.sh --stag
 
 CD reacts only to successful CI from a push to this repository's `main`, verifies the tested SHA is still the
 branch head, pins that exact SHA to `deploy/production`, and asks Levelrail to
-roll the pinned digest out to `ieee-prod`. Dokploy is retired.
+roll the pinned digest out to `ieee-prod`. Dokploy was removed on 2026-12-05.
 
-Staging is not in CD. `./scripts/deploy-local.sh --staging` deploys the commit
-checked out in the worktree, builds with the worktree compose file, and
-health-gates the result. `dev` is the staging source branch, but a push there
-only runs CI.
+Staging is not in CD. It follows the `:production` tag through Levelrail image
+auto-update, or `./scripts/deploy-local.sh --staging` builds the checked-out
+commit and deploys it to `ieee-staging` for unmerged work. `dev` is the staging
+source branch, but a push there only runs CI.
 
 ## Infinia showcase and independent Altair archive
 
