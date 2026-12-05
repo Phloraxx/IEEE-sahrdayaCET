@@ -7,7 +7,7 @@ This file is the operational contract for humans and coding agents working in th
 - React 19 + React Router 7 Framework Mode (SSR), TypeScript, Vite 8.3, Tailwind CSS 4
 - TanStack Query for browser-side query caching only
 - better-sqlite3 as the single application database, owned by the app server
-- Docker Compose on Dokploy/Traefik, Cloudflare in front of the public domains
+- Docker Compose service topology, deployed by Levelrail as blue-green containers behind Traefik, Cloudflare in front of the public domains. Dokploy is retired (see the deployment contract).
 
 The application has **one** runtime service per environment: the `web` app server.
 It owns HTML, SSR, `/api/*`, authentication, file serving, and the SQLite
@@ -61,7 +61,7 @@ src/server/jobs/offsite-marker.ts    verified-offsite-copy marker interface
 Dockerfile                    app server build + Node 22 SSR runtime
 docker-compose.yml            production/staging service topology
 .github/workflows/ci.yml      automated quality gates
-.github/workflows/cd.yml      CI-gated Dokploy deployment + post-deploy verification
+.github/workflows/cd.yml      CI-gated Levelrail deployment + post-deploy verification
 ```
 
 ## Routing and SSR
@@ -194,8 +194,8 @@ For regressions found on staging, add a test when practical before declaring the
 There are two deliberate lanes:
 
 ```text
-main        → CI → CD → production (Dokploy pulls the arm64 image)
-local worktree → scripts/deploy-local.sh --staging → staging
+main        → CI → CD → production (Levelrail rolls out the arm64 image digest)
+local worktree → Levelrail image auto-update or scripts/deploy-local.sh --staging → staging
 ```
 
 `main` requires a pull request, resolved review conversations, and green
@@ -203,51 +203,57 @@ local worktree → scripts/deploy-local.sh --staging → staging
 Neither `main` nor `dev` can be deleted or force-pushed under the branch rules.
 
 Production CD reacts to successful CI from a push to this repository's `main`.
-It verifies that the tested SHA is still the current `main` head, pins it to `deploy/production`,
-retags the image, calls the production Dokploy webhook and then verifies that
-`/healthz` reports the tested release's build fingerprint. A `dev` push runs CI
-but deploys nothing.
+It verifies that the tested SHA is still the current `main` head, pins it to
+`deploy/production`, retags the CI-published image, and asks Levelrail to roll
+the pinned digest out to `ieee-prod` blue-green (the official Levelrail GitHub
+Action, OIDC, no long-lived deploy secret). It then verifies that `/healthz`
+reports the tested release's build fingerprint. A `dev` push runs CI but deploys
+nothing.
 
-Staging deploys from the machine you are working on with
-`./scripts/deploy-local.sh --staging`. It uses the commit you have checked out
-(committed, clean, pushed), builds with the worktree compose file, takes `.env`
-from the Dokploy staging checkout, recreates only `web` and health-gates. The
-Dokploy staging checkout is not a deployment trigger; it supplies environment
-only.
-
-The projects and persistent volumes are distinct:
+CD requires repository variable `LEVELRAIL_API_URL` and a CI trust on the app:
 
 ```text
-production app:        ieee-rewrite-i9ir8q   (frozen legacy volume: ieee-rewrite-i9ir8q_pb_data)
-staging app:           ieee-dev-staging      (frozen legacy volume: ieee-dev-staging_pb_data)
-
-Application data lives on host bind mounts, not in those volumes:
-production  SQLITE_DATA_DIR + UPLOADS_HOST_DIR
-staging     its own SQLITE_DATA_DIR + UPLOADS_HOST_DIR
+lrail apps ci trust add ieee-prod --provider github \
+  --repo Phloraxx/IEEE-sahrdayaCET --ref refs/heads/main
 ```
 
-Required deployment secret:
+The Levelrail control plane must be reachable over HTTPS from GitHub. Without
+both, CD fails before moving the production tag, so nothing is promoted without
+a deploy path.
+
+Staging follows the `:production` tag through Levelrail image auto-update
+(5-minute poll), so a promoted release reaches staging without a second deploy
+call. It can also be deployed from the machine you are working on with
+`./scripts/deploy-local.sh --staging`, which builds the checked-out commit and
+health-gates it.
+
+The Levelrail apps and their persistence are distinct:
 
 ```text
-DOCKPLOY_WEBHOOK_PROD
+production app:  ieee-prod     volumes app-ieee-prod-data (/app/data), app-ieee-prod-backups
+staging app:     ieee-staging  volume app-ieee-staging-data (/app/data)
+frozen legacy Dokploy projects: ieee-rewrite-i9ir8q, ieee-dev-staging
 ```
 
-`DOCKPLOY_WEBHOOK_DEV` and the `staging` GitHub environment are unused after the
-two-lane split. Because CD uses `workflow_run`, the trigger workflow must exist
-on the repository default branch. Do not replace this with an independent
-repository auto-deploy path that can deploy untested pushes.
+Application data lives in the Levelrail volumes above; production backup copies
+stay on the host. Do not attach either app to a Dokploy project.
 
 The `Production` GitHub environment only accepts `main`. Privileged CD runs
 must also validate the triggering event, repository, and branch before doing
 any work.
 
-The Dokploy records intentionally use the public repository as a custom Git source (`sourceType=git`) with `customGitBranch=main|dev` and no GitHub App association (`githubId` is unset). Do not reconnect the Dokploy GitHub App or switch the records back to `sourceType=github`: the production record would then react to pushes before CI and create a second deployment, bypassing the gate. The Dokploy deployment toggle remains enabled only because its project-token webhook requires it; the missing GitHub App association is what prevents native pre-CI deployment. After deployment-infrastructure changes, verify there is exactly one deployment record per pushed SHA.
-
-Each Dokploy project must track its matching branch. The deployment webhooks are CI-approved triggers; they are not immutable SHA image deployments. The webhook-only Traefik host exposes only Dokploy's Compose deployment-token path, not the Dokploy dashboard or general API.
+Dokploy is retired for this site: its compose records, domain rows and
+`hooks.ieeesahrdaya.com` route still exist, but nothing should call them. Do not
+re-enable Dokploy `autoDeploy`, re-add a Dokploy webhook to CD, or start a second
+container under the Dokploy project names — it would run production jobs and live
+mail against the old host database. The static Traefik cutover files that give
+the Levelrail ingress priority must stay until the Dokploy records are deleted.
 
 ## Environment and container safety
 
-The canonical deployment is `docker-compose.yml` from each Dokploy project checkout.
+The canonical production deployment is the published image digest on the
+`ieee-prod` Levelrail app; `docker-compose.yml` is the service topology used for
+local runs and by `scripts/deploy-local.sh`.
 
 The web service reads its database from a bind mount, not from another container:
 `SQLITE_DATA_DIR` provides `/app/data/portal.db` and `UPLOADS_HOST_DIR` provides

@@ -1,5 +1,18 @@
 # Deployment
 
+## Deployment platform (2026-12)
+
+The live platform is **Levelrail**: `ieee-prod` (ieeesahrdaya.com) and
+`ieee-staging` (staging.ieeesahrdaya.com) each run one blue-green replica of the
+published image, with digest-pinned releases. Production deploys only through CD's
+explicit image deploy after the GitHub `Production` environment gate; staging
+follows the `:production` tag by image auto-update (5-minute poll).
+
+Dokploy is retired. Its Compose records, domain rows and hook route still exist
+on the host, but nothing should call or re-enable them; see **Dokploy is retired**
+under CD. Sections below that describe Dokploy commands are historical unless they
+say otherwise.
+
 ## Runtime images
 
 ### Web
@@ -20,9 +33,11 @@ cutover. Nothing starts, routes to or reads them. Do not delete them as part of
 a tidy-up: their data is the record of what the old service held, and a database
 rollback is a restore from backup (see **Rollback**), never a swap back.
 
-## Dokploy Compose projects
+## Levelrail apps and environment
 
-Production and staging are separate Dokploy Compose projects built from `docker-compose.yml`.
+Production and staging are Levelrail apps (`ieee-prod`, `ieee-staging`);
+`docker-compose.yml` remains the service topology for local runs and
+`scripts/deploy-local.sh`.
 
 Required environment values:
 
@@ -539,14 +554,36 @@ The `release-gate` job is pinned to **`ubuntu-24.04`** with a literal
 literal because `env` is not an available context in
 `jobs.<job_id>.runs-on` — only `github`, `needs`, `strategy`, `matrix`, `vars`
 and `inputs` are — so a shared runner variable cannot be used there; keep the
-three values in step by hand. This is a Playwright constraint, not a preference:
-Playwright up to 1.60.0 recognizes Ubuntu up to 24.04 and fails
-`playwright install --with-deps` on anything newer. `ubuntu-latest` moved to
-Ubuntu 26.04 in November 2026, which stopped the job before its first real step.
+values in step by hand. This is a Playwright constraint: Playwright up to
+1.60.0 recognizes Ubuntu up to 24.04 and refuses to install for anything newer.
+`ubuntu-latest` moved to Ubuntu 26.04 in November 2026, which stopped the job
+before its first real step.
+
+The browser install does **not** run `playwright install --with-deps` on the
+hot path. The runner image already carries Chrome's system libraries, so the
+job probes `ldconfig` and calls `playwright install-deps chromium` only when one
+is actually missing; otherwise it installs just the Chromium headless shell
+(`--only-shell` — the gate never launches a headed browser). The browser cache
+is keyed by the **installed Playwright version**, the pinned image and the
+runner architecture, not by `bun.lock`: an unrelated dependency bump used to
+discard ~270 MB of browsers. With that key the step is a cache restore plus a
+no-op install (~1–4 s); the old `--with-deps` apt fetch was the source of the
+multi-minute stalls (21.5 MB at 75–305 kB/s).
+
 When Playwright supports 26.04, change the literal, `PLAYWRIGHT_RUNNER` (which
-the steps compare against) and `PLAYWRIGHT_CACHE_VERSION` together. The browser
-cache key includes the pinned image name, `runner.arch` and that version,
-because `runner.os` is `Linux` on every Ubuntu release and cannot separate them.
+the steps compare against) and `PLAYWRIGHT_CACHE_VERSION` together. The key
+includes the pinned image name and `runner.arch` because `runner.os` is `Linux`
+on every Ubuntu release and cannot separate them.
+
+`checks` restores the TypeScript incremental state (`node_modules/.cache/tsc`)
+keyed on the Bun lockfile and `tsconfig.json`. TypeScript revalidates source
+changes itself, so a source edit does not invalidate the cache; a warm runner
+rechecks changed files instead of the whole program.
+
+`container-build` also **runs** the image it built: it starts it against a fresh
+temporary data directory and waits for `/healthz` to report a ready database,
+then requests `/`, `/verify` and `/events`. A Dockerfile can build while its
+pruned runtime is missing a file; this is what catches that before merge.
 
 `checks` also runs `scripts/check-no-runtime-data.sh` after checkout, so a
 committed database or uploads tree fails the gate instead of reaching a build.
@@ -604,52 +641,78 @@ touching any real database.
 `.github/workflows/cd.yml` reacts only to successful `CI` from a push to this
 repository's `main`. Pull-request and manual CI runs cannot trigger deployment.
 The GitHub `Production` environment only allows the `main` branch.
-The production webhook is available only to the webhook step, and its response
-body is not printed to the public Actions log.
-
-```text
-main → production environment → DOCKPLOY_WEBHOOK_PROD
-```
 
 Before deployment, CD verifies that the SHA tested by CI is still the current
 head of `main`. If a newer commit exists, the older deployment is skipped.
+It then pins the SHA to `deploy/production` (the rollback anchor), resolves the
+CI-published `:tree-<tree>` image, verifies its `ieee.tree` label, and moves the
+mutable `:production` tag to that digest.
 
-After deployment, CD does not trust the webhook's `200`. It verifies that the
-origin reports the release it shipped: `/healthz` must be ready and its build
-fingerprint must match the **tree of the published image**, for up to five
+Production is deployed by **Levelrail**, not Dokploy. CD calls the official
+Levelrail GitHub Action with the resolved digest:
+
+- `api-url` comes from the repository variable `LEVELRAIL_API_URL`;
+- the action swaps the job OIDC identity for a 15-minute deploy token, so there
+  is no long-lived deploy secret (the app needs a CI trust);
+- it deploys `ieee-prod`, waits for the blue-green rollout to pass readiness,
+  reports a GitHub deployment/check, and redeploys the previous image when the
+  new one fails.
+
+Prerequisites, once per repository/host:
+
+```text
+lrail apps ci trust add ieee-prod --provider github \
+  --repo Phloraxx/IEEE-sahrdayaCET --ref refs/heads/main
+```
+
+```text
+GitHub repository variable: LEVELRAIL_API_URL=https://<control-plane-host>
+```
+
+The control plane must be reachable over HTTPS from GitHub. When the variable is
+unset, CD fails **before** moving the `:production` tag, so a missing deploy path
+cannot promote an image production never receives.
+
+After deployment, CD does not trust the rollout result alone. It verifies that
+the origin reports the release it shipped: `/healthz` must be ready and its
+build fingerprint must match the **tree of the published image**, for up to five
 minutes (see **Health and readiness** § Verifying a deploy). The expected tree
 comes from the artifact's own `ieee.tree` label, not from main's commit, so a
 merge commit whose SHA differs from the tested PR head still passes. A green CD
-run therefore means the new image is serving, not that Dokploy accepted a request.
+run therefore means the new image is serving.
 
-Staging is not in this workflow. It deploys from the machine you are working on
-(see *Deploying* below), which is faster and means a dev push never waits for a
-runner. `workflow_run` workflows are evaluated from the repository default
-branch, so this definition must exist on `main`.
+Staging follows the `:production` tag through Levelrail image auto-update
+(5-minute poll), so a promoted release reaches staging without a second deploy
+call. `scripts/deploy-local.sh --staging` remains the way to deploy an unmerged
+commit.
+
+`workflow_run` workflows are evaluated from the repository default branch, so
+this definition must exist on `main`.
+
+### Dokploy is retired
+
+The Dokploy Compose records (`ieee-rewrite-i9ir8q`, `ieee-dev-staging`), their
+domain rows and the `hooks.ieeesahrdaya.com` route still exist on the host.
+Nothing calls them: CD has no Dokploy webhook, and neither a GitHub App
+association nor a repository webhook is configured. Do not re-enable them. A
+Dokploy deploy would start a second container with `JOBS_ENABLED=1`, live mail
+and the old host database while the Levelrail ingress keeps serving traffic; it
+would not be the deployed release.
 
 `.github/workflows/production-health.yml` probes every 15 minutes and after CD
 successfully deploys a release. It asserts `/healthz` readiness, the build identity when CD has
 just deployed, the public routes, the security headers, TLS validity, the
 `/verify` page and the public OAuth landing.
 
-### Prevent native pre-CI deployments
+### Dokploy record state (historical)
 
-Both Dokploy Compose records use the public repository through Dokploy's custom-Git source mode:
-
-```text
-sourceType=git
-customGitUrl=https://github.com/Phloraxx/IEEE-sahrdayaCET.git
-customGitBranch=main|dev
-githubId=<unset>
-```
-
-Do not reconnect either Compose record to the Dokploy GitHub App or switch `sourceType` back to `github`. With the GitHub App association present, Dokploy reacts to a push immediately and then the CI webhook deploys the same SHA again, allowing the first deployment to bypass CI.
-
-The Dokploy deployment toggle remains enabled because `/api/deploy/compose/<refreshToken>` rejects requests when it is disabled. CI-only behavior therefore depends on keeping `githubId` unset and using custom-Git source mode. After changing deployment configuration, verify there is exactly one deployment record per pushed SHA and that it was created after the successful CI run.
-
-Each Dokploy Compose record tracks its matching custom-Git branch. The webhook is a deployment trigger, not an immutable image reference. There remains a narrow branch-head-check-to-build race if another push lands immediately after the freshness check; eliminating that completely would require immutable SHA-tagged registry images.
-
-The deployment endpoint is exposed through a narrow Traefik route on `hooks.ieeesahrdaya.com`. Only `/api/deploy/compose/*` is routed to Dokploy; the dashboard, Swagger UI, and general API are not exposed on that host. The refresh token remains stored only in GitHub Secrets and Dokploy.
+The legacy Compose records still point at the public repository in custom-Git
+mode (`sourceType=git`, `customGitBranch=main|dev`, `githubId` unset), which is
+what kept them from reacting to pushes on their own. Do not reconnect them to
+the GitHub App, switch them back to `sourceType=github`, or call their webhook:
+that path is retired and would bypass the Levelrail release gate. Deleting the
+records is safe once the Traefik cutover files that give Levelrail priority are
+no longer needed.
 
 ## The production image flow
 
@@ -661,13 +724,14 @@ Production does not build on the deploy path. It pulls.
 2. CD resolves the tested commit's tree, finds `:tree-<tree>`, reads the image's
    own `ieee.tree` label, and moves the mutable `:production` tag to that image
    with `docker buildx imagetools create` — a registry-side manifest copy, not an
-   upload.
-3. The Dokploy production compose command is
-   `docker compose -p ieee-rewrite-i9ir8q --env-file .env -f ./docker-compose.yml up -d --pull always --remove-orphans`
-   (no `--build`), with `WEB_IMAGE=ghcr.io/phloraxx/ieee-sahrdaya-web:production`
-   in the environment. Compose pulls the image and recreates the container.
+   upload. It resolves the resulting manifest digest.
+3. CD calls the Levelrail GitHub Action with that digest. Levelrail pulls only
+   the layers the node does not already have (7/10 layers were reused across
+   recent releases), starts a blue-green replica, waits for readiness plus a
+   10-second stability window, then moves traffic. The previous digest stays as
+   the rollback target.
 4. CD verifies the origin reports the tree it attached (see **Verifying a
-   deploy**). The webhook having returned `200` is not the end of the deploy.
+   deploy**). A successful rollout is not the end of the deploy.
 
 Why the tree tag: commits with identical files can share an image even when their
 commit SHAs differ. CI publishes the tree that actually landed on `main`; CD and
@@ -675,8 +739,8 @@ the running app compare that tree's fingerprint.
 
 **Failure modes**
 
-- The image is missing for the tested tree: CD stops before the webhook with an
-  explicit error and the old container keeps serving. Re-run the `web-image`
+- The image is missing for the tested tree: CD stops before the deploy call with
+  an explicit error and the old container keeps serving. Re-run the `web-image`
   job, or use the break-glass script.
 - The image is present but its `ieee.tree` label disagrees with the tag it is
   filed under: CD refuses to deploy it, because the artifact does not match its
@@ -684,13 +748,14 @@ the running app compare that tree's fingerprint.
 - The image was built without the identity args: it reports `source` (or the
   previous tree), and CD's verification fails after the 300 s window. See
   **The image must carry the tested identity** below.
-- A pull fails at deploy time, `up --pull always` may build `WEB_IMAGE` locally
-  from the Dokploy checkout. That build carries **no identity args**, so the
-  container reports `source` and CD's verification fails rather than passing on an
-  unprovable image. The deploy landing is not the same as the deploy being
-  verified; check the CD run, and if the pull failure is transient, re-run it.
-- Staging is unchanged: it keeps the default Dokploy command and builds locally,
-  with the identity passed by `scripts/deploy-local.sh`.
+- The rollout fails readiness: the action's `rollback-on-failure` redeploys the
+  previous image, and CD's health verification fails on the tree it expected.
+  Check the Levelrail deploy attempt for the failure cause (missing env,
+  unwritable volume, crash loop).
+- A missing `LEVELRAIL_API_URL` or CI trust: CD fails before moving the
+  `:production` tag. The old release keeps serving.
+- Staging follows `:production` through image auto-update; an unmerged commit is
+  still deployed with `scripts/deploy-local.sh`, which carries its own identity.
 
 **The image must carry the tested identity**
 
@@ -818,9 +883,9 @@ through `docker exec` instead (`scripts/audit/fixtures.cjs` does exactly this).
 To recover from a mistake, stop the web container, remove the stale `-wal` and
 `-shm` files, and start it again.
 
-## Do not manually replace Dokploy services
+## Do not manually replace a deployed service
 
-Do not launch a second Compose file, fallback image, or manually created container under the same Dokploy Compose project/service name. The one exception is `scripts/deploy-local.sh`, which deliberately uses the existing Compose project and service so Dokploy still owns the record.
+Do not launch a second Compose file, fallback image, or manually created container under the same Levelrail app or legacy Compose project name. The one exception is `scripts/deploy-local.sh`, which deliberately uses the existing Compose project and service so Dokploy still owns the record.
 
 A manual container can appear healthy while serving stale code and can shadow the service that Dokploy believes it manages. Source deployments must be performed through the repository CI/CD path or the canonical Dokploy project Compose configuration.
 
@@ -1073,7 +1138,9 @@ operation, not continuous replication.
 
 ### Rollback
 
-Application rollback is a Git/Dokploy deployment operation.
+Application rollback is a Levelrail release operation: redeploy the previous
+recorded digest with `lrail apps rollback ieee-prod`, or restore application code
+through Git/CD.
 
 **Database rollback is not.** Once the SQLite app server takes a write — a
 registration, a payment, a check-in — that write exists only in `portal.db`.
