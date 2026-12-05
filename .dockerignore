@@ -91,3 +91,11 @@ release-gate-*
 # Local coding-agent metadata
 .od-skills/
 **/.od-skills/
+
+# Build inputs that never reach the image and never influence the build.
+# tests/fixtures/fonts stays: the runtime stage COPYs the two TTFs and the
+# licence from it.
+docs
+.opencode
+runs
+tsconfig.tsbuildinfo
