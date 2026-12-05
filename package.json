@@ -16,7 +16,7 @@
     "test:e2e": "playwright test",
     "test:e2e:headed": "playwright test --headed",
     "test:e2e:release-gate": "playwright test --config playwright.release-gate.config.ts",
-    "typecheck": "react-router typegen && tsc --noEmit",
+    "typecheck": "react-router typegen && tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc/tsconfig.tsbuildinfo",
     "test:unit": "vitest run",
     "test:integration": "tsx tests/integration-db.mjs && tsx tests/integration-migrate-schema.mjs && tsx tests/integration-storage-guard.mjs",
     "test:release-gate": "node tests/ci/release-gate.mjs"

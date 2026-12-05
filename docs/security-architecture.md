@@ -149,16 +149,17 @@ lost when the reverse proxy changes:
 
 ## Secret handling
 
-Integration secrets live in the Dokploy environment for the environment that
-uses them. They are server-only and must never reach the browser bundle.
+Integration secrets live in the Levelrail app environment for the environment
+that uses them. They are server-only and must never reach the browser bundle.
 
 - Payment webhook signatures are verified over the raw body before parsing.
 - Mail delivery is centrally guarded and fails closed when `MAIL_DELIVERY_MODE`
   is unset or invalid. `live` is rejected outside production; staging uses
   `disabled`, `allowlist` or `redirect`, and redirected mail is labelled.
 - The certificate renderer is rate-limited and capability-scoped.
-- CD uses one repository secret, `DOCKPLOY_WEBHOOK_PROD`. Staging deploys from
-  the operator's machine and does not need a GitHub environment.
+- CD holds no long-lived deploy secret: it exchanges the job OIDC identity for a
+  short-lived Levelrail deploy token (CI trust on `ieee-prod`), and the control
+  plane URL is a repository variable. Staging follows the published image tag.
 
 Do not echo webhook values or store them in repository files.
 
@@ -172,9 +173,9 @@ OAuth applications, payment secrets or domains. Staging is marked
 PocketBase's `/_/` path to the public host; the PocketBase container is a
 private rollback target only.
 
-The canonical runtime is the Dokploy-managed Compose project. Do not shadow a
-service with a manually created container or temporary Compose file using the
-same project/service identity: that can serve stale or unreviewed code while
+The canonical runtime is the digest-pinned image on the Levelrail app. Do not
+shadow a service with a manually created container or temporary Compose file
+using the same service identity: that can serve stale or unreviewed code while
 appearing healthy.
 
 ## Release security gate
