@@ -202,6 +202,10 @@ jobs:
           api-url: ${{ vars.LEVELRAIL_API_URL }}
           oidc: "true"
           app: ieee-prod
+          # Pin the CLI the action installs. `latest` would let a new release
+          # change the call set behind the WAF allowlist; the allowlist and this
+          # pin move together.
+          cli-version: v1.5.19
           image: ${{ env.IMAGE }}@${{ env.DEPLOY_DIGEST }}
           # The GitHub `Production` environment is the approval gate; this
           # confirms a protected app's rollout once that gate has passed.
