@@ -1,8 +1,12 @@
-# Production only. Staging is deployed from your own machine with
-# scripts/deploy-local.sh, which runs the same checks without waiting for CI and
-# without a registry round-trip; see docs/deployment.md. Keeping this workflow
-# on `main` alone is what makes the two lanes distinct: the gate protects
+# Production only. Staging follows the published image on its own (Levelrail's
+# image auto-update), and both lanes remain distinct: the gate protects
 # production, and nothing gates the staging playground.
+#
+# Deployment belongs to Levelrail. This workflow promotes the CI-published image
+# for the tested tree onto the mutable `:production` tag and then asks Levelrail
+# to deploy that digest to `ieee-prod`. It deliberately does not call Dokploy:
+# that webhook was the pre-Levelrail path and would start a second container
+# with the production jobs and mail credentials.
 name: CD
 
 on:
@@ -30,12 +34,31 @@ jobs:
     permissions:
       contents: write
       packages: write
+      # The Levelrail deploy action swaps the job's OIDC identity for a
+      # short-lived deploy token, and reports a deployment/check on the commit.
+      id-token: write
+      deployments: write
+      checks: write
     env:
       DEPLOY_BRANCH: deploy/production
       TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
       TARGET: production
       IMAGE: ghcr.io/phloraxx/ieee-sahrdaya-web
     steps:
+      # Runs before anything is written: if there is no deploy target, do not
+      # move the production tag and leave staging to follow an image production
+      # never received.
+      - name: Check the Levelrail deployment target is configured
+        env:
+          API_URL: ${{ vars.LEVELRAIL_API_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${API_URL:-}" ]; then
+            echo "::error::Repository variable LEVELRAIL_API_URL is not set, so production has no deploy path. Set it to the public HTTPS base URL of the Levelrail control plane, and allow this workflow with: lrail apps ci trust add ieee-prod --provider github --repo ${{ github.repository }} --ref refs/heads/main. Nothing was promoted."
+            exit 1
+          fi
+          echo "deploying through Levelrail at $API_URL"
+
       - name: Verify tested SHA is still branch head
         id: freshness
         env:
@@ -86,7 +109,8 @@ jobs:
       # Production deploys pull the image CI built for this commit instead of
       # building on the server. The image is tagged by the commit's tree, which
       # a squash merge preserves; the mutable :production tag is moved here, so
-      # a rollback (repointing deploy/production) also rolls the image back.
+      # a rollback (repointing deploy/production, or a Levelrail rollback to the
+      # previous digest) also rolls the image back.
       # Resolve the tree of the image CI actually published, and attach it to the
       # mutable :production tag.
       #
@@ -149,34 +173,64 @@ jobs:
           echo "production now resolves to:"
           inspect "$IMAGE:production" | grep -m1 -i digest || true
 
-      - name: Deploy pinned SHA through Dokploy webhook
-        if: steps.freshness.outputs.skip != 'true'
-        env:
-          DEPLOY_WEBHOOK: ${{ secrets.DOCKPLOY_WEBHOOK_PROD }}
-        run: |
-          set -euo pipefail
-          : "${DEPLOY_WEBHOOK:?Dokploy $TARGET webhook is required}"
-          echo "Triggering CI-approved $TARGET deployment for ${TESTED_SHA:0:12} via $DEPLOY_BRANCH"
-          HTTP_CODE=$(curl --silent --show-error -o /tmp/dokploy-response.json -w '%{http_code}' \
-            -X POST "$DEPLOY_WEBHOOK" \
-            -H "X-GitHub-Event: push" \
-            -H "Content-Type: application/json" \
-            --data "$(jq -nc \
-              --arg ref "refs/heads/$DEPLOY_BRANCH" \
-              --arg sha "$TESTED_SHA" \
-              --arg message "CI-approved $TARGET deployment" \
-              '{ref:$ref,head_commit:{id:$sha,message:$message},commits:[{added:[],modified:[],removed:[]}]}')")
-          if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
-            echo "Dokploy webhook returned HTTP $HTTP_CODE" >&2
+          # Pin the exact manifest digest for the deploy call. The action deploys
+          # an immutable reference, not the mutable tag, so the container that
+          # runs is the artifact this run verified even if another push moves the
+          # tag a second later.
+          DEPLOY_DIGEST=$(docker buildx imagetools inspect "$IMAGE:production" \
+            --format '{{.Manifest.Digest}}' 2>/dev/null || true)
+          if [ -z "$DEPLOY_DIGEST" ]; then
+            DEPLOY_DIGEST=$(docker manifest inspect -v "$IMAGE:production" 2>/dev/null \
+              | jq -r 'if type == "array" then .[0].Descriptor.digest else .Descriptor.digest end' \
+              | head -1 || true)
+          fi
+          if [ -z "$DEPLOY_DIGEST" ] || [ "$DEPLOY_DIGEST" = "null" ]; then
+            echo "::error::Could not resolve the digest of $IMAGE:production; refusing to deploy an unpinned tag."
             exit 1
           fi
-          jq -e '.message == "Compose deployed successfully"' /tmp/dokploy-response.json >/dev/null \
-            || { echo "::error::Dokploy did not confirm a successful deployment"; exit 1; }
+          echo "DEPLOY_DIGEST=$DEPLOY_DIGEST" >> "$GITHUB_ENV"
+          echo "production digest = $DEPLOY_DIGEST"
 
-      # The webhook's 200 means Dokploy ran `docker compose up`. It does not mean
-      # the origin is serving the image CI published: it could be stale, the
-      # container could have been recreated but not replaced, or Traefik could
-      # point at another container. This asks the deployment itself.
+      - name: Deploy the tested digest with Levelrail
+        if: steps.freshness.outputs.skip != 'true'
+        # Official Levelrail action: swaps the job OIDC identity for a 15-minute
+        # deploy token (no long-lived registry/deploy secret), waits for the
+        # blue-green rollout to pass readiness, reports a GitHub deployment and
+        # check, and redeploys the previous image if the new one fails.
+        uses: glincker/levelrail/integrations/github-action@10c4f45cd65ef753a1b253f4803c4cb0b276420a # main 2026-12-05
+        with:
+          api-url: ${{ vars.LEVELRAIL_API_URL }}
+          oidc: "true"
+          app: ieee-prod
+          image: ${{ env.IMAGE }}@${{ env.DEPLOY_DIGEST }}
+          # The GitHub `Production` environment is the approval gate; this
+          # confirms a protected app's rollout once that gate has passed.
+          confirm: "true"
+          rollback-on-failure: "true"
+          wait: "true"
+          timeout: 5m
+          environment-url: https://ieeesahrdaya.com
+          sha: ${{ env.TESTED_SHA }}
+
+      - name: Record the promoted release
+        if: steps.freshness.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          {
+            echo "### Production release"
+            echo ""
+            echo "- commit: \`${TESTED_SHA}\`"
+            echo "- tree: \`${DEPLOY_TREE}\`"
+            echo "- image: \`${IMAGE}@${DEPLOY_DIGEST}\`"
+            echo ""
+            echo "Levelrail rolled this digest out blue-green. The previous digest"
+            echo "remains a rollback target (\`lrail apps rollback ieee-prod\`)."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "deployed ${IMAGE}@${DEPLOY_DIGEST} through Levelrail"
+
+      # The tag move is not proof that the origin changed: Levelrail has to
+      # notice the digest, pull it, start a replica and pass readiness before
+      # traffic moves. This asks the deployment itself.
       #
       # The comparison is on the **tree-only** fingerprint, against the tree of
       # the image CI actually published (`DEPLOY_TREE`, exported by the retag
@@ -210,5 +264,5 @@ jobs:
             sleep 10
           done
 
-          echo "::error::The deployment did not report the tested release within 300 s (expected build $want for tree ${DEPLOY_TREE:0:12}, got '${got:-<none>}'). Dokploy returned success, so this is a stale, replaced or misrouted container, or an image built without the tree build arg. See docs/deployment.md § Health and readiness."
+          echo "::error::The deployment did not report the tested release within 300 s (expected build $want for tree ${DEPLOY_TREE:0:12}, got '${got:-<none>}'). The tag moved, so either Levelrail has not rolled the digest out, the new container is unhealthy, the image was built without the tree build arg, or traffic still points at the previous replica. See docs/deployment.md § Health and readiness."
           exit 1

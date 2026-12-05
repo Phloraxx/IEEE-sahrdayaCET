@@ -9,7 +9,7 @@ Cloudflare
   │
 Dokploy / Traefik
   │
-  └── /* and /api/* ─► React Router app server :3000
+  └── /* and /api/* ─► Levelrail ingress ─► React Router app server :3000
                             │
                             ├── portal.db   (SQLite, WAL, bind mount)
                             └── uploads/    (bind mount)
@@ -150,8 +150,8 @@ Event slugs are backfilled for old records, generated on create, uniquely indexe
 
 Each deployed environment has separate:
 
-- Dokploy Compose project;
-- `portal.db` and uploads bind mounts;
+- Levelrail app and release history;
+- `portal.db` and uploads volumes;
 - `APP_SECRET` (the OAuth state signing key);
 - OAuth redirect/application configuration;
 - payment/webhook secrets;
@@ -160,30 +160,32 @@ Each deployed environment has separate:
 The app must not fall back to a production database path. Missing or incorrect
 configuration is an error, not a reason to couple staging to production.
 
-Staging is provisioned as the isolated Dokploy Compose project `ieee-dev-staging`
-with its own data directory, domain, secrets, and disabled production
-integrations. It deploys from the working machine (see below) and must never
-share production state or credentials.
+Staging is the isolated Levelrail app `ieee-staging` with its own data directory,
+domain, secrets, and disabled production integrations. It follows the promoted
+`ieee-prod` image tag and must never share production state or credentials.
 
 ## Deployment ownership
 
-The canonical runtime source is the Dokploy-managed `docker-compose.yml` from the repository checkout.
+The canonical production deployment is the digest-pinned image on the
+`ieee-prod` Levelrail app; `docker-compose.yml` is the service topology used for
+local runs and staging deploys.
 
-Do not create a temporary Compose file or fallback container using the same Compose project/service name. Docker can then route traffic to a healthy but stale container while the canonical project appears correct on disk.
+Do not create a temporary Compose file, fallback container or second app with the
+same service name. Docker can then route traffic to a healthy but stale container
+while the canonical deployment appears correct on disk.
 
 Source changes belong in Git/GitHub and are deployed through CI-gated CD. See `docs/deployment.md`.
 
 ## Branch deployment model
 
 ```text
-main            → CI → CD → deploy/production → production (pulls the arm64 image)
-local worktree  → scripts/deploy-local.sh --staging → staging (builds on the host)
+main            → CI → CD → Levelrail deploys the arm64 image digest (blue-green)
+local worktree  → Levelrail image auto-update / scripts/deploy-local.sh --staging
 ```
 
 CD reacts only to successful CI from a push to this repository's `main`, verifies the tested SHA is still the
-branch head, pins that exact SHA to `deploy/production`, and triggers the
-production Dokploy webhook. Dokploy must deploy the pinned ref rather than
-mutable `main`.
+branch head, pins that exact SHA to `deploy/production`, and asks Levelrail to
+roll the pinned digest out to `ieee-prod`. Dokploy is retired.
 
 Staging is not in CD. `./scripts/deploy-local.sh --staging` deploys the commit
 checked out in the worktree, builds with the worktree compose file, and
