@@ -131,6 +131,17 @@ SMTP_PASSWORD
 SMTP_FROM
 ```
 
+Confirm the deploy path itself:
+
+```bash
+lrail apps ci trust list ieee-prod   # exactly one: this repo, refs/heads/main, environment production
+gh variable get LEVELRAIL_API_URL    # https://deploy.drbijoy.in
+curl -s -o /dev/null -w '%{http_code}\n' https://deploy.drbijoy.in/   # 403 from the WAF allowlist
+```
+
+If the trust is missing or the WAF host answers anything but 403 at `/`, stop:
+CD would fail before promoting, and a production release cannot be verified.
+
 Certificate-platform releases must also follow `docs/certificate-production-runbook.md`. A production deployment may keep all outbound mail disabled: set a production-only renderer capability key and explicitly set `MAIL_DELIVERY_MODE=disabled`. From a clean exact release-candidate checkout, run `scripts/certificate-release-preflight.sh` with `EXPECTED_SHA=<candidate SHA>` and `CHECK_RUNTIME=0` against the intended production environment file. After CI-gated production deployment, rerun it from the exact deployed `main` checkout with `EXPECTED_SHA=<CD TESTED_SHA>` and `CHECK_RUNTIME=1`. Only if live certificate email is separately authorized later should the operator configure Gmail SMTP (`smtp.gmail.com:587`, `SMTP_TLS=false` for STARTTLS, full account username, dedicated Google App Password), set `MAIL_DELIVERY_MODE=live`, and rerun the preflight with `REQUIRE_MAIL_LIVE=1` before any Send action or controlled `[TEST / NOT VALID]` SMTP acceptance test.
 
 Also verify:
