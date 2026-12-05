@@ -7,7 +7,7 @@ This file is the operational contract for humans and coding agents working in th
 - React 19 + React Router 7 Framework Mode (SSR), TypeScript, Vite 8.3, Tailwind CSS 4
 - TanStack Query for browser-side query caching only
 - better-sqlite3 as the single application database, owned by the app server
-- Docker Compose service topology, deployed by Levelrail as blue-green containers behind Traefik, Cloudflare in front of the public domains. Dokploy is retired (see the deployment contract).
+- Docker Compose service topology for local/staging, deployed by Levelrail as blue-green containers; Cloudflare in front. A small standalone Traefik still fronts a few non-IEEE host routes. Dokploy was removed on 2026-12-05 (see the deployment contract).
 
 The application has **one** runtime service per environment: the `web` app server.
 It owns HTML, SSR, `/api/*`, authentication, file serving, and the SQLite
@@ -31,7 +31,7 @@ database rollback is a restore from backup, not a swap back to that service.
 7. Financial, ticket, capacity, coupon, role, and check-in invariants must remain correct when the React UI is bypassed.
 8. Staging and production databases, files, OAuth configuration, encryption keys, payment secrets, and domains are isolated.
 9. Do not edit application source on the deployment host. Source changes go through Git/GitHub and the repository branch workflow.
-10. Do not manually replace a Dokploy-managed service with a temporary Compose file or fallback image under the same Compose project/service name.
+10. Do not manually replace a Levelrail-managed app with a temporary Compose file or container under the same service name, and do not start a second copy of the production app. It would run jobs and live mail against the production database.
 
 ## Source-of-truth map
 
@@ -232,22 +232,24 @@ The Levelrail apps and their persistence are distinct:
 ```text
 production app:  ieee-prod     volumes app-ieee-prod-data (/app/data), app-ieee-prod-backups
 staging app:     ieee-staging  volume app-ieee-staging-data (/app/data)
-frozen legacy Dokploy projects: ieee-rewrite-i9ir8q, ieee-dev-staging
+frozen legacy volumes: ieee-rewrite-i9ir8q_pb_data, ieee-dev-staging_pb_data (unused)
 ```
 
 Application data lives in the Levelrail volumes above; production backup copies
-stay on the host. Do not attach either app to a Dokploy project.
+stay on the host. Do not attach either app to a retired Dokploy project.
 
 The `Production` GitHub environment only accepts `main`. Privileged CD runs
 must also validate the triggering event, repository, and branch before doing
 any work.
 
-Dokploy is retired for this site: its compose records, domain rows and
-`hooks.ieeesahrdaya.com` route still exist, but nothing should call them. Do not
-re-enable Dokploy `autoDeploy`, re-add a Dokploy webhook to CD, or start a second
-container under the Dokploy project names — it would run production jobs and live
-mail against the old host database. The static Traefik cutover files that give
-the Levelrail ingress priority must stay until the Dokploy records are deleted.
+Dokploy was removed on 2026-12-05. Its control plane, PostgreSQL, Compose
+records, PayGate Swarm specs, preview service, webhook secrets, project networks
+and `/etc/dokploy` metadata are gone; recovery copies are under
+`/home/drvij/ieee-backups/dokploy-*20261205*`. Do not reinstall it or start a
+container under the old project names: it would run production jobs and live mail
+against the old host database. The standalone Traefik container remains for a few
+non-IEEE host routes; its config lives under `/etc/dokploy/traefik` only for
+historical reasons.
 
 ## Environment and container safety
 
