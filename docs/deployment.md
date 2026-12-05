@@ -561,14 +561,15 @@ before its first real step.
 
 The browser install does **not** run `playwright install --with-deps` on the
 hot path. The runner image already carries Chrome's system libraries, so the
-job probes `ldconfig` and calls `playwright install-deps chromium` only when one
-is actually missing; otherwise it installs just the Chromium headless shell
-(`--only-shell` — the gate never launches a headed browser). The browser cache
-is keyed by the **installed Playwright version**, the pinned image and the
-runner architecture, not by `bun.lock`: an unrelated dependency bump used to
-discard ~270 MB of browsers. With that key the step is a cache restore plus a
-no-op install (~1–4 s); the old `--with-deps` apt fetch was the source of the
-multi-minute stalls (21.5 MB at 75–305 kB/s).
+job probes `ldconfig` and installs only what is missing: `libasound2t64` when it
+is the sole gap (the runner image lacks it; the headless shell links it), the
+full `playwright install-deps chromium` set otherwise. It then installs just the
+Chromium headless shell (`--only-shell` — the gate never launches a headed
+browser). The browser cache is keyed by the **installed Playwright version**, the
+pinned image and the runner architecture, not by `bun.lock`: an unrelated
+dependency bump used to discard ~270 MB of browsers. With that key the step is a
+cache restore plus a no-op install (~1–4 s); the old `--with-deps` apt fetch was
+the source of the multi-minute stalls (21.5 MB at 75–305 kB/s).
 
 When Playwright supports 26.04, change the literal, `PLAYWRIGHT_RUNNER` (which
 the steps compare against) and `PLAYWRIGHT_CACHE_VERSION` together. The key
