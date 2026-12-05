@@ -44,6 +44,37 @@ export default defineConfig(({ mode }) => {
 
   return {
     define: { __BUILD_INFO__: JSON.stringify(buildInfo) },
+    // Packages only the browser bundle needs. The SSR build imports some of
+    // them (a route module that imports an icon or a motion component is
+    // rendered on the server too), and Vite externalizes anything listed in
+    // `dependencies`, which would force the runtime image to carry them. Bundle
+    // them into the server output instead: they are already in the client
+    // bundle, the server bundle grows by the tree-shaken remainder, and the
+    // image drops ~55 MB of packages the server never needs at runtime.
+    //
+    // Keep this list in step with `prod-deps` in the Dockerfile, which removes
+    // these trees from the runtime image after installing.
+    ssr: {
+      noExternal: [
+        /^@floating-ui\//,
+        /^@radix-ui\//,
+        /^@tanstack\//,
+        "aria-hidden",
+        "class-variance-authority",
+        "clsx",
+        /^framer-motion/,
+        "lucide-react",
+        /^motion-/,
+        "radix-ui",
+        /^react-remove-scroll/,
+        "react-style-singleton",
+        "sonner",
+        "tailwind-merge",
+        "tslib",
+        "use-callback-ref",
+        "use-sidecar",
+      ],
+    },
     server: {
       host: "0.0.0.0",
       // allow dev-server previews served behind the org domain (e.g. dev.ieeesahrdaya.com)
