@@ -252,7 +252,15 @@ jobs:
                      libxfixes.so.3 libxrandr.so.2 libpango-1.0.so.0 libcairo.so.2; do
             grep -q "$lib" "$RUNNER_TEMP/system-libraries.txt" || missing+=("$lib")
           done
-          if (( ${#missing[@]} )); then
+          if [ "${#missing[@]}" -eq 1 ] && [ "${missing[0]}" = "libasound.so.2" ]; then
+            # The one library the headless shell links that the runner image
+            # does not carry. Installing Playwright's full dependency set pulls
+            # ~21 MB of fonts and extra libraries; this is a single small
+            # package. If apt cannot install it, fall back to the full set.
+            echo "installing libasound2t64 (only missing browser library)"
+            sudo apt-get install -y --no-install-recommends libasound2t64 \
+              || bunx playwright install-deps chromium
+          elif (( ${#missing[@]} )); then
             echo "browser libraries not on this runner: ${missing[*]}"
             bunx playwright install-deps chromium
           fi
