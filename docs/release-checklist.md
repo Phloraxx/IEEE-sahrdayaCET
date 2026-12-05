@@ -106,7 +106,7 @@ For PayGate v4, verify before accepting real registrations:
 
 ## 6. Production configuration
 
-Confirm the production Dokploy project has the intended values before merge:
+Confirm the production Levelrail app (`ieee-prod`) has the intended values before merge:
 
 ```text
 DEPLOY_ENV=production
@@ -184,20 +184,21 @@ merge/push main
   → CI
   → successful CI workflow_run
   → CD freshness check
-  → DOCKPLOY_WEBHOOK_PROD
-  → production Dokploy Compose deployment
+  → promote the tested tree's digest to :production
+  → Levelrail deploys ieee-prod (blue-green, OIDC, rollback on failure)
   → CD verifies /healthz reports the tested release's build fingerprint (≤ 300 s)
 ```
 
 `Production Health` also runs automatically when that CD run finishes and
-re-checks readiness and identity. A webhook `200` alone is not a successful
+re-checks readiness and identity. A successful rollout alone is not a successful
 release.
 
-Do not start replacement containers manually under either Compose project name.
+Do not start replacement containers manually under either the Levelrail app name
+or a legacy Compose project name.
 
 ## 9. Post-deploy verification
 
-After Dokploy reports healthy services, verify:
+After Levelrail reports a healthy release, verify:
 
 - `/` returns 200 and expected current UI;
 - `/healthz` returns 200 **and** `"ok": true`, with `build` equal to the
@@ -219,7 +220,7 @@ After Dokploy reports healthy services, verify:
 - the boot log line `[boot] integrations: …` names the integrations you expect
   for this environment.
 
-If a rollback is required, restore application code through Git/Dokploy. Treat database rollback as a separate explicit operation based on the backup and the exact migrations that ran.
+If a rollback is required, roll Levelrail back to the previous recorded digest (`lrail apps rollback ieee-prod`) or restore application code through Git/CD. Treat database rollback as a separate explicit operation based on the backup and the exact migrations that ran.
 
 ## 10. Operator steps this repository cannot perform
 

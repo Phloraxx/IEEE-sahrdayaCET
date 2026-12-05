@@ -10,8 +10,19 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # One slot per pull request; one slot per branch otherwise. A branch push is
+  # superseded by the next push to the same branch, but `main` is never
+  # cancelled: its CI run is the only thing that can trigger CD for that SHA, and
+  # a `workflow_dispatch` shares `refs/heads/main`. A later main push waits
+  # (queued, at most one pending) and CD's own "is this still head?" freshness
+  # check handles the ordering.
+  group: >-
+    ${{ github.event_name == 'pull_request'
+        && format('ci-pr-{0}', github.event.pull_request.number)
+        || format('ci-ref-{0}', github.ref) }}
+  cancel-in-progress: >-
+    ${{ github.event_name == 'pull_request'
+        || (github.event_name == 'push' && github.ref != 'refs/heads/main') }}
 
 env:
   BUN_VERSION: 1.4.5
@@ -29,7 +40,10 @@ env:
   PLAYWRIGHT_RUNNER: ubuntu-24.04
   # In the browser cache key because the cache holds the installed browser build.
   # Bump it for any change that must not reuse a previous browser download.
-  PLAYWRIGHT_CACHE_VERSION: v1
+  # v2: only the Chromium headless shell is cached (the gate is headless), and
+  # the key is the installed Playwright version instead of `bun.lock`, so an
+  # unrelated dependency bump no longer throws away the browsers.
+  PLAYWRIGHT_CACHE_VERSION: v2
 
 # Jobs and what they are for
 # --------------------------
@@ -72,6 +86,18 @@ jobs:
       # upload that never saved anything after the first run.
       - name: Install dependencies
         run: bun install --frozen-lockfile
+      - name: Cache TypeScript incremental state
+        # `tsc --incremental` (see package.json) reuses the previous run's type
+        # graph, so a warm runner rechecks changed files instead of the whole
+        # program. The key tracks the toolchain, not the sources: TypeScript
+        # revalidates source changes itself, so a source edit must not create a
+        # new cache entry.
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: node_modules/.cache/tsc
+          key: tsc-v1-${{ runner.os }}-${{ hashFiles('bun.lock', 'tsconfig.json') }}
+          restore-keys: |
+            tsc-v1-${{ runner.os }}-
       - name: Runtime script syntax
         run: bun run check:runtime-syntax
       - name: Typecheck
@@ -178,6 +204,15 @@ jobs:
           node-version: "22"
       - name: Install dependencies
         run: bun install --frozen-lockfile
+      - name: Resolve the installed Playwright version
+        # The cache holds a browser build that belongs to one Playwright
+        # release. Reading the version from the installed package keys the
+        # cache on what will actually be launched, so a `bun.lock` change that
+        # does not touch Playwright no longer discards the browsers (the old
+        # key hashed the whole lockfile and re-downloaded ~270 MB on every
+        # dependency bump).
+        id: playwright
+        run: echo "version=$(node -p "require('playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"
       - name: Cache Playwright browsers
         # Keyed on the runner image as well as the Playwright version. `runner.os`
         # is just "Linux" — identical on Ubuntu 24.04 and 26.04 — so an OS-blind
@@ -187,14 +222,21 @@ jobs:
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ env.PLAYWRIGHT_CACHE_VERSION }}-${{ env.PLAYWRIGHT_RUNNER }}-${{ runner.arch }}-${{ hashFiles('bun.lock') }}
+          key: playwright-${{ env.PLAYWRIGHT_CACHE_VERSION }}-${{ env.PLAYWRIGHT_RUNNER }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
       - name: Install Playwright Chromium
         # The pin above is what makes this work: Playwright refuses `--with-deps`
-        # on Ubuntu 26.04. Keep `--with-deps` — it installs the system libraries
-        # Chromium needs rather than leaving the gate to fail later on a missing
-        # .so — and keep Chromium: the gate spec launches a real browser, so
-        # dropping it would silently reduce the gate. The message reads the
-        # version from the installed package so it does not go stale on a bump.
+        # on Ubuntu 26.04. Keep Chromium: the gate spec launches a real browser,
+        # so dropping it would silently reduce the gate.
+        #
+        # Only the headless shell is installed. The gate runs headless, and the
+        # full Chromium build plus the shell is what made the cache ~270 MB.
+        #
+        # System libraries: the runner image already carries Chrome's
+        # dependency set, so install the OS packages only when one the browser
+        # needs is actually absent. `--with-deps` on every run was the
+        # multi-minute spike (an apt mirror stall); this keeps the gate fed
+        # without paying apt on the common path, and still repairs a runner
+        # that is missing a library.
         run: |
           set -euo pipefail
           if ! grep -q '^ID=ubuntu' /etc/os-release || ! grep -q '^VERSION_ID="24.04"' /etc/os-release; then
@@ -202,7 +244,27 @@ jobs:
             echo "::error::Playwright ${pw_version} cannot install browsers on $(. /etc/os-release && echo "$PRETTY_NAME"); it supports Ubuntu 24.04. Fix the runs-on pin, do not skip the browser." >&2
             exit 1
           fi
-          bunx playwright install --with-deps chromium
+          ldconfig -p > "$RUNNER_TEMP/system-libraries.txt"
+          missing=()
+          for lib in libnss3.so libnspr4.so libatk-1.0.so.0 libatk-bridge-2.0.so.0 \
+                     libcups.so.2 libdrm.so.2 libgbm.so.1 libasound.so.2 \
+                     libxkbcommon.so.0 libxcomposite.so.1 libxdamage.so.1 \
+                     libxfixes.so.3 libxrandr.so.2 libpango-1.0.so.0 libcairo.so.2; do
+            grep -q "$lib" "$RUNNER_TEMP/system-libraries.txt" || missing+=("$lib")
+          done
+          if [ "${#missing[@]}" -eq 1 ] && [ "${missing[0]}" = "libasound.so.2" ]; then
+            # The one library the headless shell links that the runner image
+            # does not carry. Installing Playwright's full dependency set pulls
+            # ~21 MB of fonts and extra libraries; this is a single small
+            # package. If apt cannot install it, fall back to the full set.
+            echo "installing libasound2t64 (only missing browser library)"
+            sudo apt-get install -y --no-install-recommends libasound2t64 \
+              || bunx playwright install-deps chromium
+          elif (( ${#missing[@]} )); then
+            echo "browser libraries not on this runner: ${missing[*]}"
+            bunx playwright install-deps chromium
+          fi
+          bunx playwright install --only-shell chromium
       - name: Build the app
         # No GIT_COMMIT/GIT_TREE here on purpose: the release gate exercises a
         # local-provenance build. The `web-image` job is the one that bakes the
@@ -264,10 +326,53 @@ jobs:
           context: .
           file: Dockerfile
           push: false
+          load: true
+          tags: ${{ env.IMAGE }}:ci-smoke
           build-args: |
             GIT_COMMIT=${{ github.sha }}
             GIT_TREE=${{ steps.tree.outputs.tree }}
           cache-from: type=gha,scope=web
+      # A Dockerfile that builds is not a Dockerfile that boots. The runtime
+      # stage prunes node_modules down to the server's actual imports, so a
+      # missing file is only visible at run time. Start the image the way
+      # production does (fresh database created from sqlite/schema.sql) and ask
+      # it for the public surfaces the release gate asks the runner build for.
+      - name: Smoke the image
+        run: |
+          set -euo pipefail
+          data="$RUNNER_TEMP/image-smoke"
+          mkdir -p "$data/uploads"
+          chmod -R 777 "$data"
+          cid=$(docker run -d --rm -p 3999:3999 -v "$data":/app/data \
+            -e PORT=3999 \
+            -e SQLITE_PATH=/app/data/portal.db \
+            -e UPLOADS_DIR=/app/data/uploads \
+            -e DEPLOY_ENV=staging \
+            -e SITE_URL=http://127.0.0.1:3999 \
+            -e APP_URL=http://127.0.0.1:3999 \
+            -e ALLOWED_ORIGINS=http://127.0.0.1:3999 \
+            -e APP_SECRET=image-smoke-secret-0123456789abcdef \
+            -e GOOGLE_CLIENT_ID=smoke.apps.example.test \
+            -e GOOGLE_CLIENT_SECRET=smoke \
+            -e CERTIFICATE_RENDER_CAPABILITY_KEY=smoke-capability-key \
+            -e PB_ENCRYPTION_KEY=smoke-encryption-key-0123456789 \
+            -e JOBS_ENABLED=0 \
+            -e MAIL_DELIVERY_MODE=disabled \
+            -e PAYMENTS_ENABLED=false \
+            "$IMAGE:ci-smoke")
+          trap 'docker stop "$cid" >/dev/null 2>&1 || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS -o "$RUNNER_TEMP/healthz.json" http://127.0.0.1:3999/healthz; then
+              break
+            fi
+            sleep 2
+          done
+          jq -e '.ok == true and .service == "web" and .checks.database == "ok"' "$RUNNER_TEMP/healthz.json"
+          for path in / /verify /events; do
+            code=$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:3999$path")
+            test "$code" = "200" || { echo "::error::$path returned $code from the built image"; docker logs "$cid"; exit 1; }
+          done
+          echo "image boots and serves the public surface"
 
   # Publish only from main. CD resolves the tested tree's image from GHCR.
   web-image:
