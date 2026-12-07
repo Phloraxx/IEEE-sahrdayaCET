@@ -30,7 +30,7 @@ import {
 } from "@/server/authz/capabilities";
 import { loadAssignments } from "@/server/workspace/service";
 import { fail } from "@/server/http/errors";
-import { collectedAmount, paymentMethodOf, refundedAmount } from "@/server/registration/projection";
+import { registrationSettlementColumns, collectedAmount, paymentMethodOf, refundedAmount } from "@/server/registration/projection";
 import { recomputeEventCounters } from "@/server/registration/waitlist";
 
 function num(value: unknown, fallback = 0): number {
@@ -185,6 +185,8 @@ function registrationProjection(
 
 	const paymentData = row.payment_data ? JSON.parse(String(row.payment_data)) : null;
 	const projectionRow = {
+		collected_paise: num(row.collected_paise),
+		refunded_paise: num(row.refunded_paise),
 		amount: num(row.amount),
 		final_fee_paise: row.final_fee_paise as number | null | undefined,
 		payment_status: String(row.payment_status ?? ""),
@@ -196,6 +198,7 @@ function registrationProjection(
 		amount: num(row.amount),
 		collectedAmount: collectedAmount(projectionRow),
 		refundedAmount: refundedAmount(projectionRow),
+		netCollectedAmount: collectedAmount(projectionRow) - refundedAmount(projectionRow),
 		paymentMethod: paymentMethodOf(projectionRow),
 		couponCode: row.coupon_code ?? "",
 		discountSource: row.discount_source ?? "",
@@ -306,7 +309,7 @@ export async function listRegistrations(actor: Actor, filters: RegistrationFilte
 		params,
 	);
 	const rows = await query<Record<string, unknown>>(
-		`SELECT r.*, e.title AS event_title, e.society_id AS event_society_id
+		`SELECT r.*, ${registrationSettlementColumns}, e.title AS event_title, e.society_id AS event_society_id
 		   FROM registrations r
 		   LEFT JOIN events e ON e.id = r.event_id
 		   ${whereSql}
@@ -349,7 +352,7 @@ export async function listRegistrations(actor: Actor, filters: RegistrationFilte
 
 export async function getRegistration(actor: Actor, id: string) {
 	const found = await query<Record<string, unknown>>(
-		`SELECT r.*, e.title AS event_title, e.society_id AS event_society_id
+		`SELECT r.*, ${registrationSettlementColumns}, e.title AS event_title, e.society_id AS event_society_id
 		   FROM registrations r LEFT JOIN events e ON e.id = r.event_id
 		  WHERE r.id = ?`,
 		[id],
@@ -545,14 +548,14 @@ export async function paymentsSummary(actor: Actor) {
 		historical_collected_paise: number;
 		attention_count: number;
 	}>(
-		`SELECT COUNT(*) AS payment_count,
+		`SELECT COUNT(*) FILTER (WHERE collected_paise > 0) AS payment_count,
 		        COALESCE(SUM(CASE WHEN collected_paise > 0 THEN collected_paise ELSE 0 END), 0) AS gross_collected_paise,
 		        COALESCE(SUM(CASE WHEN refunded_paise > 0 THEN refunded_paise ELSE 0 END), 0) AS refunded_paise,
-		        COALESCE(SUM(CASE WHEN provider = 'paygate' THEN 1 ELSE 0 END), 0) AS paygate_count,
+		        COALESCE(SUM(CASE WHEN provider = 'paygate' AND collected_paise > 0 THEN 1 ELSE 0 END), 0) AS paygate_count,
 		        COALESCE(SUM(CASE WHEN provider = 'paygate' AND collected_paise > 0 THEN collected_paise ELSE 0 END), 0) AS paygate_collected_paise,
-		        COALESCE(SUM(CASE WHEN provider = 'manual' THEN 1 ELSE 0 END), 0) AS manual_count,
+		        COALESCE(SUM(CASE WHEN provider = 'manual' AND collected_paise > 0 THEN 1 ELSE 0 END), 0) AS manual_count,
 		        COALESCE(SUM(CASE WHEN provider = 'manual' AND collected_paise > 0 THEN collected_paise ELSE 0 END), 0) AS manual_collected_paise,
-		        COALESCE(SUM(CASE WHEN provider NOT IN ('paygate', 'manual') THEN 1 ELSE 0 END), 0) AS historical_count,
+		        COALESCE(SUM(CASE WHEN provider NOT IN ('paygate', 'manual') AND collected_paise > 0 THEN 1 ELSE 0 END), 0) AS historical_count,
 		        COALESCE(SUM(CASE WHEN provider NOT IN ('paygate', 'manual') AND collected_paise > 0 THEN collected_paise ELSE 0 END), 0) AS historical_collected_paise,
 		        COALESCE(SUM(CASE WHEN manual_review = 1 OR status = 'partially_refunded' THEN 1 ELSE 0 END), 0) AS attention_count
 		   FROM payments`,

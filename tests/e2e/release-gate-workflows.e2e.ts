@@ -266,7 +266,7 @@ test.describe("release gate — domain workflows", () => {
 		// 8. Admin refunds reg2, checks registrations filter & rejects unknown filter keys
 		const refundRes = await request.post(`/api/admin/registrations/${reg2.registrationId}/command`, {
 			headers: { cookie: cookieHeader(admin), origin: appUrl() },
-			data: { action: "mark-refunded", note: "User unable to attend" },
+			data: { action: "mark-refunded", note: "Refund evidenced by fixture", amountPaise: 20_037, reference: "test-external-refund" },
 		});
 		expect(refundRes.status()).toBe(200);
 		expect((await refundRes.json()).registration.paymentStatus).toBe("refunded");

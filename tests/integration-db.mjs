@@ -2131,9 +2131,20 @@ try {
 			"mark-refunded without a note is refused",
 		);
 
+		const collectedPaise = Math.round(confirmed.registration.collectedAmount * 100);
+		const partial = { action: "mark-refunded", note: "External cash receipt", reference: "test-refund-1", amountPaise: 100 };
+		const matches = await Promise.all([
+			ops.runRegistrationCommand(admin, pendingId, partial),
+			ops.runRegistrationCommand(admin, pendingId, partial),
+		]);
+		check(matches.every(({ registration }) => registration.refundedAmount === 1 &&
+			registration.registrationStatus === "confirmed"), "Concurrent repeats record one partial refund", matches);
+		check((await statusOf(() => ops.runRegistrationCommand(admin, pendingId, {
+			...partial, reference: "test-refund-too-much", amountPaise: collectedPaise,
+		}))) === 409, "Over-refund is rejected");
+
 		const refunded = await ops.runRegistrationCommand(admin, pendingId, {
-			action: "mark-refunded",
-			note: "refunded in cash",
+			...partial, reference: "test-refund-2", amountPaise: collectedPaise - 100,
 		});
 		check(
 			refunded.registration.registrationStatus === "cancelled" &&
@@ -2193,8 +2204,16 @@ try {
 		const decided = await ops.decideCancellationRequest(admin, "cr-ops-1", {
 			action: "accept",
 			note: "approved by finance",
+			amountPaise: 100,
 		});
 		check(decided.request.status === "accepted", "accepting a request records the decision", decided.request);
+
+		const queued = await db.query(`SELECT f.status, f.amount_paise, p.refunded_paise
+			FROM payment_refunds f JOIN payments p ON p.id = f.payment_id WHERE p.registration_id = ?`,
+			[created.registration.id]);
+		check(queued.rows.length === 1 && queued.rows[0].status === "queued" &&
+			queued.rows[0].amount_paise === 100 && queued.rows[0].refunded_paise === 0,
+			"Approval queues the specific amount without recording repayment", queued.rows);
 
 		// Idempotent: the same decision again is a no-op, not a 409.
 		const repeated = await ops.decideCancellationRequest(admin, "cr-ops-1", {
