@@ -42,14 +42,17 @@ import {
 	paymentMethodOf,
 	providerKind as sharedProviderKind,
 	refundedAmount as sharedRefundedAmount,
+	registrationSettlementColumns,
 } from "@/server/registration/projection";
 import {
 	discountPaise,
+	finalFeePaise,
 	generatePaymentTicketId,
 	generateTicketId,
 } from "@/server/registration/helpers";
 import { calculate } from "@/server/registration/pricing";
 import { couponLookup } from "@/server/registration/coupons";
+import { approveRefund, recordExternalRefund, refundAmountPaise } from "@/server/payments/refunds";
 import { findLedgerForRegistration } from "@/server/payments/ledger";
 import { eventHasSessions } from "@/server/attendance/service";
 import { enqueueForRegistration } from "@/server/notifications/outbox";
@@ -101,9 +104,10 @@ interface EventRow {
 	eligible_programmes: string | null;
 	waitlist_reserved_count: number | null;
 	ieee_member_discount_percent: number | null;
+	refund_policy: string | null;
 }
 
-type RegistrationRow = Record<string, unknown> & { id: string };
+type RegistrationRow = Record<string, unknown> & { id: string; collected_paise?: number; refunded_paise?: number };
 
 async function loadEvent(eventId: string): Promise<EventRow> {
 	const result = await query<EventRow>(`SELECT * FROM events WHERE id = ?`, [eventId]);
@@ -113,7 +117,7 @@ async function loadEvent(eventId: string): Promise<EventRow> {
 }
 
 async function loadRegistration(id: string): Promise<RegistrationRow> {
-	const result = await query<RegistrationRow>(`SELECT * FROM registrations WHERE id = ?`, [id]);
+	const result = await query<RegistrationRow>(`SELECT r.*, ${registrationSettlementColumns} FROM registrations r WHERE id = ?`, [id]);
 	const row = result.rows[0];
 	if (!row) fail(404, "REGISTRATION_NOT_FOUND", "Registration not found");
 	return row;
@@ -180,11 +184,11 @@ function providerKind(row: RegistrationRow): string {
 }
 
 function collectedAmount(row: RegistrationRow): number {
-	return sharedCollectedAmount(row as never);
+	return sharedCollectedAmount(row);
 }
 
 function refundedAmount(row: RegistrationRow): number {
-	return sharedRefundedAmount(row as never);
+	return sharedRefundedAmount(row);
 }
 
 export function registrationSnapshot(row: RegistrationRow | null | undefined) {
@@ -202,6 +206,7 @@ export function registrationSnapshot(row: RegistrationRow | null | undefined) {
 		amount: num(row.amount),
 		collectedAmount: collectedAmount(row),
 		refundedAmount: refundedAmount(row),
+		netCollectedAmount: collectedAmount(row) - refundedAmount(row),
 		paymentMethod: paymentMethodOf(row as never),
 		couponCode: str(row.coupon_code),
 		discountAmount: discountPaise(row as never) / 100,
@@ -240,7 +245,7 @@ function addToSummary(summary: ReturnType<typeof emptySummary>, rows: Registrati
 	for (const row of rows) {
 		const registrationStatus = str(row.registration_status);
 		const paymentStatus = str(row.payment_status);
-		const amount = num(row.amount);
+		const amount = finalFeePaise(row as never) / 100;
 		const collected = collectedAmount(row);
 		const refunded = refundedAmount(row);
 		const source = str(row.registration_source) || "self_service";
@@ -257,7 +262,7 @@ function addToSummary(summary: ReturnType<typeof emptySummary>, rows: Registrati
 
 		summary.discountAmount += discountPaise(row as never) / 100;
 
-		if (paymentStatus === "paid") {
+		if (collected > 0) {
 			summary.paidCount++;
 			summary.paidAmount += collected;
 			if (registrationStatus === "confirmed") summary.confirmedPaidAmount += collected;
@@ -272,14 +277,16 @@ function addToSummary(summary: ReturnType<typeof emptySummary>, rows: Registrati
 				summary.providerPaidCount++;
 				summary.providerPaidAmount += collected;
 			}
-		} else if (paymentStatus === "pending") {
+		}
+		if (paymentStatus === "pending" && registrationStatus !== "cancelled") {
 			summary.pendingPaymentCount++;
-			summary.pendingPaymentAmount += amount;
+			summary.pendingPaymentAmount += Math.max(0, amount - collected);
 		} else if (paymentStatus === "failed") {
 			summary.failedCount++;
 		} else if (paymentStatus === "not_required") {
 			summary.notRequiredCount++;
-		} else if (paymentStatus === "refunded") {
+		}
+		if (refunded > 0) {
 			summary.refundedCount++;
 			summary.refundedAmount += refunded;
 		}
@@ -290,7 +297,7 @@ function addToSummary(summary: ReturnType<typeof emptySummary>, rows: Registrati
 
 		summary.providers[kind] ??= { count: 0, paidCount: 0, amount: 0 };
 		summary.providers[kind].count++;
-		if (paymentStatus === "paid") {
+		if (collected > 0) {
 			summary.providers[kind].paidCount++;
 			summary.providers[kind].amount += collected;
 		}
@@ -384,7 +391,7 @@ export async function getEventOperations(actor: Actor, eventId: string) {
 	const flags = projectionOf(permissions);
 
 	const registrations = await query<RegistrationRow>(
-		`SELECT * FROM registrations WHERE event_id = ? ORDER BY registration_date DESC, id DESC`,
+		`SELECT r.*, ${registrationSettlementColumns} FROM registrations r WHERE event_id = ? ORDER BY registration_date DESC, id DESC`,
 		[eventId],
 	);
 	const summary = addToSummary(emptySummary(), registrations.rows);
@@ -456,7 +463,7 @@ export async function getEventOperations(actor: Actor, eventId: string) {
 		const registrationsById = new Map<string, RegistrationRow>();
 		if (registrationIds.length > 0) {
 			const registrations = await query<RegistrationRow>(
-				`SELECT * FROM registrations WHERE id IN (${registrationIds.map(() => "?").join(",")})`,
+				`SELECT r.*, ${registrationSettlementColumns} FROM registrations r WHERE id IN (${registrationIds.map(() => "?").join(",")})`,
 				registrationIds,
 			);
 			for (const row of registrations.rows) registrationsById.set(String(row.id), row);
@@ -695,7 +702,7 @@ export async function createManualRegistration(
 
 		let finalPaise = pricing.finalFeePaise;
 		const basePaise = pricing.baseFeePaise;
-		const discountPaiseValue = pricing.appliedDiscountPaise;
+		let discountPaiseValue = pricing.appliedDiscountPaise;
 		const discountSource = pricing.discountSource;
 		const appliedCoupon = pricing.appliedCouponCode ?? "";
 
@@ -711,6 +718,7 @@ export async function createManualRegistration(
 			}
 			if (!note) fail(400, "NOTE_REQUIRED", "A note is required when overriding the registration amount");
 			finalPaise = overridePaise;
+			discountPaiseValue = Math.max(0, basePaise - finalPaise);
 		}
 
 		let paymentStatus = "pending";
@@ -720,6 +728,7 @@ export async function createManualRegistration(
 			providerStatus: "manual_pending",
 			paymentMethod: paymentMode === "paid" ? paymentMethod : "",
 			createdAt: now,
+			refundPolicyText: event.refund_policy ?? "",
 			manualReview: false,
 		};
 
@@ -732,6 +741,7 @@ export async function createManualRegistration(
 					note,
 				};
 				finalPaise = 0;
+				discountPaiseValue = basePaise;
 			}
 			paymentStatus = "not_required";
 			registrationStatus = "confirmed";
@@ -806,7 +816,7 @@ export async function createManualRegistration(
 			);
 		}
 
-		const saved = await query<RegistrationRow>(`SELECT * FROM registrations WHERE id = ?`, [id]);
+		const saved = await query<RegistrationRow>(`SELECT r.*, ${registrationSettlementColumns} FROM registrations r WHERE id = ?`, [id]);
 		const snapshot = registrationSnapshot(saved.rows[0]);
 
 		await audit({
@@ -825,7 +835,7 @@ export async function createManualRegistration(
 		return id;
 	});
 
-	const saved = await query<RegistrationRow>(`SELECT * FROM registrations WHERE id = ?`, [registrationId]);
+	const saved = await query<RegistrationRow>(`SELECT r.*, ${registrationSettlementColumns} FROM registrations r WHERE id = ?`, [registrationId]);
 	const row = saved.rows[0];
 	if (row && str(row.registration_status) === "confirmed") {
 		try {
@@ -863,6 +873,7 @@ export interface RegistrationCommandInput {
 	action?: unknown;
 	note?: unknown;
 	reference?: unknown;
+	amountPaise?: unknown;
 	method?: unknown;
 	capacityOverride?: unknown;
 }
@@ -916,7 +927,7 @@ export async function runRegistrationCommand(
 	const before = registrationSnapshot(registration);
 
 	await withTransaction(async () => {
-		const current = await query<RegistrationRow>(`SELECT * FROM registrations WHERE id = ?`, [registrationId]);
+		const current = await query<RegistrationRow>(`SELECT r.*, ${registrationSettlementColumns} FROM registrations r WHERE id = ?`, [registrationId]);
 		const reg = current.rows[0];
 		if (!reg) fail(404, "REGISTRATION_NOT_FOUND", "Registration not found");
 
@@ -944,7 +955,7 @@ export async function runRegistrationCommand(
 					}
 					throw error;
 				}
-				const refreshed = await query<RegistrationRow>(`SELECT * FROM registrations WHERE id = ?`, [registrationId]);
+				const refreshed = await query<RegistrationRow>(`SELECT r.*, ${registrationSettlementColumns} FROM registrations r WHERE id = ?`, [registrationId]);
 				const nextData = parseJson(refreshed.rows[0]?.payment_data);
 				nextData.adminCancellation = { cancelledAt: now, cancelledBy: actor.id, note };
 				await query(`UPDATE registrations SET payment_data = ?, updated_at = ? WHERE id = ?`, [
@@ -1076,35 +1087,32 @@ export async function runRegistrationCommand(
 				await finalizeAcceptedOffer(capacity.offer.id, registrationId, now);
 			}
 		} else if (action === "mark-refunded") {
-			if (payStatus !== "paid") {
-				fail(409, "PAYMENT_NOT_PAID", "Only a paid registration can be refunded");
-			}
-			data.manualReview = false;
-			data.refund = {
-				status: "recorded",
-				recordedAt: now,
-				recordedBy: actor.id,
-				reference: str(input.reference).trim(),
-				note,
-			};
-			data.reviewResolution = { action: "refunded", resolvedAt: now, resolvedBy: actor.id, note };
-			await query(
-				`UPDATE registrations
-				    SET registration_status = 'cancelled', payment_status = 'refunded',
-				        payment_data = ?, updated_at = ?
-				  WHERE id = ?`,
-				[JSON.stringify(data), now, registrationId],
-			);
-			await query(
-				`UPDATE payments
-				    SET status = 'refunded',
-				        refunded_paise = CASE WHEN collected_paise > 0 THEN collected_paise ELSE final_fee_paise END,
-				        manual_review = 0, review_reason = '', updated_at = ?
-				  WHERE registration_id = ? AND status != 'cancelled'`,
+			const amountPaise = refundAmountPaise(input.amountPaise);
+			const reference = str(input.reference).trim();
+			const refund = await recordExternalRefund({
+				registrationId, amount: amountPaise, reference, actorId: actor.id, note, now,
+			});
+			if (refund.duplicate) return;
+
+			const cancellation = await query(
+				`UPDATE registration_cancellation_requests SET status = 'resolved', active_key = '', resolved_at = ?
+				  WHERE registration_id = ? AND status IN ('open','accepted') RETURNING id`,
 				[now, registrationId],
 			);
+			if (refund.full) data.manualReview = false;
+			await query(
+				`UPDATE registrations SET registration_status = ?, payment_status = ?, payment_data = ?
+				  WHERE id = ?`,
+				[refund.full || cancellation.rows.length ? "cancelled" : regStatus,
+					refund.full ? "refunded" : payStatus, JSON.stringify(data), registrationId],
+			);
+			await audit({
+				eventId: event.id, registrationId, actorId: actor.id,
+				action: "registration.mark-refunded", note,
+				after: { amountPaise, reference, paymentId: refund.paymentId, full: refund.full },
+			});
 		} else if (action === "reopen-manual-payment") {
-			if (regStatus !== "confirmed" || payStatus !== "paid" || !data.manualConfirmation) {
+			if (regStatus !== "confirmed" || payStatus !== "paid" || !data.manualConfirmation || num(reg.refunded_paise) > 0) {
 				fail(409, "NOT_MANUAL_PAYMENT", "Only a manually confirmed payment can be reopened");
 			}
 			if (num(reg.checked_in) === 1) {
@@ -1140,30 +1148,18 @@ export async function runRegistrationCommand(
 		if (action === "cancel" || action === "restore" || action === "mark-refunded") {
 			await reconcileEventWaitlist(event.id, now);
 		}
-		if (action === "mark-refunded") {
-			await query(
-				`UPDATE registration_cancellation_requests SET status = 'resolved', active_key = '', resolved_at = ?, updated_at = ?
-				  WHERE registration_id = ? AND status IN ('open','accepted')`,
-				[now, now, registrationId],
-			);
+
+		if (action !== "mark-refunded") {
+			const saved = await query<RegistrationRow>(`SELECT r.*, ${registrationSettlementColumns} FROM registrations r WHERE id = ?`, [registrationId]);
+			await audit({
+				eventId: event.id, registrationId, actorId: actor.id,
+				action: `registration.${action}`, note, before, after: registrationSnapshot(saved.rows[0]),
+			});
 		}
-
-		const saved = await query<RegistrationRow>(`SELECT * FROM registrations WHERE id = ?`, [registrationId]);
-		const after = registrationSnapshot(saved.rows[0]);
-
-		await audit({
-			eventId: event.id,
-			registrationId,
-			actorId: actor.id,
-			action: `registration.${action}`,
-			note,
-			before,
-			after,
-		});
 	});
 
 	await recomputeEventCounters(event.id);
-	const saved = await query<RegistrationRow>(`SELECT * FROM registrations WHERE id = ?`, [registrationId]);
+	const saved = await query<RegistrationRow>(`SELECT r.*, ${registrationSettlementColumns} FROM registrations r WHERE id = ?`, [registrationId]);
 	const row = saved.rows[0];
 	if (row && str(row.coupon_code)) await recomputeCouponUsedCount(str(row.coupon_code), event.id);
 	if ((action === "confirm-payment" || action === "restore") && row && str(row.registration_status) === "confirmed") {
@@ -1184,7 +1180,7 @@ export async function runRegistrationCommand(
 export async function decideCancellationRequest(
 	actor: Actor,
 	requestId: string,
-	input: { action?: unknown; note?: unknown },
+	input: { action?: unknown; note?: unknown; amountPaise?: unknown },
 ) {
 	const action = str(input.action).trim();
 	const note = str(input.note).trim();
@@ -1219,6 +1215,12 @@ export async function decideCancellationRequest(
 		}
 
 		const now = new Date().toISOString();
+		if (action === "accept") {
+			await approveRefund({
+				registrationId: str(request.registration_id), requestId, amount: refundAmountPaise(input.amountPaise),
+				actorId: actor.id, note: note.slice(0, 2000), now,
+			});
+		}
 		await query(
 			`UPDATE registration_cancellation_requests
 			    SET status = ?, active_key = ?, decision_at = ?, decision_by = ?,

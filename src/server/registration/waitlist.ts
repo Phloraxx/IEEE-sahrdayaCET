@@ -432,7 +432,7 @@ export async function cancellationPolicy(
 		allowed,
 		mode: allowed ? (paid ? "refund_request" : "direct") : "none",
 		deadline,
-		refundPolicy: event.refund_policy ?? "",
+		refundPolicy: typeof paymentData.refundPolicyText === "string" ? paymentData.refundPolicyText : event.refund_policy ?? "",
 		request: requestSnapshot(request),
 	};
 }

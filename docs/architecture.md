@@ -84,6 +84,21 @@ Signed event IDs deduplicate deliveries inside the transaction. Signature
 timestamps limit the delivery window, and the provider's paid timestamp
 records capture time. Neither timestamp orders financial state transitions.
 
+Finance approves attendee requests for an explicit amount in paise. Approval
+adds a queued refund against a collected payment. Finance records confirmed
+external refunds with a unique reference and an audit note. The payment ledger
+tracks partial and full completion, and the registration changes to refunded
+only when its recorded collection has been returned in full. An approved
+attendee cancellation releases the seat when the approved refund is recorded.
+A standalone partial refund leaves the registration status intact.
+
+Event refund policy text is preserved on new registrations. Finance determines
+the authorized amount using the applicable terms and payment evidence. The
+application enforces the remaining collected balance, including any previously
+recorded refunds, and records the approval separately from completion.
+Historical refund totals stay on their original ledger rows. Reports use ledger
+collections and refunds, including when the registration status differs.
+
 ## Audit trail
 
 Every privileged mutation appends one row to `admin_audit_log` inside the same
