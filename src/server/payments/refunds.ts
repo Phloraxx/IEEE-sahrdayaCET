@@ -69,6 +69,15 @@ async function referencedRefund(reference: string) {
 	return row.rows[0];
 }
 
+async function previouslySubmittedReference(reference: string) {
+	const result = await query(
+		`SELECT 1 FROM admin_audit_log WHERE action = 'registration.refund-submitted'
+		   AND lower(json_extract(after, '$.activeRefund.reference')) = lower(?) LIMIT 1`,
+		[reference],
+	);
+	return Boolean(result.rows[0]);
+}
+
 /** Reserve an approved amount without changing collection, refund, or ticket state. */
 export async function approveRefund(input: {
 	registrationId: string;
@@ -117,8 +126,9 @@ export async function updateRefundAttempt(input: {
 			if (refund.provider_refund_id?.toLowerCase() === input.reference.toLowerCase()) return null;
 			fail(409, "REFUND_ALREADY_SUBMITTED", "Resolve the current external submission before recording another");
 		}
-		if (refund.status === "failed" && referenced?.id === refund.id) {
-			fail(409, "REFUND_REFERENCE_ALREADY_FAILED", "Use the reference for the new external attempt");
+		if (refund.status === "failed" && referenced?.id === refund.id ||
+		    !referenced && await previouslySubmittedReference(input.reference)) {
+			fail(409, "REFUND_REFERENCE_ALREADY_USED", "Use the reference for the new external attempt");
 		}
 		await query(
 			`UPDATE payment_refunds SET status = 'submitted', provider_refund_id = ?, attempts = attempts + 1,
@@ -160,14 +170,14 @@ export async function recordExternalRefund(input: {
 	const payment = await refundablePayment(input.registrationId);
 	verifyBalance(payment, input.amount);
 	const queued = await activeRefund(payment.id);
-	if (recorded && recorded.id !== queued?.id) {
+	if (recorded && recorded.id !== queued?.id || !recorded && await previouslySubmittedReference(input.reference)) {
 		fail(409, "REFUND_REFERENCE_IN_USE", "This reference belongs to a different refund");
 	}
 	if (queued) {
 		if (queued.amount_paise !== input.amount) {
 			fail(409, "REFUND_APPROVAL_MISMATCH", "The recorded amount must match the approved refund");
 		}
-		if (queued.status === "submitted" && queued.provider_refund_id?.toLowerCase() !== input.reference.toLowerCase()) {
+		if (queued.provider_refund_id && queued.provider_refund_id.toLowerCase() !== input.reference.toLowerCase()) {
 			fail(409, "REFUND_REFERENCE_MISMATCH", "Confirm the reference recorded on the submitted refund");
 		}
 		await query(

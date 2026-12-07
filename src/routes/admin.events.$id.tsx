@@ -190,6 +190,7 @@ export default function AdminEventOperationsRoute() {
       note: input.note,
       reference: input.reference,
       amountPaise: input.amountPaise,
+      expectedRefundedPaise: input.action === "approve-review-refund" ? Math.round((input.row.refundedAmount ?? 0) * 100) : undefined,
       capacityOverride: input.capacityOverride,
     }),
     onSuccess: () => {
