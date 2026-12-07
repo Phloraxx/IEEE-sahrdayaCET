@@ -62,3 +62,15 @@ export async function updateAdminUserRole(id: string, role: string) {
     body: { role },
   });
 }
+
+export async function updateAdminMembership(id: string, body: {
+  membershipId: string;
+  validThrough: string;
+  note: string;
+  revoke: boolean;
+}) {
+  return getRecordsClient().send(`/api/admin/users/${encodeURIComponent(id)}/membership`, {
+    method: "POST",
+    body,
+  });
+}
