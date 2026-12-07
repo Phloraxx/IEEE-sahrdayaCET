@@ -389,7 +389,8 @@ export function requestSnapshot(
 }
 
 /** Which deadline governs cancellation: refund window for paid, else self-cancel. */
-function cancellationDeadline(event: EventRow, paid: boolean): string {
+export function cancellationDeadline(event: Pick<EventRow,
+	"refund_request_until" | "self_cancellation_until" | "registration_deadline" | "date">, paid: boolean): string {
 	let value = paid ? event.refund_request_until : event.self_cancellation_until;
 	if (!value && paid) value = event.self_cancellation_until;
 	if (!value) value = event.registration_deadline;
@@ -415,7 +416,8 @@ export async function cancellationPolicy(
 		? (JSON.parse(registration.payment_data) as Record<string, unknown>)
 		: {};
 	const paid = paymentStatus === "paid";
-	const deadline = cancellationDeadline(event, paid);
+	const deadline = paid && typeof paymentData.refundDeadline === "string"
+		? paymentData.refundDeadline : cancellationDeadline(event, paid);
 	const deadlineMs = dateMs(deadline);
 
 	const end = getEventEndTimestamp(lifecycleOf(event));

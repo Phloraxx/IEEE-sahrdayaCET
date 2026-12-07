@@ -37,6 +37,15 @@ import {
 } from "@/lib/payment-reconciliation";
 const MAX_PREPARATION_RETRIES = 4;
 
+const REFUND_STATUS: Record<string, string> = {
+  requested: "Refund requested",
+  awaiting_review: "Refund awaiting finance review",
+  queued: "Refund approved · awaiting repayment",
+  submitted: "Refund submitted · awaiting confirmation",
+  failed: "Refund attempt failed · finance follow-up pending",
+  partially_refunded: "Partial refund recorded",
+};
+
 interface PageProps {
   registrationId: string;
 }
@@ -445,6 +454,9 @@ export default function PaymentPage({ registrationId }: PageProps) {
           >
             Payment confirmed
           </motion.h1>
+          {REFUND_STATUS[session.refundStatus] && (
+            <p className="mt-3 text-sm font-semibold text-slate-700" role="status">{REFUND_STATUS[session.refundStatus]}</p>
+          )}
           <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-slate-600">
             Your place is confirmed. Save your ticket and join the attendee group for event updates.
           </p>
@@ -480,6 +492,12 @@ export default function PaymentPage({ registrationId }: PageProps) {
   if (session.paymentStatus === "refunded") {
     return <PassiveState icon={<CheckCircle2 className="h-8 w-8" />} title="Refund recorded"
       description="The finance team recorded the full refund. Contact the event organizer if you need help matching it to your account." />;
+  }
+
+  const refundLabel = REFUND_STATUS[session.refundStatus];
+  if (session.registrationStatus === "cancelled" && refundLabel) {
+    return <PassiveState icon={<Clock3 className="h-8 w-8" />} title={refundLabel}
+      description="Your registration was cancelled. Keep your payment reference and contact the event organizer for help with the refund." />;
   }
 
   if (session.registrationStatus === "cancelled") {

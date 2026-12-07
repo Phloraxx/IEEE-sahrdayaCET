@@ -14,6 +14,7 @@
 
 import type { ActionFunctionArgs } from "react-router";
 import { requireApiUser } from "@/server/auth/session.server";
+import { allowCouponAttempt, couponNotApplicable, couponRateLimited } from "@/server/registration/coupons";
 import { createRegistration } from "@/server/registration/create";
 import { json, methodNotAllowed, readJsonBody, toErrorResponse } from "@/server/http/api";
 
@@ -88,6 +89,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
 		const registration = parseRegistrationBody(parsed.body);
 		if (!registration.ok) return json({ code: registration.code, error: registration.error }, 400);
 
+		if (!allowCouponAttempt(user.id, eventId, registration.couponCode)) return json(couponRateLimited, 429);
+
 		const result = await createRegistration({
 			eventId,
 			userId: user.id,
@@ -95,7 +98,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
 			couponCode: registration.couponCode,
 		});
 
-		if (!result.ok) return json({ code: result.code, error: result.error }, result.status);
+		if (!result.ok) {
+			if (result.code === "INVALID_COUPON" || result.code === "COUPON_EXHAUSTED") return json(couponNotApplicable, 400);
+			return json({ code: result.code, error: result.error }, result.status);
+		}
 		return json(
 			{
 				registrationId: result.registrationId,
