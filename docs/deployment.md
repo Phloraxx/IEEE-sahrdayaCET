@@ -788,9 +788,7 @@ the running app compare that tree's fingerprint.
 - The image was built without the identity args: it reports `source` (or the
   previous tree), and CD's verification fails after the 300 s window. See
   **The image must carry the tested identity** below.
-- The rollout fails readiness: the action's `rollback-on-failure` redeploys the
-  previous image, and CD's health verification fails on the tree it expected.
-  Check the Levelrail deploy attempt for the failure cause (missing env,
+- The rollout fails readiness: CD records the failed rollout. Resolve the fault or select a schema-compatible recovery image. Check the Levelrail deploy attempt for the failure cause (missing env,
   unwritable volume, crash loop).
 - A missing `LEVELRAIL_API_URL` or CI trust: CD fails before moving the
   `:production` tag. The old release keeps serving.
@@ -1183,6 +1181,22 @@ mask a stale upload".
 **Levelrail host evidence.** The nightly timer and hourly watchdog run on
 the Oracle server. Use a full remote read-back and isolated restore to verify
 the encrypted bundle after confirming its checksum and authentication.
+
+
+### Staging backups
+
+The isolated staging database and uploads are part of the host Levelrail backup
+set. The staging application uses disposable payment and mail fixtures for
+acceptance. Keep production credentials and live attendee activity out of
+staging.
+
+### Rollback
+
+Record the live image digest and SQLite schema before deployment. CD waits for
+readiness and the expected build fingerprint. Select a rollback image only
+after verifying it can open the live database. Schema v3 requires a compatible
+image. Before reverting to v2, authorize a database restore and account for
+writes made after the recovery archive was taken.
 
 ## Edge caching
 

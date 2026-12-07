@@ -84,15 +84,15 @@ export default function PaymentPage({ registrationId }: PageProps) {
     );
   }, []);
 
-  const refreshPayment = useCallback(async () => {
-    if (!registrationId || authStatus !== "authenticated") return;
-    try {
-      setSession(await getPaymentSession(registrationId));
-      setError(null);
-    } catch (requestError) {
-      setError(paymentErrorMessage(requestError));
-    }
-  }, [authStatus, registrationId]);
+  const applyStatus = useCallback((next: RegistrationPaymentSession) => {
+    setSession((current) => {
+      if (current?.registrationId === next.registrationId && current.registrationStatus !== "pending" &&
+          next.registrationStatus === "pending") return current;
+      if (current?.registrationId === next.registrationId && current.providerStatus === "paid" &&
+          next.registrationStatus === "pending") return { ...next, providerStatus: "paid", upiUri: "" };
+      return next;
+    });
+  }, []);
 
   const reconcilePayment = useCallback(
     async (surfaceError = false) => {
@@ -101,7 +101,7 @@ export default function PaymentPage({ registrationId }: PageProps) {
       setReconciling(true);
       try {
         const next = await reconcilePaymentSession(registrationId);
-        setSession(next);
+        applyStatus(next);
         setProviderCheckDelayed(!next.providerReachable);
         if (next.providerReachable) setError(null);
       } catch (requestError) {
@@ -112,7 +112,7 @@ export default function PaymentPage({ registrationId }: PageProps) {
         setReconciling(false);
       }
     },
-    [authStatus, registrationId],
+    [applyStatus, authStatus, registrationId],
   );
 
   useEffect(() => {
@@ -151,8 +151,10 @@ export default function PaymentPage({ registrationId }: PageProps) {
         if (status === 409) {
           const current = await getPaymentSession(registrationId, controller.signal).catch(() => null);
           if (controller.signal.aborted) return;
-          if (current && current.registrationStatus !== "pending") {
-            setSession(current);
+          const providerPaid = requestError instanceof ApiError && requestError.code === "PAYMENT_AWAITING_CONFIRMATION";
+          if (current && (current.registrationStatus !== "pending" || providerPaid)) {
+            setSession(providerPaid && current.registrationStatus === "pending"
+              ? { ...current, providerStatus: "paid", upiUri: "" } : current);
             setError(null);
             setWillRetry(false);
             deadline = Infinity;
@@ -194,23 +196,31 @@ export default function PaymentPage({ registrationId }: PageProps) {
   const paymentPending = session?.registrationStatus === "pending";
   useEffect(() => {
     if (!paymentPending) return;
-    let active = true;
-    const poll = () => {
-      if (active && document.visibilityState === "visible")
-        void refreshPayment();
+    const controller = new AbortController();
+    let inFlight = false;
+    const poll = async () => {
+      if (inFlight || controller.signal.aborted || document.visibilityState !== "visible") return;
+      inFlight = true;
+      try {
+        const next = await getPaymentSession(registrationId, controller.signal);
+        if (!controller.signal.aborted) applyStatus(next);
+      } finally {
+        inFlight = false;
+      }
     };
-    const timer = window.setInterval(poll, LOCAL_PAYMENT_STATUS_POLL_MS);
+    const pollLocal = () => { void poll().catch(() => { /* A failed read leaves the current status in place. */ }); };
+    const timer = window.setInterval(pollLocal, LOCAL_PAYMENT_STATUS_POLL_MS);
     const onVisibility = () => {
       if (document.visibilityState !== "visible") return;
-      poll();
+      pollLocal();
     };
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
-      active = false;
+      controller.abort();
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [paymentPending, refreshPayment]);
+  }, [applyStatus, paymentPending, registrationId]);
 
   // Provider reconciliation is a fallback, not the primary status channel.
   // It starts slowly, backs off to once per minute, and honors provider 429 hints.
@@ -237,7 +247,7 @@ export default function PaymentPage({ registrationId }: PageProps) {
         try {
           const next = await reconcilePaymentSession(registrationId);
           if (disposed) return;
-          setSession(next);
+          applyStatus(next);
           setProviderCheckDelayed(!next.providerReachable);
           attempt += 1;
           schedule();
@@ -263,7 +273,7 @@ export default function PaymentPage({ registrationId }: PageProps) {
       disposed = true;
       if (timer) window.clearTimeout(timer);
     };
-  }, [authStatus, paymentPending, registrationId]);
+  }, [applyStatus, authStatus, paymentPending, registrationId]);
 
   const confirmed =
     session?.registrationStatus === "confirmed" &&
@@ -490,6 +500,11 @@ export default function PaymentPage({ registrationId }: PageProps) {
         }
       />
     );
+  }
+
+  if (session.providerStatus === "paid" && paymentPending) {
+    return <PassiveState icon={<Clock3 className="h-8 w-8" />} title="Payment received. Confirming registration"
+      description="We’ll keep checking. Keep your UPI reference and contact the organizer if confirmation is delayed. Please avoid a second payment." />;
   }
 
   if (locallyExpired) {

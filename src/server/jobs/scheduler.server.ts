@@ -39,7 +39,6 @@ import { pruneExpiredSessions } from "@/server/auth/session.server";
 import { closeDatabase, runMaintenance } from "@/lib/db.server";
 
 const MAIL_BATCH = 25;
-const SHUTDOWN_GRACE_MS = 8_000;
 const BACKUP_RETRY_MS = HOUR_MS;
 
 interface SchedulerState {
@@ -256,18 +255,9 @@ export function startScheduler(): void {
 			current.stopping = true;
 			if (current.timer) clearTimeout(current.timer);
 			current.timer = null;
-			log(`received ${signal}; waiting for the current tick`);
-			const deadline = Date.now() + SHUTDOWN_GRACE_MS;
-			const wait = () => {
-				if (!current.running || Date.now() >= deadline) {
-					closeDatabase();
-					process.exit(0);
-					return;
-				}
-				setTimeout(wait, 200).unref?.();
-			};
-			wait();
+			log(`received ${signal}; no new jobs will start during HTTP shutdown`);
 		};
+		process.once("exit", () => closeDatabase());
 		process.once("SIGTERM", () => stop("SIGTERM"));
 		process.once("SIGINT", () => stop("SIGINT"));
 	}

@@ -569,6 +569,18 @@ export async function attendanceCheckIn(actor: Actor, input: CheckInInput) {
 			fail(409, "CHECKIN_DISABLED", "Check-in is not enabled for this event");
 		}
 
+		const eligibility = await query<{ registration_status: string; attendance_enabled: number; check_in_enabled: number }>(
+			`SELECT r.registration_status, s.attendance_enabled, s.check_in_enabled
+			   FROM registrations r JOIN event_sessions s ON s.event_id = r.event_id
+			  WHERE r.id = ? AND r.ticket_id = ? AND s.id = ?`,
+			[registration.id, ticketId, session.id],
+		);
+		const live = eligibility.rows[0];
+		if (live?.registration_status !== "confirmed") fail(409, "NOT_CONFIRMED", "Registration is not confirmed");
+		if (live.attendance_enabled !== 1 || live.check_in_enabled !== 1) {
+			fail(409, "SESSION_CHECKIN_DISABLED", "Check-in is disabled for this session");
+		}
+
 		const state = await registrationSessionState(session.id, registration.id);
 		if (state.present) {
 			fail(409, "ALREADY_PRESENT", "Attendee is already present for this session");
@@ -681,6 +693,13 @@ export async function correctAttendance(actor: Actor, input: CorrectInput) {
 		if (currentEvent.rows[0]?.attendance_qualification_locked === 1) {
 			fail(409, "ATTENDANCE_QUALIFICATION_LOCKED", "Reopen attendance qualification before recording corrections");
 		}
+
+		const live = await query(
+			`SELECT r.id FROM registrations r JOIN event_sessions s ON s.event_id = r.event_id
+			  WHERE r.id = ? AND s.id = ? AND r.registration_status = 'confirmed'`,
+			[registration.id, session.id],
+		);
+		if (!live.rows[0]) fail(409, "NOT_CONFIRMED", "Only confirmed registrations can receive attendance credit");
 
 		const state = await registrationSessionState(session.id, registration.id);
 		if (action === "manual_add" && state.present) {

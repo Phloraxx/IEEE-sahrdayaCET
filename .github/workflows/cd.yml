@@ -195,8 +195,7 @@ jobs:
         if: steps.freshness.outputs.skip != 'true'
         # Official Levelrail action: swaps the job OIDC identity for a 15-minute
         # deploy token (no long-lived registry/deploy secret), waits for the
-        # blue-green rollout to pass readiness, reports a GitHub deployment and
-        # check, and redeploys the previous image if the new one fails.
+        # stop-first rollout to pass readiness and reports a GitHub deployment and check.
         uses: glincker/levelrail/integrations/github-action@10c4f45cd65ef753a1b253f4803c4cb0b276420a # main 2026-12-05
         with:
           api-url: ${{ vars.LEVELRAIL_API_URL }}
@@ -210,7 +209,8 @@ jobs:
           # The GitHub `Production` environment is the approval gate; this
           # confirms a protected app's rollout once that gate has passed.
           confirm: "true"
-          rollback-on-failure: "true"
+          # An older image may refuse a migrated shared SQLite database.
+          rollback-on-failure: "false"
           wait: "true"
           timeout: 5m
           environment-url: https://ieeesahrdaya.com
@@ -227,8 +227,7 @@ jobs:
             echo "- tree: \`${DEPLOY_TREE}\`"
             echo "- image: \`${IMAGE}@${DEPLOY_DIGEST}\`"
             echo ""
-            echo "Levelrail rolled this digest out blue-green. The previous digest"
-            echo "remains a rollback target (\`lrail apps rollback ieee-prod\`)."
+            echo "Levelrail rolled this digest out stop-first. Verify database schema compatibility before selecting a rollback image."
           } >> "$GITHUB_STEP_SUMMARY"
           echo "deployed ${IMAGE}@${DEPLOY_DIGEST} through Levelrail"
 
