@@ -11,6 +11,7 @@
  * the loopback origin. No client-side token, no localStorage, no proxy.
  */
 
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { mintSession, releaseGateDbPath, requireReleaseGate, SESSION_COOKIE_NAME } from "./release-gate-support";
 
@@ -86,6 +87,12 @@ test.describe("release gate — browser", () => {
 		const detail = await page.goto("/events/ci-release-gate-demo");
 		expect(detail?.status()).toBe(200);
 		await expect(page.getByRole("heading", { name: /CI Release Gate Demo Event/i }).first()).toBeVisible();
+
+		const axeResults = await new AxeBuilder({ page })
+			.withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+			.analyze();
+		const severe = axeResults.violations.filter((v) => v.impact === "critical" || v.impact === "serious");
+		expect(severe, "Critical/serious WCAG AA violations on event detail").toEqual([]);
 
 		expect(failed).toEqual([]);
 		expect(errors).toEqual([]);

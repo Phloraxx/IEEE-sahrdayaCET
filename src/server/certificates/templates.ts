@@ -307,7 +307,7 @@ export async function createTemplate(
 			   (id, name, scope_type, society_id, event_id, certificate_type, version, status,
 			    canvas_width, canvas_height, layout, email_subject, email_text, email_html,
 			    created_by, created_at, updated_at)
-			 VALUES (?, ?, 'event', ?, ?, ?, ?, 'draft', 0, 0, ?, ?, ?, '', ?, ?, ?)`,
+			 VALUES (?, ?, 'event', ?, ?, ?, ?, 'draft', NULL, NULL, ?, ?, ?, '', ?, ?, ?)`,
 			[
 				id,
 				name,

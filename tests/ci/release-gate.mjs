@@ -92,17 +92,29 @@ const providerIdentity = {
 	name: "Release Gate Provider User",
 };
 
-const fakeProvider = createServer((request, response) => {
-	if (request.method === "POST" && request.url === "/token") {
-		// Consume the form body so the socket is read cleanly.
-		request.resume();
-		request.on("end", () => {
-			response.writeHead(200, { "Content-Type": "application/json" });
-			response.end(JSON.stringify({ access_token: "release-gate-access-token", id_token: null }));
-		});
+const PAYGATE_API_KEY = "release-gate-paygate-api-key-0123456789abcdef";
+const PAYGATE_WEBHOOK_SECRET = "release-gate-webhook-secret-0123456789abcdef";
+const paygatePayments = new Map();
+const paygateByIdempotency = new Map();
+let paygateSeq = 0;
+
+function readProviderBody(request) {
+	return new Promise((resolveBody) => {
+		const chunks = [];
+		request.on("data", (c) => chunks.push(c));
+		request.on("end", () => resolveBody(Buffer.concat(chunks).toString("utf8")));
+	});
+}
+
+const fakeProvider = createServer(async (request, response) => {
+	const urlPath = (request.url || "/").split("?")[0];
+	if (request.method === "POST" && urlPath === "/token") {
+		await readProviderBody(request);
+		response.writeHead(200, { "Content-Type": "application/json" });
+		response.end(JSON.stringify({ access_token: "release-gate-access-token", id_token: null }));
 		return;
 	}
-	if (request.method === "GET" && request.url === "/userinfo") {
+	if (request.method === "GET" && urlPath === "/userinfo") {
 		if (request.headers.authorization !== "Bearer release-gate-access-token") {
 			response.writeHead(401, { "Content-Type": "application/json" });
 			response.end(JSON.stringify({ error: "unauthorized" }));
@@ -110,6 +122,71 @@ const fakeProvider = createServer((request, response) => {
 		}
 		response.writeHead(200, { "Content-Type": "application/json" });
 		response.end(JSON.stringify(providerIdentity));
+		return;
+	}
+	if (request.method === "POST" && urlPath === "/v1/payments") {
+		if (request.headers["x-api-key"] !== PAYGATE_API_KEY && request.headers.authorization !== `Bearer ${PAYGATE_API_KEY}`) {
+			response.writeHead(401, { "Content-Type": "application/json" });
+			response.end(JSON.stringify({ error: { code: "unauthorized", message: "bad key" } }));
+			return;
+		}
+		const idem = String(request.headers["idempotency-key"] || "");
+		const existing = idem ? paygateByIdempotency.get(idem) : null;
+		if (existing) {
+			response.writeHead(200, { "Content-Type": "application/json" });
+			response.end(JSON.stringify(existing));
+			return;
+		}
+		const raw = await readProviderBody(request);
+		const body = JSON.parse(raw || "{}");
+		const amount = Number(body.amount || 0);
+		paygateSeq += 1;
+		const id = `pg_rg_${paygateSeq}`;
+		const nowIso = new Date().toISOString();
+		const expiresAt = new Date(Date.now() + 15 * 60_000).toISOString();
+		const payment = {
+			id,
+			status: "pending",
+			requested_amount: `${amount.toFixed(2)}`,
+			payable_amount: `${amount}.37`,
+			external_id: String(body.external_id || ""),
+			metadata: body.metadata || {},
+			transaction_note: `PayGate ${id}`,
+			upi_uri: `upi://pay?pa=ieee@upi&pn=IEEE&am=${amount}.37&tr=${id}`,
+			expires_at: expiresAt,
+			created_at: nowIso,
+			paid_at: "",
+		};
+		paygatePayments.set(id, payment);
+		if (idem) paygateByIdempotency.set(idem, payment);
+		response.writeHead(201, { "Content-Type": "application/json" });
+		response.end(JSON.stringify(payment));
+		return;
+	}
+	if (request.method === "GET" && urlPath.startsWith("/v1/payments/")) {
+		const id = decodeURIComponent(urlPath.slice("/v1/payments/".length));
+		const payment = paygatePayments.get(id);
+		if (!payment) {
+			response.writeHead(404, { "Content-Type": "application/json" });
+			response.end(JSON.stringify({ error: { code: "not_found", message: "not found" } }));
+			return;
+		}
+		response.writeHead(200, { "Content-Type": "application/json" });
+		response.end(JSON.stringify(payment));
+		return;
+	}
+	if (request.method === "POST" && urlPath.startsWith("/__test/mark-paid/")) {
+		const id = decodeURIComponent(urlPath.slice("/__test/mark-paid/".length));
+		const payment = paygatePayments.get(id);
+		if (!payment) {
+			response.writeHead(404, { "Content-Type": "application/json" });
+			response.end(JSON.stringify({ error: "not_found" }));
+			return;
+		}
+		payment.status = "paid";
+		payment.paid_at = new Date().toISOString();
+		response.writeHead(200, { "Content-Type": "application/json" });
+		response.end(JSON.stringify(payment));
 		return;
 	}
 	response.writeHead(404, { "Content-Type": "application/json" });
@@ -163,9 +240,11 @@ try {
 		RELEASE_GATE_PROVIDER_ORIGIN: providerOrigin,
 		MAIL_DELIVERY_MODE: "disabled",
 		JOBS_ENABLED: "0",
-		PAYGATE_URL: "",
-		PAYGATE_API_KEY: "",
-		PAYGATE_WEBHOOK_SECRET: "",
+		PAYGATE_URL: providerOrigin,
+		PAYGATE_API_KEY: PAYGATE_API_KEY,
+		PAYGATE_WEBHOOK_SECRET: PAYGATE_WEBHOOK_SECRET,
+		PAYGATE_SANDBOX: "1",
+		PAYGATE_STATUS_READ: "1",
 		RENDER_CACHE_TTL_SECONDS: "0",
 	};
 
@@ -192,6 +271,9 @@ try {
 			RELEASE_GATE: "1",
 			RELEASE_GATE_APP_URL: appUrl,
 			RELEASE_GATE_SQLITE_PATH: dbPath,
+			RELEASE_GATE_DATA_DIR: dataDir,
+			RELEASE_GATE_PROVIDER_ORIGIN: providerOrigin,
+			RELEASE_GATE_WEBHOOK_SECRET: PAYGATE_WEBHOOK_SECRET,
 			// When CI built the image inputs, the gate also proves they landed.
 			RELEASE_GATE_EXPECT_TREE: process.env.GIT_TREE || "",
 			RELEASE_GATE_EXPECT_COMMIT: process.env.GIT_COMMIT || "",
