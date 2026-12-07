@@ -36,15 +36,16 @@ fi
 LEVELRAIL_BACKUP_DIR="${LEVELRAIL_BACKUP_DIR:-/home/drvij/backups/levelrail}"
 # The host backup logs this line only after both remote uploads complete.
 # A newly sealed local archive is insufficient evidence by itself.
-latest_upload=$(awk '/^[0-9-]+ uploaded s3:\/\// { completed=$1 } END { print completed }' "$LEVELRAIL_BACKUP_DIR/backup.log" 2>/dev/null || true)
-if [[ ! "$latest_upload" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then
+latest_upload=$(awk '
+  /^[0-9-]+ uploaded s3:\/\// { day=$1 }
+  /=== levelrail-backup ok ===/ && substr($1, 1, 10) == day { completed=$1 }
+  END { print completed }
+' "$LEVELRAIL_BACKUP_DIR/backup.log" 2>/dev/null || true)
+uploaded_at=$(date -d "$latest_upload" +%s 2>/dev/null || true)
+if [[ ! "$latest_upload" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T || ! "$uploaded_at" =~ ^[0-9]+$ ]]; then
   add_failure "No completed Levelrail offsite upload was recorded."
-else
-  uploaded_archive="$LEVELRAIL_BACKUP_DIR/levelrail-${latest_upload}.tar.gz.enc"
-  uploaded_at=$(stat -c %Y "$uploaded_archive" 2>/dev/null || true)
-  if [[ ! "$uploaded_at" =~ ^[0-9]+$ ]] || (( $(date +%s) - uploaded_at > BACKUP_MAX_AGE_SECONDS )); then
-    add_failure "The last completed Levelrail offsite upload has exceeded the freshness budget."
-  fi
+elif (( $(date +%s) - uploaded_at > BACKUP_MAX_AGE_SECONDS )); then
+  add_failure "The last completed Levelrail offsite upload has exceeded the freshness budget."
 fi
 
 # Single-writer check for live Levelrail ieee-prod container.
@@ -70,6 +71,9 @@ else
   ok=$(python3 -c 'import json,sys; d=json.loads(sys.stdin.read()); print("1" if d.get("ok") and d.get("checks",{}).get("database")=="ok" else "0")' <<<"$healthz_body" 2>/dev/null || echo "0")
   if [[ "$ok" != "1" ]]; then
     add_failure "Healthz reported the application database unavailable."
+  fi
+  if [[ "$(jq -r '.checks.jobs // "fail"' <<<"$healthz_body" 2>/dev/null)" != "ok" ]]; then
+    add_failure "The application job scheduler is degraded."
   fi
   if [[ "$(jq -r '.checks.payments // "ok"' <<<"$healthz_body" 2>/dev/null)" == "warn" ]]; then
     add_failure "Payment reconciliation is degraded. Consult the authorized data-health page."

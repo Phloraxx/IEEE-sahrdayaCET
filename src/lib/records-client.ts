@@ -52,7 +52,7 @@ interface QueryOptions {
 /** An error carrying the HTTP status, so callers can branch on it. */
 export class ApiError extends Error {
 	status: number;
-	constructor(message: string, status: number) {
+	constructor(message: string, status: number, readonly code?: string) {
 		super(message);
 		this.name = "ApiError";
 		this.status = status;
@@ -71,8 +71,8 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 	});
 
 	if (!response.ok) {
-		const body = (await response.json().catch(() => ({}))) as { error?: string; message?: string };
-		throw new ApiError(body.error ?? body.message ?? `Request failed (${response.status})`, response.status);
+		const body = (await response.json().catch(() => ({}))) as { error?: string; message?: string; code?: string };
+		throw new ApiError(body.error ?? body.message ?? `Request failed (${response.status})`, response.status, body.code);
 	}
 
 	if (response.status === 204) return undefined as T;

@@ -52,7 +52,7 @@ export async function loader() {
 			return at ? Date.parse(at) : 0;
 		},
 		lastError: () => schedulerStatus().lastError,
-		expectJobs: schedulerStatus().enabled,
+		expectJobs: schedulerStatus().enabled || process.env.DEPLOY_ENV === "production",
 		paymentIssue: paymentHealth,
 		latestBackupMs,
 	});

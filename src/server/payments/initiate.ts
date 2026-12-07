@@ -32,6 +32,7 @@
  */
 
 import { query, withTransaction } from "@/lib/db.server";
+import { buildFileUrl } from "@/lib/records";
 import { finalFeePaise } from "@/server/registration/helpers";
 import {
 	PAYGATE_PROVIDER,
@@ -57,6 +58,7 @@ export interface PaymentRegistration {
 	user_id: string | null;
 	user_name: string | null;
 	user_email: string | null;
+	user_phone?: string | null;
 	event_id: string;
 	registration_status: string | null;
 	payment_status: string | null;
@@ -191,7 +193,7 @@ function sessionFrom(
 	registration: PaymentRegistration,
 	data: Record<string, unknown>,
 	options: { providerStatus: string; alreadyPaid: boolean },
-): InitiateResult {
+): Extract<InitiateResult, { ok: true }> {
 	const finalPaise = finalFeePaise(registration);
 	const payablePaise = Number(data.payableAmountPaise ?? 0);
 	const requestedPaise = Number(data.requestedAmountPaise ?? expectedRequestedPaise(finalPaise / 100));
@@ -535,11 +537,13 @@ async function verifyKnownSession(
 			attemptReview: undefined,
 			sessionUnverified: false,
 		};
-		await query(`UPDATE registrations SET payment_data = ? WHERE id = ?
-			  AND registration_status = 'pending' AND payment_status = 'pending'`, [
-			JSON.stringify(merged),
-			registration.id,
-		]);
+		const saved = await query(
+			`UPDATE registrations SET payment_data = ? WHERE id = ?
+			  AND registration_status = 'pending' AND payment_status = 'pending'
+			  AND payment_data IS ? RETURNING id`,
+			[JSON.stringify(merged), registration.id, registration.payment_data],
+		);
+		if (!saved.rows[0]) return paymentNoLongerAvailable();
 		return sessionFrom({ ...registration, payment_data: JSON.stringify(merged) }, merged, {
 			providerStatus: "pending",
 			alreadyPaid: false,
@@ -562,12 +566,13 @@ async function verifyKnownSession(
 	// An affirmative terminal disposition clears this identity before retrying.
 	const cleared = { ...data, providerStatus: "not_initialized", previousPaymentId: paymentId,
 		paymentId: undefined, sessionUnverified: false, createAttempt: undefined, attemptReview: undefined };
-	await query(`UPDATE registrations SET payment_data = ? WHERE id = ?
-		  AND registration_status = 'pending' AND payment_status = 'pending'`, [
-		JSON.stringify(cleared),
-		registration.id,
-	]);
-	return null;
+	const saved = await query(
+		`UPDATE registrations SET payment_data = ? WHERE id = ?
+		  AND registration_status = 'pending' AND payment_status = 'pending'
+		  AND payment_data IS ? RETURNING id`,
+		[JSON.stringify(cleared), registration.id, registration.payment_data],
+	);
+	return saved.rows[0] ? null : paymentNoLongerAvailable();
 }
 
 /**
@@ -716,29 +721,13 @@ async function creationFailure(
 export async function getPaymentStatus(
 	registrationId: string,
 	userId: string,
-): Promise<
-	| {
-			ok: true;
-			paymentRequired: boolean;
-			/** False when this deployment may not act on PayGate; see getConfig(). */
-			paygateAvailable: boolean;
-			registrationStatus: string;
-			paymentStatus: string;
-			amount: number;
-			providerStatus: string;
-			manualReview: boolean;
-			reviewReason: string;
-			expiresAt: string;
-			upiUri: string;
-	  }
-	| { ok: false; status: number; code: string; error: string }
-> {
+) {
 	const found = await query<PaymentRegistration>("SELECT * FROM registrations WHERE id = ?", [
 		registrationId,
 	]);
 	const registration = found.rows[0];
 	if (!registration || registration.user_id !== userId) {
-		return { ok: false, status: 404, code: "REGISTRATION_NOT_FOUND", error: "Registration not found" };
+		return { ok: false, status: 404, code: "REGISTRATION_NOT_FOUND", error: "Registration not found" } as const;
 	}
 
 	const data = parseData(registration.payment_data);
@@ -754,17 +743,36 @@ export async function getPaymentStatus(
 	const paygate = paygateActive();
 	const pendingHere = status === "pending" && paymentStatus === "pending" && amount > 0;
 
+	const session = sessionFrom(registration, data, {
+		providerStatus: String(data.providerStatus ?? ""),
+		alreadyPaid: paymentStatus === "paid",
+	});
+	const eventResult = await query<{ id: string; title: string; date: string; end_date: string | null;
+		time_tbc: number; venue: string | null; banner: string | null }>(
+		"SELECT id, title, date, end_date, time_tbc, venue, banner FROM events WHERE id = ?", [registration.event_id],
+	);
+	const event = eventResult.rows[0];
+
 	return {
-		ok: true,
+		...session,
 		paymentRequired: pendingHere && paygate,
 		paygateAvailable: paygate,
+		registrationId,
 		paymentStatus,
 		registrationStatus: status,
-		amount,
-		providerStatus: String(data.providerStatus ?? ""),
+		provider: String(data.provider ?? ""),
+		ticketId: registration.ticket_id ?? "",
+		paymentTicketId: registration.payment_ticket_id ?? "",
 		manualReview: data.manualReview === true,
 		reviewReason: String(data.reviewReason ?? ""),
-		expiresAt: String(data.expiresAt ?? ""),
-		upiUri: paygate ? String(data.upiUri ?? "") : "",
+		lastSyncedAt: String(data.lastSyncedAt ?? ""),
+		paidAt: String(data.paidAt ?? ""),
+		attendeeEmail: registration.user_email ?? "",
+		attendeePhone: registration.user_phone ?? "",
+		upiUri: paygate && pendingHere && session.providerStatus === "pending" ? session.upiUri : "",
+		event: event ? {
+			id: event.id, title: event.title, date: event.date, endDate: event.end_date ?? "",
+			timeTbc: event.time_tbc === 1, venue: event.venue ?? "", bannerUrl: event.banner ? buildFileUrl("events", event.id, event.banner) : "",
+		} : null,
 	};
 }
