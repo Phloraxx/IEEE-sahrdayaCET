@@ -24,13 +24,6 @@ describe("collection policy invariants", () => {
 		expect(broken, "self policies without an ownerColumn").toEqual([]);
 	});
 
-	it("gives every self-scoped write policy an owner column", () => {
-		const broken = entries
-			.filter(([, policy]) => policy.write === "self" && !policy.ownerColumn)
-			.map(([name]) => name);
-		expect(broken, "self write policies without an ownerColumn").toEqual([]);
-	});
-
 	it("does not expose registrations through the collection endpoint", () => {
 		// Nothing in the client reads `records("registrations")`; the attendee
 		// surfaces go through /api/my-events and /api/events/:id/my-registration,
@@ -49,11 +42,7 @@ describe("collection policy invariants", () => {
 
 	it("requires a capability for every capability-gated policy", () => {
 		const broken = entries
-			.filter(
-				([, policy]) =>
-					(policy.read === "capability" && !policy.readCapability) ||
-					(policy.write === "capability" && !policy.writeCapability),
-			)
+			.filter(([, policy]) => policy.read === "capability" && !policy.readCapability)
 			.map(([name]) => name);
 		expect(broken, "capability policies without a capability").toEqual([]);
 	});

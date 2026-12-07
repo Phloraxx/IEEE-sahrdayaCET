@@ -1,21 +1,20 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
   BadgeCheck,
   ClipboardList,
   Download,
   Eye,
-  Search,
   UserCheck,
   WalletCards,
 } from "lucide-react";
 import { toast } from "sonner";
 import { PanelHeader } from "@/components/admin/panel-header";
 import { ConfirmButton } from "@/components/admin/confirm-button";
+import { SearchField, useDebouncedValue } from "@/components/admin/search-field";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -63,6 +62,7 @@ export default function AdminRegistrations() {
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
   const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search);
   const [eventId, setEventId] = useState(searchParams.get("event") || "all");
   const [status, setStatus] = useState(searchParams.get("status") || "all");
   const [paymentStatus, setPaymentStatus] = useState(searchParams.get("payment") || "all");
@@ -92,7 +92,7 @@ export default function AdminRegistrations() {
     enabled: Boolean(workspace.data),
   });
   const registrations = useQuery({
-    queryKey: ["admin-registrations", { search, eventId, status, paymentStatus, source, attentionOnly, page, canFilterFinance }],
+    queryKey: ["admin-registrations", { search: debouncedSearch, eventId, status, paymentStatus, source, attentionOnly, page, canFilterFinance }],
     queryFn: () => listAdminRegistrations({
       page,
       perPage,
@@ -101,9 +101,10 @@ export default function AdminRegistrations() {
       paymentStatus,
       source,
       attentionOnly,
-      search,
+      search: debouncedSearch,
       financeAuthorized: canFilterFinance,
     }),
+    placeholderData: keepPreviousData,
   });
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["admin-registrations"] });
@@ -168,15 +169,12 @@ export default function AdminRegistrations() {
       />
 
       <div className={`grid gap-3 rounded-2xl border border-border bg-card p-4 ${canFilterFinance ? "lg:grid-cols-[minmax(260px,1fr)_220px_170px_170px_160px_auto]" : "lg:grid-cols-[minmax(260px,1fr)_220px_170px_160px]"}`}>
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={search}
-            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-            placeholder="Name, email, phone or ticket"
-            className="pl-9"
-          />
-        </div>
+        <SearchField
+          label="Search registrations"
+          value={search}
+          onChange={(nextValue) => { setSearch(nextValue); setPage(1); }}
+          placeholder="Name, email, phone or ticket"
+        />
         <Select value={eventId} onValueChange={(value) => { setEventId(value); setPage(1); }}>
           <SelectTrigger><SelectValue placeholder="All events" /></SelectTrigger>
           <SelectContent>

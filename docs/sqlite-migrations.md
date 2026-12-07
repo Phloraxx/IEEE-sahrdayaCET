@@ -43,9 +43,7 @@ SQLITE_PATH=/srv/ieee/data/portal.db npx tsx scripts/init-database.ts --apply
 ```
 
 The script requires the parent directory to exist (a missing directory is a
-missing mount), refuses anything already at the path that is not an empty file,
-and refuses `:memory:`. It creates an **empty** database. If the path should hold
-data, use `scripts/restore-backup.ts` or the PocketBase cutover instead.
+missing mount), refuses anything already at the path that is not an empty file, and refuses `:memory:`. It creates an **empty** database. If the path should hold data, use `scripts/restore-backup.ts`.
 
 ## What happens at boot
 

@@ -135,7 +135,7 @@ export interface RegistrationNotificationState {
 
 export async function getRegistrationNotificationState(id: string): Promise<RegistrationNotificationState> {
   const client = getRecordsClient();
-  return client.send(`/api/admin/registrations/${encodeURIComponent(id)}/notifications`, {}) as Promise<RegistrationNotificationState>;
+  return client.send<RegistrationNotificationState>(`/api/admin/registrations/${encodeURIComponent(id)}/notifications`, {});
 }
 
 export async function resendRegistrationNotification(id: string, kind: "ticket" | "receipt") {

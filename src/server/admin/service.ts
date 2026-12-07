@@ -17,7 +17,7 @@
  * by event id in SQL rather than after the fact.
  */
 
-import { query, withTransaction } from "@/lib/db.server";
+import { query, sessions, withTransaction } from "@/lib/db.server";
 import { audit } from "@/server/audit";
 import { integrationReport } from "@/server/integrations.server";
 import { latestBackupMs } from "@/server/jobs/backup";
@@ -28,12 +28,10 @@ import {
 	type Actor,
 	type Capability,
 } from "@/server/authz/capabilities";
-import { loadAssignments, WorkspaceError } from "@/server/workspace/service";
+import { loadAssignments } from "@/server/workspace/service";
+import { fail } from "@/server/http/errors";
+import { collectedAmount, paymentMethodOf, refundedAmount } from "@/server/registration/projection";
 import { recomputeEventCounters } from "@/server/registration/waitlist";
-
-function fail(status: number, code: string, message: string): never {
-	throw new WorkspaceError(status, code, message);
-}
 
 function num(value: unknown, fallback = 0): number {
 	const parsed = Number(value);
@@ -142,7 +140,11 @@ export interface RegistrationFilters {
 	eventId?: string;
 	status?: string;
 	paymentStatus?: string;
+	source?: string;
 	q?: string;
+	registeredFrom?: string;
+	registeredTo?: string;
+	attention?: boolean;
 	page?: number;
 	perPage?: number;
 }
@@ -182,13 +184,19 @@ function registrationProjection(
 	if (!includeFinance) return base;
 
 	const paymentData = row.payment_data ? JSON.parse(String(row.payment_data)) : null;
+	const projectionRow = {
+		amount: num(row.amount),
+		final_fee_paise: row.final_fee_paise as number | null | undefined,
+		payment_status: String(row.payment_status ?? ""),
+		payment_data: row.payment_data as string | null | undefined,
+	};
 	return {
 		...base,
 		paymentStatus: row.payment_status ?? "",
 		amount: num(row.amount),
-		collectedAmount: num(row.final_fee_paise) / 100,
-		refundedAmount: 0,
-		paymentMethod: "",
+		collectedAmount: collectedAmount(projectionRow),
+		refundedAmount: refundedAmount(projectionRow),
+		paymentMethod: paymentMethodOf(projectionRow),
 		couponCode: row.coupon_code ?? "",
 		discountSource: row.discount_source ?? "",
 		discountAmount: num(row.discount_paise) / 100,
@@ -209,6 +217,7 @@ export async function listRegistrations(actor: Actor, filters: RegistrationFilte
 
 	// A specific event must be one the actor can read; otherwise the whole list is
 	// narrowed to the accessible set.
+	const assignments = await loadAssignments(actor.id);
 	const allowed = await accessibleEventIds(actor, "registrations.view");
 	if (filters.eventId) {
 		if (allowed !== null && !allowed.includes(filters.eventId)) {
@@ -216,6 +225,31 @@ export async function listRegistrations(actor: Actor, filters: RegistrationFilte
 		}
 	} else if (allowed !== null && allowed.length === 0) {
 		return { registrations: [], total: 0, page, perPage, hasMore: false, finance: false };
+	}
+
+	const canSeeEventFinance = (eventId: string, societyId: string | null) =>
+		hasCapability(actor, "finance.view", {}, assignments) ||
+		hasEventCapability(actor, "finance.view", { id: eventId, societyId }, assignments) ||
+		hasEventCapability(actor, "finance.manage", { id: eventId, societyId }, assignments);
+
+	if (filters.paymentStatus || filters.attention) {
+		if (filters.eventId) {
+			const eventRow = await query<{ id: string; society_id: string | null }>(
+				`SELECT id, society_id FROM events WHERE id = ?`,
+				[filters.eventId],
+			);
+			const scope = eventRow.rows[0];
+			if (!scope || !canSeeEventFinance(scope.id, scope.society_id)) {
+				fail(403, "FORBIDDEN", "Finance access is required for payment filters");
+			}
+		} else if (!hasCapability(actor, "finance.view", {}, assignments)) {
+			const financeEvents = await accessibleEventIds(actor, "finance.view");
+			const financeManageEvents = await accessibleEventIds(actor, "finance.manage");
+			const mergedFinance = new Set([...(financeEvents ?? []), ...(financeManageEvents ?? [])]);
+			if (mergedFinance.size === 0) {
+				fail(403, "FORBIDDEN", "Finance access is required for payment filters");
+			}
+		}
 	}
 
 	const where: string[] = [];
@@ -235,6 +269,25 @@ export async function listRegistrations(actor: Actor, filters: RegistrationFilte
 	if (filters.paymentStatus) {
 		where.push("r.payment_status = ?");
 		params.push(filters.paymentStatus);
+	}
+	if (filters.source) {
+		where.push("r.registration_source = ?");
+		params.push(filters.source);
+	}
+	if (filters.registeredFrom) {
+		where.push("COALESCE(NULLIF(r.registration_date, ''), r.created_at) >= ?");
+		params.push(filters.registeredFrom);
+	}
+	if (filters.registeredTo) {
+		where.push("COALESCE(NULLIF(r.registration_date, ''), r.created_at) <= ?");
+		params.push(filters.registeredTo);
+	}
+	if (filters.attention) {
+		const staleCutoff = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+		where.push(
+			"(json_extract(r.payment_data, '$.manualReview') = 1 OR (r.registration_status = 'cancelled' AND r.payment_status = 'paid') OR (r.registration_status = 'pending' AND r.payment_status = 'pending' AND COALESCE(NULLIF(r.registration_date, ''), r.created_at) <= ?))",
+		);
+		params.push(staleCutoff);
 	}
 	if (filters.q) {
 		// `instr`, not `LIKE`: a search term containing `%` or `_` must not become
@@ -267,18 +320,8 @@ export async function listRegistrations(actor: Actor, filters: RegistrationFilte
 	let finance = true;
 	for (const row of rows.rows) {
 		const eventId = String(row.event_id ?? "");
-		const event = await query<{ id: string; society_id: string | null }>(
-			`SELECT id, society_id FROM events WHERE id = ?`,
-			[eventId],
-		);
-		const scope = event.rows[0];
-		const assignments = await loadAssignments(actor.id);
-		const canSeeFinance =
-			scope !== undefined &&
-			(hasCapability(actor, "finance.view", {}, assignments) ||
-				hasEventCapability(actor, "finance.view", { id: scope.id, societyId: scope.society_id }, assignments) ||
-				hasEventCapability(actor, "finance.manage", { id: scope.id, societyId: scope.society_id }, assignments));
-		if (!canSeeFinance) {
+		const societyId = (row.event_society_id as string | null) ?? null;
+		if (!eventId || !canSeeEventFinance(eventId, societyId)) {
 			finance = false;
 			break;
 		}
@@ -831,6 +874,9 @@ export async function changeUserRole(actor: Actor, userId: string, role: string)
 			new Date().toISOString(),
 			userId,
 		]);
+		if (row.role !== role) {
+			await sessions.deleteForUser(userId);
+		}
 		await audit({
 			actorId: actor.id,
 			action: "access.role-change",

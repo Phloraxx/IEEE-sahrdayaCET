@@ -31,7 +31,6 @@ export const SEMESTERS = catalogue.semesters as SemesterOption[];
 export const PROGRAMMES = catalogue.programmes as ProgrammeOption[];
 
 const SEMESTER_SET = new Set<SemesterCode>(SEMESTERS.map((item) => item.code));
-const PROGRAMME_SET = new Set<ProgrammeCode>(PROGRAMMES.map((item) => item.code));
 
 function lookupKey(value: unknown) {
   return String(value ?? "")
@@ -56,10 +55,6 @@ for (const programme of PROGRAMMES) {
   }
 }
 
-export function isSemesterCode(value: unknown): value is SemesterCode {
-  return SEMESTER_SET.has(String(value ?? "").trim().toUpperCase() as SemesterCode);
-}
-
 export function normalizeSemester(value: unknown): SemesterCode | "" {
   const raw = String(value ?? "").trim();
   if (!raw) return "";
@@ -80,10 +75,6 @@ export function semestersForYear(year: StudyYear): SemesterCode[] {
   return SEMESTERS.filter((item) => item.year === year).map((item) => item.code);
 }
 
-export function isProgrammeCode(value: unknown): value is ProgrammeCode {
-  return PROGRAMME_SET.has(String(value ?? "").trim().toUpperCase() as ProgrammeCode);
-}
-
 export function normalizeProgramme(value: unknown): ProgrammeCode | "" {
   const key = lookupKey(value);
   if (!key) return "";
@@ -94,8 +85,4 @@ export function programmeLabel(value: unknown): string {
   const code = normalizeProgramme(value);
   if (!code) return "";
   return PROGRAMMES.find((item) => item.code === code)?.label ?? "";
-}
-
-export function academicCatalogue() {
-  return { semesters: SEMESTERS, programmes: PROGRAMMES } as const;
 }

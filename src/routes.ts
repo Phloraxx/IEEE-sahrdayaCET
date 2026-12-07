@@ -58,6 +58,12 @@ export default [
   // The branch user directory. `/api/records/users` is a self policy and
   // cannot back the admin list, so this is its own admin-only route.
   route("api/admin/users", "routes/api.admin.users.ts"),
+  route("api/admin/events", "routes/api.admin.events.ts"),
+  route("api/admin/events/:id", "routes/api.admin.events.$id.ts"),
+  route("api/admin/societies", "routes/api.admin.societies.ts"),
+  route("api/admin/societies/:id", "routes/api.admin.societies.$id.ts"),
+  route("api/admin/execom", "routes/api.admin.execom.ts"),
+  route("api/admin/execom/:id", "routes/api.admin.execom.$id.ts"),
   route("api/admin/events/:id/archive", "routes/api.admin.events.$id.archive.ts"),
   route("api/admin/events/:id/cancel", "routes/api.admin.events.$id.cancel.ts"),
   route("api/admin/events/:id/recompute", "routes/api.admin.events.$id.recompute.ts"),

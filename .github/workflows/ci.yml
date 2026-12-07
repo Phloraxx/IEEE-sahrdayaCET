@@ -161,7 +161,7 @@ jobs:
           audit_json="$RUNNER_TEMP/bun-audit-prod.json"
           # `bun audit` exits non-zero when it finds anything; that is the
           # normal case here, and the report below is what decides.
-          npx --yes bun@1.4.5 audit --prod --json > "$audit_json" || true
+          bun audit --prod --json > "$audit_json" || true
           test -s "$audit_json"
           node tests/ci/audit-runtime.mjs < "$audit_json"
 

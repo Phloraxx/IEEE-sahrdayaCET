@@ -24,21 +24,21 @@ active workspace assignments to capabilities, and
 `requireApiUser` or `getSessionUser` themselves; there is no ambient "logged in
 for the whole app" assumption.
 
-### 2. The collection policy
+### 2. Read-only collection policy & typed admin catalog
 
-`src/server/records/policy.ts` is the allow-list behind
-`/api/records/:name`:
+`src/server/records/policy.ts` is the read-only allow-list behind `GET /api/records/:name` (mutations return 405 Method Not Allowed):
 
 - only listed collections and live table columns are reachable;
 - `read: "public"` collections carry a predicate and a field projection, so an
   anonymous caller cannot read drafts or internal approval/finance fields;
-- `read: "self"` and `write: "self"` are always filtered by the owner column, so
-  an admin capability cannot widen them;
+- `read: "self"` is always filtered by the owner column, so
+  an admin capability cannot widen it;
 - `scopedRead` builds a predicate from the caller's own assignments, never from
   the request;
 - the filter grammar supports `= != > >= < <= ~ !~`, `&&`, `||` and parentheses,
   compiles to bound parameters, and validates every field against the live
-  schema. There is no SQL text from the client.
+  schema. There is no SQL text from the client;
+- admin catalog writes (`societies`, `execom`, `events`) go through typed endpoints in `src/server/admin/catalog.ts` (`/api/admin/{societies,execom,events}(/:id)`), and uploads enforce strict directory containment plus symlink checks (`src/server/uploads/paths.ts`) and streamed byte limits (`src/server/http/api.ts`).
 
 ### 3. Command routes
 

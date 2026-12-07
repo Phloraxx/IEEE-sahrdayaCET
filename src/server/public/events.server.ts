@@ -1,10 +1,9 @@
 import { buildFileUrl } from "@/lib/records";
 import { canRegisterForEvent, getRegistrationMode, type EventRegistrationMode } from "@/lib/event-lifecycle";
-import { getEventAttendanceMode, type EventAttendanceMode } from "@/lib/event-presentation";
-import { normalizeEligibleProgrammes, normalizeEligibleSemesters } from "@/lib/event-audience";
-import { normalizeEventRequirements } from "@/lib/event-requirements";
+import type { EventAttendanceMode } from "@/lib/event-presentation";
 import { isPublicDisplayEvent } from "@/lib/public-event-filter";
 import { publicDataUnavailable } from "./errors.server";
+import { mapBasePublicEvent, parseJsonStringArray as parseJsonArray } from "./event-mapper";
 import {
   getPublicEventBySlug,
   listPublicEvents,
@@ -48,36 +47,13 @@ export interface SerializableEvent {
   society?: { id: string; name: string; slug: string; logoUrl: string };
 }
 
-/**
- * JSON text column -> string array.
- *
- * These columns hold arrays of strings (semesters, programmes, requirements).
- * Non-strings are dropped rather than passed on, so a malformed row degrades to
- * "no restriction" instead of crashing the page.
- */
-function parseJsonArray(value: string | null): string[] {
-  if (!value) return [];
-  try {
-    const parsed: unknown = JSON.parse(value);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter((item): item is string => typeof item === "string");
-  } catch {
-    return [];
-  }
-}
-
 function mapEventRow(row: EventRow): SerializableEvent {
-  const price = Number(row.price) || 0;
   const status = row.status ?? "published";
-  const date = row.date ?? "";
-  const endDate = row.end_date ?? "";
-  const timeTbc = row.time_tbc === 1;
-  const registrationStart = row.registration_start ?? "";
-  const registrationDeadline = row.registration_deadline ?? "";
+  const base = mapBasePublicEvent(row);
   const externalFormUrl = row.external_form_url || undefined;
   const registrationMode = getRegistrationMode({
     registrationMode: row.registration_mode ?? "",
-    registrationOpen: row.registration_open === 1,
+    registrationOpen: base.registrationOpen,
     externalFormUrl,
   });
 
@@ -94,52 +70,27 @@ function mapEventRow(row: EventRow): SerializableEvent {
       : undefined;
 
   return {
-    id: row.id,
+    ...base,
     createdAt: row.created_at ?? "",
     updatedAt: row.updated_at ?? "",
-    title: row.title ?? "",
-    slug: row.slug ?? "",
-    description: row.description ?? "",
-    date,
-    endDate,
-    timeTbc,
-    venue: row.venue ?? "",
-    timezone: row.timezone || "Asia/Kolkata",
-    attendanceMode: getEventAttendanceMode({
-      attendanceMode: row.attendance_mode ?? "",
-      venue: row.venue ?? "",
-    }),
-    locationAddress: row.location_address ?? "",
-    price,
-    isPaid: price > 0,
-    bannerUrl: row.banner ? buildFileUrl("events", row.id, row.banner) : "",
     status,
     registrationOpen: canRegisterForEvent({
       status,
-      date,
-      endDate,
-      timeTbc,
-      registrationOpen: row.registration_open === 1,
+      date: base.date,
+      endDate: base.endDate,
+      timeTbc: base.timeTbc,
+      registrationOpen: base.registrationOpen,
       registrationMode,
       externalFormUrl,
-      registrationStart,
-      registrationDeadline,
+      registrationStart: row.registration_start ?? "",
+      registrationDeadline: row.registration_deadline ?? "",
     }),
     registrationMode,
-    registrationStart,
-    registrationDeadline,
-    maxCapacity: Number(row.max_capacity) || 0,
-    registeredCount: Number(row.registered_count) || 0,
-    waitlistEnabled: row.waitlist_enabled === 1,
-    waitlistReservedCount: Number(row.waitlist_reserved_count) || 0,
+    registrationStart: row.registration_start ?? "",
+    registrationDeadline: row.registration_deadline ?? "",
     externalFormUrl,
     externalLink: row.external_link || undefined,
-    collectIeeeMember: row.collect_ieee_member === 1,
-    ieeeMemberDiscountPercent: Number(row.ieee_member_discount_percent) || 0,
-    eligibleSemesters: normalizeEligibleSemesters(parseJsonArray(row.eligible_semesters)),
-    eligibleProgrammes: normalizeEligibleProgrammes(parseJsonArray(row.eligible_programmes)),
-    requirements: normalizeEventRequirements(parseJsonArray(row.requirements)),
-    attendeeNote: String(row.attendee_note ?? "").trim(),
+    attendeeNote: base.attendeeNote.trim(),
     society,
   };
 }

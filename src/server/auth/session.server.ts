@@ -27,6 +27,11 @@ import { nowIso, sessions, type SessionRow, type UserRow } from "@/lib/db.server
 /** How stale `last_seen_at` may get before we write it again. */
 const TOUCH_INTERVAL_MS = 60 * 60 * 1000; // 1 hour
 
+/** Maximum absolute session lifetime regardless of activity. */
+function maxAbsoluteSessionDays(ttlDays: number): number {
+	return Math.max(ttlDays * 3, 90);
+}
+
 function sessionCookie() {
 	const env = getEnv();
 	return createCookie(env.SESSION_COOKIE_NAME, {
@@ -85,9 +90,16 @@ export async function getSessionUser(request: Request): Promise<SessionContext |
 	if (!found) return null;
 
 	const env = getEnv();
+	const maxDays = maxAbsoluteSessionDays(env.SESSION_TTL_DAYS);
+	const createdMs = Date.parse(found.session.created_at);
+	if (Number.isFinite(createdMs) && Date.now() - createdMs > maxDays * 24 * 60 * 60 * 1000) {
+		await sessions.delete(found.session.id);
+		return null;
+	}
+
 	const lastSeen = Date.parse(found.session.last_seen_at);
 	if (!Number.isFinite(lastSeen) || Date.now() - lastSeen > TOUCH_INTERVAL_MS) {
-		await sessions.touch(found.session.id, env.SESSION_TTL_DAYS);
+		await sessions.touch(found.session.id, env.SESSION_TTL_DAYS, maxDays);
 	}
 
 	return found;
@@ -167,7 +179,7 @@ export const __testing = { sessionCookie, TOUCH_INTERVAL_MS, nowIso };
 export async function requireApiUser(request: Request): Promise<SessionContext> {
 	const context = await getSessionUser(request);
 	if (context) return context;
-	throw new Response(JSON.stringify({ error: "Authentication required" }), {
+	throw new Response(JSON.stringify({ error: "Authentication required", code: "UNAUTHORIZED" }), {
 		status: 401,
 		headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
 	});

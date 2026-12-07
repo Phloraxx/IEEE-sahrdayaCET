@@ -32,7 +32,3 @@ export function getWieEventArtwork(
   if (DESIGNED_FALLBACK_WIE_EVENT_SLUGS.has(slug)) return null;
   return bannerUrl ? { src: bannerUrl, fit: "cover" } : null;
 }
-
-export function usesDesignedWieFallback(slug: string): boolean {
-  return DESIGNED_FALLBACK_WIE_EVENT_SLUGS.has(slug);
-}
