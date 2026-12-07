@@ -32,7 +32,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
 /** The `PRAGMA user_version` this build expects (src/lib/db.server.ts). */
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 const root = process.cwd();
 const schemaFile = resolve(root, "sqlite", "schema.sql");

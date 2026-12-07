@@ -108,14 +108,19 @@ function buildV1File(name, { marker = 1 } = {}) {
  * Build what a **shipped v2** database looks like on disk: the real baseline,
  * created while the old boot stamped the marker, then the rows.
  */
-function buildShippedV2File(name) {
+function buildCurrentFile(name, { version = SCHEMA_VERSION } = {}) {
 	const path = pathFor(name);
 	const db = open(path);
 	db.pragma("journal_mode = WAL");
 	db.exec("BEGIN IMMEDIATE");
-	db.exec(SCHEMA_SQL);
+	const schema = version === 2
+		? SCHEMA_SQL.replace(", 'event_cancelled'", "")
+			.replace("event_id           TEXT REFERENCES events (id) ON DELETE CASCADE,\n\tkind", "kind")
+			.replace("('waiting', 'offered');", "('waiting', 'offered', 'accepted');")
+		: SCHEMA_SQL;
+	db.exec(schema);
 	db.exec(V2_SEED);
-	db.pragma(`user_version = ${SCHEMA_VERSION}`);
+	db.pragma(`user_version = ${version}`);
 	db.exec("COMMIT");
 	db.close();
 	return path;
@@ -153,7 +158,7 @@ function snapshot(path) {
 // ---------------------------------------------------------------------------
 
 try {
-	section("fixture sanity: v1 is not v2, and the baseline is v2");
+	section("fixture sanity: v1 is not v2, and the baseline is current");
 	{
 		// The v2-only object must be absent from v1, or the upgrade below would be
 		// testing nothing.
@@ -208,9 +213,9 @@ try {
 		const db = open(path);
 		const result = migrateSchema(db, { schemaSql: SCHEMA_SQL });
 		check(result.action === "upgrade", "v1 takes the upgrade path", result.action);
-		check(result.from === 1 && result.to === 2, "v1 -> v2", result);
-		check(db.pragma("user_version", { simple: true }) === 2, "marker is 2 after the upgrade");
-		verifyBaseline(db, { expectVersion: 2 });
+		check(result.from === 1 && result.to === SCHEMA_VERSION, "v1 -> v2", result);
+		check(db.pragma("user_version", { simple: true }) === SCHEMA_VERSION, "current marker after upgrade");
+		verifyBaseline(db, { expectVersion: SCHEMA_VERSION });
 
 		// Data. Every seeded row, same id, same values.
 		const cert = db.prepare("SELECT * FROM certificates WHERE id = 'c-1'").get();
@@ -329,17 +334,17 @@ try {
 		check(rewritten.length === 0, "tables the migration does not need to touch keep their definition", rewritten);
 	}
 
-	section("shipped v2 database is left exactly as it is");
+	section("current database is left exactly as it is");
 	{
-		const path = buildShippedV2File("shipped-v2");
+		const path = buildCurrentFile("shipped-v2");
 		const before = snapshot(path);
 		const db = open(path);
 		const plan = planSchema(db, SCHEMA_SQL);
-		check(plan.action === "none", "a shipped v2 database is current, not 'upgraded'", plan.action);
+		check(plan.action === "none", "the current database needs no upgrade", plan.action);
 		const result = migrateSchema(db, { schemaSql: SCHEMA_SQL });
 		check(result.action === "none", "boot is a no-op", result.action);
-		check(result.from === 2 && result.to === 2, "version is unchanged", result);
-		verifyBaseline(db, { expectVersion: 2 });
+		check(result.from === SCHEMA_VERSION && result.to === SCHEMA_VERSION, "version is unchanged", result);
+		verifyBaseline(db, { expectVersion: SCHEMA_VERSION });
 		// The volunteer certificate that motivates v2 is already legal here.
 		check(
 			db.prepare("SELECT volunteer_id FROM certificates WHERE id = 'c-vol'").get()?.volunteer_id === "v-1",
@@ -356,7 +361,23 @@ try {
 			JSON.stringify(after.objects) === JSON.stringify(before.objects),
 			"no object was rewritten",
 		);
-		check(after.userVersion === 2, "user_version is still 2");
+		check(after.userVersion === SCHEMA_VERSION, "user_version is current");
+	}
+
+	section("shipped v2 to current outbox migration");
+	{
+		const path = buildCurrentFile("actual-v2", { version: 2 });
+		const before = snapshot(path);
+		const db = open(path);
+		check(!columns(db, "notification_outbox").includes("event_id"), "v2 has no event notice target");
+		const plan = planSchema(db, SCHEMA_SQL);
+		check(plan.action === "upgrade" && plan.from === 2, "v2 requires an upgrade", plan);
+		const result = migrateSchema(db, { schemaSql: SCHEMA_SQL });
+		check(result.from === 2 && result.to === SCHEMA_VERSION, "v2 migrates in place", result);
+		check(columns(db, "notification_outbox").includes("event_id"), "v3 notices have an event target");
+		verifyBaseline(db, { expectVersion: SCHEMA_VERSION });
+		db.close();
+		check(JSON.stringify(before.counts) === JSON.stringify(snapshot(path).counts), "all v2 data rows are preserved");
 	}
 
 	section("unmarked v1 (marker lost) is reviewed, not trusted blindly");
@@ -367,7 +388,7 @@ try {
 		check(plan.action === "review", "an unmarked v1 shape is planned as review", plan.action);
 		const result = migrateSchema(db, { schemaSql: SCHEMA_SQL });
 		check(result.action === "review" && result.reviewed, "the boot reports the review", result);
-		check(db.pragma("user_version", { simple: true }) === 2, "the marker is set after a successful review");
+		check(db.pragma("user_version", { simple: true }) === SCHEMA_VERSION, "the marker is set after a successful review");
 		check(db.prepare("SELECT count(*) AS n FROM certificates").get().n === 1, "the row survived the review");
 		db.close();
 	}
@@ -375,13 +396,13 @@ try {
 	section("refusals, with no write");
 	{
 		// Newer than this build. The old code replayed a 2 schema over it.
-		const newerPath = buildShippedV2File("newer-unsupported");
+		const newerPath = buildCurrentFile("newer-unsupported");
 		{
 			const db = open(newerPath);
 			// What a newer build leaves behind: a schema this build cannot know,
 			// stamped above it. A marker-only test would let a re-apply run here.
 			db.exec("ALTER TABLE users ADD COLUMN future_only TEXT");
-			db.pragma("user_version = 3");
+			db.pragma("user_version = 4");
 			db.close();
 		}
 		const before = snapshot(newerPath);
@@ -507,7 +528,7 @@ try {
 
 		// The same column on a database that really is v2: reviewed and stamped.
 		// The marker was lost, the shape was not — that is what review is for.
-		const markerlessPath = buildShippedV2File("markerless");
+		const markerlessPath = buildCurrentFile("markerless");
 		{
 			const markerless = open(markerlessPath);
 			markerless.pragma("user_version = 0");
@@ -523,7 +544,7 @@ try {
 		const markerlessResult = migrateSchema(markerlessDb, { schemaSql: SCHEMA_SQL });
 		check(markerlessResult.action === "review", "and the boot reports the review", markerlessResult.action);
 		check(
-			markerlessDb.pragma("user_version", { simple: true }) === 2,
+			markerlessDb.pragma("user_version", { simple: true }) === SCHEMA_VERSION,
 			"the marker is the only thing review adds",
 		);
 		check(

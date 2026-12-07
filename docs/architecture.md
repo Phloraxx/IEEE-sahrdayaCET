@@ -102,7 +102,7 @@ collections and refunds, including when the registration status differs.
 Event cancellation closes registrations and releases active seats and
 waitlist offers in one transaction. Collected and refunded amounts stay on
 the ledger. Remaining paid balances are sent to finance review for a policy
-and amount decision. Existing provider sessions can still report late money
+and amount decision. Cancellation notices are queued through the notification outbox. Existing provider sessions can still report late money
 for review without restoring a seat. Manual unpaid registrations are staff
 holds. Staff release them through the cancellation command.
 
@@ -215,7 +215,7 @@ Source changes belong in Git/GitHub and are deployed through CI-gated CD. See `d
 
 ```text
 main            → CI → CD → Levelrail deploys the arm64 image digest (stop-first single replica)
-local worktree  → Levelrail image auto-update / scripts/deploy-local.sh --staging
+candidate worktree → scripts/deploy-local.sh --staging → isolated staging
 ```
 
 CD reacts only to successful CI from a push to this repository's `main`, verifies the tested SHA is still the

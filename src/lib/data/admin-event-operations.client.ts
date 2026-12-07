@@ -173,6 +173,7 @@ export interface PaymentDeskSummary {
   grossCollectedAmount: number;
   refundedAmount: number;
   netCollectedAmount: number;
+  outstandingRefundAmount: number;
   paygateCount: number;
   paygateCollectedAmount: number;
   manualCount: number;

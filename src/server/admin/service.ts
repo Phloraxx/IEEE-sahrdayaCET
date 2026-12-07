@@ -19,7 +19,9 @@
 
 import { query, sessions, withTransaction } from "@/lib/db.server";
 import { audit } from "@/server/audit";
+import { enqueueEventCancellation } from "@/server/notifications/outbox";
 import { integrationReport } from "@/server/integrations.server";
+import { paymentHealth } from "@/server/jobs/scheduler.server";
 import { latestBackupMs } from "@/server/jobs/backup";
 import { readinessReport } from "@/server/readiness.server";
 import {
@@ -547,6 +549,7 @@ export async function paymentsSummary(actor: Actor) {
 		historical_count: number;
 		historical_collected_paise: number;
 		attention_count: number;
+		outstanding_refund_paise: number;
 	}>(
 		`SELECT COUNT(*) FILTER (WHERE collected_paise > 0) AS payment_count,
 		        COALESCE(SUM(CASE WHEN collected_paise > 0 THEN collected_paise ELSE 0 END), 0) AS gross_collected_paise,
@@ -557,7 +560,9 @@ export async function paymentsSummary(actor: Actor) {
 		        COALESCE(SUM(CASE WHEN provider = 'manual' AND collected_paise > 0 THEN collected_paise ELSE 0 END), 0) AS manual_collected_paise,
 		        COALESCE(SUM(CASE WHEN provider NOT IN ('paygate', 'manual') AND collected_paise > 0 THEN 1 ELSE 0 END), 0) AS historical_count,
 		        COALESCE(SUM(CASE WHEN provider NOT IN ('paygate', 'manual') AND collected_paise > 0 THEN collected_paise ELSE 0 END), 0) AS historical_collected_paise,
-		        COALESCE(SUM(CASE WHEN manual_review = 1 OR status = 'partially_refunded' THEN 1 ELSE 0 END), 0) AS attention_count
+		        COALESCE(SUM(CASE WHEN manual_review = 1 OR status = 'partially_refunded' THEN 1 ELSE 0 END), 0) AS attention_count,
+		        (SELECT COALESCE(SUM(amount_paise), 0) FROM payment_refunds
+		          WHERE status IN ('queued', 'submitted', 'failed')) AS outstanding_refund_paise
 		   FROM payments`,
 	);
 
@@ -571,7 +576,8 @@ export async function paymentsSummary(actor: Actor) {
 			paymentCount: num(row?.payment_count),
 			grossCollectedAmount: gross,
 			refundedAmount: refunded,
-			netCollectedAmount: Math.max(0, gross - refunded),
+			netCollectedAmount: (num(row?.gross_collected_paise) - num(row?.refunded_paise)) / 100,
+			outstandingRefundAmount: rupees(row?.outstanding_refund_paise),
 			paygateCount: num(row?.paygate_count),
 			paygateCollectedAmount: rupees(row?.paygate_collected_paise),
 			manualCount: num(row?.manual_count),
@@ -675,6 +681,7 @@ export async function dataHealth(actor: Actor) {
 		lastTickMs: () => 0,
 		lastError: () => "",
 		expectJobs: false,
+		paymentIssue: paymentHealth,
 		latestBackupMs,
 	});
 	for (const check of readiness.checks) {
@@ -695,7 +702,9 @@ export async function dataHealth(actor: Actor) {
 						? "The database schema is behind this build"
 						: check.name === "jobs"
 							? "The job runner has stopped"
-							: check.name === "backups"
+							: check.name === "payments"
+								? "Payment reconciliation needs attention"
+								: check.name === "backups"
 								? "Backups are past their cadence"
 								: "This build cannot be matched to a release",
 			detail: deploymentCritical
@@ -949,6 +958,7 @@ export async function cancelEvent(actor: Actor, eventId: string, note: string) {
 		}
 
 		const now = new Date().toISOString();
+		const noticesQueued = await enqueueEventCancellation(eventId, now);
 		await query("UPDATE events SET status = 'cancelled', registration_open = 0 WHERE id = ?", [eventId]);
 		const pending = await query(`SELECT COUNT(*) AS n FROM registrations WHERE event_id = ?
 			AND registration_status = 'pending' AND payment_status = 'pending'`, [eventId]);
@@ -962,7 +972,7 @@ export async function cancelEvent(actor: Actor, eventId: string, note: string) {
 			        payment_status = CASE WHEN payment_status = 'pending' THEN 'failed' ELSE payment_status END,
 			        payment_data = json_set(CASE WHEN json_valid(payment_data) THEN payment_data ELSE '{}' END,
 			          '$.eventCancelledAt', ?)
-			  WHERE event_id = ? AND registration_status <> 'cancelled' RETURNING id`,
+			  WHERE event_id = ? AND registration_status IS NOT 'cancelled' RETURNING id`,
 			[now, eventId],
 		);
 		await query(
@@ -983,7 +993,7 @@ export async function cancelEvent(actor: Actor, eventId: string, note: string) {
 		await audit({
 			actorId: actor.id, action: "event.cancel", eventId, entityType: "event", entityId: eventId, note,
 			before: { status: row.status },
-			after: { status: "cancelled", cancelled: affected.rows.length, refundReview, releasedPending },
+			after: { status: "cancelled", cancelled: affected.rows.length, refundReview, releasedPending, noticesQueued },
 		});
 		return { event: cancelledEvent, alreadyCancelled: false, cancelled: affected.rows.length,
 			refundReview, manualRefundRequired: refundReview, releasedPending };

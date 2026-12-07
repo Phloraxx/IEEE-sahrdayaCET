@@ -31,7 +31,7 @@
  *     may do that.
  */
 
-import { query } from "@/lib/db.server";
+import { query, withTransaction } from "@/lib/db.server";
 import { finalFeePaise } from "@/server/registration/helpers";
 import {
 	PAYGATE_PROVIDER,
@@ -246,7 +246,7 @@ async function createAtProvider(
 ): Promise<{
 	paymentId: string;
 	data: Record<string, unknown>;
-}> {
+} | null> {
 	const config = getConfig();
 	const fetchImpl = options.fetchImpl;
 	const response = await callProvider(() =>
@@ -295,12 +295,31 @@ async function createAtProvider(
 		lastSyncedAt: new Date().toISOString(),
 	};
 
-	await query("UPDATE registrations SET payment_data = ? WHERE id = ?", [
-		JSON.stringify(data),
-		registration.id,
-	]);
+	return withTransaction(async () => {
+		const current = await query<PaymentRegistration>(
+			"SELECT * FROM registrations WHERE id = ?", [registration.id],
+		);
+		const row = current.rows[0];
+		if (!row) return null;
+		const currentData = parseData(row.payment_data);
+		if (currentData.paymentId && currentData.paymentId !== payment.id) return null;
+		if (row.registration_status === "cancelled" && currentData.eventCancelledAt &&
+		    !currentData.paymentId && (currentData.providerStatus === "not_initialized" || currentData.providerStatus === "unverified")) {
+			await query("UPDATE registrations SET payment_data = ? WHERE id = ?", [
+				JSON.stringify({ ...currentData, paymentId: payment.id, providerStatus: "pending", expiresAt: data.expiresAt }),
+				registration.id,
+			]);
+		}
+		if (row.registration_status !== "pending" || row.payment_status !== "pending" ||
+		    currentData.providerStatus === "expired" || currentData.providerStatus === "cancelled") return null;
+		const merged = { ...currentData, ...data, eventIds: currentData.eventIds };
+		await query("UPDATE registrations SET payment_data = ? WHERE id = ?", [JSON.stringify(merged), registration.id]);
+		return { paymentId: payment.id, data: merged };
+	});
+}
 
-	return { paymentId: String(payment.id), data };
+function paymentNoLongerAvailable(): InitiateResult {
+	return { ok: false, status: 409, code: "PAYMENT_NOT_AVAILABLE", error: "This registration is no longer awaiting payment" };
 }
 
 /**
@@ -337,6 +356,13 @@ export async function startPayment(
 			code: "PAYMENT_NOT_AVAILABLE",
 			error: "This registration is not awaiting payment",
 		};
+	}
+
+	const event = await query<{ status: string; is_deleted: number }>(
+		"SELECT status, is_deleted FROM events WHERE id = ?", [registration.event_id],
+	);
+	if (!event.rows[0] || event.rows[0].status === "cancelled" || event.rows[0].is_deleted) {
+		return paymentNoLongerAvailable();
 	}
 
 	const finalPaise = finalFeePaise(registration);
@@ -386,6 +412,7 @@ export async function startPayment(
 			idempotencyKey: idempotencyKeyFor(body),
 			fetchImpl,
 		});
+		if (!created) return paymentNoLongerAvailable();
 		return sessionFrom(
 			{ ...registration, payment_data: JSON.stringify(created.data) },
 			created.data,
@@ -437,6 +464,7 @@ async function recoverAttempt(
 			idempotencyKey: attempt.idempotencyKey,
 			fetchImpl,
 		});
+		if (!created) return paymentNoLongerAvailable();
 		return sessionFrom(
 			{ ...registration, payment_data: JSON.stringify(created.data) },
 			created.data,
@@ -507,7 +535,8 @@ async function verifyKnownSession(
 			attemptReview: undefined,
 			sessionUnverified: false,
 		};
-		await query("UPDATE registrations SET payment_data = ? WHERE id = ?", [
+		await query(`UPDATE registrations SET payment_data = ? WHERE id = ?
+			  AND registration_status = 'pending' AND payment_status = 'pending'`, [
 			JSON.stringify(merged),
 			registration.id,
 		]);
@@ -527,9 +556,14 @@ async function verifyKnownSession(
 			unverified: false,
 		};
 	}
-	// expired / cancelled: an affirmative disposition with nothing live left.
-	const cleared = { ...data, providerStatus: status, createAttempt: undefined, attemptReview: undefined };
-	await query("UPDATE registrations SET payment_data = ? WHERE id = ?", [
+	if (status !== "expired" && status !== "cancelled") {
+		return retryPending(registration, data, attempt, "identity_unconfirmed");
+	}
+	// An affirmative terminal disposition clears this identity before retrying.
+	const cleared = { ...data, providerStatus: "not_initialized", previousPaymentId: paymentId,
+		paymentId: undefined, sessionUnverified: false, createAttempt: undefined, attemptReview: undefined };
+	await query(`UPDATE registrations SET payment_data = ? WHERE id = ?
+		  AND registration_status = 'pending' AND payment_status = 'pending'`, [
 		JSON.stringify(cleared),
 		registration.id,
 	]);
@@ -554,7 +588,8 @@ async function holdForReview(
 		requestedAmount: Number(body.amount ?? 0),
 		since: attempt.requestedAt,
 	};
-	await query("UPDATE registrations SET payment_data = ? WHERE id = ?", [
+	await query(`UPDATE registrations SET payment_data = ? WHERE id = ?
+		  AND registration_status = 'pending' AND payment_status = 'pending'`, [
 		JSON.stringify({ ...data, attemptReview: review, attemptReviewAt: new Date().toISOString() }),
 		registration.id,
 	]).catch((error: unknown) => {
@@ -578,7 +613,8 @@ async function retryPending(
 	attempt: CreateAttempt,
 	reason = "unverified",
 ): Promise<InitiateResult> {
-	await query("UPDATE registrations SET payment_data = ? WHERE id = ?", [
+	await query(`UPDATE registrations SET payment_data = ? WHERE id = ?
+		  AND registration_status = 'pending' AND payment_status = 'pending'`, [
 		JSON.stringify({
 			...data,
 			provider: PAYGATE_PROVIDER,
@@ -625,7 +661,8 @@ async function creationFailure(
 		};
 		// Awaited on purpose: this record is what stops the next attempt from
 		// posting something else, so it must be committed before we answer.
-		await query("UPDATE registrations SET payment_data = ? WHERE id = ?", [
+		await query(`UPDATE registrations SET payment_data = ? WHERE id = ?
+			  AND registration_status = 'pending' AND payment_status = 'pending'`, [
 			JSON.stringify({
 				...data,
 				provider: PAYGATE_PROVIDER,

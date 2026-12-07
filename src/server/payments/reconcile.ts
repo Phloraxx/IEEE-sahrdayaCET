@@ -158,6 +158,7 @@ export interface ReconcileResult {
 	keptForProvider: number;
 	/** Reads skipped because the provider status read is switched off. */
 	readsDisabled: number;
+	providerFailures: number;
 	polled: number;
 	skipped: number;
 	releasedIds: string[];
@@ -190,7 +191,11 @@ export async function reconcileExpiredRegistrations(
 		`SELECT id, event_id, registration_status, payment_status, registration_date,
 		        created_at, coupon_code, payment_data
 		   FROM registrations
-		  WHERE registration_status = 'pending' AND payment_status = 'pending'
+		  WHERE (registration_status = 'pending' AND payment_status = 'pending')
+		     OR (registration_status = 'cancelled' AND
+		         json_extract(CASE WHEN json_valid(payment_data) THEN payment_data ELSE '{}' END, '$.eventCancelledAt') IS NOT NULL AND
+		         json_extract(payment_data, '$.paymentId') IS NOT NULL AND
+		         json_extract(payment_data, '$.providerStatus') IN ('pending', 'unverified'))
 		  ORDER BY registration_date ASC`,
 	);
 
@@ -200,6 +205,7 @@ export async function reconcileExpiredRegistrations(
 		confirmed: 0,
 		keptForProvider: 0,
 		readsDisabled: 0,
+		providerFailures: 0,
 		polled: 0,
 		skipped: 0,
 		releasedIds: [],
@@ -252,6 +258,11 @@ export async function reconcileExpiredRegistrations(
 					continue;
 				}
 				if (applied.missing) continue;
+				if (!applied.action || applied.action === "error") {
+					result.providerFailures += 1;
+					result.keptForProvider += 1;
+					continue;
+				}
 				if (applied.retry) {
 					result.keptForProvider += 1;
 					continue;
@@ -267,6 +278,7 @@ export async function reconcileExpiredRegistrations(
 				// body: none of these is an answer, so none may end a reservation.
 				// The seat is held and the next pass asks again.
 				if (read.kind === "disabled") result.readsDisabled += 1;
+				else result.providerFailures += 1;
 				result.keptForProvider += 1;
 				continue;
 			}
@@ -297,7 +309,8 @@ export async function reconcileExpiredRegistrations(
 			if (String(liveData.paymentId ?? "") && !data.paymentId) return;
 			if (String(liveData.paymentId ?? "") !== String(data.paymentId ?? "")) return;
 
-			const merged = { ...liveData, ...current };
+			const merged: Record<string, unknown> = { ...liveData, providerPolledAt: current.providerPolledAt ?? liveData.providerPolledAt,
+				expiresAt: current.expiresAt ?? liveData.expiresAt };
 			if (!shouldReleasePendingRegistration({ ...currentRow, payment_data: JSON.stringify(merged) }, nowMs, graceSeconds)) {
 				return;
 			}

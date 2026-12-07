@@ -13,6 +13,8 @@ const { query, loadAssignments, hasCapability } = vi.hoisted(() => ({
 	hasCapability: vi.fn(),
 }));
 
+vi.mock("@/server/jobs/scheduler.server", () => ({ paymentHealth: () => "" }));
+
 vi.mock("@/lib/db.server", () => ({ query }));
 vi.mock("@/server/workspace/service", () => ({
 	loadAssignments,

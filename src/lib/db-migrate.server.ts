@@ -58,7 +58,7 @@ import BetterSqlite3 from "better-sqlite3";
 type Database = BetterSqlite3.Database;
 
 /** Schema version this build expects and writes. */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 /**
  * Oldest database shape this build can still bring forward.
@@ -176,6 +176,7 @@ export interface ObjectRequirement {
 	 * `user_version` says, even if the table exists from some other history.
 	 */
 	columns?: string[];
+	sqlIncludes?: string;
 }
 
 /**
@@ -189,7 +190,7 @@ export interface ObjectRequirement {
  * suite builds both shapes from this repository and walks them, so an entry that
  * drifts from the file fails there rather than at someone's startup.
  */
-export const SHAPE_MARKERS: Record<1 | 2, ObjectRequirement[]> = {
+export const SHAPE_MARKERS: Record<1 | 2 | 3, ObjectRequirement[]> = {
 	1: [
 		{ type: "table", name: "users" },
 		{ type: "table", name: "sessions" },
@@ -232,6 +233,10 @@ export const SHAPE_MARKERS: Record<1 | 2, ObjectRequirement[]> = {
 			indexes: ["notification_outbox_dedupe_uq", "notification_outbox_status_idx"],
 		},
 	],
+	3: [
+		{ type: "table", name: "notification_outbox", columns: ["event_id"], sqlIncludes: "'event_cancelled'" },
+		{ type: "index", name: "event_waitlist_active_uq", sqlIncludes: "('waiting', 'offered')" },
+	],
 };
 
 // ---------------------------------------------------------------------------
@@ -272,11 +277,13 @@ function inspect(database: Database): Inspection {
  * table's columns are read from `pragma_table_info` instead. An index or trigger
  * has no such pragma and is matched on the text of its definition.
  */
-function satisfies(database: Database, inspection: Inspection, version: 1 | 2): boolean {
+function satisfies(database: Database, inspection: Inspection, version: 1 | 2 | 3): boolean {
+	if (version === 3 && !satisfies(database, inspection, 2)) return false;
 	for (const requirement of SHAPE_MARKERS[version]) {
 		if (requirement.type !== "table") {
 			const actual = inspection.objects.get(`${requirement.type}:${requirement.name}`);
 			if (!actual || !actual.sql) return false;
+			if (requirement.sqlIncludes && !actual.sql.includes(requirement.sqlIncludes)) return false;
 			// `schema.sql` names a column contiguously in its own line breaks, so a
 			// plain substring test is enough to tell `certificate_id, registration_id`
 			// from a definition that keeps `registration_id NOT NULL`.
@@ -288,6 +295,7 @@ function satisfies(database: Database, inspection: Inspection, version: 1 | 2): 
 
 		const table = inspection.objects.get(`table:${requirement.name}`);
 		if (!table) return false;
+		if (requirement.sqlIncludes && !table.sql?.includes(requirement.sqlIncludes)) return false;
 		if (!requirement.columns?.length) continue;
 		const present = new Set(
 			(
@@ -368,9 +376,9 @@ export type SchemaPlan =
 	 * shipped v1 shape, {@link SCHEMA_VERSION} for a current one that lost its
 	 * marker.
 	 */
-	| { action: "review"; from: 1 | 2; userVersion: 0 }
-	| { action: "upgrade"; from: 1; userVersion: 1 }
-	| { action: "none"; from: 2; userVersion: 2 };
+	| { action: "review"; from: 1 | 2 | 3; userVersion: 0 }
+	| { action: "upgrade"; from: 1 | 2; userVersion: 1 | 2 }
+	| { action: "none"; from: 3; userVersion: 3 };
 
 /**
  * Decide what to do, or throw. Pure apart from the read-only queries it makes.
@@ -417,10 +425,9 @@ export function planSchema(database: Database, schemaSql: string): SchemaPlan {
 					{ userVersion, tables: tableNames },
 				);
 			}
-			return { action: "none", from: 2, userVersion: SCHEMA_VERSION };
+			return { action: "none", from: SCHEMA_VERSION, userVersion: SCHEMA_VERSION };
 		}
-		// userVersion === 1
-		if (!satisfies(database, inspection, 1)) {
+		if (!satisfies(database, inspection, userVersion === 2 ? 2 : 1)) {
 			throw new SchemaMigrationError(
 				"DB_SHAPE_INVALID",
 				"This database claims schema version 1 but is not the shipped v1 shape. It was " +
@@ -428,7 +435,8 @@ export function planSchema(database: Database, schemaSql: string): SchemaPlan {
 				{ userVersion, tables: tableNames },
 			);
 		}
-		return { action: "upgrade", from: 1, userVersion: 1 };
+		const from = userVersion === 2 ? 2 : 1;
+		return { action: "upgrade", from, userVersion: from };
 	}
 
 	// userVersion === 0: never initialised, or written by a build that could not
@@ -463,6 +471,9 @@ export function planSchema(database: Database, schemaSql: string): SchemaPlan {
 	}
 	if (satisfies(database, inspection, SCHEMA_VERSION)) {
 		return { action: "review", from: SCHEMA_VERSION, userVersion: 0 };
+	}
+	if (satisfies(database, inspection, 2)) {
+		return { action: "review", from: 2, userVersion: 0 };
 	}
 	throw new SchemaMigrationError(
 		"DB_UNRECOGNISED",
@@ -710,7 +721,7 @@ function intendedObjects(plan: SchemaPlan): Set<string> {
 	const keys = new Set<string>();
 	if (plan.action === "none") return keys;
 	for (let version = 1; version <= SCHEMA_VERSION; version += 1) {
-		const markers = SHAPE_MARKERS[version as 1 | 2];
+		const markers = SHAPE_MARKERS[version as 1 | 2 | 3];
 		for (const marker of markers ?? []) {
 			keys.add(`${marker.type}:${marker.name}`);
 			for (const index of marker.indexes ?? []) keys.add(`index:${index}`);
@@ -853,7 +864,7 @@ function rebuildCertificatesV2(database: Database): void {
  */
 function rebuiltObjectIndexes(): string[] {
 	const names = new Set<string>();
-	for (const requirement of SHAPE_MARKERS[SCHEMA_VERSION]) {
+	for (const requirement of SHAPE_MARKERS[2]) {
 		for (const index of requirement.indexes ?? []) names.add(index);
 	}
 	return [...names];
@@ -937,7 +948,25 @@ function migrateV1ToV2(database: Database, schemaSql: string): void {
 	// The rest of the v2 objects (event_volunteers, its index and trigger, the
 	// outbox indexes, everything else purely additive) come from the baseline.
 	database.exec(schemaSql);
-	database.pragma(`user_version = ${SCHEMA_VERSION}`);
+	database.pragma("user_version = 2");
+}
+
+/** Extend the existing outbox and allow rejoining after an accepted offer. */
+function migrateV2ToV3(database: Database, schemaSql: string): void {
+	const outbox = /CREATE TABLE IF NOT EXISTS notification_outbox \([\s\S]*?\n\);/.exec(schemaSql)?.[0];
+	if (!outbox) throw new Error("The schema has no notification outbox definition");
+	const columns = columnsOf(database, "notification_outbox").map((column) => `"${column.replaceAll('"', '""')}"`).join(", ");
+	const before = countRows(database, "notification_outbox");
+	database.exec(outbox.replace("IF NOT EXISTS notification_outbox", "notification_outbox_v3"));
+	database.exec(`INSERT INTO notification_outbox_v3 (${columns}) SELECT ${columns} FROM notification_outbox`);
+	if (countRows(database, "notification_outbox_v3") !== before) throw new Error("Outbox migration lost rows");
+	database.exec(`
+		DROP TABLE notification_outbox;
+		ALTER TABLE notification_outbox_v3 RENAME TO notification_outbox;
+		DROP INDEX IF EXISTS event_waitlist_active_uq;
+	`);
+	database.exec(schemaSql);
+	database.pragma("user_version = 3");
 }
 
 // ---------------------------------------------------------------------------
@@ -1072,12 +1101,8 @@ export function migrateSchema(
 				database,
 				"review",
 				() => {
-					// A v1 shape needs the forward step; a v2 shape only needs its marker
-					// back. `migrateV1ToV2` is safe on either: every object it touches is
-					// `IF NOT EXISTS`, and the two rebuilds cannot run over v2 columns
-					// because this is only reached when the shape says v1 — except the
-					// marker-only case, which skips it.
 					if (plan.from === 1) migrateV1ToV2(database, schemaSql);
+					if (plan.from < 3) migrateV2ToV3(database, schemaSql);
 					else database.pragma(`user_version = ${SCHEMA_VERSION}`);
 					verifyBaseline(database, { expectVersion: SCHEMA_VERSION });
 				},
@@ -1092,15 +1117,16 @@ export function migrateSchema(
 		case "upgrade":
 			inStep(
 				database,
-				"v1->v2",
+				`v${plan.from}->v${SCHEMA_VERSION}`,
 				() => {
 					try {
-						migrateV1ToV2(database, schemaSql);
+						if (plan.from === 1) migrateV1ToV2(database, schemaSql);
+						migrateV2ToV3(database, schemaSql);
 					} catch (err) {
 						if (err instanceof SchemaMigrationError) throw err;
 						throw new SchemaMigrationError(
 							"MIGRATION_FAILED",
-							`v1 -> v2 failed: ${err instanceof Error ? err.message : String(err)}. ` +
+							`v${plan.from} -> v${SCHEMA_VERSION} failed: ${err instanceof Error ? err.message : String(err)}. ` +
 								"Rolled back; user_version is unchanged.",
 							err,
 						);
@@ -1109,8 +1135,8 @@ export function migrateSchema(
 				},
 				guard,
 			);
-			log(`schema: upgraded v1 -> v${SCHEMA_VERSION}`);
-			return { action: "upgrade", from: 1, to: SCHEMA_VERSION, reviewed: false };
+			log(`schema: upgraded v${plan.from} -> v${SCHEMA_VERSION}`);
+			return { action: "upgrade", from: plan.from, to: SCHEMA_VERSION, reviewed: false };
 	}
 }
 

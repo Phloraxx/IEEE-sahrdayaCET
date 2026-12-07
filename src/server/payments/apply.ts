@@ -288,10 +288,15 @@ export async function applyProviderPaymentToRegistration(input: {
 				await syncPaymentLedger(registration, payment);
 				break;
 			}
-			case "noop":
-				if (eventId && !duplicate) {
+			case "noop": {
+				const terminalReadAfterCancellation = !collected && !refunded && Boolean(live.eventCancelledAt) &&
+					registration.registration_status === "cancelled" &&
+					(payment.status === "expired" || payment.status === "cancelled");
+				if ((eventId && !duplicate) || terminalReadAfterCancellation) {
+					const remembered = terminalReadAfterCancellation && live.providerStatus !== "cancelled"
+						? { ...live, providerStatus: payment.status } : live;
 					await query("UPDATE registrations SET payment_data = ? WHERE id = ?", [
-						JSON.stringify(appendEventId(live, eventId)), registration.id,
+						JSON.stringify(appendEventId(remembered, eventId)), registration.id,
 					]);
 				}
 				if (canRepair) {
@@ -301,6 +306,7 @@ export async function applyProviderPaymentToRegistration(input: {
 					});
 				}
 				break;
+			}
 			case "error":
 				return { action: "error", error: transition.error };
 		}
