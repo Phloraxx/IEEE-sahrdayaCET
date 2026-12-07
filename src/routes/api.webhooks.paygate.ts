@@ -17,6 +17,7 @@
 
 import type { ActionFunctionArgs } from "react-router";
 import { query } from "@/lib/db.server";
+import { MAX_WEBHOOK_BYTES, readBoundedText } from "@/server/http/api";
 import { applyProviderPaymentToRegistration, hasEventId } from "@/server/payments/apply";
 import { syncPaymentLedger } from "@/server/payments/ledger";
 import {
@@ -98,8 +99,12 @@ export async function action({ request }: ActionFunctionArgs) {
 		);
 	}
 
-	// The signature covers the raw body, so read it as text first.
-	const rawBody = await request.text();
+	// The signature covers the raw body, so read it as bounded UTF-8 text before parsing.
+	const bounded = await readBoundedText(request, MAX_WEBHOOK_BYTES);
+	if (!bounded.ok) {
+		return json({ code: bounded.code, error: bounded.error }, bounded.status);
+	}
+	const rawBody = bounded.text;
 
 	const signature = verifyWebhookSignature({
 		timestamp,

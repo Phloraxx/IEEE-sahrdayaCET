@@ -137,26 +137,65 @@ export async function action({ request, params }: ActionFunctionArgs) {
 		query<Record<string, unknown>>(`SELECT * FROM ${table} WHERE ${scope.sql}`, [id, ...scope.params]);
 
 	if (request.method === "DELETE") {
-		const deleted = await withTransaction(async () => {
-			// The row is read inside the transaction: a foreign id (or a row this
-			// actor may not touch) is a 404 here, and the audit image describes
-			// the row that is actually removed.
-			const existing = (await readScoped()).rows[0];
-			if (!existing) return null;
-			// Audit before the delete: event_id/registration_id are foreign keys
-			// with ON DELETE SET NULL, and a row inserted afterwards would name a
-			// parent that no longer exists.
-			await auditCollectionWrite({
-				actorId,
-				collection: name,
-				kind: "delete",
-				row: auditPreimage(existing, policy, staff, []),
+		if (policy.allowDelete !== true) {
+			return json(
+				{ error: "This collection cannot be deleted here", code: "GENERIC_DELETE_DISABLED" },
+				405,
+			);
+		}
+		try {
+			const outcome = await withTransaction(async () => {
+				// The row is read inside the transaction: a foreign id (or a row this
+				// actor may not touch) is a 404 here, and the audit image describes
+				// the row that is actually removed.
+				const existing = (await readScoped()).rows[0];
+				if (!existing) return { status: "missing" as const };
+
+				if (name === "events") {
+					if (existing.status !== "draft") {
+						return {
+							status: "conflict" as const,
+							code: "EVENT_NOT_DRAFT",
+							error: "Only unused draft events can be deleted; archive published events instead",
+						};
+					}
+					const regs = await query<{ n: number }>(
+						`SELECT COUNT(*) AS n FROM registrations WHERE event_id = ?`,
+						[id],
+					);
+					if ((regs.rows[0]?.n ?? 0) > 0) {
+						return {
+							status: "conflict" as const,
+							code: "RECORD_IN_USE",
+							error: "Events with registrations cannot be deleted; archive the event instead",
+						};
+					}
+				}
+
+				// Audit before the delete: event_id/registration_id are foreign keys
+				// with ON DELETE SET NULL, and a row inserted afterwards would name a
+				// parent that no longer exists.
+				await auditCollectionWrite({
+					actorId,
+					collection: name,
+					kind: "delete",
+					row: auditPreimage(existing, policy, staff, []),
+				});
+				await query(`DELETE FROM ${table} WHERE "id" = ?`, [id]);
+				return { status: "deleted" as const };
 			});
-			await query(`DELETE FROM ${table} WHERE "id" = ?`, [id]);
-			return existing;
-		});
-		if (!deleted) return notFound();
-		return new Response(null, { status: 204 });
+			if (outcome.status === "missing") return notFound();
+			if (outcome.status === "conflict") {
+				return json({ error: outcome.error, code: outcome.code }, 409);
+			}
+			return new Response(null, { status: 204 });
+		} catch (error) {
+			const message = error instanceof Error ? error.message : "";
+			if (/FOREIGN KEY constraint failed/i.test(message)) {
+				return json({ error: "Record is referenced by existing data and cannot be deleted", code: "RECORD_IN_USE" }, 409);
+			}
+			throw error;
+		}
 	}
 
 	if (request.method !== "PATCH") return json({ error: "Method not allowed" }, 405);

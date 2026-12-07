@@ -100,6 +100,20 @@ export interface CollectionPolicy {
 	 */
 	genericWrite?: boolean;
 	/**
+	 * Whether `DELETE /api/records/:name/:id` is permitted on this collection.
+	 *
+	 * Positive allow-list: collections without `allowDelete: true` cannot be
+	 * deleted through the generic endpoint even if `writableFields` is set.
+	 */
+	allowDelete?: boolean;
+	/**
+	 * File-reference columns managed by `/api/uploads/...`.
+	 *
+	 * Generic JSON writes may only clear them (`""` or `null`), never set an
+	 * arbitrary filename or path.
+	 */
+	fileColumns?: readonly string[];
+	/**
 	 * The columns a client may write through this endpoint, per operation.
 	 *
 	 * This is the positive half of the write policy. The endpoint used to accept
@@ -396,6 +410,8 @@ export const COLLECTION_POLICIES: Record<string, CollectionPolicy> = {
 		// An event without a host society is valid (nine legacy rows have none),
 		// so an omitted `society_id` is inserted as NULL (see the create action).
 		createDefaults: { status: "draft" },
+		allowDelete: true,
+		fileColumns: ["banner"],
 		jsonArrayColumns: ["form_template", "eligible_semesters", "eligible_programmes", "requirements"],
 		jsonObjectColumns: [],
 		maxTextBytes: { title: 200, slug: 160, description: 20_000, venue: 240, refund_policy: 8_000, attendee_note: 4_000, tags: 1_000 },
@@ -439,6 +455,8 @@ export const COLLECTION_POLICIES: Record<string, CollectionPolicy> = {
 		// edits the profile but does not take the society off the directory.
 		capabilityOnlyColumns: ["is_hidden"],
 		createDefaults: { is_hidden: 1 },
+		allowDelete: true,
+		fileColumns: ["logo", "banner"],
 		maxTextBytes: { name: 120, slug: 80, bio: 8_000, default_whatsapp_link: 500 },
 	},
 	execom: {
@@ -514,6 +532,8 @@ export const COLLECTION_POLICIES: Record<string, CollectionPolicy> = {
 				"active_until",
 			],
 		},
+		allowDelete: true,
+		fileColumns: ["photo"],
 		maxTextBytes: { name: 120, position: 120, department: 120, section: 80, term: 80 },
 		// the legacy `order` field is `sort_order` in the schema.
 		aliases: { order: "sort_order" },
@@ -522,19 +542,14 @@ export const COLLECTION_POLICIES: Record<string, CollectionPolicy> = {
 		table: "users",
 		read: "self",
 		write: "self",
+		genericWrite: false,
 		ownerColumn: "id",
 		// A profile edit, not a credential edit. `email` is the sign-in identity
-		// and `google_sub` the OAuth link; both belong to the auth flow. The
-		// member may read their own address (the UI greets them by it) but may
-		// not change it here: there is no verified email-change flow, and a
-		// self-service write would let a caller claim an address they do not
-		// control, which the directory and the notification outbox both trust.
+		// and `google_sub` the OAuth link; both belong to the auth flow. Generic
+		// writes and deletes are disabled (`genericWrite: false`): profile fields go
+		// through `/api/workspace/profile` and avatars through `/api/uploads/users/:id/avatar`.
 		publicFields: ["id", "email", "name", "display_name", "avatar", "created_at", "updated_at"],
 		readonlyColumns: ["email", "role", "google_sub", "email_verified", "last_login_at"],
-		writableFields: {
-			update: ["name", "display_name", "avatar"],
-			create: [],
-		},
 		maxTextBytes: { name: 120, display_name: 120 },
 	},
 	// `registrations` is deliberately absent.
@@ -1362,10 +1377,22 @@ export function validateWriteBody(
 ): WriteRefusal | null {
 	const arrays = new Set(policy.jsonArrayColumns ?? []);
 	const objects = new Set(policy.jsonObjectColumns ?? []);
+	const files = new Set(policy.fileColumns ?? []);
 	const sizes = policy.maxTextBytes ?? {};
 
 	for (const [key, value] of Object.entries(body)) {
 		if (!columns.has(key) || value === undefined) continue;
+
+		if (files.has(key)) {
+			if (value !== "" && value !== null) {
+				return {
+					status: 400,
+					code: "INVALID_FIELD",
+					error: `${key} cannot be set directly; use the upload endpoint`,
+				};
+			}
+			continue;
+		}
 
 		if (typeof value === "string") {
 			if (utf8Bytes(value) > MAX_JSON_VALUE_BYTES) {
