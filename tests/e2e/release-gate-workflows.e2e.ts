@@ -412,7 +412,10 @@ test.describe("release gate — domain workflows", () => {
 
 	test("retries preparation after two identical temporary failures", async ({ page, context }) => {
 		const member = await mintSession(MEMBER_EMAIL);
-		await context.addCookies([{ name: SESSION_COOKIE_NAME, value: member.cookieValue, url: appUrl() }]);
+		await context.addCookies([{
+			name: SESSION_COOKIE_NAME, value: member.cookieValue, domain: new URL(appUrl()).hostname,
+			path: "/", secure: true, httpOnly: true, sameSite: "Lax",
+		}]);
 		let attempts = 0;
 		await page.route("**/api/registrations/ci-registration/payment", async (route) => {
 			if (route.request().method() !== "POST") return route.continue();
