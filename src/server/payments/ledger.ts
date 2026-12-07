@@ -8,8 +8,8 @@
  *   2. by (registration, provider) — repairs a row that was created before the
  *      provider id was known.
  *
- * `collected_paise` only ever moves up (`max(old, new)`), so a stale
- * out-of-order event cannot reduce the recorded amount.
+ * The first recorded capture establishes the amount. Later provider reads may
+ * repair capture state and metadata.
  */
 
 import { query } from "@/lib/db.server";
@@ -28,6 +28,30 @@ export interface LedgerRegistration {
 export interface LedgerOptions {
 	manualReview?: boolean;
 	reviewReason?: string;
+}
+
+interface ProviderLedger {
+	id: string;
+	registration_id: string;
+	status: string;
+	collected_paise: number;
+	refunded_paise: number;
+	captured_at: string | null;
+	manual_review: number;
+	review_reason: string | null;
+}
+
+export async function findProviderLedger(registrationId: string, paymentId: string) {
+	const result = await query<ProviderLedger>(
+		`SELECT id, registration_id, status, collected_paise, refunded_paise,
+		        captured_at, manual_review, review_reason
+		   FROM payments
+		  WHERE provider = ? AND (provider_order_id = ?
+		     OR (registration_id = ? AND provider_order_id IS NULL))
+		  ORDER BY provider_order_id IS NOT NULL DESC, created_at DESC LIMIT 1`,
+		[PAYGATE_PROVIDER, paymentId, registrationId],
+	);
+	return result.rows[0];
 }
 
 /**
@@ -55,27 +79,15 @@ export async function syncPaymentLedger(
 	const status = ledgerStatusFor(providerStatus, manualReview);
 	const nowIsoValue = new Date().toISOString();
 
-	// 1. Same provider payment id?
-	const byProvider = await query<{ id: string; collected_paise: number; captured_at: string | null }>(
-		"SELECT id, collected_paise, captured_at FROM payments WHERE provider_order_id = ? LIMIT 1",
-		[payment.id],
-	);
-
-	// 2. Otherwise the newest PayGate row for this registration.
-	let existing = byProvider.rows[0];
-	if (!existing) {
-		const byRegistration = await query<{
-			id: string;
-			collected_paise: number;
-			captured_at: string | null;
-		}>(
-			`SELECT id, collected_paise, captured_at FROM payments
-			  WHERE registration_id = ? AND provider = ?
-			  ORDER BY created_at DESC LIMIT 1`,
-			[registration.id, PAYGATE_PROVIDER],
-		);
-		existing = byRegistration.rows[0];
+	const existing = await findProviderLedger(registration.id, payment.id);
+	if (existing && existing.registration_id !== registration.id) {
+		throw new Error("PayGate ledger ownership mismatch");
 	}
+	if (existing && (
+		existing.refunded_paise > 0 || existing.status === "refunded" ||
+		existing.status === "partially_refunded" ||
+		(existing.collected_paise > 0 && collectedPaise === 0)
+	)) return existing.id;
 
 	if (!existing) {
 		const id = crypto.randomUUID();
@@ -129,8 +141,8 @@ export async function syncPaymentLedger(
 			basePaise,
 			discountPaise,
 			finalPaise,
-			// Never reduce a recorded collection.
-			Math.max(Number(existing.collected_paise) || 0, collectedPaise),
+			// An established collection amount is immutable.
+			existing.collected_paise || collectedPaise,
 			PAYGATE_PROVIDER,
 			nowIsoValue,
 			manualReview || providerStatus === "late" ? 1 : 0,

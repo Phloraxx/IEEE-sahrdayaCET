@@ -76,6 +76,14 @@ Use a dedicated command route when an operation must enforce cross-table state i
 | Provider payment transition | webhook, reconciliation poll and attendee refresh share one transaction: provider state, ticket, ledger and outbox rows commit together and never regress a confirmed payment |
 | Payment expiry release | re-reads the row under the write lock and appends its audit row in the same transaction as the release; the provider status read it may rest on is opt-in (`PAYGATE_STATUS_READ`) and only an affirmative provider answer can release an initialised reservation |
 
+The provider transition matches each delivery to the live registration and
+payment ID. Pending, expiry and cancellation events cannot change a captured
+amount or a refund. A matching paid delivery can repair a missing capture or
+its status. Money received after the seat is released enters manual review.
+Signed event IDs deduplicate deliveries inside the transaction. Signature
+timestamps limit the delivery window, and the provider's paid timestamp
+records capture time. Neither timestamp orders financial state transitions.
+
 ## Audit trail
 
 Every privileged mutation appends one row to `admin_audit_log` inside the same
