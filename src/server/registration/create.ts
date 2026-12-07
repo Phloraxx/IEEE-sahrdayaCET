@@ -44,6 +44,7 @@ import {
 	validateRequiredFormFields,
 } from "./invariants";
 import {
+	cancellationDeadline,
 	dateMs,
 	lifecycleOf,
 	recomputeCouponUsedCount,
@@ -296,7 +297,7 @@ export async function createRegistration(input: CreateInput): Promise<CreateResu
 				ticketId,
 				paymentTicketId,
 				paymentData: needsPayment
-					? JSON.stringify({ provider: "paygate", providerStatus: "not_initialized", refundPolicyText: currentEvent.refund_policy ?? "" })
+					? JSON.stringify({ provider: "paygate", providerStatus: "not_initialized", refundPolicyText: currentEvent.refund_policy ?? "", refundDeadline: cancellationDeadline(currentEvent, true) })
 					: null,
 				registrationSource: "self_service",
 				nowIso: nowIsoValue,

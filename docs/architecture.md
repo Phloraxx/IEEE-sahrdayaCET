@@ -85,14 +85,16 @@ timestamps limit the delivery window, and the provider's paid timestamp
 records capture time. Neither timestamp orders financial state transitions.
 
 Finance approves attendee requests for an explicit amount in paise. Approval
-adds a queued refund against a collected payment. Finance records confirmed
-external refunds with a unique reference and an audit note. The payment ledger
+adds a queued refund against a collected payment. Finance can record an external submission or a failed attempt and can retry
+after a recorded failure. The balance remains outstanding until confirmed
+external evidence is recorded with the approved amount and reference. Finance
+can also approve an amount for a cancelled event or late payment under review. The payment ledger
 tracks partial and full completion, and the registration changes to refunded
 only when its recorded collection has been returned in full. An approved
 attendee cancellation releases the seat when the approved refund is recorded.
 A standalone partial refund leaves the registration status intact.
 
-Event refund policy text is preserved on new registrations. Finance determines
+Event refund policy text and request deadlines are preserved on new paid registrations. Finance determines
 the authorized amount using the applicable terms and payment evidence. The
 application enforces the remaining collected balance, including any previously
 recorded refunds, and records the approval separately from completion.
