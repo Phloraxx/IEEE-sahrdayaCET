@@ -4,8 +4,8 @@
  * Every call goes to this origin's `/api/*` and the session travels as an
  * HttpOnly cookie, so there is no token to hold and no database hostname in
  * frontend code. The surface is deliberately small: typed `send()` for command
- * routes, and `collection(name)` for the policy-gated record endpoints that
- * back the admin tables (list, get, create, update, delete).
+ * routes, and read-only `records(name)` for the policy-gated record endpoints
+ * that back the public and admin read views.
  *
  * The `{ filter, sort, expand }` options are this app's own grammar: the server
  * parses them in `src/server/records/` and compiles them to bound SQLite
@@ -119,34 +119,6 @@ class CollectionRef {
 		const first = result.items[0];
 		if (!first) throw new ApiError("The requested resource wasn't found.", 404);
 		return first;
-	}
-
-	async create<T = RecordModel>(
-		body: Record<string, unknown> | FormData,
-		_options: QueryOptions = {},
-	): Promise<T> {
-		return request<T>(`/api/records/${this.name}`, {
-			method: "POST",
-			body: body instanceof FormData ? body : JSON.stringify(body),
-		});
-	}
-
-	async update<T = RecordModel>(
-		id: string,
-		body: Record<string, unknown> | FormData,
-		_options: QueryOptions = {},
-	): Promise<T> {
-		return request<T>(`/api/records/${this.name}/${encodeURIComponent(id)}`, {
-			method: "PATCH",
-			body: body instanceof FormData ? body : JSON.stringify(body),
-		});
-	}
-
-	async delete(id: string): Promise<boolean> {
-		await request<void>(`/api/records/${this.name}/${encodeURIComponent(id)}`, {
-			method: "DELETE",
-		});
-		return true;
 	}
 }
 

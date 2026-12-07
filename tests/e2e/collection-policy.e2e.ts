@@ -157,23 +157,17 @@ test.describe("collection endpoint authorization", () => {
 		expect(await get(`/api/records/events/${draftId}`, adminCookie)).toBe(200);
 	});
 
-	test("the audit log, the outbox and the waitlist are read-only through the collection endpoint", async () => {
-		// The audit row below is written by the audit trail, not by a client. The
-		// endpoint serves it for display and refuses every generic write, so a
-		// reader cannot append a decision or erase the trail.
+	test("generic collections are read-only while typed admin endpoints own writes", async () => {
 		const auditId = firstId("SELECT id FROM admin_audit_log LIMIT 1");
 		expect(await patch(`/api/records/admin_audit_log/${auditId}`, adminCookie, { note: "rewritten" })).toBe(405);
 		expect(await remove(`/api/records/admin_audit_log/${auditId}`, adminCookie)).toBe(405);
 		expect((await post("/api/records/admin_audit_log", adminCookie, { action: "event.publish" })).status).toBe(405);
 		expect((await post("/api/records/notification_outbox", adminCookie, { kind: "ticket" })).status).toBe(405);
-		expect((await post("/api/records/event_waitlist", plainCookie, { status: "accepted" })).status).toBe(405);
+		expect((await post("/api/records/events", adminCookie, { title: "x" })).status).toBe(405);
 	});
 
 	test("a new event is created as a draft, whatever the body says", async () => {
-		// Publishing is the workflow command's decision. The collection create
-		// applies the policy default, so a body that asks for `status` still lands
-		// in `draft`; the admin UI then publishes from the event workspace.
-		const created = await post("/api/records/events", adminCookie, {
+		const created = await post("/api/admin/events", adminCookie, {
 			title: `Policy probe ${Date.now()}`,
 			slug: `policy-probe-${Date.now()}`,
 			date: new Date().toISOString(),
@@ -182,16 +176,11 @@ test.describe("collection endpoint authorization", () => {
 		const body = (await created.json()) as { id: string; status: string };
 		expect(body.status).toBe("draft");
 
-		// An edit that only names columns the policy does not allow is a 400, and
-		// the event survives it (the admin UI never sends those columns). A
-		// collection with no update allow-list at all is the 405 case instead.
-		expect(await patch(`/api/records/events/${body.id}`, adminCookie, { approval_status: "approved" })).toBe(400);
+		expect(await patch(`/api/admin/events/${body.id}`, adminCookie, { approval_status: "approved" })).toBe(400);
 		expect(await get(`/api/records/events/${body.id}`, adminCookie)).toBe(200);
-		// An allowed column still edits the row.
-		expect(await patch(`/api/records/events/${body.id}`, adminCookie, { title: "probe renamed" })).toBe(200);
-		// After the delete the id is gone for everyone, staff included.
-		expect(await remove(`/api/records/events/${body.id}`, adminCookie)).toBe(204);
-		expect(await patch(`/api/records/events/${body.id}`, adminCookie, { title: "x" })).toBe(404);
+		expect(await patch(`/api/admin/events/${body.id}`, adminCookie, { title: "probe renamed" })).toBe(200);
+		expect(await remove(`/api/admin/events/${body.id}`, adminCookie)).toBe(204);
+		expect(await patch(`/api/admin/events/${body.id}`, adminCookie, { title: "x" })).toBe(404);
 	});
 
 	test("execom contact details are staff-only", async () => {
