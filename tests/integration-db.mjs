@@ -127,7 +127,7 @@ const db = await import("../src/lib/db.server.ts");
 // `checkDatabase()` is the startup contract the server entry calls: it opens the
 // file once. Doing it up front keeps this suite's timing out of the boot path.
 const booted = await db.checkDatabase();
-check(booted.to === 2, "the boot path brought the v1 fixture to version 2", booted.to);
+check(booted.to === 3, "the boot path brought the v1 fixture to version 3", booted.to);
 const {
 	users,
 	sessions,
@@ -1369,6 +1369,7 @@ try {
 		check(badWeight?.code === "INVALID_WEIGHT", "attendance weight is bounded 0..100", badWeight?.code);
 
 		const created = await attendance.createSession(adminActor, "ev-att-1", {
+			requiredForCertificate: true,
 			title: "Morning", startsAt: "2026-11-01T09:00:00Z", endsAt: "2026-11-01T11:00:00Z",
 		});
 		const sessionId = created.session.id;
@@ -2255,6 +2256,16 @@ try {
 		const cancelledAgain = await cancelEvent(admin, "ev-ops-a", "Repeated cancellation");
 		check(cancelled.cancelled > 0 && cancelled.refundReview > 0 && cancelled.releasedPending > 0 &&
 			cancelledAgain.alreadyCancelled, "Event cancellation releases and flags registrations exactly once", cancelled);
+		const notices = await db.query(
+			"SELECT * FROM notification_outbox WHERE event_id = ? AND kind = 'event_cancelled'", ["ev-ops-a"],
+		);
+		check(notices.rows.length >= 2 && notices.rows.every((notice) => notice.status === "pending"),
+			"Cancellation queues one notice per eligible address without delivering mail", notices.rows.length);
+		const { renderOutboxRow } = await import("../src/server/mail/render.ts");
+		const rendered = await renderOutboxRow(notices.rows[0]);
+		check(rendered.template.subject.includes("cancelled") && !rendered.template.text.includes("refund completed"),
+			"The event cancellation notice does not represent completed refunds");
+
 		const cancelledUnpaid = await ops.runRegistrationCommand(admin, unpaid.registration.id, { action: "cancel" });
 		check(cancelledUnpaid.registration.registrationStatus === "cancelled" &&
 			cancelledUnpaid.registration.paymentStatus === "failed", "Unpaid cancelled registration cannot collect");

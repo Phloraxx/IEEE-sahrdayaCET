@@ -534,7 +534,7 @@ CREATE TABLE IF NOT EXISTS event_waitlist (
 
 CREATE UNIQUE INDEX IF NOT EXISTS event_waitlist_active_uq
 	ON event_waitlist (event_id, user_id)
-	WHERE status IN ('waiting', 'offered', 'accepted');
+	WHERE status IN ('waiting', 'offered');
 CREATE INDEX IF NOT EXISTS event_waitlist_event_idx ON event_waitlist (event_id, status);
 
 CREATE TABLE IF NOT EXISTS registration_cancellation_requests (
@@ -752,7 +752,8 @@ CREATE TABLE IF NOT EXISTS notification_outbox (
 	id                 TEXT PRIMARY KEY,
 	-- Null for certificate emails: a volunteer certificate has no registration.
 	registration_id    TEXT REFERENCES registrations (id) ON DELETE CASCADE,
-	kind               TEXT NOT NULL CHECK (kind IN ('ticket', 'receipt', 'certificate')),
+	event_id           TEXT REFERENCES events (id) ON DELETE CASCADE,
+	kind               TEXT NOT NULL CHECK (kind IN ('ticket', 'receipt', 'certificate', 'event_cancelled')),
 	-- `stubbed` records a delivery the safety policy would have made but did not
 	-- send. It is distinct from `sent` (really delivered) and `failed` (a real
 	-- error), so a non-production environment can exercise the whole pipeline
