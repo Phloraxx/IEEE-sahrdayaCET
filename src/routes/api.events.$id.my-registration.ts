@@ -3,19 +3,16 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { requireApiUser } from "@/server/auth/session.server";
 import { getMyRegistration } from "@/server/registration/status";
+import { json, toErrorResponse } from "@/server/http/api";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-	const { user } = await requireApiUser(request);
-	const eventId = String(params.id ?? "");
-	const result = await getMyRegistration(eventId, user.id);
-	if (!result) {
-		return new Response(JSON.stringify({ error: "Event not found" }), {
-			status: 404,
-			headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
-		});
+	try {
+		const { user } = await requireApiUser(request);
+		const eventId = String(params.id ?? "");
+		const result = await getMyRegistration(eventId, user.id);
+		if (!result) return json({ error: "Event not found", code: "EVENT_NOT_FOUND" }, 404);
+		return json(result);
+	} catch (error) {
+		return toErrorResponse(error);
 	}
-	return new Response(JSON.stringify(result), {
-		status: 200,
-		headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
-	});
 }

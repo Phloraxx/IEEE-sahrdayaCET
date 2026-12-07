@@ -1,6 +1,6 @@
 /** Shared JSON helpers for the API route modules. */
 
-import { WorkspaceError } from "@/server/workspace/service";
+import { AppError } from "@/server/http/errors";
 
 export function json(
 	body: unknown,
@@ -14,22 +14,22 @@ export function json(
 }
 
 export function methodNotAllowed(): Response {
-	return json({ error: "Method not allowed" }, 405);
+	return json({ error: "Method not allowed", code: "METHOD_NOT_ALLOWED" }, 405);
 }
 
 /**
  * Turn a thrown error into a response.
  *
- * `WorkspaceError` carries a status and a machine code; anything else is a 500
- * and its message is not echoed to the client.
+ * `AppError` (also aliased as `WorkspaceError`) carries a status and a machine code;
+ * anything else is a 500 and its message is not echoed to the client.
  */
 export function toErrorResponse(error: unknown): Response {
-	if (error instanceof WorkspaceError) {
+	if (error instanceof AppError) {
 		return json({ error: error.message, code: error.code }, error.status);
 	}
 	if (error instanceof Response) return error;
 	console.error("[api] unhandled error:", error);
-	return json({ error: "Internal server error" }, 500);
+	return json({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
 }
 
 /**
@@ -166,7 +166,7 @@ export async function readBoundedFormData(
 export async function readJson(request: Request): Promise<Record<string, unknown>> {
 	const result = await readJsonBody(request);
 	if (!result.ok) {
-		throw new WorkspaceError(result.status, result.code, result.error);
+		throw new AppError(result.status, result.code, result.error);
 	}
 	return result.body;
 }

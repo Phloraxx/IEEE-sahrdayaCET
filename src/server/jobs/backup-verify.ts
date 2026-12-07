@@ -35,7 +35,7 @@
 
 import { createHash } from "node:crypto";
 import { createReadStream, existsSync, readdirSync, statSync } from "node:fs";
-import { join, posix } from "node:path";
+import { posix } from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
@@ -386,11 +386,4 @@ export function countFiles(root: string): number {
 		if (entry.isFile()) count += 1;
 	}
 	return count;
-}
-
-/** Path join that a caller can use for a member already proven safe. */
-export function joinMember(root: string, name: string): string {
-	const safe = isSafeMemberPath(name);
-	if (!safe.ok) throw new Error(`refusing unsafe member ${name}: ${safe.reason}`);
-	return join(root, normalizeMemberPath(name));
 }

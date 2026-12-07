@@ -14,6 +14,7 @@
  *   - A member claim without a membership id is rejected, not silently ignored.
  */
 
+import { discountPaiseForPercent, isFractionalRupeePaise } from "@/lib/pricing";
 import { eventBaseFeePaise } from "./helpers";
 
 export interface PricingEvent {
@@ -120,7 +121,7 @@ export async function calculate(
 
 	const ieeeDiscountPaise =
 		memberPercent > 0 && memberClaim && membershipId
-			? Math.round((baseFeePaise * memberPercent) / 100)
+			? discountPaiseForPercent(baseFeePaise, memberPercent)
 			: 0;
 
 	const requestedCouponCode = normalizedCouponCode(input.couponCode);
@@ -144,7 +145,7 @@ export async function calculate(
 			}
 		}
 		couponPercent = Number(couponRecord.discount_percent) || 0;
-		couponDiscountPaise = Math.round((baseFeePaise * couponPercent) / 100);
+		couponDiscountPaise = discountPaiseForPercent(baseFeePaise, couponPercent);
 	}
 
 	let discountSource: PricingSuccess["discountSource"] = "none";
@@ -164,7 +165,7 @@ export async function calculate(
 
 	const finalFeePaise = Math.max(0, baseFeePaise - appliedDiscountPaise);
 
-	if (input.validateProvider !== false && finalFeePaise > 0 && finalFeePaise % 100 !== 0) {
+	if (input.validateProvider !== false && isFractionalRupeePaise(finalFeePaise)) {
 		return failure(
 			400,
 			"PAYGATE_WHOLE_RUPEE_REQUIRED",

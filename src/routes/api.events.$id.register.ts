@@ -15,14 +15,7 @@
 import type { ActionFunctionArgs } from "react-router";
 import { requireApiUser } from "@/server/auth/session.server";
 import { createRegistration } from "@/server/registration/create";
-import { readJsonBody } from "@/server/http/api";
-
-function json(body: unknown, status: number): Response {
-	return new Response(JSON.stringify(body), {
-		status,
-		headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
-	});
-}
+import { json, methodNotAllowed, readJsonBody, toErrorResponse } from "@/server/http/api";
 
 /** How many questions a form answer set may carry. */
 export const MAX_FORM_RESPONSES = 100;
@@ -81,50 +74,45 @@ export function parseRegistrationBody(body: Record<string, unknown>): Registrati
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
-	if (request.method !== "POST") {
-		return new Response("Method Not Allowed", { status: 405, headers: { Allow: "POST" } });
+	if (request.method !== "POST") return methodNotAllowed();
+	try {
+		const { user } = await requireApiUser(request);
+		const eventId = String(params.id ?? "");
+		if (!eventId) return json({ code: "EVENT_NOT_FOUND", error: "Event not found" }, 404);
+
+		const parsed = await readJsonBody(request);
+		if (!parsed.ok) {
+			return json({ code: parsed.code, error: parsed.error }, parsed.status);
+		}
+
+		const registration = parseRegistrationBody(parsed.body);
+		if (!registration.ok) return json({ code: registration.code, error: registration.error }, 400);
+
+		const result = await createRegistration({
+			eventId,
+			userId: user.id,
+			formResponses: registration.formResponses,
+			couponCode: registration.couponCode,
+		});
+
+		if (!result.ok) return json({ code: result.code, error: result.error }, result.status);
+		return json(
+			{
+				registrationId: result.registrationId,
+				ticketId: result.ticketId,
+				paymentRequired: result.paymentRequired,
+				amount: result.amount,
+				registrationStatus: result.registrationStatus,
+				paymentStatus: result.paymentStatus,
+				reused: result.reused,
+			},
+			result.status,
+		);
+	} catch (error) {
+		return toErrorResponse(error);
 	}
-
-	const { user } = await requireApiUser(request);
-	const eventId = String(params.id ?? "");
-	if (!eventId) return json({ code: "EVENT_NOT_FOUND", error: "Event not found" }, 404);
-
-	// The route parses the body itself, so it needs its own cap: without this a
-	// client could make the process parse an arbitrarily large document before
-	// any field was validated. `readJsonBody` is the same reader every other JSON
-	// route uses, so the number lives in one place.
-	const parsed = await readJsonBody(request);
-	// An array (or a scalar) is not a registration body. Silently treating it as
-	// `{}` used to create a real registration out of `[]`.
-	if (!parsed.ok) {
-		return json({ code: parsed.code, error: parsed.error }, parsed.status);
-	}
-
-	const registration = parseRegistrationBody(parsed.body);
-	if (!registration.ok) return json({ code: registration.code, error: registration.error }, 400);
-
-	const result = await createRegistration({
-		eventId,
-		userId: user.id,
-		formResponses: registration.formResponses,
-		couponCode: registration.couponCode,
-	});
-
-	if (!result.ok) return json({ code: result.code, error: result.error }, result.status);
-	return json(
-		{
-			registrationId: result.registrationId,
-			ticketId: result.ticketId,
-			paymentRequired: result.paymentRequired,
-			amount: result.amount,
-			registrationStatus: result.registrationStatus,
-			paymentStatus: result.paymentStatus,
-			reused: result.reused,
-		},
-		result.status,
-	);
 }
 
 export function loader() {
-	return new Response("Method Not Allowed", { status: 405, headers: { Allow: "POST" } });
+	return methodNotAllowed();
 }

@@ -28,12 +28,10 @@ import {
 	type Actor,
 	type Capability,
 } from "@/server/authz/capabilities";
-import { loadAssignments, WorkspaceError } from "@/server/workspace/service";
+import { loadAssignments } from "@/server/workspace/service";
+import { fail } from "@/server/http/errors";
+import { collectedAmount, paymentMethodOf, refundedAmount } from "@/server/registration/projection";
 import { recomputeEventCounters } from "@/server/registration/waitlist";
-
-function fail(status: number, code: string, message: string): never {
-	throw new WorkspaceError(status, code, message);
-}
 
 function num(value: unknown, fallback = 0): number {
 	const parsed = Number(value);
@@ -186,13 +184,19 @@ function registrationProjection(
 	if (!includeFinance) return base;
 
 	const paymentData = row.payment_data ? JSON.parse(String(row.payment_data)) : null;
+	const projectionRow = {
+		amount: num(row.amount),
+		final_fee_paise: row.final_fee_paise as number | null | undefined,
+		payment_status: String(row.payment_status ?? ""),
+		payment_data: row.payment_data as string | null | undefined,
+	};
 	return {
 		...base,
 		paymentStatus: row.payment_status ?? "",
 		amount: num(row.amount),
-		collectedAmount: num(row.final_fee_paise) / 100,
-		refundedAmount: 0,
-		paymentMethod: "",
+		collectedAmount: collectedAmount(projectionRow),
+		refundedAmount: refundedAmount(projectionRow),
+		paymentMethod: paymentMethodOf(projectionRow),
 		couponCode: row.coupon_code ?? "",
 		discountSource: row.discount_source ?? "",
 		discountAmount: num(row.discount_paise) / 100,

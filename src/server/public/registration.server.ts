@@ -1,42 +1,6 @@
-import { buildFileUrl } from "@/lib/records";
 import { canUseInternalRegistration, isPublicEvent } from "@/lib/event-lifecycle";
-import { getEventAttendanceMode } from "@/lib/event-presentation";
-import { normalizeEligibleProgrammes, normalizeEligibleSemesters } from "@/lib/event-audience";
-import { normalizeEventRequirements } from "@/lib/event-requirements";
 import { getEventById } from "./repo.server";
-import type { FormField } from "@/types";
-
-/** JSON text column -> string array, tolerating NULL and malformed values. */
-function parseJsonArray(value: string | null): string[] {
-  if (!value) return [];
-  try {
-    const parsed: unknown = JSON.parse(value);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter((item): item is string => typeof item === "string");
-  } catch {
-    return [];
-  }
-}
-
-/**
- * `form_template` holds an array of form-field objects, not strings.
- *
- * Each entry is validated as an object before being handed to the form renderer;
- * anything else is dropped so a malformed template degrades to "no custom
- * questions" instead of breaking the registration page.
- */
-function parseFormFields(value: string | null): FormField[] {
-  if (!value) return [];
-  try {
-    const parsed: unknown = JSON.parse(value);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (item): item is FormField => typeof item === "object" && item !== null && "id" in item,
-    );
-  } catch {
-    return [];
-  }
-}
+import { mapBasePublicEvent, parseFormFields } from "./event-mapper";
 
 export async function fetchEventForRegistration(eventId: string) {
   const row = await getEventById(eventId);
@@ -57,41 +21,13 @@ export async function fetchEventForRegistration(eventId: string) {
 
   if (!isPublicEvent(lifecycle)) throw new Response("Event not found", { status: 404 });
 
-  const price = Number(row.price) || 0;
-  const timezone = row.timezone || "Asia/Kolkata";
-  const attendanceMode = getEventAttendanceMode({
-    attendanceMode: row.attendance_mode ?? "",
-    venue: row.venue ?? "",
-  });
-
+  const base = mapBasePublicEvent(row);
   const event = {
-    id: row.id,
-    slug: row.slug ?? "",
-    title: row.title ?? "",
-    description: row.description ?? "",
-    date: lifecycle.date,
-    endDate: lifecycle.endDate,
-    timeTbc: lifecycle.timeTbc,
-    venue: row.venue ?? "",
-    timezone,
-    attendanceMode,
-    locationAddress: row.location_address ?? "",
-    price,
-    isPaid: price > 0,
-    bannerUrl: row.banner ? buildFileUrl("events", eventId, row.banner) : "",
+    ...base,
     // Completed/past events stay publicly viewable, but this route renders the
     // existing Registration Closed state instead of an active form.
     registrationOpen: canUseInternalRegistration(lifecycle),
-    maxCapacity: Number(row.max_capacity) || 0,
-    registeredCount: Number(row.registered_count) || 0,
-    waitlistEnabled: row.waitlist_enabled === 1,
-    waitlistReservedCount: Number(row.waitlist_reserved_count) || 0,
-    collectIeeeMember: row.collect_ieee_member === 1,
-    ieeeMemberDiscountPercent: Number(row.ieee_member_discount_percent) || 0,
-    eligibleSemesters: normalizeEligibleSemesters(parseJsonArray(row.eligible_semesters)),
-    requirements: normalizeEventRequirements(parseJsonArray(row.requirements)),
-    attendeeNote: String(row.attendee_note ?? "").trim(),
-    eligibleProgrammes: normalizeEligibleProgrammes(parseJsonArray(row.eligible_programmes)),
+    attendeeNote: base.attendeeNote.trim(),
     formFields: parseFormFields(row.form_template),
   };
   return { event };

@@ -19,7 +19,8 @@ import { getEnv } from "@/lib/env.server";
 import { audit } from "@/server/audit";
 import { hasEventCapability, type Actor, type Capability } from "@/server/authz/capabilities";
 import { resolveContainedUploadPath } from "@/server/uploads/paths";
-import { loadAssignments, WorkspaceError } from "@/server/workspace/service";
+import { loadAssignments } from "@/server/workspace/service";
+import { AppError as WorkspaceError, fail } from "@/server/http/errors";
 import {
 	CERTIFICATE_TYPES,
 	objectValue,
@@ -29,10 +30,6 @@ import {
 	templateNameWarnings,
 	validateLayout,
 } from "@/server/certificates/rules";
-
-function fail(status: number, code: string, message: string): never {
-	throw new WorkspaceError(status, code, message);
-}
 
 function clip(value: unknown, max: number): string {
 	return String(value ?? "").trim().slice(0, max);

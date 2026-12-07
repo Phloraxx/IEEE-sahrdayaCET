@@ -21,17 +21,14 @@ import { query, withTransaction } from "@/lib/db.server";
 import { getEnv } from "@/lib/env.server";
 import { audit } from "@/server/audit";
 import { hasEventCapability, type Actor, type Capability } from "@/server/authz/capabilities";
-import { loadAssignments, WorkspaceError } from "@/server/workspace/service";
+import { loadAssignments } from "@/server/workspace/service";
+import { fail } from "@/server/http/errors";
 import { validEmail } from "@/server/certificates/rules";
 import { batchPayload, type BatchRow } from "@/server/certificates/issuance";
 import { clean, normalizedMode } from "@/server/mail/policy";
 import { smtpStatus } from "@/server/mail/transport.server";
 import { runOutboxPass } from "@/server/mail/worker";
 import type { OutboxRow } from "@/server/mail/types";
-
-function fail(status: number, code: string, message: string): never {
-	throw new WorkspaceError(status, code, message);
-}
 
 // ---------------------------------------------------------------------------
 // Mail readiness

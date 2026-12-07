@@ -37,15 +37,17 @@ import {
 } from "./helpers";
 import { calculate } from "./pricing";
 import {
-	activeOffers,
-	activeRegistrations,
-	cancellationPolicy as _unusedPolicy,
+	finalizeAcceptedOffer,
+	insertRegistrationRow,
+	reserveEventCapacity,
+	validateRequiredFormFields,
+} from "./invariants";
+import {
 	dateMs,
 	lifecycleOf,
-	reconcileEventWaitlist,
+	recomputeCouponUsedCount,
 	registrationMode,
 	updateSeatCounters,
-	validOfferForUser,
 	type EventRow,
 	type RegistrationRow,
 } from "./waitlist";
@@ -92,24 +94,6 @@ function jsonArray(value: string | null): string[] {
 		const parsed: unknown = JSON.parse(value);
 		if (!Array.isArray(parsed)) return [];
 		return parsed.filter((item): item is string => typeof item === "string");
-	} catch {
-		return [];
-	}
-}
-
-interface FormField {
-	id?: string;
-	name?: string;
-	label?: string;
-	required?: boolean;
-}
-
-function formFields(value: string | null): FormField[] {
-	if (!value) return [];
-	try {
-		const parsed: unknown = JSON.parse(value);
-		if (!Array.isArray(parsed)) return [];
-		return parsed.filter((item): item is FormField => typeof item === "object" && item !== null);
 	} catch {
 		return [];
 	}
@@ -240,47 +224,27 @@ export async function createRegistration(input: CreateInput): Promise<CreateResu
 			}
 
 			// Required dynamic form fields.
-			for (const field of formFields(event.form_template)) {
-				if (!field.required) continue;
-				const key = String(field.name ?? field.id ?? "");
-				let value = responses[key];
-				if (value === undefined && field.id) value = responses[field.id];
-				const missing =
-					value === undefined ||
-					value === null ||
-					(typeof value === "string" && value.trim() === "");
-				if (missing) {
-					return fail(
-						400,
-						"REQUIRED_FIELD_MISSING",
-						`Required field '${String(field.label ?? key)}' is missing`,
-					);
-				}
+			const requiredCheck = validateRequiredFormFields(event.form_template, responses);
+			if (!requiredCheck.ok) {
+				return fail(400, "REQUIRED_FIELD_MISSING", `Required field '${requiredCheck.label}' is missing`);
 			}
 
-			// Reconcile the waitlist before deciding capacity: an unexpired offer is
-			// a real reservation, and a direct registration may not steal it.
-			await reconcileEventWaitlist(input.eventId, nowIsoValue);
-
+			// Reconcile waitlist and enforce capacity atomically inside the transaction.
+			const capacityCheck = await reserveEventCapacity(
+				input.eventId,
+				Number(event.max_capacity) || 0,
+				input.userId,
+				nowMs,
+				nowIsoValue,
+			);
+			if (!capacityCheck.available) {
+				return fail(409, "EVENT_FULL", "Event is at full capacity");
+			}
+			const offer = capacityCheck.offer;
 			const refreshed = await query<EventRow>("SELECT * FROM events WHERE id = ?", [
 				input.eventId,
 			]);
 			const currentEvent = refreshed.rows[0] ?? event;
-
-			const activeRegs = await activeRegistrations(input.eventId);
-			const offers = await activeOffers(input.eventId, nowMs);
-			const offer = await validOfferForUser(input.eventId, input.userId, nowMs);
-			const maxCapacity = Number(currentEvent.max_capacity) || 0;
-
-			if (maxCapacity > 0) {
-				const occupied = activeRegs.length + offers.length;
-				const blocked = offer
-					? activeRegs.length >= maxCapacity
-					: occupied >= maxCapacity;
-				if (blocked) {
-					return fail(409, "EVENT_FULL", "Event is at full capacity");
-				}
-			}
 
 			// Pricing.
 			const pricing = await calculate(
@@ -307,67 +271,43 @@ export async function createRegistration(input: CreateInput): Promise<CreateResu
 			const ticketId = needsPayment ? null : generateTicketId();
 			const paymentTicketId = needsPayment ? generatePaymentTicketId() : null;
 
-			await query(
-				`INSERT INTO registrations (
-				   id, user_id, event_id, user_name, user_email, user_phone, form_responses,
-				   payment_status, registration_status, ticket_id, checked_in, payment_ticket_id,
-				   amount, payment_data, registration_date, coupon_code, discount_amount,
-				   registration_source, base_fee_paise, discount_paise, final_fee_paise,
-				   programme_code, semester, ieee_member, ieee_member_id, discount_source
-				 ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-				[
-					registrationId,
-					input.userId,
-					input.eventId,
-					String(responses.name ?? ""),
-					String(responses.email ?? ""),
-					String(responses.phone ?? ""),
-					JSON.stringify(responses),
-					needsPayment ? "pending" : "not_required",
-					needsPayment ? "pending" : "confirmed",
-					ticketId,
-					0,
-					paymentTicketId,
-					pricing.finalFeePaise / 100,
-					needsPayment ? JSON.stringify({ provider: "paygate", providerStatus: "not_initialized" }) : null,
-					nowIsoValue,
-					pricing.appliedCouponCode || null,
-					pricing.appliedDiscountPaise / 100,
-					"self_service",
-					pricing.baseFeePaise,
-					pricing.appliedDiscountPaise,
-					pricing.finalFeePaise,
-					eligibility.programmeCode || null,
-					eligibility.semester || null,
-					responses.isIeeeMember === true ? 1 : 0,
-					String(responses.ieeeMembershipId ?? "").trim().slice(0, 80) || null,
-					pricing.discountSource,
-				],
-			);
+			await insertRegistrationRow({
+				id: registrationId,
+				userId: input.userId,
+				eventId: input.eventId,
+				userName: String(responses.name ?? ""),
+				userEmail: String(responses.email ?? ""),
+				userPhone: String(responses.phone ?? ""),
+				formResponses: responses,
+				programmeCode: eligibility.programmeCode || null,
+				semester: eligibility.semester || null,
+				ieeeMember: responses.isIeeeMember === true,
+				ieeeMembershipId: String(responses.ieeeMembershipId ?? "").trim().slice(0, 80) || null,
+				discountSource: pricing.discountSource,
+				couponCode: pricing.appliedCouponCode || null,
+				baseFeePaise: pricing.baseFeePaise,
+				discountPaise: pricing.appliedDiscountPaise,
+				finalFeePaise: pricing.finalFeePaise,
+				paymentStatus: needsPayment ? "pending" : "not_required",
+				registrationStatus: needsPayment ? "pending" : "confirmed",
+				registrationDate: nowIsoValue,
+				ticketId,
+				paymentTicketId,
+				paymentData: needsPayment
+					? JSON.stringify({ provider: "paygate", providerStatus: "not_initialized" })
+					: null,
+				registrationSource: "self_service",
+				nowIso: nowIsoValue,
+			});
 
-			// Consume the offer this attendee was holding.
 			if (offer) {
-				await query(
-					`UPDATE event_waitlist
-					    SET status = 'accepted', active_key = NULL, accepted_registration = ?
-					  WHERE id = ?`,
-					[registrationId, offer.id],
-				);
+				await finalizeAcceptedOffer(offer.id, registrationId, nowIsoValue);
 			}
 
 			await updateSeatCounters(currentEvent, nowMs);
 
 			if (pricing.discountSource === "coupon" && pricing.appliedCouponCode) {
-				const used = await query<{ n: number }>(
-					`SELECT count(*) AS n FROM registrations
-					  WHERE coupon_code = ? AND event_id = ? AND registration_status <> 'cancelled'`,
-					[pricing.appliedCouponCode, input.eventId],
-				);
-				await query("UPDATE coupons SET used_count = ? WHERE code = ? AND event_id = ?", [
-					used.rows[0]?.n ?? 0,
-					pricing.appliedCouponCode,
-					input.eventId,
-				]);
+				await recomputeCouponUsedCount(pricing.appliedCouponCode, input.eventId);
 			}
 
 			return {
