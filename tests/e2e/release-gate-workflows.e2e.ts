@@ -10,12 +10,14 @@
  */
 
 import { createHmac, randomUUID } from "node:crypto";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import Database from "better-sqlite3";
+import sharp from "sharp";
 import { expect, test } from "@playwright/test";
 import {
 	cookieHeader,
+	SESSION_COOKIE_NAME,
 	mintSession,
 	releaseGateDbPath,
 	requireReleaseGate,
@@ -23,11 +25,6 @@ import {
 
 const ADMIN_EMAIL = "ci-admin@example.test";
 const MEMBER_EMAIL = "ci-member@example.test";
-
-const PNG_1X1 = Buffer.from(
-	"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
-	"base64",
-);
 
 function appUrl(): string {
 	return process.env.RELEASE_GATE_APP_URL as string;
@@ -332,7 +329,8 @@ test.describe("release gate — domain workflows", () => {
 		// Populate template render base + canvas dimensions on disk and DB so publish passes validation
 		const tplDir = join(process.env.RELEASE_GATE_DATA_DIR as string, "uploads", "certificate_templates", tpl.template.id);
 		mkdirSync(tplDir, { recursive: true });
-		writeFileSync(join(tplDir, "render-base.png"), PNG_1X1);
+		await sharp({ create: { width: 1200, height: 850, channels: 3, background: "#fff" } })
+			.png().toFile(join(tplDir, "render-base.png"));
 		const db = new Database(releaseGateDbPath(), { timeout: 10_000 });
 		try {
 			db.prepare(
@@ -392,6 +390,10 @@ test.describe("release gate — domain workflows", () => {
 		expect(verifyCred.status()).toBe(200);
 		expect((await verifyCred.json()).status).toBe("ACTIVE");
 
+		for (const format of ["png", "pdf"]) {
+			expect((await request.get(`/c/${token}/certificate.${format}`)).status()).toBe(200);
+		}
+
 		// Revoke and re-verify
 		const revokeRes = await request.post(`/api/events/ci-event-published/certificates/${cert!.id}/revoke`, {
 			headers: { cookie: cookieHeader(admin), origin: appUrl() },
@@ -402,6 +404,59 @@ test.describe("release gate — domain workflows", () => {
 		const verifyAfterRevoke = await request.get(`/api/certificates/verify/${token}`);
 		expect(verifyAfterRevoke.status()).toBe(200);
 		expect((await verifyAfterRevoke.json()).status).toBe("REVOKED");
+		for (const format of ["png", "pdf"]) {
+			expect((await request.get(`/c/${token}/certificate.${format}`)).status()).toBe(404);
+		}
+
+	});
+
+	test("retries preparation after two identical temporary failures", async ({ page, context }) => {
+		const member = await mintSession(MEMBER_EMAIL);
+		await context.addCookies([{ name: SESSION_COOKIE_NAME, value: member.cookieValue, url: appUrl() }]);
+		let attempts = 0;
+		await page.route("**/api/registrations/ci-registration/payment", async (route) => {
+			if (route.request().method() !== "POST") return route.continue();
+			attempts += 1;
+			if (attempts < 3) {
+				await route.fulfill({ status: 503, json: { error: "Temporary provider failure" } });
+			} else {
+				await route.fulfill({ json: { registrationId: "ci-registration", registrationStatus: "confirmed", paymentStatus: "paid" } });
+			}
+		});
+		await page.clock.install();
+		await page.goto("/payment/ci-registration");
+		await expect(page.getByRole("heading", { name: "Payment preparation delayed" })).toBeVisible();
+		expect(attempts).toBe(1);
+		await page.clock.fastForward(9_000);
+		await expect.poll(() => attempts).toBe(2);
+		await expect(page.getByRole("heading", { name: "Payment preparation delayed" })).toBeVisible();
+		await page.clock.fastForward(17_000);
+		await expect.poll(() => attempts).toBe(3);
+		await expect(page.getByRole("heading", { name: "Payment confirmed" })).toBeVisible();
+	});
+
+	test("prices verified account membership and refuses a self-declared discount", async ({ request }) => {
+		const admin = await mintSession(ADMIN_EMAIL);
+		const member = await mintSession(MEMBER_EMAIL);
+		const db = new Database(releaseGateDbPath(), { timeout: 10_000 });
+		const { id: memberId } = db.prepare("SELECT id FROM users WHERE email = ?").get(MEMBER_EMAIL) as { id: string };
+		db.prepare("UPDATE events SET base_fee_paise = 20000, ieee_member_discount_percent = 20 WHERE id = 'ci-event-published'").run();
+		db.close();
+		const preview = () => request.post("/api/events/ci-event-published/pricing-preview", {
+			headers: { cookie: cookieHeader(member), origin: appUrl() },
+			data: { isIeeeMember: true, ieeeMembershipId: "claimed-fixture-id" },
+		});
+		const verification = (session: Awaited<ReturnType<typeof mintSession>>, revoke = false) => request.post(`/api/admin/users/${memberId}/membership`, {
+			headers: { cookie: cookieHeader(session), origin: appUrl() },
+			data: { membershipId: "verified-fixture-id", validThrough: "2099-01-01", note: "Fixture verification", revoke },
+		});
+		expect((await preview()).ok()).toBeTruthy();
+		expect(await (await preview()).json()).toMatchObject({ finalFeePaise: 20_000 });
+		expect((await verification(member)).status()).toBe(403);
+		expect((await verification(admin)).status()).toBe(200);
+		expect(await (await preview()).json()).toMatchObject({ finalFeePaise: 16_000 });
+		expect((await verification(admin, true)).status()).toBe(200);
+		expect(await (await preview()).json()).toMatchObject({ finalFeePaise: 20_000 });
 	});
 
 	test("enforces upload path containment and read-only /api/records boundary", async ({ request }) => {

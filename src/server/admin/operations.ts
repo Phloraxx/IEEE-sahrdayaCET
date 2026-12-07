@@ -50,6 +50,7 @@ import {
 	generatePaymentTicketId,
 	generateTicketId,
 } from "@/server/registration/helpers";
+import { verifiedMembership } from "@/server/registration/membership";
 import { calculate } from "@/server/registration/pricing";
 import { couponLookup } from "@/server/registration/coupons";
 import { approveRefund, recordExternalRefund, refundAmountPaise } from "@/server/payments/refunds";
@@ -683,6 +684,7 @@ export async function createManualRegistration(
 			fail(409, "ALREADY_REGISTERED", "An active registration already exists for this attendee");
 		}
 
+		const membershipId = await verifiedMembership(userId);
 		const pricing = await calculate(
 			{
 				id: currentEvent.id,
@@ -691,8 +693,8 @@ export async function createManualRegistration(
 				ieee_member_discount_percent: currentEvent.ieee_member_discount_percent,
 			},
 			{
-				isIeeeMember: responses.isIeeeMember === true,
-				ieeeMembershipId: str(responses.ieeeMembershipId),
+				isIeeeMember: Boolean(membershipId),
+				ieeeMembershipId: membershipId,
 				couponCode,
 				validateProvider: false,
 			},
@@ -771,8 +773,8 @@ export async function createManualRegistration(
 			formResponses: responses,
 			programmeCode: str(responses.programmeCode) || null,
 			semester: str(responses.semester) || null,
-			ieeeMember: responses.isIeeeMember === true,
-			ieeeMembershipId: str(responses.ieeeMembershipId).trim().slice(0, 80) || null,
+			ieeeMember: Boolean(membershipId),
+			ieeeMembershipId: membershipId || null,
 			discountSource,
 			couponCode: appliedCoupon || null,
 			baseFeePaise: basePaise,
