@@ -36,7 +36,7 @@ import { backupDirectory, latestBackupMs, runBackup } from "./backup";
 import { runOutboxPass } from "@/server/mail/worker";
 import { reconcileExpiredRegistrations } from "@/server/payments/reconcile";
 import { pruneExpiredSessions } from "@/server/auth/session.server";
-import { runMaintenance } from "@/lib/db.server";
+import { closeDatabase, runMaintenance } from "@/lib/db.server";
 
 const MAIL_BATCH = 25;
 const SHUTDOWN_GRACE_MS = 8_000;
@@ -253,6 +253,7 @@ export function startScheduler(): void {
 			const deadline = Date.now() + SHUTDOWN_GRACE_MS;
 			const wait = () => {
 				if (!current.running || Date.now() >= deadline) {
+					closeDatabase();
 					process.exit(0);
 					return;
 				}
