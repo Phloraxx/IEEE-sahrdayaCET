@@ -127,7 +127,7 @@ const db = await import("../src/lib/db.server.ts");
 // `checkDatabase()` is the startup contract the server entry calls: it opens the
 // file once. Doing it up front keeps this suite's timing out of the boot path.
 const booted = await db.checkDatabase();
-check(booted.to === 2, "the boot path brought the v1 fixture to version 2", booted.to);
+check(booted.to === 3, "the boot path brought the v1 fixture to version 3", booted.to);
 const {
 	users,
 	sessions,
@@ -1369,6 +1369,7 @@ try {
 		check(badWeight?.code === "INVALID_WEIGHT", "attendance weight is bounded 0..100", badWeight?.code);
 
 		const created = await attendance.createSession(adminActor, "ev-att-1", {
+			requiredForCertificate: true,
 			title: "Morning", startsAt: "2026-11-01T09:00:00Z", endsAt: "2026-11-01T11:00:00Z",
 		});
 		const sessionId = created.session.id;
@@ -1494,6 +1495,12 @@ try {
 
 		// --- qualification lock blocks configuration and corrections ----------
 		await attendance.lockQualification(adminActor, "ev-att-1", "results frozen");
+		const snapshotLock = await db.query(
+			"SELECT attendance_qualification_snapshot AS snapshot FROM events WHERE id = 'ev-att-1'",
+		);
+		const frozen = JSON.parse(snapshotLock.rows[0].snapshot);
+		check(frozen.requiredSessionCount > 0 && typeof frozen.attendedByRegistration["reg-att-1"] === "number",
+			"Qualification stores attendance by confirmed registrant at lock time", frozen);
 		let lockedCreate = null;
 		try {
 			await attendance.createSession(adminActor, "ev-att-1", {
@@ -2131,9 +2138,20 @@ try {
 			"mark-refunded without a note is refused",
 		);
 
+		const collectedPaise = Math.round(confirmed.registration.collectedAmount * 100);
+		const partial = { action: "mark-refunded", note: "External cash receipt", reference: "test-refund-1", amountPaise: 100 };
+		const matches = await Promise.all([
+			ops.runRegistrationCommand(admin, pendingId, partial),
+			ops.runRegistrationCommand(admin, pendingId, partial),
+		]);
+		check(matches.every(({ registration }) => registration.refundedAmount === 1 &&
+			registration.registrationStatus === "confirmed"), "Concurrent repeats record one partial refund", matches);
+		check((await statusOf(() => ops.runRegistrationCommand(admin, pendingId, {
+			...partial, reference: "test-refund-too-much", amountPaise: collectedPaise,
+		}))) === 409, "Over-refund is rejected");
+
 		const refunded = await ops.runRegistrationCommand(admin, pendingId, {
-			action: "mark-refunded",
-			note: "refunded in cash",
+			...partial, reference: "test-refund-2", amountPaise: collectedPaise - 100,
 		});
 		check(
 			refunded.registration.registrationStatus === "cancelled" &&
@@ -2193,8 +2211,20 @@ try {
 		const decided = await ops.decideCancellationRequest(admin, "cr-ops-1", {
 			action: "accept",
 			note: "approved by finance",
+			amountPaise: 100,
 		});
 		check(decided.request.status === "accepted", "accepting a request records the decision", decided.request);
+
+		const queued = await db.query(`SELECT f.status, f.amount_paise, p.refunded_paise
+			FROM payment_refunds f JOIN payments p ON p.id = f.payment_id WHERE p.registration_id = ?`,
+			[created.registration.id]);
+		check(queued.rows.length === 1 && queued.rows[0].status === "queued" &&
+			queued.rows[0].amount_paise === 100 && queued.rows[0].refunded_paise === 0,
+			"Approval queues the specific amount without recording repayment", queued.rows);
+
+		check((await statusOf(() => ops.runRegistrationCommand(admin, created.registration.id, {
+			action: "reopen-manual-payment", note: "Fixture for a blocked reopening",
+		}))) === 409, "Manual payments with an approved refund cannot be reopened");
 
 		// Idempotent: the same decision again is a no-op, not a 409.
 		const repeated = await ops.decideCancellationRequest(admin, "cr-ops-1", {
@@ -2221,6 +2251,34 @@ try {
 			"the decision wrote exactly one audit row",
 			decisionAudit.rows,
 		);
+		const unpaid = await ops.createManualRegistration(admin, "ev-ops-a", {
+			name: "Pending cancellation", email: "pending-cancel@test.local", paymentMode: "pending",
+			capacityOverride: true, note: "Fixture for event cancellation",
+		});
+		const { cancelEvent } = await import("../src/server/admin/service.ts");
+		const cancelled = await cancelEvent(admin, "ev-ops-a", "Cancelled fixture");
+		const cancelledAgain = await cancelEvent(admin, "ev-ops-a", "Repeated cancellation");
+		check(cancelled.cancelled > 0 && cancelled.refundReview > 0 && cancelled.releasedPending > 0 &&
+			cancelledAgain.alreadyCancelled, "Event cancellation releases and flags registrations exactly once", cancelled);
+		const notices = await db.query(
+			"SELECT * FROM notification_outbox WHERE event_id = ? AND kind = 'event_cancelled'", ["ev-ops-a"],
+		);
+		check(notices.rows.length >= 2 && notices.rows.every((notice) => notice.status === "pending"),
+			"Cancellation queues one notice per eligible address without delivering mail", notices.rows.length);
+		const { renderOutboxRow } = await import("../src/server/mail/render.ts");
+		const rendered = await renderOutboxRow(notices.rows[0]);
+		check(rendered.template.subject.includes("cancelled") && !rendered.template.text.includes("refund completed"),
+			"The event cancellation notice does not represent completed refunds");
+
+		const cancelledUnpaid = await ops.runRegistrationCommand(admin, unpaid.registration.id, { action: "cancel" });
+		check(cancelledUnpaid.registration.registrationStatus === "cancelled" &&
+			cancelledUnpaid.registration.paymentStatus === "failed", "Unpaid cancelled registration cannot collect");
+		const paidAfterCancel = await db.query("SELECT status, collected_paise, refunded_paise, manual_review FROM payments WHERE registration_id = ?",
+			[created.registration.id]);
+		check(paidAfterCancel.rows[0].status === "captured" && paidAfterCancel.rows[0].collected_paise > 0 &&
+			paidAfterCancel.rows[0].refunded_paise === 0 && paidAfterCancel.rows[0].manual_review === 1,
+			"Cancellation marks paid balances for finance review without recording refunds", paidAfterCancel.rows);
+
 	}
 
 	// -----------------------------------------------------------------------

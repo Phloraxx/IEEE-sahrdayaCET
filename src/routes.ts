@@ -76,6 +76,7 @@ export default [
     "routes/api.admin.registrations.$id.notifications.$kind.resend.ts",
   ),
   route("api/admin/cancellation-requests/:id/decision", "routes/api.admin.cancellation-requests.$id.decision.ts"),
+  route("api/admin/users/:id/membership", "routes/api.admin.users.$id.membership.ts"),
   route("api/admin/users/:id/role", "routes/api.admin.users.$id.role.ts"),
 
   // Attendance V2 (phase 5). Append-only records; state is derived from history.

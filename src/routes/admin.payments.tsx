@@ -66,7 +66,7 @@ export default function AdminPayments() {
   const metrics = [
     ["Gross collected", money(summary.grossCollectedAmount), `${summary.paymentCount} ledger records`],
     ["Net after refunds", money(summary.netCollectedAmount), "Recorded collection minus completed refunds"],
-    ["Refunded", money(summary.refundedAmount), "Completed refunds recorded in the ledger"],
+    ["Refunded", money(summary.refundedAmount), `${money(summary.outstandingRefundAmount)} in approved refunds awaiting completion`],
     ["Needs attention", String(summary.attentionCount), `${money(summary.historicalCollectedAmount)} in preserved history`],
   ];
   return <div className="space-y-7">

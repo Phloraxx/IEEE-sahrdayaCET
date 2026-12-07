@@ -7,7 +7,7 @@ import { finalPaiseAfterPercentDiscount, isFractionalRupeePaise } from "@/lib/pr
 import { AppError, WorkspaceError, fail } from "@/server/http/errors";
 import { toErrorResponse } from "@/server/http/api";
 import { getRegistration, listRegistrations } from "@/server/admin/service";
-import { createManualRegistration } from "@/server/admin/operations";
+import { createManualRegistration, runRegistrationCommand } from "@/server/admin/operations";
 import { getWorkspaceMe } from "@/server/workspace/service";
 import { collectedAmount, paymentMethodOf, providerKind, refundedAmount } from "@/server/registration/projection";
 import { validateRequiredFormFields } from "@/server/registration/invariants";
@@ -32,12 +32,14 @@ describe("Phase IV consolidated error and pricing helpers", () => {
 		const row = {
 			amount: 200,
 			final_fee_paise: 20000,
+			collected_paise: 20000,
+			refunded_paise: 15000,
 			payment_status: "refunded",
 			payment_data: JSON.stringify({
 				provider: "paygate",
 				paymentMethod: "upi",
-				payableAmountPaise: 20000,
-				amountRefundedPaise: 15000,
+				payableAmountPaise: 21000,
+				amountRefundedPaise: 16000,
 			}),
 		};
 		expect(collectedAmount(row)).toBe(200);
@@ -126,10 +128,9 @@ describe("Phase IV joined workspace & registration invariants on real SQLite", (
 		);
 		expect(wl.rows[0]).toEqual({ status: "accepted", active_key: null });
 
-		await query(
-			`UPDATE registrations SET payment_status = 'refunded', payment_data = ? WHERE id = ?`,
-			[JSON.stringify({ provider: "manual", paymentMethod: "upi", payableAmountPaise: 20000, amountRefundedPaise: 12000 }), regId],
-		);
+		await runRegistrationCommand({ id: adminId, role: "admin" }, regId, {
+			action: "mark-refunded", amountPaise: 12000, reference: "p4-refund-reference", note: "Verified external refund",
+		});
 
 		const list = await listRegistrations({ id: adminId, role: "admin" }, { eventId: evtId });
 		expect(list.registrations[0]).toMatchObject({

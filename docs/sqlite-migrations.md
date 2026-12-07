@@ -20,7 +20,7 @@ missing bind mount look like a working empty portal, so with
 | A zero-byte file | refuse `DB_STORAGE_INVALID` (`empty`) |
 | A file that is not a SQLite database, or has no tables | refuse `DB_STORAGE_INVALID` (`unrecognised`) |
 | A SQLite file this build does not recognise | refuse `DB_SHAPE_INVALID` / `DB_UNRECOGNISED` |
-| A populated v2 database | opens; a missing version marker is stamped (see below) |
+| A populated v2 database | upgrades the notification outbox and waitlist index in place |
 
 The guard runs before any connection pragma, so a wrong file keeps its
 `journal_mode`, its `synchronous` level and its bytes. The probe connection is
@@ -54,14 +54,16 @@ and `sqlite_master` alone — no writes until the plan is decided:
 | File | Plan |
 | --- | --- |
 | No tables (or only unrelated ones) | **create**: apply `schema.sql`, stamp the version |
-| `user_version = 1`, exactly the v1 shape | **upgrade**: `v1 → v2` in one transaction |
+| `user_version = 1`, exactly the v1 shape | **upgrade**: `v1 → v2 → v3` in one transaction |
 | `user_version = 1`, not the v1 shape | refuse `DB_SHAPE_INVALID` |
-| `user_version = 2`, exactly the v2 shape | **none**: already current |
+| `user_version = 2`, exactly the v2 shape | **upgrade**: `v2 → v3` in one transaction |
+| `user_version = 3`, v3 shape | **none**: already current |
 | `user_version = 2`, not the v2 shape | refuse `DB_SHAPE_INVALID` |
 | `user_version = 0`, exactly the v1 shape | **review**: upgrade, then stamp |
-| `user_version = 0`, already the v2 shape | **review**: stamp only (rows untouched) |
+| `user_version = 0`, already the v2 shape | **review**: upgrade, then stamp |
+| `user_version = 0`, already the v3 shape | **review**: stamp only (rows untouched) |
 | `user_version = 0`, this app's tables but neither shape | refuse `DB_UNRECOGNISED` |
-| `user_version > 2` | refuse `DB_NEWER_THAN_BUILD` |
+| `user_version > 3` | refuse `DB_NEWER_THAN_BUILD` |
 | Any other file with tables of its own | refuse `DB_UNRECOGNISED` |
 
 Each step runs as `BEGIN IMMEDIATE … COMMIT` with `PRAGMA foreign_keys = OFF`
@@ -72,6 +74,17 @@ exactly where it was, so the next boot reaches the same conclusion.
 Every refusal is a `SchemaMigrationError` with a `code`. The process must not
 serve requests against a database it cannot prove it understands, so a refusal is
 a startup failure.
+
+Version 3 preserves all existing outbox rows and adds event cancellation
+notices with an event target. The waitlist index now counts waiting and
+offered rows as active. Previously accepted offers keep their history, and a
+person with no active registration can queue again.
+
+A version-2 image refuses a version-3 database. If rollout fails after the
+migration commits, use an image that supports version 3. Recovering with the
+version-2 image requires restoring a tested pre-migration backup and
+reconciling any subsequent production writes before reopening service.
+
 
 ## Adding a schema version
 
@@ -132,7 +145,7 @@ laptop or a unit test is never held to the production storage rule.
 **A database the cutover wrote but never stamped.** `user_version = 0` on a
 database that already holds the current tables is recognised from the tables and
 stamped in one transaction; the rows are copied nowhere and nothing is recreated.
-An unmarked file that is neither exactly v1 nor exactly v2 is refused instead,
+An unmarked file that is outside the recognized v1, v2 and v3 shapes is refused instead,
 because no version can be named for it.
 
 ## Tests

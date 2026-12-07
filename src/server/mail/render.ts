@@ -9,6 +9,7 @@
  */
 
 import { query } from "@/lib/db.server";
+import { htmlEscape } from "./templates/shared";
 import { certificateEmail } from "./templates/certificate";
 import { receiptAttachment, receiptEmail } from "./templates/receipt";
 import { ticketEmail } from "./templates/ticket";
@@ -171,7 +172,20 @@ async function renderCertificate(certificateId: string | null): Promise<Rendered
 	};
 }
 
+async function renderEventCancellation(eventId: string | null | undefined): Promise<RenderedMail> {
+	const event = await query<{ title: string; status: string }>("SELECT title, status FROM events WHERE id = ?", [eventId ?? ""]);
+	const row = event.rows[0];
+	if (!row || row.status !== "cancelled") {
+		throw new PermanentMailError("EVENT_NOT_CANCELLED", "The event is no longer cancelled");
+	}
+	const title = row.title.replace(/[\r\n]+/g, " ").trim();
+	const subject = `${title} has been cancelled`;
+	const message = "Your place or waitlist offer has been released. If you already paid, please keep your payment reference and contact the event organizer for the refund review.";
+	return { template: { subject, text: `${subject}\n\n${message}`, html: `<p>${htmlEscape(subject)}</p><p>${message}</p>` }, attachments: [] };
+}
+
 export async function renderOutboxRow(row: OutboxRow): Promise<RenderedMail> {
+	if (row.kind === "event_cancelled") return renderEventCancellation(row.event_id);
 	if (row.kind === "certificate") return renderCertificate(row.certificate_id);
 	const registration = await loadRegistration(row.registration_id);
 	if (row.kind === "ticket") return renderTicket(registration);

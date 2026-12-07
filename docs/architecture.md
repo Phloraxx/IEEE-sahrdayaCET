@@ -76,6 +76,41 @@ Use a dedicated command route when an operation must enforce cross-table state i
 | Provider payment transition | webhook, reconciliation poll and attendee refresh share one transaction: provider state, ticket, ledger and outbox rows commit together and never regress a confirmed payment |
 | Payment expiry release | re-reads the row under the write lock and appends its audit row in the same transaction as the release; the provider status read it may rest on is opt-in (`PAYGATE_STATUS_READ`) and only an affirmative provider answer can release an initialised reservation |
 
+The provider transition matches each delivery to the live registration and
+payment ID. Pending, expiry and cancellation events cannot change a captured
+amount or a refund. A matching paid delivery can repair a missing capture or
+its status. Money received after the seat is released enters manual review.
+Signed event IDs deduplicate deliveries inside the transaction. Signature
+timestamps limit the delivery window, and the provider's paid timestamp
+records capture time. Neither timestamp orders financial state transitions.
+
+Finance approves attendee requests for an explicit amount in paise. Approval
+adds a queued refund against a collected payment. Finance records confirmed
+external refunds with a unique reference and an audit note. The payment ledger
+tracks partial and full completion, and the registration changes to refunded
+only when its recorded collection has been returned in full. An approved
+attendee cancellation releases the seat when the approved refund is recorded.
+A standalone partial refund leaves the registration status intact.
+
+Event refund policy text is preserved on new registrations. Finance determines
+the authorized amount using the applicable terms and payment evidence. The
+application enforces the remaining collected balance, including any previously
+recorded refunds, and records the approval separately from completion.
+Historical refund totals stay on their original ledger rows. Reports use ledger
+collections and refunds, including when the registration status differs.
+
+Event cancellation closes registrations and releases active seats and
+waitlist offers in one transaction. Collected and refunded amounts stay on
+the ledger. Remaining paid balances are sent to finance review for a policy
+and amount decision. Cancellation notices are queued through the notification outbox. Existing provider sessions can still report late money
+for review without restoring a seat. Manual unpaid registrations are staff
+holds. Staff release them through the cancellation command.
+
+Locking attendance takes a snapshot of the required session counts for
+confirmed registrants. Normal scans can continue. The certificate audience
+uses the snapshot until an authorized organizer reopens qualification.
+An older lock without a snapshot must be reopened and locked again.
+
 ## Audit trail
 
 Every privileged mutation appends one row to `admin_audit_log` inside the same
@@ -180,7 +215,7 @@ Source changes belong in Git/GitHub and are deployed through CI-gated CD. See `d
 
 ```text
 main            → CI → CD → Levelrail deploys the arm64 image digest (stop-first single replica)
-local worktree  → Levelrail image auto-update / scripts/deploy-local.sh --staging
+candidate worktree → scripts/deploy-local.sh --staging → isolated staging
 ```
 
 CD reacts only to successful CI from a push to this repository's `main`, verifies the tested SHA is still the
