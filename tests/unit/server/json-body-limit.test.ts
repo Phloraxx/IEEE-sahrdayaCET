@@ -56,18 +56,12 @@ describe("upload route envelope", () => {
 		expect(MAX_REQUEST_BYTES).toBeLessThanOrEqual(MAX_BYTES + 1024 * 1024);
 	});
 
-	it("reads the upload size checks before parsing the multipart body", () => {
-		// The route must refuse an oversized envelope before `request.formData()`
-		// buffers it. A structural check is the honest way to pin ordering here:
-		// look for the call, not a mention of the constant.
+	it("reads the upload body through the streamed byte-bounded formData reader", () => {
 		const source = readFileSync(
 			resolve(process.cwd(), "src/routes/api.uploads.$collection.$recordId.$field.ts"),
 			"utf8",
 		);
-		const envelopeCheck = source.indexOf("envelopeBytes > MAX_REQUEST_BYTES");
-		const parse = source.indexOf("await request.formData()");
-		expect(envelopeCheck).toBeGreaterThan(-1);
-		expect(parse).toBeGreaterThan(-1);
-		expect(envelopeCheck).toBeLessThan(parse);
+		expect(source).toContain("readBoundedFormData(request, MAX_REQUEST_BYTES)");
+		expect(source).not.toContain("request.formData(");
 	});
 });

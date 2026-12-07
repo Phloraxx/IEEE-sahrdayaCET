@@ -151,8 +151,12 @@ export function FilterRail({
           >
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute top-0 h-11 rounded-full bg-[var(--ev-deep)]/10 transition-all duration-300 ease-out"
-              style={{ left: pill.left, width: pill.width, opacity: pill.ready ? 1 : 0 }}
+              className="pointer-events-none absolute left-0 top-0 h-11 rounded-full bg-[var(--ev-deep)]/10 transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none"
+              style={{
+                width: pill.width,
+                transform: `translate3d(${pill.left}px, 0, 0)`,
+                opacity: pill.ready ? 1 : 0,
+              }}
             />
             {years.map((year) => {
               const active = year.value === activeYear;

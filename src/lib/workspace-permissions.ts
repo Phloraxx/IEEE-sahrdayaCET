@@ -1,4 +1,4 @@
-import { ALL_CAPABILITIES } from "@/server/authz/capabilities";
+import { ALL_CAPABILITIES, ROLE_ALIASES } from "@/server/authz/capabilities";
 
 export const WORKSPACE_ROLE_DEFINITIONS = {
   organizer: { label: "Organizer", scopes: ["branch", "society", "event"] },
@@ -11,29 +11,8 @@ export const WORKSPACE_ROLE_DEFINITIONS = {
 export type WorkspaceRoleCode = keyof typeof WORKSPACE_ROLE_DEFINITIONS;
 export type WorkspaceScopeType = "branch" | "society" | "event";
 
-/** Historical storage codes remain readable while the UI speaks in capabilities. */
-export const HISTORICAL_ROLE_ALIASES: Record<string, WorkspaceRoleCode> = {
-  branch_chair: "organizer",
-  branch_vice_chair: "organizer",
-  branch_secretary: "organizer",
-  branch_joint_secretary: "organizer",
-  branch_counselor: "organizer",
-  branch_faculty_coordinator: "organizer",
-  branch_treasurer: "finance",
-  branch_content: "content_editor",
-  branch_webmaster: "content_editor",
-  society_faculty: "organizer",
-  society_chair: "organizer",
-  society_vice_chair: "organizer",
-  society_secretary: "organizer",
-  society_treasurer: "finance",
-  society_content: "content_editor",
-  event_lead: "organizer",
-  event_registration: "registration_staff",
-  event_checkin: "checkin_staff",
-  event_content: "content_editor",
-  event_finance: "finance",
-};
+/** Single source of truth shared with `@/server/authz/capabilities`. */
+export const HISTORICAL_ROLE_ALIASES: Record<string, WorkspaceRoleCode> = ROLE_ALIASES;
 
 export function canonicalWorkspaceRole(roleCode: string): WorkspaceRoleCode | "" {
   if (roleCode in WORKSPACE_ROLE_DEFINITIONS) return roleCode as WorkspaceRoleCode;

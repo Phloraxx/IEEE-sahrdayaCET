@@ -48,14 +48,13 @@
   --color-danger: var(--danger);
   --color-danger-foreground: var(--danger-foreground);
 
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-  --font-display: "Anton", "Archivo Black", "Impact", system-ui, sans-serif;
+  --font-display: "Anton", "Archivo Black", "Impact", "Geist Variable", system-ui, sans-serif;
 }
 
 :root {
-  --font-sans: 'Inter Variable', system-ui, sans-serif;
-  --font-inter-loaded: 'Inter Variable', system-ui, sans-serif;
+  --font-sans: "Geist Variable", "Geist", system-ui, sans-serif;
   --font-pixel-loaded: 'Press Start 2P', 'Courier New', monospace;
   --font-caveat-loaded: 'Caveat', cursive;
   --sidebar: hsl(0 0% 98%);
@@ -223,6 +222,10 @@
    label, so the state is carried by size and fill, not colour alone; the
    glyph gets a short overshoot when it becomes current. Keyed off
    `aria-current`, the same attribute assistive tech reads. */
+.mobile-dock-cell[aria-current="page"] {
+  background-color: rgb(0 98 155 / 0.08);
+}
+
 .mobile-dock-cell[aria-current="page"] .mobile-dock-glyph {
   animation: mobile-dock-pop 420ms cubic-bezier(0.34, 1.55, 0.5, 1) both;
 }

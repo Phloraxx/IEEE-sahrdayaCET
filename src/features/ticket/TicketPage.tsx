@@ -212,21 +212,21 @@ export default function TicketPage({ ticketId }: PageProps) {
                   transition={{ duration: reduceMotion ? 0 : MOTION_DURATION.reveal, ease: MOTION_EASE, delay: reduceMotion ? 0 : 0.18 }}
                   className="absolute inset-x-0 -top-px h-px origin-left bg-white/45"
                 />
-                <div><p className="text-[9px] font-bold uppercase tracking-[0.16em] text-white/35">Date</p><p className="mt-2 font-semibold">{event?.date ? formatDateShort(event.date) : "—"}</p></div>
-                <div><p className="text-[9px] font-bold uppercase tracking-[0.16em] text-white/35">Venue</p><p className="mt-2 font-semibold leading-snug">{event?.venue || "—"}</p></div>
+                <div><p className="text-[9px] font-bold uppercase tracking-[0.16em] text-white/70">Date</p><p className="mt-2 font-semibold">{event?.date ? formatDateShort(event.date) : "—"}</p></div>
+                <div><p className="text-[9px] font-bold uppercase tracking-[0.16em] text-white/70">Venue</p><p className="mt-2 font-semibold leading-snug">{event?.venue || "—"}</p></div>
               </div>
             </div>
 
             <div className="grid gap-7 border-t border-white/15 pt-7 sm:grid-cols-2">
               <div>
-                <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-white/35">Attendee</p>
+                <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-white/70">Attendee</p>
                 <p className="mt-2 text-xl font-semibold">{registration?.name || "Attendee"}</p>
-                {registration?.email && <p className="mt-1 text-xs text-white/45">{registration.email}</p>}
+                {registration?.email && <p className="mt-1 text-xs text-white/75">{registration.email}</p>}
               </div>
               <div>
-                <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-white/35">Ticket ID</p>
-                <p className="mt-2 break-all font-mono text-xs font-bold text-white/80">{ticket.id}</p>
-                {registration && <p className="mt-2 text-[10px] text-white/35">Registered {formatDateShort(registration.registrationDate)}</p>}
+                <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-white/70">Ticket ID</p>
+                <p className="mt-2 break-all font-mono text-xs font-bold text-white/85">{ticket.id}</p>
+                {registration && <p className="mt-2 text-[10px] text-white/70">Registered {formatDateShort(registration.registrationDate)}</p>}
               </div>
             </div>
           </section>

@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
   Calendar,
@@ -7,14 +7,14 @@ import {
   Download,
   Loader2,
   Plus,
-  Search,
   Archive,
 } from "lucide-react";
+import { toast } from "sonner";
 import { PanelHeader } from "@/components/admin/panel-header";
 import { ConfirmButton } from "@/components/admin/confirm-button";
+import { SearchField, useDebouncedValue } from "@/components/admin/search-field";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -48,6 +48,7 @@ export default function AdminEvents() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search);
   const [status, setStatus] = useState("all");
   const [page, setPage] = useState(1);
   const perPage = 20;
@@ -57,18 +58,20 @@ export default function AdminEvents() {
   const allowedEventIds = branchWide ? undefined : Array.from(new Set((workspace.data?.assignments ?? []).filter((a) => a.active && a.scopeType === "event").map((a) => a.eventId).filter(Boolean)));
 
   const { data, isLoading } = useQuery<AdminEventsResponse>({
-    queryKey: ["admin-events", { search, status, page, allowedSocietyIds, allowedEventIds }],
-    queryFn: () => listAdminEvents({ page, perPage, search, status, allowedSocietyIds, allowedEventIds }),
+    queryKey: ["admin-events", { search: debouncedSearch, status, page, allowedSocietyIds, allowedEventIds }],
+    queryFn: () => listAdminEvents({ page, perPage, search: debouncedSearch, status, allowedSocietyIds, allowedEventIds }),
     enabled: Boolean(workspace.data),
+    placeholderData: keepPreviousData,
   });
   const archiveMutation = useMutation({
     mutationFn: archiveAdminEvent,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-events"] });
       queryClient.invalidateQueries({ queryKey: ["admin-stats"] });
+      toast.success("Event archived");
     },
     onError: (error) => {
-      alert(error?.message ?? "Failed to archive event");
+      toast.error(error?.message ?? "Failed to archive event");
     },
   });
 
@@ -106,18 +109,16 @@ export default function AdminEvents() {
       />
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            placeholder="Search events…"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
-            className="pl-9"
-          />
-        </div>
+        <SearchField
+          label="Search events"
+          placeholder="Search events…"
+          value={search}
+          onChange={(nextValue) => {
+            setSearch(nextValue);
+            setPage(1);
+          }}
+          className="flex-1"
+        />
         <Select
           value={status}
           onValueChange={(v) => {

@@ -15,11 +15,14 @@ import Database, { type Database as DatabaseHandle } from "better-sqlite3";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
+	closeSync,
 	createReadStream,
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
+	openSync,
 	readdirSync,
+	readFileSync,
 	rmSync,
 	statSync,
 	symlinkSync,
@@ -176,11 +179,43 @@ async function sha256File(path: string): Promise<string> {
 	return hash.digest("hex");
 }
 
+const BACKUP_LOCK_STALE_MS = 60 * 60 * 1000;
+
+function acquireBackupLock(directory: string): () => void {
+	const lockPath = join(directory, ".backup.lock");
+	for (let attempt = 0; attempt < 2; attempt += 1) {
+		try {
+			const fd = openSync(lockPath, "wx");
+			writeFileSync(fd, `${process.pid}\n${new Date().toISOString()}\n`);
+			closeSync(fd);
+			return () => {
+				rmSync(lockPath, { force: true });
+			};
+		} catch (error) {
+			if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+			try {
+				const stat = statSync(lockPath);
+				if (Date.now() - stat.mtimeMs > BACKUP_LOCK_STALE_MS) {
+					rmSync(lockPath, { force: true });
+					continue;
+				}
+				const owner = readFileSync(lockPath, "utf8").split("\n")[0]?.trim();
+				throw new Error(`another backup is already running (lock ${lockPath}, pid ${owner || "unknown"})`);
+			} catch (inner) {
+				if ((inner as NodeJS.ErrnoException).code === "ENOENT") continue;
+				throw inner;
+			}
+		}
+	}
+	throw new Error(`could not acquire backup lock at ${lockPath}`);
+}
+
 /**
  * Take one backup and rotate older archives for this environment.
  *
- * Throws on any failure (unwritable directory, integrity check, tar) so the
- * scheduler can record it and retry later rather than silently writing nothing.
+ * Throws on any failure (concurrent backup lock, unwritable directory,
+ * integrity check, tar) so the scheduler can record it and retry later rather
+ * than silently writing nothing.
  */
 export async function runBackup(): Promise<BackupResult> {
 	const env = getEnv();
@@ -189,6 +224,7 @@ export async function runBackup(): Promise<BackupResult> {
 
 	const directory = backupDirectory();
 	mkdirSync(directory, { recursive: true });
+	const releaseLock = acquireBackupLock(directory);
 
 	const temp = mkdtempSync(join(tmpdir(), "ieee-backup-"));
 	try {
@@ -284,5 +320,6 @@ export async function runBackup(): Promise<BackupResult> {
 		return { archive, bytes, sha256, dbBytes, uploadFiles, referencedFiles, pruned: excess.length };
 	} finally {
 		rmSync(temp, { recursive: true, force: true });
+		releaseLock();
 	}
 }

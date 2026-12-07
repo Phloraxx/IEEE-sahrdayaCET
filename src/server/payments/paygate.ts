@@ -249,9 +249,9 @@ export function verifyWebhookSignature(input: {
 		};
 	}
 
-	const provided = input.signatureHeader.startsWith("v1=")
-		? input.signatureHeader.slice(3)
-		: "";
+	const header = input.signatureHeader.trim();
+	const rawProvided = header.startsWith("v1=") ? header.slice(3) : header;
+	const provided = /^[0-9a-f]{64}$/i.test(rawProvided) ? rawProvided.toLowerCase() : "";
 	if (!provided) {
 		return {
 			ok: false,

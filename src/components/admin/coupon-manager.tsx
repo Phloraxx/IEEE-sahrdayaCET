@@ -91,10 +91,11 @@ export function CouponManager({ coupons, onChange }: CouponManagerProps) {
             {/* Discount + limits */}
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
-                <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
+                <label htmlFor={`coupon-${couponKey(coupon)}-discount`} className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
                   Discount %
                 </label>
                 <input
+                  id={`coupon-${couponKey(coupon)}-discount`}
                   aria-label="Discount percent"
                   type="number"
                   min="0"
@@ -110,10 +111,11 @@ export function CouponManager({ coupons, onChange }: CouponManagerProps) {
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
+                <label htmlFor={`coupon-${couponKey(coupon)}-max-uses`} className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
                   Max Uses
                 </label>
                 <input
+                  id={`coupon-${couponKey(coupon)}-max-uses`}
                   aria-label="Max uses"
                   type="number"
                   min="0"
@@ -128,10 +130,11 @@ export function CouponManager({ coupons, onChange }: CouponManagerProps) {
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
+                <label htmlFor={`coupon-${couponKey(coupon)}-expires`} className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
                   Expires
                 </label>
                 <input
+                  id={`coupon-${couponKey(coupon)}-expires`}
                   aria-label="Coupon expiry"
                   type="datetime-local"
                   value={
