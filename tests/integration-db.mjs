@@ -2222,6 +2222,10 @@ try {
 			queued.rows[0].amount_paise === 100 && queued.rows[0].refunded_paise === 0,
 			"Approval queues the specific amount without recording repayment", queued.rows);
 
+		check((await statusOf(() => ops.runRegistrationCommand(admin, created.registration.id, {
+			action: "reopen-manual-payment", note: "Fixture for a blocked reopening",
+		}))) === 409, "Manual payments with an approved refund cannot be reopened");
+
 		// Idempotent: the same decision again is a no-op, not a 409.
 		const repeated = await ops.decideCancellationRequest(admin, "cr-ops-1", {
 			action: "accept",
