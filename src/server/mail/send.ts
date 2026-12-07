@@ -40,6 +40,27 @@ function nextRetryIso(attempts: number): string {
 	return new Date(Date.now() + delay * 1000).toISOString();
 }
 
+/**
+ * Distinguish a transient SMTP/network failure from a permanent rejection.
+ *
+ * A 5xx reply (`550` bad recipient, `554` message refused) and nodemailer's
+ * envelope/auth/message codes will fail identically forever: retrying them for
+ * two days only burns quota and hides the real error. 4xx replies, timeouts and
+ * socket errors are the opposite and stay retryable.
+ */
+export function classifySmtpFailure(error: unknown): { permanent: boolean; code: string } {
+	const value = error as { responseCode?: unknown; code?: unknown } | null;
+	const status = Number(value?.responseCode ?? 0);
+	if (Number.isFinite(status) && status >= 500) {
+		return { permanent: true, code: "SMTP_PERMANENT" };
+	}
+	const code = String(value?.code ?? "");
+	if (code === "EAUTH" || code === "EENVELOPE" || code === "EMESSAGE") {
+		return { permanent: true, code: "SMTP_PERMANENT" };
+	}
+	return { permanent: false, code: "SMTP_TEMPORARY" };
+}
+
 async function markFailed(
 	row: OutboxRow,
 	code: string,
@@ -112,7 +133,7 @@ export async function sendClaimedRow(row: OutboxRow): Promise<SendOutcome> {
 			return { status: "blocked", error: error.reason };
 		}
 		const message = error instanceof Error ? error.message : String(error);
-		return markFailed(row, "PREPARE_FAILED", message, false);
+		return markFailed(row, "PREPARE_FAILED", message, true);
 	}
 
 	try {
@@ -130,7 +151,8 @@ export async function sendClaimedRow(row: OutboxRow): Promise<SendOutcome> {
 		});
 	} catch (error) {
 		const message = error instanceof Error ? error.message : String(error);
-		return markFailed(row, "SMTP_SEND_FAILED", message, false);
+		const failure = classifySmtpFailure(error);
+		return markFailed(row, failure.code, message, failure.permanent);
 	}
 
 	await query(

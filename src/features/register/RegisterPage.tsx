@@ -102,16 +102,17 @@ function BookingProgress({ paid, stage = "details" }: { paid: boolean; stage?: "
 }
 
 function FieldLabel({ label, complete = false }: { label: string; complete?: boolean }) {
+  const reduceMotion = Boolean(useReducedMotion());
   return (
     <span className="flex items-center gap-2 text-xs font-bold">
       {label}
       <AnimatePresence initial={false}>
         {complete && (
           <motion.span
-            initial={{ opacity: 0, scale: 0.75 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.75 }}
-            transition={{ duration: MOTION_DURATION.micro, ease: MOTION_EASE }}
+            initial={reduceMotion ? false : { opacity: 0, scale: 0.75 }}
+            animate={reduceMotion ? undefined : { opacity: 1, scale: 1 }}
+            exit={reduceMotion ? undefined : { opacity: 0, scale: 0.75 }}
+            transition={reduceMotion ? { duration: 0 } : { duration: MOTION_DURATION.micro, ease: MOTION_EASE }}
             className="text-emerald-600"
             aria-hidden="true"
           >
@@ -131,7 +132,7 @@ function AcademicSelectors({ event, programmeCode, branch, semester, onProgramme
   const restrictedSemesters = event.eligibleSemesters.length > 0;
   const programmeOptions = restrictedProgrammes ? PROGRAMMES.filter((item) => event.eligibleProgrammes.includes(item.code)) : PROGRAMMES;
   const semesterOptions = restrictedSemesters ? SEMESTERS.filter((item) => event.eligibleSemesters.includes(item.code)) : SEMESTERS;
-  return <><label><FieldLabel label={`Programme / Branch${restrictedProgrammes ? " *" : ""}`} complete={Boolean(programmeCode) && !errors.branch} /><select aria-label={`Programme / Branch${restrictedProgrammes ? " *" : ""}`} value={programmeCode} onChange={(e) => { const value = e.target.value as ProgrammeCode | ""; onProgrammeCode(value); if (value && value !== "OTHER") onBranch(programmeLabel(value)); else if (value === "") onBranch(""); }} className={`${fieldClass} ${errors.branch ? "border-rose-500" : ""}`}><option value="">{restrictedProgrammes ? "Select your programme" : "Select programme (optional)"}</option>{programmeOptions.map((item) => <option key={item.code} value={item.code}>{item.label}</option>)}</select>{programmeCode === "OTHER" && <input value={branch} onChange={(e) => onBranch(e.target.value)} className={`${fieldClass} mt-2 ${errors.branch ? "border-rose-500" : ""}`} placeholder="Enter your programme / department" />}{errors.branch && <span className="mt-1.5 block text-xs text-rose-600">{errors.branch}</span>}</label>
+  return <><div><FieldLabel label={`Programme / Branch${restrictedProgrammes ? " *" : ""}`} complete={Boolean(programmeCode) && !errors.branch} /><select id="registration-programme" aria-label={`Programme / Branch${restrictedProgrammes ? " *" : ""}`} value={programmeCode} onChange={(e) => { const value = e.target.value as ProgrammeCode | ""; onProgrammeCode(value); if (value && value !== "OTHER") onBranch(programmeLabel(value)); else if (value === "") onBranch(""); }} className={`${fieldClass} ${errors.branch ? "border-rose-500" : ""}`}><option value="">{restrictedProgrammes ? "Select your programme" : "Select programme (optional)"}</option>{programmeOptions.map((item) => <option key={item.code} value={item.code}>{item.label}</option>)}</select>{programmeCode === "OTHER" && <input id="registration-programme-other" aria-label="Enter your programme or department" value={branch} onChange={(e) => onBranch(e.target.value)} className={`${fieldClass} mt-2 ${errors.branch ? "border-rose-500" : ""}`} placeholder="Enter your programme / department" />}{errors.branch && <span className="mt-1.5 block text-xs text-rose-600">{errors.branch}</span>}</div>
   <label><FieldLabel label={`Semester${restrictedSemesters ? " *" : ""}`} complete={Boolean(normalizeSemester(semester)) && !errors.semester} /><select aria-label={`Semester${restrictedSemesters ? " *" : ""}`} value={normalizeSemester(semester) || ""} onChange={(e) => onSemester(e.target.value)} className={`${fieldClass} ${errors.semester ? "border-rose-500" : ""}`}><option value="">{restrictedSemesters ? "Select your semester" : "Select semester (optional)"}</option>{semesterOptions.map((item) => <option key={item.code} value={item.code}>{item.code} · Year {item.year}</option>)}</select>{errors.semester && <span className="mt-1.5 block text-xs text-rose-600">{errors.semester}</span>}</label></>;
 }
 
@@ -231,6 +232,7 @@ function StatusCard({ event, state, onReceipt }: {
 
 export default function RegisterPage({ eventId, initialEvent }: PageProps) {
   const navigate = useNavigate();
+  const reduceMotion = Boolean(useReducedMotion());
   const { user, status: authStatus, signIn } = useAuth();
   const [event, setEvent] = useState<PublicRegistrationEvent | null>(initialEvent ?? null);
   const [loading, setLoading] = useState(!initialEvent);
@@ -659,7 +661,7 @@ export default function RegisterPage({ eventId, initialEvent }: PageProps) {
                       <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-black/58">IEEE membership</p>
                       <div>
                         <label className="flex cursor-pointer items-center gap-3"><input type="checkbox" checked={isIeeeMember} onChange={(e) => { setIsIeeeMember(e.target.checked); setErrors((current) => { const next = { ...current }; delete next.ieeeMembershipId; return next; }); }} className="h-4 w-4 accent-[#00629B]" /><span className="text-sm font-semibold">I am an IEEE member</span></label>
-                        <AnimatePresence initial={false}>{isIeeeMember && <motion.label initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="mt-5 block overflow-hidden"><span className="block text-xs font-bold">IEEE Membership ID</span><input id="registration-ieeeMembershipId" aria-invalid={Boolean(errors.ieeeMembershipId)} aria-describedby={errors.ieeeMembershipId ? "registration-ieeeMembershipId-error" : undefined} value={ieeeMembershipId} onChange={(e) => { setIeeeMembershipId(e.target.value); setErrors((current) => { const next = { ...current }; delete next.ieeeMembershipId; return next; }); }} className={`${fieldClass} ${errors.ieeeMembershipId ? "border-rose-500" : ""}`} placeholder="Membership ID" />{errors.ieeeMembershipId && <span id="registration-ieeeMembershipId-error" className="mt-1.5 block text-xs text-rose-600">{errors.ieeeMembershipId}</span>}{event.ieeeMemberDiscountPercent > 0 && <span className="mt-2 block text-xs text-black/58">The {event.ieeeMemberDiscountPercent}% discount applies to accounts with current membership verification. Contact the organizers if you need your membership verified.</span>}{pricingPreview?.discountSource === "ieee_member" && <span className="mt-2 block text-xs font-semibold text-emerald-700">{pricingPreview.label} · ₹{pricingPreview.amount}</span>}</motion.label>}</AnimatePresence>
+                        <AnimatePresence initial={false}>{isIeeeMember && <motion.label initial={reduceMotion ? false : { opacity: 0, height: 0 }} animate={reduceMotion ? undefined : { opacity: 1, height: "auto" }} exit={reduceMotion ? undefined : { opacity: 0, height: 0 }} transition={reduceMotion ? { duration: 0 } : undefined} className="mt-5 block overflow-hidden"><span className="block text-xs font-bold">IEEE Membership ID</span><input id="registration-ieeeMembershipId" aria-invalid={Boolean(errors.ieeeMembershipId)} aria-describedby={errors.ieeeMembershipId ? "registration-ieeeMembershipId-error" : undefined} value={ieeeMembershipId} onChange={(e) => { setIeeeMembershipId(e.target.value); setErrors((current) => { const next = { ...current }; delete next.ieeeMembershipId; return next; }); }} className={`${fieldClass} ${errors.ieeeMembershipId ? "border-rose-500" : ""}`} placeholder="Membership ID" />{errors.ieeeMembershipId && <span id="registration-ieeeMembershipId-error" className="mt-1.5 block text-xs text-rose-600">{errors.ieeeMembershipId}</span>}{event.ieeeMemberDiscountPercent > 0 && <span className="mt-2 block text-xs text-black/58">The {event.ieeeMemberDiscountPercent}% discount applies to accounts with current membership verification. Contact the organizers if you need your membership verified.</span>}{pricingPreview?.discountSource === "ieee_member" && <span className="mt-2 block text-xs font-semibold text-emerald-700">{pricingPreview.label} · ₹{pricingPreview.amount}</span>}</motion.label>}</AnimatePresence>
                       </div>
                     </div>
                   )}

@@ -159,6 +159,8 @@ Immediately before production deployment:
 - keep the backup outside the volume being upgraded;
 - confirm the migration set has already succeeded against a recent scrubbed copy of production data;
 - confirm file storage was included in the rehearsal/backup plan;
+- confirm the newest offsite restore drill marker is fresh, or run `scripts/levelrail-restore-drill.sh` and keep its output;
+- confirm the Levelrail app still carries the `1Gi` memory / `2` CPU limits and `NODE_OPTIONS=--max-old-space-size=768`;
 - record the pre-deploy production Git SHA and backup location.
 
 Do not rely on automatic reverse migrations after destructive schema changes.

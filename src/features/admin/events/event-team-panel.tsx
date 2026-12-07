@@ -15,6 +15,7 @@ import {
 } from "@/lib/data/workspace.client";
 import { roleLabel, type WorkspaceRoleCode } from "@/lib/workspace-permissions";
 import { getWorkspaceMe } from "@/lib/data/workspace.client";
+import { useAuth } from "@/lib/auth-context";
 
 const EVENT_ROLES: WorkspaceRoleCode[] = ["organizer", "finance", "registration_staff", "checkin_staff", "content_editor"];
 
@@ -27,7 +28,13 @@ export function EventTeamPanel({ eventId, societyId, canManage }: { eventId: str
   const [startsAt, setStartsAt] = useState("");
   const [endsAt, setEndsAt] = useState("");
   const [error, setError] = useState("");
-  const workspace = useQuery({ queryKey: ["workspace-me"], queryFn: getWorkspaceMe, staleTime: 30_000 });
+  const { user } = useAuth();
+  const workspace = useQuery({
+    queryKey: ["workspace-me", user?.id ?? "anonymous"],
+    queryFn: getWorkspaceMe,
+    enabled: Boolean(user?.id),
+    staleTime: 30_000,
+  });
   const higherScopeManager = Boolean(
     workspace.data?.branchCapabilities.includes("assignments.manage") ||
     workspace.data?.assignments.some((assignment) => assignment.active && assignment.scopeType === "society" && assignment.societyId === societyId && assignment.capabilities.includes("assignments.manage")),

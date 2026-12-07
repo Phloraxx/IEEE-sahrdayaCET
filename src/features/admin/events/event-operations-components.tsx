@@ -302,20 +302,24 @@ export function ResolutionDialog({
   state: ResolutionState | null;
   onClose: () => void;
   pending: boolean;
-  onSubmit: (input: { note: string; reference: string; capacityOverride: boolean; amountPaise?: number }) => void;
+  onSubmit: (input: { note: string; reference: string; capacityOverride: boolean; amountPaise?: number; expectedRefundId?: string }) => void;
 }) {
   const [note, setNote] = useState("");
   const recordingRefund = state?.action === "mark-refunded";
   const approvingRefund = state?.action === "approve-review-refund";
+  const amendingRefund = state?.action === "amend-refund";
+  const withdrawingRefund = state?.action === "withdraw-refund";
   const submittingRefund = state?.action === "refund-submitted";
   const failingRefund = state?.action === "refund-failed";
   const activeRefund = state?.row.activeRefund;
   const [reference, setReference] = useState((recordingRefund || failingRefund) && activeRefund?.status === "submitted" ? activeRefund.reference ?? "" : "");
-  const [amount, setAmount] = useState(recordingRefund && activeRefund ? (activeRefund.amountPaise / 100).toFixed(2) : "");
+  const [amount, setAmount] = useState(amendingRefund && activeRefund
+    ? (activeRefund.amountPaise / 100).toFixed(2)
+    : recordingRefund && activeRefund ? (activeRefund.amountPaise / 100).toFixed(2) : "");
   const [capacityOverride, setCapacityOverride] = useState(false);
-  const requiresAmount = recordingRefund || approvingRefund;
+  const requiresAmount = recordingRefund || approvingRefund || amendingRefund;
   const requiresReference = recordingRefund || submittingRefund || failingRefund;
-  const requiresNote = requiresAmount || submittingRefund || failingRefund ||
+  const requiresNote = requiresAmount || requiresReference || withdrawingRefund ||
     state?.action === "restore" || state?.action === "reopen-manual-payment";
   return (
     <Dialog open={Boolean(state)} onOpenChange={(open) => { if (!open) onClose(); }}>
@@ -330,15 +334,20 @@ export function ResolutionDialog({
           {requiresAmount && <div className="grid gap-1.5">
             <p className="text-sm text-muted-foreground">{approvingRefund
               ? "Approve the amount due under the applicable policy. This creates an outstanding refund."
-              : "Record the amount that was returned using confirmed external evidence."}</p>
-            <Label htmlFor="resolution-amount">{approvingRefund ? "Approved refund (₹)" : "Refund returned (₹)"}</Label>
+              : amendingRefund
+                ? "Correct the approved amount before it is sent. Submitted transfers cannot be re-priced."
+                : "Record the amount that was returned using confirmed external evidence."}</p>
+            <Label htmlFor="resolution-amount">{approvingRefund ? "Approved refund (₹)" : amendingRefund ? "Corrected approved amount (₹)" : "Refund returned (₹)"}</Label>
             <Input id="resolution-amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} readOnly={recordingRefund && !!activeRefund} />
           </div>}
-          {!approvingRefund && <div className="grid gap-1.5">
+          {requiresReference && <div className="grid gap-1.5">
             <Label htmlFor="resolution-reference">External reference</Label>
             <Input id="resolution-reference" value={reference} onChange={(e) => setReference(e.target.value)}
               readOnly={(recordingRefund || failingRefund) && activeRefund?.status === "submitted"} placeholder="UTR, refund reference, receipt…" />
           </div>}
+          {withdrawingRefund && <p className="text-sm text-muted-foreground">
+            This withdraws the approval only. It does not move, reverse or record any money. A submitted transfer cannot be withdrawn.
+          </p>}
           <div className="grid gap-1.5">
             <Label htmlFor="resolution-note">Internal note {requiresNote ? "*" : ""}</Label>
             <Textarea id="resolution-note" rows={4} value={note} onChange={(e) => setNote(e.target.value)} />
@@ -355,7 +364,7 @@ export function ResolutionDialog({
           <Button
             variant={state?.action === "mark-refunded" ? "destructive" : "default"}
             disabled={pending || (requiresNote && !note.trim()) || (requiresReference && !reference.trim()) || (requiresAmount && !parseRefundAmount(amount))}
-            onClick={() => onSubmit({ note, reference, capacityOverride, amountPaise: requiresAmount ? parseRefundAmount(amount) : undefined })}
+            onClick={() => onSubmit({ note, reference, capacityOverride, amountPaise: requiresAmount ? parseRefundAmount(amount) : undefined, expectedRefundId: activeRefund?.id })}
           >
             {pending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Apply action
@@ -397,6 +406,12 @@ export function RefundActions({ row, disabled, onAction }: {
     {active && active.status !== "submitted" &&
       <Button type="button" variant="outline" size="sm" disabled={disabled}
         onClick={() => onAction("refund-submitted", "Record external submission")}>Record submission</Button>}
+    {active?.status === "queued" &&
+      <Button type="button" variant="outline" size="sm" disabled={disabled}
+        onClick={() => onAction("amend-refund", "Correct approved refund amount")}>Correct amount</Button>}
+    {active && active.status !== "submitted" &&
+      <Button type="button" variant="outline" size="sm" disabled={disabled}
+        onClick={() => onAction("withdraw-refund", active.status === "failed" ? "Withdraw failed refund attempt" : "Withdraw refund approval")}>Withdraw approval</Button>}
     {active?.status === "submitted" &&
       <Button type="button" variant="outline" size="sm" disabled={disabled}
         onClick={() => onAction("refund-failed", "Record failed external refund")}>Record failure</Button>}

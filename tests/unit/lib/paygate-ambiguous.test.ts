@@ -397,6 +397,234 @@ describe("cleanup only on affirmative disposition", () => {
 	});
 });
 
+describe("terminal session replacement", () => {
+	function createBodyOf(row: StateRow) {
+		return buildCreateBody({
+			id: row.id,
+			event_id: row.event_id,
+			user_name: row.user_name,
+			final_fee_paise: row.final_fee_paise,
+		} as never);
+	}
+
+	it("replays a terminal create once, then opens a session with a new key", async () => {
+		const registration = await newRegistration();
+		await query("UPDATE registrations SET payment_data = ? WHERE id = ?", [
+			JSON.stringify({ provider: "paygate", paymentId: "pay_old", providerStatus: "expired" }),
+			registration.id,
+		]);
+
+		const provider = fakeProvider([
+			{ status: 200, body: providerResponse("pay_old", "expired", registration.id) },
+			{ status: 201, body: providerResponse("pay_new", "pending", registration.id) },
+		]);
+		const result = await startPayment(registration.id, registration.userId, provider.fetch);
+
+		expect(result.ok).toBe(true);
+		if (result.ok) expect(result.paymentId).toBe("pay_new");
+		const posts = provider.calls.filter((call) => call.method === "POST");
+		expect(posts.length).toBe(2);
+		expect(posts[0]?.headers.get("Idempotency-Key")).not.toBe(posts[1]?.headers.get("Idempotency-Key"));
+		const after = await state(registration.id);
+		expect(after.data.paymentId).toBe("pay_new");
+		expect(after.data.previousPaymentId).toBe("pay_old");
+		expect(after.data.createAttempt).toBeUndefined();
+		expect(after.data.supersededPaymentIds).toContain("pay_old");
+	});
+
+	it("self-heals an attempt whose stored key replays a terminal session", async () => {
+		const registration = await newRegistration();
+		const row = await state(registration.id);
+		const body = createBodyOf(row);
+		await query("UPDATE registrations SET payment_data = ? WHERE id = ?", [
+			JSON.stringify({
+				provider: "paygate",
+				providerStatus: "unverified",
+				sessionUnverified: true,
+				createAttempt: { idempotencyKey: idempotencyKeyFor(body), request: body },
+			}),
+			registration.id,
+		]);
+
+		const provider = fakeProvider([
+			{ status: 200, body: providerResponse("pay_old", "expired", registration.id) },
+			{ status: 201, body: providerResponse("pay_new", "pending", registration.id) },
+		]);
+		const result = await startPayment(registration.id, registration.userId, provider.fetch);
+
+		expect(result.ok).toBe(true);
+		if (result.ok) expect(result.paymentId).toBe("pay_new");
+		const posts = provider.calls.filter((call) => call.method === "POST");
+		expect(posts.length).toBe(2);
+		expect(posts[0]?.headers.get("Idempotency-Key")).not.toBe(posts[1]?.headers.get("Idempotency-Key"));
+		const after = await state(registration.id);
+		expect(after.data.createAttempt).toBeUndefined();
+		expect(after.data.previousPaymentId).toBe("pay_old");
+	});
+
+	it("keeps a chain of replaced sessions so a second expiry also gets a new key", async () => {
+		const registration = await newRegistration();
+		await query("UPDATE registrations SET payment_data = ? WHERE id = ?", [
+			JSON.stringify({ provider: "paygate", paymentId: "pay_old", providerStatus: "expired" }),
+			registration.id,
+		]);
+		const provider = fakeProvider([
+			{ status: 200, body: providerResponse("pay_old", "expired", registration.id) },
+			{ status: 201, body: providerResponse("pay_mid", "pending", registration.id) },
+			{ status: 200, body: providerResponse("pay_mid", "expired", registration.id) },
+			{ status: 201, body: providerResponse("pay_new", "pending", registration.id) },
+		]);
+		const first = await startPayment(registration.id, registration.userId, provider.fetch);
+		expect(first.ok).toBe(true);
+		expect((await state(registration.id)).data.previousPaymentId).toBe("pay_old");
+
+		// The replacement itself expires; the next attempt must replace *that*.
+		await query("UPDATE registrations SET payment_data = json_set(payment_data, '$.providerStatus', 'expired') WHERE id = ?", [
+			registration.id,
+		]);
+		const second = await startPayment(registration.id, registration.userId, provider.fetch);
+		expect(second.ok).toBe(true);
+		if (second.ok) expect(second.paymentId).toBe("pay_new");
+		const after = await state(registration.id);
+		expect(after.data.previousPaymentId).toBe("pay_mid");
+		expect(after.data.supersededPaymentIds).toEqual(["pay_old", "pay_mid"]);
+		const posts = provider.calls.filter((call) => call.method === "POST");
+		const keys = posts.map((call) => call.headers.get("Idempotency-Key"));
+		expect(new Set(keys).size).toBeGreaterThanOrEqual(3);
+	});
+
+	it("never opens a second session when the replay is already paid", async () => {
+		const registration = await newRegistration();
+		await query("UPDATE registrations SET payment_data = ? WHERE id = ?", [
+			JSON.stringify({ provider: "paygate", paymentId: "pay_old", providerStatus: "expired" }),
+			registration.id,
+		]);
+
+		const provider = fakeProvider([{ status: 200, body: providerResponse("pay_old", "paid", registration.id) }]);
+		const first = await startPayment(registration.id, registration.userId, provider.fetch);
+		expect(first.ok).toBe(false);
+		if (!first.ok) expect(first.code).toBe("PAYMENT_AWAITING_CONFIRMATION");
+		expect(provider.calls.filter((call) => call.method === "POST").length).toBe(1);
+		expect((await state(registration.id)).data.providerStatus).toBe("paid");
+
+		// The next retry must not even reach the provider.
+		const callsBefore = provider.calls.length;
+		const second = await startPayment(registration.id, registration.userId, provider.fetch);
+		expect(second.ok).toBe(false);
+		if (!second.ok) expect(second.code).toBe("PAYMENT_AWAITING_CONFIRMATION");
+		expect(provider.calls.length).toBe(callsBefore);
+	});
+
+	it("concurrent retries after expiry converge on one replacement key", async () => {
+		const registration = await newRegistration();
+		await query("UPDATE registrations SET payment_data = ? WHERE id = ?", [
+			JSON.stringify({ provider: "paygate", paymentId: "pay_old", providerStatus: "expired" }),
+			registration.id,
+		]);
+
+		const provider = fakeProvider([
+			{ status: 200, body: providerResponse("pay_old", "expired", registration.id) },
+			{ status: 200, body: providerResponse("pay_old", "expired", registration.id) },
+			{ status: 201, body: providerResponse("pay_new", "pending", registration.id) },
+		]);
+		const results = await Promise.all([
+			startPayment(registration.id, registration.userId, provider.fetch),
+			startPayment(registration.id, registration.userId, provider.fetch),
+		]);
+
+		const posts = provider.calls.filter((call) => call.method === "POST");
+		const replacementKeys = new Set(
+			posts
+				.map((call) => call.headers.get("Idempotency-Key") ?? "")
+				.filter((key) => !key.endsWith(`-${FEE_PAISE / 100}`)),
+		);
+		// Every key after the first terminal replay is the same replacement
+		// identity; no independently payable second session can be opened.
+		expect(replacementKeys.size).toBe(1);
+		expect(results.some((result) => result.ok)).toBe(true);
+		const after = await state(registration.id);
+		if (after.data.paymentId) expect(after.data.paymentId).toBe("pay_new");
+	});
+});
+
+describe("superseded session evidence", () => {
+	async function sendPaidWebhook(registrationId: string, paymentId: string) {
+		const { createHmac } = await import("node:crypto");
+		const body = JSON.stringify({
+			id: `evt_${paymentId}`,
+			type: "payment.paid",
+			data: { payment: { ...providerResponse(paymentId, "paid", registrationId) } },
+		});
+		const timestamp = String(Math.floor(Date.now() / 1000));
+		const signature = createHmac("sha256", process.env.PAYGATE_WEBHOOK_SECRET as string)
+			.update(`${timestamp}.${body}`)
+			.digest("hex");
+		return webhookAction({
+			request: new Request("http://localhost/api/webhooks/paygate", {
+				method: "POST",
+				headers: {
+					"Content-Type": "application/json",
+					"PayGate-Event-Id": `evt_${paymentId}`,
+					"PayGate-Timestamp": timestamp,
+					"PayGate-Signature": `v1=${signature}`,
+				},
+				body,
+			}),
+			params: {},
+			context: {},
+		} as never);
+	}
+
+	it("parks a paid superseded session for finance without confirming the seat", async () => {
+		const registration = await newRegistration();
+		await query("UPDATE registrations SET payment_data = ? WHERE id = ?", [
+			JSON.stringify({
+				provider: "paygate",
+				paymentId: "pay_new",
+				providerStatus: "pending",
+				supersededPaymentIds: ["pay_old"],
+			}),
+			registration.id,
+		]);
+
+		const response = await sendPaidWebhook(registration.id, "pay_old");
+		expect(response.status).toBe(200);
+		const row = await query("SELECT provider_order_id, status, manual_review, collected_paise FROM payments WHERE registration_id = ?", [
+			registration.id,
+		]);
+		expect(row.rows[0]).toMatchObject({
+			provider_order_id: "pay_old",
+			manual_review: 1,
+			collected_paise: FEE_PAISE + FINGERPRINT,
+		});
+		const after = await state(registration.id);
+		expect(after.registration_status).toBe("pending");
+		expect(after.payment_status).toBe("pending");
+	});
+
+	it("cannot resurrect a cancelled registration with superseded evidence", async () => {
+		const registration = await newRegistration();
+		await query(
+			`UPDATE registrations SET registration_status = 'cancelled', payment_status = 'failed', payment_data = ? WHERE id = ?`,
+			[
+				JSON.stringify({
+					provider: "paygate",
+					paymentId: "pay_new",
+					providerStatus: "pending",
+					supersededPaymentIds: ["pay_old"],
+				}),
+				registration.id,
+			],
+		);
+
+		const response = await sendPaidWebhook(registration.id, "pay_old");
+		expect(response.status).toBe(200);
+		const after = await state(registration.id);
+		expect(after.registration_status).toBe("cancelled");
+		expect(after.payment_status).toBe("failed");
+	});
+});
+
 describe("webhook permanent vs transient disposition", () => {
 	it("does not acknowledge a transient write failure", async () => {
 		// A mutation on the amount makes the transition refuse: that is a
