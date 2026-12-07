@@ -3,7 +3,7 @@
  *
  * Port of the legacy helper. The signed webhook is an optimisation;
  * reconciliation is the independent correctness path, and both share
- * `applyProviderState`.
+ * `applyProviderPaymentToRegistration`.
  *
  * Idempotency, in order:
  *   1. the signature is verified over the **raw** body before anything is parsed;
@@ -18,8 +18,7 @@
 import type { ActionFunctionArgs } from "react-router";
 import { query } from "@/lib/db.server";
 import { MAX_WEBHOOK_BYTES, readBoundedText } from "@/server/http/api";
-import { applyProviderPaymentToRegistration, hasEventId } from "@/server/payments/apply";
-import { syncPaymentLedger } from "@/server/payments/ledger";
+import { applyProviderPaymentToRegistration } from "@/server/payments/apply";
 import {
 	PAYGATE_PROVIDER,
 	getConfig,
@@ -177,18 +176,6 @@ export async function action({ request }: ActionFunctionArgs) {
 			);
 		}
 
-		// Replay: this exact event was already applied.
-		if (hasEventId(current, eventId)) {
-			const replayPayment = normalizeProviderPayment(rawPayment);
-			if (replayPayment) {
-				await syncPaymentLedger(registration, replayPayment, {
-					manualReview: current.manualReview === true,
-					reviewReason: String(current.reviewReason ?? ""),
-				});
-			}
-			return json({ success: true, message: "Already processed" }, 200);
-		}
-
 		// Everything below this line is authenticated: the provider signs its
 		// own events, so a refusal here means *we* could not apply it yet. It is
 		// answered non-2xx on purpose — the provider retries, and a transient
@@ -234,7 +221,9 @@ export async function action({ request }: ActionFunctionArgs) {
 				409,
 			);
 		}
-		return json({ success: true, action: result.action }, 200);
+		return json(result.duplicate
+			? { success: true, message: "Already processed" }
+			: { success: true, action: result.action }, 200);
 	} catch (err) {
 		console.error(
 			"[paygate] webhook transaction failed:",

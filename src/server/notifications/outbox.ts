@@ -125,6 +125,25 @@ export async function enqueueForRegistration(registrationId: string): Promise<{ 
 	return { ticket, receipt };
 }
 
+/** Queue one notice per affected address before the cancellation changes eligibility. */
+export async function enqueueEventCancellation(eventId: string, now: string): Promise<number> {
+	const result = await query(
+		`WITH recipients(email) AS (
+		   SELECT lower(trim(user_email)) FROM registrations
+		    WHERE event_id = ? AND registration_status IS NOT 'cancelled'
+		   UNION
+		   SELECT lower(trim(u.email)) FROM event_waitlist w JOIN users u ON u.id = w.user_id
+		    WHERE w.event_id = ? AND w.status IN ('waiting', 'offered')
+		 )
+		 INSERT INTO notification_outbox (id, event_id, kind, status, recipient, dedupe_key, next_attempt_at)
+		 SELECT lower(hex(randomblob(16))), ?, 'event_cancelled', 'pending', email, ? || ':' || email, ?
+		   FROM recipients WHERE email <> ''
+		 ON CONFLICT(dedupe_key) DO NOTHING RETURNING id`,
+		[eventId, eventId, eventId, `event_cancelled:${eventId}`, now],
+	);
+	return result.rows.length;
+}
+
 // ---------------------------------------------------------------------------
 // Admin read/resend surface — port of `registration-notifications.pb.js`
 // ---------------------------------------------------------------------------

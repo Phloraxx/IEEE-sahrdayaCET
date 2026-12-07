@@ -87,33 +87,36 @@ function normalizePaymentSession(value: unknown): RegistrationPaymentSession {
 
 export async function createOrResumePayment(
   registrationId: string,
+  signal?: AbortSignal,
 ): Promise<RegistrationPaymentSession> {
   const client = getRecordsClient();
   const response = await client.send(
     `/api/registrations/${encodeURIComponent(registrationId)}/payment`,
-    { method: "POST" },
+    { method: "POST", signal },
   );
   return normalizePaymentSession(response);
 }
 
 export async function getPaymentSession(
   registrationId: string,
+  signal?: AbortSignal,
 ): Promise<RegistrationPaymentSession> {
   const client = getRecordsClient();
   const response = await client.send(
     `/api/registrations/${encodeURIComponent(registrationId)}/payment`,
-    { method: "GET" },
+    { method: "GET", signal },
   );
   return normalizePaymentSession(response);
 }
 
 export async function reconcilePaymentSession(
   registrationId: string,
+  signal?: AbortSignal,
 ): Promise<RegistrationPaymentSession> {
   const client = getRecordsClient();
   const response = await client.send(
     `/api/registrations/${encodeURIComponent(registrationId)}/payment/reconcile`,
-    { method: "POST" },
+    { method: "POST", signal },
   );
   return normalizePaymentSession(response);
 }

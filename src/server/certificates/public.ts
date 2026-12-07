@@ -127,6 +127,7 @@ async function renderContext(request: Request, token: string): Promise<RenderCon
 
 	const certificate = await byToken(token);
 	if (!certificate) fail(404, "INVALID", "INVALID");
+	if (certificate.status !== "active" || certificate.revoked_at) fail(410, "CERTIFICATE_NOT_ACTIVE", "Certificate is no longer active");
 
 	const template = await query<RenderContext["template"]>(
 		`SELECT id, render_base, canvas_width, canvas_height, layout, content_hash

@@ -127,10 +127,12 @@ export function PassiveState({
   icon,
   title,
   description,
+  action,
 }: {
   icon: ReactNode;
   title: string;
   description: string;
+  action?: ReactNode;
 }) {
   return (
     <PaymentShell>
@@ -138,6 +140,7 @@ export function PassiveState({
         <div className="mx-auto flex h-14 w-14 items-center justify-center text-black/55">{icon}</div>
         <h1 className="mt-6 text-4xl font-semibold tracking-[-0.055em]">{title}</h1>
         <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-black/58">{description}</p>
+        {action}
       </motion.section>
     </PaymentShell>
   );
