@@ -111,7 +111,6 @@ Confirm the production Levelrail app (`ieee-prod`) has the intended values befor
 ```text
 DEPLOY_ENV=production
 SITE_URL=https://ieeesahrdaya.com
-PB_ENCRYPTION_KEY=<production-only value>
 ```
 
 Confirm any enabled backend integrations separately:
@@ -196,7 +195,7 @@ merge/push main
   → successful CI workflow_run
   → CD freshness check
   → promote the tested tree's digest to :production
-  → Levelrail deploys ieee-prod (blue-green, OIDC, rollback on failure)
+  → Levelrail deploys ieee-prod (stop-first single replica, OIDC, rollback on failure)
   → CD verifies /healthz reports the tested release's build fingerprint (≤ 300 s)
 ```
 
