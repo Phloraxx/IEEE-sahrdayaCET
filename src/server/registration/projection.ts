@@ -15,7 +15,7 @@ function asString(value: unknown): string {
 export const registrationSettlementColumns = `
 	COALESCE((SELECT SUM(p.collected_paise) FROM payments p WHERE p.registration_id = r.id), 0) AS collected_paise,
 	COALESCE((SELECT SUM(p.refunded_paise) FROM payments p WHERE p.registration_id = r.id), 0) AS refunded_paise,
-	(SELECT json_object('amountPaise', f.amount_paise, 'status', f.status, 'reference', f.provider_refund_id,
+	(SELECT json_object('id', f.id, 'amountPaise', f.amount_paise, 'status', f.status, 'reference', f.provider_refund_id,
 	                    'failureReason', f.failure_reason)
 	   FROM payment_refunds f JOIN payments p ON p.id = f.payment_id
 	  WHERE p.registration_id = r.id AND f.status IN ('queued', 'submitted', 'failed')

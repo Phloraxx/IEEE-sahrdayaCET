@@ -48,7 +48,8 @@ sqlite/schema.sql             the only schema source of truth
 src/lib/db-migrate.server.ts  schema version, forward migrations, boot refusals
 scripts/ieee-backup-export.sh     database + uploads backup and restore
 scripts/backup-offsite-verify.sh  verified-offsite-copy marker (watchdog reads it)
-scripts/ieee-ops-watchdog.sh      host watchdog: disk, containers, backups, offsite
+scripts/levelrail-restore-drill.sh weekly remote read-back, decrypt and SQLite check
+scripts/ieee-ops-watchdog.sh      host watchdog: disk, containers, backups, offsite, drill
 scripts/audit/                    staging audit harness (fixtures, HTTP/API, UI, axe)
 .opencode/skill/                  project skills (staging-audit, ops-watchdog, repo-docs)
 src/features/                 feature UI
@@ -87,6 +88,12 @@ Choose the enforcement layer by intent:
 - Record/state-transition invariant → a CHECK constraint or trigger in `sqlite/schema.sql`, or the service module that owns the transition.
 - Multi-record all-or-nothing operation → `withTransaction` in `src/lib/db.server.ts`.
 - New field/table/index/constraint → `sqlite/schema.sql`. A change to an existing table is a forward step in `src/lib/db-migrate.server.ts` plus a `SCHEMA_VERSION` bump there; a version bump alone does not alter a table. See `docs/sqlite-migrations.md`.
+
+Boot verifies more than `user_version`: a current database must also carry the
+v3 markers in `SHAPE_MARKERS[3]` (payment, refund and webhook tables, their
+unique indexes, registration/waitlist uniqueness, the append-only attendance
+triggers and organization assignments). A database stamped v3 without them is
+refused as `DB_SHAPE_INVALID` rather than operated on.
 
 Current transactional/privileged command areas include event registration, coupon sync, user role changes, payment confirmation, ticket/check-in operations, attendance, certificates, and payment reconciliation.
 
@@ -129,6 +136,20 @@ Apply authenticated provider updates through the shared payment transaction.
 Finance approval can queue a refund. A collected balance changes only when
 verified external refund evidence is recorded.
 
+A payment create retry reuses the stored idempotency identity. A provider
+session that is authoritatively `expired` or `cancelled` is recorded as
+`previousPaymentId`, and only then does a replacement attempt get a new key; a
+`paid` replay is never replaced. Do not randomise the key per request.
+
+A `queued` refund approval may be corrected or withdrawn; a `submitted`
+transfer may not be cancelled locally. Withdrawal changes no collected or
+refunded money. Every confirmed registration (including a free one) queues its
+ticket in the same transaction that confirms it.
+
+Free self-service registrations confirm without a payment transition, so
+`createRegistration` must enqueue the ticket itself. Permanent mail failures
+stop after one attempt; transient SMTP/network failures keep their backoff.
+
 ## UI and design expectations
 
 Preserve the existing page-specific visual language instead of flattening the site into a generic component theme.
@@ -168,10 +189,12 @@ PORT=3000 bun run dev
 
 A change is not complete until it can survive a fresh SQLite database.
 
-`bun run test:integration` runs three suites against real databases:
+`bun run test:integration` runs four suites against real databases:
 `tests/integration-db.mjs` checks repository methods and schema invariants,
-`tests/integration-migrate-schema.mjs` checks forward migrations, and
-`tests/integration-storage-guard.mjs` checks production storage safeguards.
+`tests/integration-migrate-schema.mjs` checks forward migrations,
+`tests/integration-storage-guard.mjs` checks production storage safeguards, and
+`tests/integration-remediation.mjs` checks the payment-attempt, refund,
+waitlist, last-admin and cross-connection regressions.
 
 CI runs `checks`, `integration`, and the compiled HTTP/Chromium `release-gate`
 on pushes to `main` or `dev` and on pull requests. PRs into `main` validate the
@@ -256,6 +279,12 @@ runner or overdue backup is diagnostic. The response publishes a build
 fingerprint that both deploy lanes compare against the release they shipped.
 Keep its body free of paths, hosts, error strings and commit SHAs; reasons belong
 on the admin data-health page.
+
+Production `ieee-prod` is limited to `1Gi` memory (`1Gi` swap) and `2` CPUs,
+with `NODE_OPTIONS=--max-old-space-size=768`. The limits live on the Levelrail
+app spec so a rollout keeps them; `docker update` is only a live stop-gap.
+`scripts/levelrail-restore-drill.sh` runs weekly from the host crontab and its
+marker freshness is part of the watchdog. See `docs/deployment.md`.
 
 The retired backend's volumes are frozen and unused. Nothing starts that service,
 nothing routes to it, and the app does not read from it; do not add a dependency

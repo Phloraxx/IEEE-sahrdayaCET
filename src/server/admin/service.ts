@@ -33,6 +33,7 @@ import {
 import { loadAssignments } from "@/server/workspace/service";
 import { fail } from "@/server/http/errors";
 import { registrationSettlementColumns, collectedAmount, parsePaymentData, paymentMethodOf, refundedAmount } from "@/server/registration/projection";
+import { discountPaise } from "@/server/registration/helpers";
 import { recomputeEventCounters, reconcileEventWaitlist } from "@/server/registration/waitlist";
 
 function num(value: unknown, fallback = 0): number {
@@ -204,7 +205,7 @@ function registrationProjection(
 		paymentMethod: paymentMethodOf(projectionRow),
 		couponCode: row.coupon_code ?? "",
 		discountSource: row.discount_source ?? "",
-		discountAmount: num(row.discount_paise) / 100,
+		discountAmount: discountPaise(row) / 100,
 		paymentData,
 		paymentTicketId: row.payment_ticket_id ?? "",
 		provider: paymentData?.provider ?? "",
@@ -863,24 +864,28 @@ export async function changeUserRole(actor: Actor, userId: string, role: string)
 		fail(400, "INVALID_ROLE", "Unknown role");
 	}
 
-	const target = await query<{ id: string; role: string | null }>(
-		`SELECT id, role FROM users WHERE id = ?`,
-		[userId],
-	);
-	const row = target.rows[0];
-	if (!row) fail(404, "USER_NOT_FOUND", "User not found");
-
-	// A branch administrator cannot demote themselves out of the last admin seat.
-	if (row.role === "admin" && role !== "admin") {
-		const admins = await query<{ count: number }>(
-			`SELECT COUNT(*) AS count FROM users WHERE role = 'admin'`,
-		);
-		if ((admins.rows[0]?.count ?? 0) <= 1) {
-			fail(409, "LAST_ADMIN", "Cannot remove the last branch administrator");
-		}
-	}
+	let result: { user: { id: string; role: string } } | null = null;
 
 	await withTransaction(async () => {
+		// Target, administrator count and mutation share one transaction. Read
+		// outside it, two concurrent demotions both see two admins and both
+		// commit, leaving the application with none.
+		const target = await query<{ id: string; role: string | null }>(
+			`SELECT id, role FROM users WHERE id = ?`,
+			[userId],
+		);
+		const row = target.rows[0];
+		if (!row) fail(404, "USER_NOT_FOUND", "User not found");
+
+		if (row.role === "admin" && role !== "admin") {
+			const admins = await query<{ count: number }>(
+				`SELECT COUNT(*) AS count FROM users WHERE role = 'admin'`,
+			);
+			if ((admins.rows[0]?.count ?? 0) <= 1) {
+				fail(409, "LAST_ADMIN", "Cannot remove the last branch administrator");
+			}
+		}
+
 		await query(`UPDATE users SET role = ?, updated_at = ? WHERE id = ?`, [
 			role,
 			new Date().toISOString(),
@@ -897,9 +902,10 @@ export async function changeUserRole(actor: Actor, userId: string, role: string)
 			before: { role: row.role },
 			after: { role },
 		});
+		result = { user: { id: userId, role } };
 	});
 
-	return { user: { id: userId, role } };
+	return result ?? { user: { id: userId, role } };
 }
 
 // ---------------------------------------------------------------------------
@@ -962,9 +968,9 @@ export async function cancelEvent(actor: Actor, eventId: string, note: string) {
 		await query("UPDATE events SET status = 'cancelled', registration_open = 0 WHERE id = ?", [eventId]);
 		const pending = await query(`SELECT COUNT(*) AS n FROM registrations WHERE event_id = ?
 			AND registration_status = 'pending' AND payment_status = 'pending'`, [eventId]);
-		const settled = await query(
+		await query(
 			`UPDATE payments SET manual_review = 1, review_reason = 'Event cancelled: refund amount requires finance review'
-			  WHERE event_id = ? AND collected_paise > refunded_paise RETURNING registration_id`,
+			  WHERE event_id = ? AND collected_paise > refunded_paise`,
 			[eventId],
 		);
 		const affected = await query(
@@ -979,8 +985,10 @@ export async function cancelEvent(actor: Actor, eventId: string, note: string) {
 			`UPDATE registrations SET payment_data = json_set(
 			        CASE WHEN json_valid(payment_data) THEN payment_data ELSE '{}' END,
 			        '$.manualReview', json('true'), '$.reviewReason', 'Event cancelled: refund amount requires finance review')
-			  WHERE event_id = ? AND EXISTS (
-			    SELECT 1 FROM payments p WHERE p.registration_id = registrations.id AND p.collected_paise > p.refunded_paise
+			  WHERE event_id = ? AND (
+			    payment_status = 'paid' OR EXISTS (
+			      SELECT 1 FROM payments p WHERE p.registration_id = registrations.id AND p.collected_paise > p.refunded_paise
+			    )
 			  )`,
 			[eventId],
 		);
@@ -988,7 +996,18 @@ export async function cancelEvent(actor: Actor, eventId: string, note: string) {
 		await reconcileEventWaitlist(eventId, now);
 		await recomputeEventCounters(eventId);
 
-		const refundReview = new Set(settled.rows.map((payment) => payment.registration_id)).size;
+		// Review is derived from money the attendee actually paid, whether it is
+		// itemised in the ledger or only in the legacy `payment_status` column.
+		const review = await query<{ registration_id: string }>(
+			`SELECT r.id AS registration_id FROM registrations r
+			  WHERE r.event_id = ? AND (
+			    r.payment_status = 'paid' OR EXISTS (
+			      SELECT 1 FROM payments p WHERE p.registration_id = r.id AND p.collected_paise > p.refunded_paise
+			    )
+			  )`,
+			[eventId],
+		);
+		const refundReview = review.rows.length;
 		const releasedPending = num(pending.rows[0]?.n);
 		await audit({
 			actorId: actor.id, action: "event.cancel", eventId, entityType: "event", entityId: eventId, note,

@@ -26,6 +26,7 @@
 import { query, withTransaction } from "@/lib/db.server";
 import { evaluateAudienceEligibility } from "@/lib/event-audience";
 import { getEventEndTimestamp, type EventLifecycleInput } from "@/lib/event-lifecycle";
+import { parseJsonStringArray } from "@/lib/json";
 import { couponLookup } from "./coupons";
 import {
 	amountRupees,
@@ -36,6 +37,7 @@ import {
 	replayCompatible,
 } from "./helpers";
 import { verifiedMembership } from "@/server/registration/membership";
+import { enqueueForRegistration } from "@/server/notifications/outbox";
 import { calculate } from "./pricing";
 import {
 	finalizeAcceptedOffer,
@@ -89,17 +91,7 @@ function fail(status: number, code: string, error: string): CreateFailure {
 	return { ok: false, status, code, error };
 }
 
-/** Parse a JSON array column into a string array. */
-function jsonArray(value: string | null): string[] {
-	if (!value) return [];
-	try {
-		const parsed: unknown = JSON.parse(value);
-		if (!Array.isArray(parsed)) return [];
-		return parsed.filter((item): item is string => typeof item === "string");
-	} catch {
-		return [];
-	}
-}
+
 
 /**
  * Create (or idempotently replay) a registration.
@@ -212,8 +204,8 @@ export async function createRegistration(input: CreateInput): Promise<CreateResu
 			// Eligibility, before capacity or a coupon can be consumed.
 			const eligibility = evaluateAudienceEligibility(
 				{
-					eligibleSemesters: jsonArray(event.eligible_semesters),
-					eligibleProgrammes: jsonArray(event.eligible_programmes),
+					eligibleSemesters: parseJsonStringArray(event.eligible_semesters),
+					eligibleProgrammes: parseJsonStringArray(event.eligible_programmes),
 				},
 				{
 					programmeCode: String(responses.programmeCode ?? ""),
@@ -311,6 +303,13 @@ export async function createRegistration(input: CreateInput): Promise<CreateResu
 
 			if (pricing.discountSource === "coupon" && pricing.appliedCouponCode) {
 				await recomputeCouponUsedCount(pricing.appliedCouponCode, input.eventId);
+			}
+
+			// A free registration is confirmed by the insert above and never
+			// passes through the payment transition that queues the ticket, so
+			// queue it here in the same transaction.
+			if (!needsPayment) {
+				await enqueueForRegistration(registrationId);
 			}
 
 			return {

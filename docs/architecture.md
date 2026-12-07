@@ -84,6 +84,12 @@ Signed event IDs deduplicate deliveries inside the transaction. Signature
 timestamps limit the delivery window, and the provider's paid timestamp
 records capture time. Neither timestamp orders financial state transitions.
 
+A retried create reuses the stored idempotency identity. Once the provider
+authoritatively reports the session `expired` or `cancelled`, that id is
+recorded as `previousPaymentId` and the replacement attempt is posted with a
+new key, so a retry can never replay a dead session indefinitely. A replay that
+is already `paid` is not replaced; it is left for the transition to settle.
+
 Finance approves attendee requests for an explicit amount in paise. Approval
 adds a queued refund against a collected payment. Finance can record an external submission or a failed attempt and can retry
 after a recorded failure. The balance remains outstanding until confirmed
@@ -93,6 +99,15 @@ tracks partial and full completion, and the registration changes to refunded
 only when its recorded collection has been returned in full. An approved
 attendee cancellation releases the seat when the approved refund is recorded.
 A standalone partial refund leaves the registration status intact.
+
+A `queued` approval can be corrected (a compare-and-set on its id and amount)
+or withdrawn before anything is sent. A `failed` attempt can be closed after
+the operator records why it failed. A `submitted` transfer is never cancelled
+locally: it may already have left the bank and must be resolved with provider
+evidence. Withdrawal tombstones the approval's idempotency key, marks a linked
+attendee request `withdrawn`, and leaves collected and refunded money
+untouched. A stale screen cannot recreate or confirm a withdrawn approval
+because the commands carry the approval id they observed.
 
 Event refund policy text and request deadlines are preserved on new paid registrations. Finance determines
 the authorized amount using the applicable terms and payment evidence. The

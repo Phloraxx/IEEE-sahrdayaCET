@@ -89,7 +89,7 @@ export async function runOutboxPass(options: { limit?: number } = {}): Promise<O
 	const due = await query<OutboxRow>(
 		`SELECT * FROM notification_outbox
 		  WHERE status = 'pending'
-		     OR (status = 'failed' AND attempts < ? AND (next_attempt_at IS NULL OR next_attempt_at = '' OR next_attempt_at <= ?))
+		     OR (status = 'failed' AND attempts < ? AND next_attempt_at IS NOT NULL AND next_attempt_at <> '' AND next_attempt_at <= ?)
 		     OR (status = 'sending' AND (last_attempt_at IS NULL OR last_attempt_at = '' OR last_attempt_at <= ?))
 		  ORDER BY created_at ASC
 		  LIMIT ?`,

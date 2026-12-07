@@ -7,19 +7,12 @@ import { buildFileUrl } from "@/lib/records";
 import { getEventAttendanceMode, type EventAttendanceMode } from "@/lib/event-presentation";
 import { normalizeEligibleProgrammes, normalizeEligibleSemesters } from "@/lib/event-audience";
 import { normalizeEventRequirements } from "@/lib/event-requirements";
+import { parseJsonStringArray } from "@/lib/json";
 import type { FormField } from "@/types";
 import type { EventRow } from "./repo.server";
 
-export function parseJsonStringArray(value: string | null): string[] {
-	if (!value) return [];
-	try {
-		const parsed: unknown = JSON.parse(value);
-		if (!Array.isArray(parsed)) return [];
-		return parsed.filter((item): item is string => typeof item === "string");
-	} catch {
-		return [];
-	}
-}
+// Kept as a re-export because `events.server.ts` already imports it by this name.
+export { parseJsonStringArray };
 
 export function parseFormFields(value: string | null): FormField[] {
 	if (!value) return [];

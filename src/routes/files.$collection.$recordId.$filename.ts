@@ -18,7 +18,8 @@
  * data and cannot collide.
  */
 
-import { existsSync, statSync } from "node:fs";
+import { constants } from "node:fs";
+import { open } from "node:fs/promises";
 import { extname, resolve } from "node:path";
 import type { LoaderFunctionArgs } from "react-router";
 import { query } from "@/lib/db.server";
@@ -117,13 +118,13 @@ function parseWidth(raw: string | null): number | null {
  * produces a derived response.
  */
 async function resizeImage(
-	filePath: string,
+	source: Buffer,
 	ext: string,
 	width: number,
 	acceptsWebp: boolean,
 ): Promise<{ body: Buffer; contentType: string } | null> {
 	const sharp = (await import("sharp")).default;
-	const pipeline = sharp(filePath, { failOn: "none" }).rotate().resize({
+	const pipeline = sharp(source, { failOn: "none" }).rotate().resize({
 		width,
 		withoutEnlargement: true,
 		fit: "inside",
@@ -136,6 +137,25 @@ async function resizeImage(
 		return { body: await pipeline.png({ compressionLevel: 9 }).toBuffer(), contentType: "image/png" };
 	}
 	return { body: await pipeline.jpeg({ quality: 80, mozjpeg: true }).toBuffer(), contentType: "image/jpeg" };
+}
+
+/**
+ * Read a resolved upload without following a symlink planted after the path
+ * check. `O_NOFOLLOW` plus `fstat` on the same descriptor means the bytes come
+ * from the file that was validated, not from a path re-resolution.
+ */
+async function readUploadFile(filePath: string): Promise<Buffer | null> {
+	let handle: Awaited<ReturnType<typeof open>> | null = null;
+	try {
+		handle = await open(filePath, constants.O_RDONLY | constants.O_NOFOLLOW);
+		const stat = await handle.stat();
+		if (!stat.isFile()) return null;
+		return await handle.readFile();
+	} catch {
+		return null;
+	} finally {
+		await handle?.close().catch(() => undefined);
+	}
 }
 
 export async function loader({ params, request }: LoaderFunctionArgs) {
@@ -155,7 +175,8 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
 
 	const uploadsDir = resolve(getEnv().UPLOADS_DIR);
 	const filePath = resolveContainedUploadPath(uploadsDir, [spec.dir, recordId, filename]);
-	if (!filePath || !existsSync(filePath) || !statSync(filePath).isFile()) throw notFound();
+	const source = filePath ? await readUploadFile(filePath) : null;
+	if (!source) throw notFound();
 
 	const ext = extname(filename).toLowerCase();
 	const contentType = CONTENT_TYPES[ext] ?? "application/octet-stream";
@@ -181,15 +202,17 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
 			});
 		}
 		try {
-			const resized = await resizeImage(filePath, ext, width, acceptsWebp);
+			const resized = await resizeImage(source, ext, width, acceptsWebp);
 			if (resized) {
 				return new Response(new Uint8Array(resized.body), {
 					headers: {
 						"Content-Type": resized.contentType,
 						"Content-Length": String(resized.body.byteLength),
-						// The width is part of the URL, so the bytes for a given URL never
-						// change: the same long-lived immutable policy as the original.
-						"Cache-Control": "public, max-age=31536000, immutable",
+						// Visibility is re-checked at the origin on every request, so
+						// the edge may keep the bytes for an hour and the browser for
+						// five minutes. Unpublishing a record therefore takes effect
+						// within that window instead of a year.
+						"Cache-Control": "public, max-age=300, s-maxage=3600",
 						// The encoding depends on Accept, so a shared cache must key on it.
 						Vary: "Accept",
 						"X-Content-Type-Options": "nosniff",
@@ -204,18 +227,16 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
 		}
 	}
 
-	const body = await import("node:fs/promises").then((fs) => fs.readFile(filePath));
+	const body = source;
 
 	return new Response(new Uint8Array(body), {
 		headers: {
 			"Content-Type": contentType,
 			"Content-Length": String(body.byteLength),
-			// Filenames are generated UUIDs and a replaced file gets a new one, so the
-			// URL is content-addressed in practice: it can never point at different
-			// bytes. `immutable` promises the browser will not revalidate, which is
-			// only honest alongside a long max-age — at one day it meant a day of
-			// staleness followed by a full re-fetch, the worst of both.
-			"Cache-Control": "public, max-age=31536000, immutable",
+			// Filenames are generated UUIDs, but visibility can still change when
+			// an event is unpublished or a society hidden. A short, revalidated
+			// cache keeps the origin as the authority on who may see this file.
+			"Cache-Control": "public, max-age=300, s-maxage=3600",
 			"X-Content-Type-Options": "nosniff",
 		},
 	});

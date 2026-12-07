@@ -109,6 +109,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 	}, []);
 
 	useEffect(() => {
+		// Keys include the account id, so a switch cannot read another account's
+		// cached capabilities. Revalidate whenever an identity or role is present;
+		// the unauthenticated key is never used to render capabilities.
 		if (user?.id) void queryClient.invalidateQueries({ queryKey: ["workspace-me"] });
 	}, [user?.id, user?.role, queryClient]);
 

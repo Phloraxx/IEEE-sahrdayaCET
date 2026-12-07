@@ -48,6 +48,33 @@ elif (( $(date +%s) - uploaded_at > BACKUP_MAX_AGE_SECONDS )); then
   add_failure "The last completed Levelrail offsite upload has exceeded the freshness budget."
 fi
 
+# The upload proves a copy was handed to the store. Only a drill proves it can
+# be read back, decrypted and restored. A missing or stale drill is itself an
+# alert rather than silence.
+DRILL_DIR="${LEVELRAIL_DRILL_MARKER_DIR:-${LEVELRAIL_BACKUP_DIR}/verify}"
+DRILL_MAX_AGE_SECONDS="${LEVELRAIL_DRILL_MAX_AGE_SECONDS:-691200}"   # 8 days
+latest_drill=$(find "$DRILL_DIR" -maxdepth 1 -name 'ieee-offsite-drill-*.json' \
+  -printf '%T@\n' 2>/dev/null | sort -nr | head -1 || true)
+if [[ -z "$latest_drill" ]]; then
+  add_failure "No offsite restore drill has been recorded in ${DRILL_DIR}."
+else
+  drill_age=$(( $(date +%s) - ${latest_drill%%.*} ))
+  if (( drill_age > DRILL_MAX_AGE_SECONDS )); then
+    add_failure "The newest offsite restore drill has exceeded its freshness budget."
+  elif ! python3 - "$DRILL_DIR" <<'PY'
+import json, sys
+from pathlib import Path
+files = sorted(Path(sys.argv[1]).glob("ieee-offsite-drill-*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+if not files:
+    raise SystemExit(1)
+data = json.loads(files[0].read_text(encoding="utf-8"))
+raise SystemExit(0 if data.get("restoreChecked") is True and data.get("proof") == "read-back" else 1)
+PY
+  then
+    add_failure "The newest offsite restore drill is not a verified read-back."
+  fi
+fi
+
 # Single-writer check for live Levelrail ieee-prod container.
 mapfile -t prod_containers < <(docker ps --filter "label=${APP_LABEL}" --format '{{.Names}}' 2>/dev/null || true)
 if (( ${#prod_containers[@]} == 0 )); then

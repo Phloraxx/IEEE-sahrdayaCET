@@ -21,6 +21,7 @@ import {
 	type Capability,
 } from "@/server/authz/capabilities";
 import { auditCollectionWrite } from "@/server/records/audit";
+import { reconcileEventWaitlist } from "@/server/registration/waitlist";
 import { safeIdentifier } from "@/server/records/expands";
 import {
 	COLLECTION_POLICIES,
@@ -56,6 +57,8 @@ export interface AdminCatalogSpec {
 	createDefaults: Readonly<Record<string, unknown>>;
 	/** Columns only a branch-wide capability holder may update. */
 	branchOnlyUpdateFields?: readonly string[];
+	/** Known form-only keys a client may resend; never written to this table. */
+	ignoredFields?: readonly string[];
 	/** Upload columns managed by `/api/uploads/...`; JSON writes may only clear them. */
 	fileFields: readonly string[];
 	jsonArrayFields?: readonly string[];
@@ -150,6 +153,9 @@ export const ADMIN_CATALOG_SPECS: Record<AdminCatalogEntity, AdminCatalogSpec> =
 			"attendee_note",
 		],
 		createDefaults: { status: "draft" },
+		// The event editor also carries a coupon sheet; it is persisted by the
+		// dedicated coupon sync, so resending it here must not fail the save.
+		ignoredFields: ["coupons"],
 		fileFields: ["banner"],
 		jsonArrayFields: ["form_template", "eligible_semesters", "eligible_programmes", "requirements"],
 		maxTextBytes: {
@@ -201,7 +207,9 @@ export const ADMIN_CATALOG_SPECS: Record<AdminCatalogEntity, AdminCatalogSpec> =
 		updateFields: [
 			"name",
 			"position",
-			"society_id",
+			// `society_id` is intentionally absent: moving an existing committee
+			// member to another society would let a scoped editor write into a
+			// scope they never authorized. Reassignment needs a separate command.
 			"photo",
 			"section_id",
 			"sort_order",
@@ -227,14 +235,52 @@ function utf8Bytes(value: string): number {
 	return Buffer.byteLength(value, "utf8");
 }
 
-function isJson(value: string): boolean {
-	try {
-		JSON.parse(value);
-		return true;
-	} catch {
-		return false;
-	}
-}
+/**
+ * Columns whose change can alter seat supply or queue eligibility. Editing any
+ * of them re-runs the waitlist reconciliation in the same transaction.
+ */
+const WAITLIST_AFFECTING_COLUMNS = new Set([
+	"max_capacity",
+	"waitlist_enabled",
+	"waitlist_max_offers",
+	"registration_open",
+	"registration_start",
+	"registration_deadline",
+]);
+
+/** Columns stored as 0/1 integers; the API accepts either form. */
+const BOOLEAN_COLUMNS = new Set([
+	"time_tbc",
+	"registration_open",
+	"check_in_enabled",
+	"collect_ieee_member",
+	"allow_self_cancellation",
+	"waitlist_enabled",
+	"is_hidden",
+]);
+
+/** Columns stored as whole numbers. Anything else is a client error. */
+const INTEGER_COLUMNS = new Set([
+	"price",
+	"base_fee_paise",
+	"max_capacity",
+	"waitlist_offer_minutes",
+	"waitlist_max_offers",
+	"ieee_member_discount_percent",
+	"sort_order",
+]);
+
+/** Columns whose non-empty value must parse as a date/time. */
+const DATE_COLUMNS = new Set([
+	"date",
+	"end_date",
+	"registration_start",
+	"registration_deadline",
+	"self_cancellation_until",
+	"refund_request_until",
+	"active_from",
+	"active_until",
+]);
 
 function canonicalizeBody(
 	spec: AdminCatalogSpec,
@@ -244,8 +290,13 @@ function canonicalizeBody(
 	const resolved: Record<string, unknown> = {};
 	for (const [key, value] of Object.entries(body)) {
 		if (value === undefined) continue;
+		if (spec.ignoredFields?.includes(key)) continue;
 		const column = resolveColumn(key, columns, spec.aliases);
-		if (!column) continue;
+		if (!column) {
+			// Silently dropping a mistyped field returns 200 with the old value,
+			// which reads as success. An admin API must say no.
+			throw new WorkspaceError(400, "UNKNOWN_FIELD", `${key} is not a recognised field`);
+		}
 		// An empty relation selector (`society: ""`) is "not chosen", not FK "".
 		if (value === "" && key !== column) continue;
 		if (Object.hasOwn(resolved, column) && !sameFieldValue(resolved[column], value)) {
@@ -272,6 +323,13 @@ function validateCanonicalBody(
 	for (const [key, value] of Object.entries(body)) {
 		if (!columns.has(key) || value === undefined) continue;
 
+		if (typeof value === "number" && !Number.isFinite(value)) {
+			throw new WorkspaceError(400, "INVALID_FIELD", `${key} must be a finite number`);
+		}
+		if (!arrays.has(key) && value !== null && typeof value === "object") {
+			throw new WorkspaceError(400, "INVALID_FIELD", `${key} must be a plain value`);
+		}
+
 		if (files.has(key)) {
 			if (value !== "" && value !== null) {
 				throw new WorkspaceError(
@@ -284,23 +342,45 @@ function validateCanonicalBody(
 		}
 
 		if (typeof value === "string") {
-			if (utf8Bytes(value) > MAX_JSON_VALUE_BYTES) {
-				throw new WorkspaceError(
-					413,
-					"FIELD_TOO_LARGE",
-					`${key} is larger than ${MAX_JSON_VALUE_BYTES} bytes`,
-				);
-			}
 			const bound = sizes[key];
-			if (bound !== undefined && utf8Bytes(value) > bound && !arrays.has(key)) {
+			if (arrays.has(key)) {
+				// A JSON column is bounded as a blob, not by the text limit below.
+				if (utf8Bytes(value) > MAX_JSON_VALUE_BYTES) {
+					throw new WorkspaceError(
+						413,
+						"FIELD_TOO_LARGE",
+						`${key} is larger than ${MAX_JSON_VALUE_BYTES} bytes`,
+					);
+				}
+				if (value.trim() !== "") {
+					let parsed: unknown;
+					try {
+						parsed = JSON.parse(value);
+					} catch {
+						parsed = undefined;
+					}
+					if (!Array.isArray(parsed)) {
+						throw new WorkspaceError(400, "INVALID_FIELD", `${key} must be a JSON array`);
+					}
+				}
+				continue;
+			}
+			if (bound !== undefined && utf8Bytes(value) > bound) {
 				throw new WorkspaceError(
 					400,
 					"FIELD_TOO_LONG",
 					`${key} is longer than ${bound} characters`,
 				);
 			}
-			if (arrays.has(key) && value.trim() !== "" && !isJson(value)) {
-				throw new WorkspaceError(400, "INVALID_FIELD", `${key} must be valid JSON`);
+			if (bound === undefined && utf8Bytes(value) > MAX_JSON_VALUE_BYTES) {
+				throw new WorkspaceError(
+					413,
+					"FIELD_TOO_LARGE",
+					`${key} is larger than ${MAX_JSON_VALUE_BYTES} bytes`,
+				);
+			}
+			if (DATE_COLUMNS.has(key) && value.trim() !== "" && !Number.isFinite(Date.parse(value))) {
+				throw new WorkspaceError(400, "INVALID_FIELD", `${key} must be a valid date`);
 			}
 			continue;
 		}
@@ -322,6 +402,26 @@ function validateCanonicalBody(
 }
 
 function serialiseFieldValue(spec: AdminCatalogSpec, key: string, value: unknown): unknown {
+	if (BOOLEAN_COLUMNS.has(key)) {
+		if (typeof value === "boolean") return value ? 1 : 0;
+		if (value === 1 || value === 0) return value;
+		if (typeof value === "string") {
+			const normalised = value.trim().toLowerCase();
+			if (normalised === "true" || normalised === "1") return 1;
+			if (normalised === "false" || normalised === "0" || normalised === "") return 0;
+		}
+		throw new WorkspaceError(400, "INVALID_FIELD", `${key} must be true or false`);
+	}
+	if (INTEGER_COLUMNS.has(key)) {
+		if (typeof value === "string" && value.trim() === "") {
+			throw new WorkspaceError(400, "INVALID_FIELD", `${key} must be a number`);
+		}
+		const parsed = typeof value === "number" ? value : Number(String(value ?? "").trim());
+		if (!Number.isFinite(parsed) || !Number.isInteger(parsed) || parsed < 0) {
+			throw new WorkspaceError(400, "INVALID_FIELD", `${key} must be a non-negative whole number`);
+		}
+		return parsed;
+	}
 	if (spec.jsonArrayFields?.includes(key) && value !== undefined && value !== null && typeof value !== "string") {
 		return JSON.stringify(value);
 	}
@@ -400,27 +500,18 @@ function requireNotEmptyObject(value: unknown): Record<string, unknown> {
 	return value as Record<string, unknown>;
 }
 
-async function authorizeEventCreate(
-	actor: Actor,
-	entries: Array<[string, unknown]>,
-): Promise<void> {
-	const assignments = await actorAssignments(actor.id);
-	const branchWide = hasCapability(actor, "events.edit", {}, assignments);
+/**
+ * A branch-wide writer may name any existing society as the host. Scoped
+ * event creation is intentionally not enabled (see `createCatalogRecord`'s
+ * branch-wide gate); this only stops a dangling destination.
+ */
+async function validateEventSociety(entries: Array<[string, unknown]>): Promise<void> {
 	const societyId = entries.find(([key]) => key === "society_id")?.[1];
-
 	if (typeof societyId === "string" && societyId) {
 		const known = await query<{ id: string }>("SELECT id FROM societies WHERE id = ?", [societyId]);
 		if (!known.rows[0]) {
 			throw new WorkspaceError(400, "INVALID_FIELD", "The host society does not exist");
 		}
-		if (!branchWide && !hasEventCapability(actor, "events.edit", { societyId }, assignments)) {
-			throw new WorkspaceError(403, "FORBIDDEN", "You cannot create an event for this society");
-		}
-		return;
-	}
-
-	if (!branchWide) {
-		throw new WorkspaceError(403, "FORBIDDEN", "Select a society you organise before creating an event");
 	}
 }
 
@@ -433,6 +524,9 @@ export async function createCatalogRecord(
 	const body = requireNotEmptyObject(rawBody);
 	const allowed = await actorAllows("capability", spec.capability, actor);
 	if (!allowed) {
+		// Deliberate product decision: catalog writes are branch-wide. The UI
+		// may show "New event" to a scoped organizer, but the API fails closed;
+		// enabling scoped creation needs a separate destination-scope review.
 		throw new WorkspaceError(403, "FORBIDDEN", "Not authorized");
 	}
 
@@ -440,12 +534,6 @@ export async function createCatalogRecord(
 	const branchWide = hasCapability(actor, spec.capability, {}, assignments);
 	if (entity === "societies" && !branchWide) {
 		throw new WorkspaceError(403, "FORBIDDEN", "Only branch officers can create societies");
-	}
-	if (entity === "execom" && !branchWide) {
-		const societyId = typeof body.society_id === "string" ? body.society_id : typeof body.societyId === "string" ? body.societyId : "";
-		if (!societyId || !hasCapability(actor, "execom.manage", { societyId }, assignments)) {
-			throw new WorkspaceError(403, "FORBIDDEN", "You cannot add execom members outside your scope");
-		}
 	}
 
 	const columns = await tableColumns(spec.table);
@@ -461,7 +549,7 @@ export async function createCatalogRecord(
 	}
 
 	if (entity === "events") {
-		await authorizeEventCreate(actor, entries);
+		await validateEventSociety(entries);
 	}
 
 	const id = crypto.randomUUID();
@@ -575,6 +663,16 @@ export async function updateCatalogRecord(
 			await query(`UPDATE ${table} SET ${assignmentsSql} WHERE "id" = ?`, [...values, id]);
 			const row = await readCurrent();
 			if (!row) throw new WorkspaceError(404, "NOT_FOUND", "The requested resource wasn't found.");
+
+			// Capacity, waitlist and window edits change who may be offered a
+			// seat. Reconcile inside the same transaction, or a raised capacity
+			// promotes nobody until some unrelated command happens to run.
+			if (
+				spec.entity === "events" &&
+				changed.some(([key]) => WAITLIST_AFFECTING_COLUMNS.has(key))
+			) {
+				await reconcileEventWaitlist(id, new Date().toISOString());
+			}
 
 			if (changed.length) {
 				const names = changed.map(([key]) => key);

@@ -29,7 +29,10 @@ export const EXPANDABLE: Record<string, ExpandSpec> = {
 		column: "actor_id",
 		table: "users",
 		visibility: { sql: "1 = 1", capability: "reports.view" },
-		fields: ["id", "name", "email"],
+		// No email: a scoped organizer reading their own audit slice would
+		// otherwise get every colleague's address, which `/users` does not serve
+		// to them. Names are enough for the activity feed.
+		fields: ["id", "name"],
 	},
 	event: {
 		column: "event_id",

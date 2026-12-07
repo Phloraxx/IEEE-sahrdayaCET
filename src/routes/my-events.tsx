@@ -314,8 +314,9 @@ export default function MyEventsPage() {
   const past = items.filter((item) => (item.ended || item.event.isArchived || item.event.status === "completed" || item.event.status === "cancelled" || item.registration.status === "cancelled") && !actionIds.has(item.registration.id));
 
   return (
-    <main className="min-h-screen bg-[#f4f2ed] text-[#111315] selection:bg-[#00629B] selection:text-white">
+    <>
       <Navbar />
+      <main className="min-h-screen bg-[#f4f2ed] text-[#111315] selection:bg-[#00629B] selection:text-white">
       <section className="border-b border-black/10 bg-[#07121f] text-white">
         <div className="mx-auto max-w-[1200px] px-5 pb-12 pt-16 sm:px-8 sm:pt-20 md:pt-24 lg:px-12 lg:pb-16 lg:pt-32">
           <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-[#58c6ff]">Attendee record</p>
@@ -369,7 +370,8 @@ export default function MyEventsPage() {
           cancelMutation.mutate({ registrationId: cancellationItem.registration.id, reason });
         }}
       />
+      </main>
       <Footer />
-    </main>
+    </>
   );
 }

@@ -1,4 +1,4 @@
-import { lstatSync, realpathSync } from "node:fs";
+import { lstatSync, realpathSync, statSync } from "node:fs";
 import { lstat, unlink } from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
 
@@ -40,9 +40,11 @@ export function resolveContainedUploadPath(
 
 	let realBase = base;
 	try {
-		const baseStat = lstatSync(base);
-		if (baseStat.isSymbolicLink() || !baseStat.isDirectory()) return null;
+		// The upload root itself may be a symlink (a host-volume mount is the
+		// common case on this deployment). Only the root is allowed that
+		// courtesy; nothing below it may be a link.
 		realBase = realpathSync(base);
+		if (!statSync(realBase).isDirectory()) return null;
 	} catch (error) {
 		if ((error as NodeJS.ErrnoException).code !== "ENOENT") return null;
 	}

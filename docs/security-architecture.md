@@ -95,8 +95,14 @@ working staging login is not proof that production OAuth is configured.
 - Ticket lookup returns only the minimum ticket/event state. Raw registration
   and payment-ledger collections are not browser-readable; workspace callers use
   the capability-filtered registration and payment projections.
-- `GET /files/...` serves only records the caller can see; a hidden society's
-  logo is 404 to the public and 200 to staff.
+- `GET /files/...` serves only records that are publicly visible: an
+  unpublished/deleted event or hidden society is 404 at the origin. There is no
+  separate staff variant of this route. Responses use a short revalidated cache
+  (`max-age=300`, `s-maxage=3600`), so unpublishing takes effect within that
+  window instead of a year; already-downloaded copies cannot be revoked.
+- A stored upload is opened with `O_NOFOLLOW` and `fstat`ed on the same
+  descriptor, so a symlink planted after the path check is not followed. The
+  uploads root may itself be a symlink (a host mount); nothing below it may.
 
 ## Event registration, payment, and check-in integrity
 
@@ -138,6 +144,12 @@ A branch administrator records the membership evidence and expiry in Users.
 Attendee profile claims are retained separately for registration forms.
 Revocation of membership verification affects new quotes and registrations.
 Existing payments continue to use the booked amount.
+
+Membership identifiers, expiry and the operator's evidence note are stored in
+the audit row's `before`/`after` JSON, which the record projection never
+returns; the projected `note` is a fixed sentence. The `actor` expansion on
+audit rows returns id and name only, so a scoped organizer reading their own
+audit slice does not receive colleagues' email addresses.
 
 Google sign-in uses the stored subject once an account is linked. A new
 subject cannot acquire a linked account through its email address. Establish

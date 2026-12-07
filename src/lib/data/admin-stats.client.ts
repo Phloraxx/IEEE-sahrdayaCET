@@ -126,7 +126,7 @@ export async function getAdminStats(): Promise<AdminStats> {
       filter: withScope(undefined, auditScope),
       sort: "-created",
       expand: "actor,event",
-      fields: "id,action,note,created,actor,event,expand.actor.name,expand.actor.email,expand.event.title",
+      fields: "id,action,note,created,actor,event,expand.actor.name,expand.event.title",
       requestKey: null,
     }).catch(() => ({ items: [] })),
   ]);

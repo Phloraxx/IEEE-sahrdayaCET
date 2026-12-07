@@ -134,9 +134,14 @@ export function PassiveState({
   description: string;
   action?: ReactNode;
 }) {
+  const reduceMotion = Boolean(useReducedMotion());
   return (
     <PaymentShell>
-      <motion.section initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="mx-auto w-full max-w-xl border-y border-black/12 py-10 text-center sm:py-14">
+      <motion.section
+        initial={reduceMotion ? false : { opacity: 0, y: 12 }}
+        animate={reduceMotion ? undefined : { opacity: 1, y: 0 }}
+        className="mx-auto w-full max-w-xl border-y border-black/12 py-10 text-center sm:py-14"
+      >
         <div className="mx-auto flex h-14 w-14 items-center justify-center text-black/55">{icon}</div>
         <h1 className="mt-6 text-4xl font-semibold tracking-[-0.055em]">{title}</h1>
         <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-black/58">{description}</p>
@@ -173,8 +178,8 @@ export function PaymentProviderPanel({
         <div className="grid w-full items-stretch gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(400px,500px)] lg:gap-7">
           <EventVisual session={session} reduceMotion={Boolean(reduceMotion)} />
           <motion.section
-            initial={{ opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
+            initial={reduceMotion ? false : { opacity: 0, y: 18 }}
+            animate={reduceMotion ? undefined : { opacity: 1, y: 0 }}
             className="relative flex flex-col justify-center overflow-hidden border-y border-black/12 py-8 text-center sm:py-10"
           >
             <div className="absolute inset-x-0 top-0 h-px bg-[#00629B]" />

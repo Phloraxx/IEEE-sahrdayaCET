@@ -776,9 +776,8 @@ export async function checkIn(actor: Actor, ticketId: string, expectedEventId: s
 			before: { checkedIn: false },
 			after: { checkedIn: true, checkedInAt: now },
 		});
+		await recomputeEventCounters(event.id);
 	});
-
-	await recomputeEventCounters(event.id);
 
 	return {
 		success: true,

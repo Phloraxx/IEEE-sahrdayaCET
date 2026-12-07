@@ -185,12 +185,14 @@ export default function AdminEventOperationsRoute() {
       reference?: string;
       amountPaise?: number;
       capacityOverride?: boolean;
+      expectedRefundId?: string;
     }) => runAdminRegistrationCommand(input.row.id, {
       action: input.action,
       note: input.note,
       reference: input.reference,
       amountPaise: input.amountPaise,
       expectedRefundedPaise: input.action === "approve-review-refund" ? Math.round((input.row.refundedAmount ?? 0) * 100) : undefined,
+      expectedRefundId: input.expectedRefundId,
       capacityOverride: input.capacityOverride,
     }),
     onSuccess: () => {

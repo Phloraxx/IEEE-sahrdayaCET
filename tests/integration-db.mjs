@@ -2643,6 +2643,17 @@ try {
 			"an intent that can never succeed fails once with a permanent code",
 			permanent.rows,
 		);
+		// ...and a subsequent pass must not spend another attempt on it.
+		await runOutboxPass({ limit: 10 });
+		const permanentAgain = await db.query(
+			"SELECT attempts FROM notification_outbox WHERE registration_id = ? AND kind = 'ticket'",
+			["reg-mail-worker"],
+		);
+		check(
+			Number(permanentAgain.rows[0]?.attempts) === 1,
+			"a permanent failure is not retried by the next pass",
+			permanentAgain.rows,
+		);
 
 		// --- the rolling daily cap stops a pass regardless of the batch size ---
 		process.env.MAIL_DAILY_LIMIT = "1";

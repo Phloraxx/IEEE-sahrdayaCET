@@ -24,10 +24,11 @@ import { audit } from "@/server/audit";
 import { hasEventCapability, type Actor } from "@/server/authz/capabilities";
 import { getEventAttendanceMode } from "@/lib/event-presentation";
 import { evaluateAudienceEligibility } from "@/lib/event-audience";
+import { parseJsonStringArray } from "@/lib/json";
 import { normalizeEventRequirements } from "@/lib/event-requirements";
 import { loadAssignments } from "@/server/workspace/service";
 import { fail } from "@/server/http/errors";
-import { finalFeePaise, jsonObject } from "./helpers";
+import { finalFeePaise } from "./helpers";
 import {
 	activeOffers,
 	activeRegistrations,
@@ -402,12 +403,15 @@ export async function joinWaitlist(actor: Actor, eventId: string, input: Record<
 
 		const eligibility = evaluateAudienceEligibility(
 			{
-				eligibleSemesters: live.eligible_semesters ? jsonObject(live.eligible_semesters) : null,
-				eligibleProgrammes: live.eligible_programmes ? jsonObject(live.eligible_programmes) : null,
-			} as never,
+				eligibleSemesters: parseJsonStringArray(live.eligible_semesters),
+				eligibleProgrammes: parseJsonStringArray(live.eligible_programmes),
+			},
 			{
 				semester: clip(input.semester, 8),
 				programmeCode: clip(input.programmeCode, 40),
+				// The registration form sends `branch` for the "OTHER" programme;
+				// dropping it here made that programme impossible to satisfy.
+				branch: clip(input.branch, 120),
 			},
 		);
 		if (!eligibility.eligible) {
@@ -437,8 +441,8 @@ export async function joinWaitlist(actor: Actor, eventId: string, input: Record<
 				actor.id,
 				`${eventId}:${actor.id}`,
 				nowIso,
-				clip(input.programmeCode, 40) || null,
-				clip(input.semester, 8) || null,
+				eligibility.programmeCode || null,
+				eligibility.semester || null,
 				nowIso,
 				nowIso,
 			],

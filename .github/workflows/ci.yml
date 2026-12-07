@@ -158,14 +158,30 @@ jobs:
       - name: Production advisory surface
         run: |
           set -euo pipefail
+          installed="$(bun --version)"
+          if [ "$installed" != "$BUN_VERSION" ]; then
+            echo "::error::bun $installed does not match the pinned $BUN_VERSION; the audit would not describe the release"
+            exit 1
+          fi
           audit_json="$RUNNER_TEMP/bun-audit-prod.json"
+          audit_err="$RUNNER_TEMP/bun-audit-prod.err"
+          set +e
           # `bun audit` exits non-zero when it finds anything; that is the
           # normal case here, and the report below is what decides.
-          bun audit --prod --json > "$audit_json" || true
+          bun audit --prod --json > "$audit_json" 2> "$audit_err"
+          audit_rc=$?
+          set -e
           if [ -s "$audit_json" ]; then
             node tests/ci/audit-runtime.mjs < "$audit_json"
+          elif grep -Eq 'ENOTFOUND|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|503|registry' "$audit_err"; then
+            # A transient registry outage must not block a release, but it is
+            # not a clean result either.
+            echo "::warning::Bun advisory data was unavailable (registry/network); not treated as clean"
+            cat "$audit_err"
           else
-            echo "::warning::Bun advisory data was unavailable"
+            echo "::error::Bun audit produced no report (exit $audit_rc); the audit gate is broken"
+            cat "$audit_err"
+            exit 1
           fi
 
   # The release gate: the app as it will be deployed, not the dev server.

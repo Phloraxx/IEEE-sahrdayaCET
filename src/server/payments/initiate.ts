@@ -42,7 +42,6 @@ import {
 	idempotencyKeyForRegistration,
 	normalizeProviderPayment,
 	paymentConfigured,
-	type ProviderPayment,
 	paygateActive,
 } from "./paygate";
 import {
@@ -176,11 +175,18 @@ export function buildCreateBody(registration: PaymentRegistration): Record<strin
  * The provider scopes keys to the merchant, so a key that changes with the
  * amount can never replay a stale ₹100 payment for a ₹500 request. Reusing the
  * key with identical content is exactly the retry the provider deduplicates.
+ *
+ * `previousPaymentId` is the identity of the session this attempt replaces. It
+ * is empty for the first attempt. Once a provider session is authoritatively
+ * terminal (`expired`/`cancelled`), its id is recorded and the replacement gets
+ * a *different* key; without that, the provider would replay the terminal
+ * session forever instead of opening a new one.
  */
-export function idempotencyKeyFor(body: Record<string, unknown>): string {
+export function idempotencyKeyFor(body: Record<string, unknown>, previousPaymentId = ""): string {
 	const metadata = body.metadata as Record<string, unknown>;
+	const previous = String(previousPaymentId ?? "").trim();
 	return idempotencyKeyForRegistration(
-		`${String(metadata.registration_id)}-${Number(body.amount)}`,
+		`${String(metadata.registration_id)}-${Number(body.amount)}${previous ? `-${previous}` : ""}`,
 	);
 }
 
@@ -216,28 +222,25 @@ function sessionFrom(
 }
 
 /**
- * The created payment, decoded the same way the status read decodes one: the
- * v4 body is snake_case with fixed two-decimal strings, so it must go through
- * `normalizeProviderPayment` rather than be read field-by-field.
+ * What the provider's create call actually said.
+ *
+ * A create is not only "a fresh pending session". The provider deduplicates by
+ * `Idempotency-Key`, so the same POST can replay an older session — and that
+ * session may be `expired`/`cancelled` (replace it) or `paid` (stop). Treating
+ * every non-pending replay as "ambiguous" is what trapped attendees: it turned
+ * a known terminal answer into an unverified state that no later retry could
+ * leave.
  */
-function verifiedPayment(raw: unknown): ProviderPayment {
-	const payment = normalizeProviderPayment(raw);
-	if (!payment || !payment.id || payment.status !== "pending") {
-		throw new ProviderHttpError({
-			kind: "ambiguous",
-			status: 0,
-			code: "unexpected_create_payment",
-			detail: "PayGate returned a payment that is not a fresh pending session",
-		});
-	}
-	return payment;
-}
+type CreateOutcome =
+	| { kind: "created"; paymentId: string; data: Record<string, unknown> }
+	| { kind: "terminal"; paymentId: string; status: "expired" | "cancelled" }
+	| { kind: "paid"; paymentId: string };
 
 /**
  * Call the provider's create endpoint and persist a usable session.
  *
- * Returns the persisted data on success. Throws a classified
- * `ProviderHttpError`; on `ambiguous` the caller *must* record the attempt
+ * Returns the outcome on success. Throws a classified `ProviderHttpError` when
+ * the answer is unreadable; on `ambiguous` the caller *must* record the attempt
  * before surfacing anything, and this function has done so already when the
  * provider returned an id it could not use.
  */
@@ -245,10 +248,7 @@ async function createAtProvider(
 	registration: PaymentRegistration,
 	body: Record<string, unknown>,
 	options: { idempotencyKey: string; fetchImpl: typeof fetch },
-): Promise<{
-	paymentId: string;
-	data: Record<string, unknown>;
-} | null> {
+): Promise<CreateOutcome | null> {
 	const config = getConfig();
 	const fetchImpl = options.fetchImpl;
 	const response = await callProvider(() =>
@@ -273,7 +273,34 @@ async function createAtProvider(
 		operation: "PayGate create",
 		acceptStatus: (status) => status === 200 || status === 201,
 	});
-	const payment = verifiedPayment(raw);
+	const payment = normalizeProviderPayment(raw);
+	if (!payment || !payment.id) {
+		throw new ProviderHttpError({
+			kind: "ambiguous",
+			status: 0,
+			code: "unexpected_create_payment",
+			detail: "PayGate returned a payment without a usable identity",
+		});
+	}
+	if (payment.status === "expired" || payment.status === "cancelled") {
+		// A replay of a session we are allowed to replace. Nothing is persisted
+		// here: the caller records the terminal identity in its own write, so a
+		// lost response cannot leave a half-cleared row.
+		return { kind: "terminal", paymentId: payment.id, status: payment.status };
+	}
+	if (payment.status === "paid") {
+		// Money is in. Never open a replacement for a paid session; the webhook,
+		// the poll or the transition will settle it.
+		return { kind: "paid", paymentId: payment.id };
+	}
+	if (payment.status !== "pending") {
+		throw new ProviderHttpError({
+			kind: "ambiguous",
+			status: 0,
+			code: "unexpected_create_payment",
+			detail: "PayGate returned a payment that is not a fresh pending session",
+		});
+	}
 
 	const live = parseData(registration.payment_data);
 	const data = {
@@ -314,9 +341,18 @@ async function createAtProvider(
 		}
 		if (row.registration_status !== "pending" || row.payment_status !== "pending" ||
 		    currentData.providerStatus === "expired" || currentData.providerStatus === "cancelled") return null;
-		const merged = { ...currentData, ...data, eventIds: currentData.eventIds };
+		// Preserve the durable replacement identity: the caller's `data` may
+		// predate a concurrent terminal write, and clearing `previousPaymentId`
+		// here would make the *next* retry reuse the dead session's key.
+		const merged = {
+			...currentData,
+			...data,
+			previousPaymentId: currentData.previousPaymentId ?? (data as Record<string, unknown>).previousPaymentId,
+			supersededPaymentIds: currentData.supersededPaymentIds ?? (data as Record<string, unknown>).supersededPaymentIds,
+			eventIds: currentData.eventIds,
+		};
 		await query("UPDATE registrations SET payment_data = ? WHERE id = ?", [JSON.stringify(merged), registration.id]);
-		return { paymentId: payment.id, data: merged };
+		return { kind: "created" as const, paymentId: payment.id, data: merged };
 	});
 }
 
@@ -395,6 +431,18 @@ export async function startPayment(
 		};
 	}
 
+	// A provider session already reported paid is settling; opening another
+	// would create a second charge opportunity. Let the transition finish it.
+	if (String(data.providerStatus) === "paid") {
+		return {
+			ok: false,
+			status: 409,
+			code: "PAYMENT_AWAITING_CONFIRMATION",
+			error: "This payment has been made and is being confirmed. Do not pay again.",
+			unverified: false,
+		};
+	}
+
 	// Resume a live session rather than creating a second charge.
 	if (data.paymentId && data.providerStatus === "pending" && String(data.upiUri ?? "")) {
 		return sessionFrom(registration, data, { providerStatus: "pending", alreadyPaid: false });
@@ -408,21 +456,156 @@ export async function startPayment(
 		if (recovery) return recovery;
 	}
 
+	// Recovery (or a terminal status already in the row) may have cleared the
+	// old session. Re-read the durable row so the fresh create uses the recorded
+	// replacement identity rather than the stale one we entered with.
+	const reloaded = await query<{ payment_data: string | null }>(
+		"SELECT payment_data FROM registrations WHERE id = ?",
+		[registrationId],
+	);
+	const live = parseData(reloaded.rows[0]?.payment_data ?? registration.payment_data);
+	return await createFresh(registration, live, fetchImpl);
+}
+
+/** The 409 a user sees when the provider already has their money. */
+function awaitingConfirmation(): InitiateResult {
+	return {
+		ok: false,
+		status: 409,
+		code: "PAYMENT_AWAITING_CONFIRMATION",
+		error: "This payment has been made and is being confirmed. Do not pay again.",
+		unverified: false,
+	};
+}
+
+/**
+ * Record that a terminal session has been replaced.
+ *
+ * `previousPaymentId` is what changes the next idempotency key, so it must be
+ * durable *before* the replacement is posted. The CAS means a concurrent
+ * retry that already cleared the same session wins harmlessly.
+ */
+async function rememberTerminalSession(
+	registration: PaymentRegistration,
+	rawData: string | null,
+	data: Record<string, unknown>,
+	paymentId: string,
+	status: "expired" | "cancelled",
+): Promise<void> {
+	const superseded = Array.isArray(data.supersededPaymentIds)
+		? (data.supersededPaymentIds as unknown[]).map(String)
+		: [];
+	if (!superseded.includes(paymentId)) superseded.push(paymentId);
+	const cleared = {
+		...data,
+		provider: PAYGATE_PROVIDER,
+		providerStatus: "not_initialized",
+		previousPaymentId: paymentId,
+		paymentId: undefined,
+		createAttempt: undefined,
+		attemptReview: undefined,
+		sessionUnverified: false,
+		lastSupersededStatus: status,
+		supersededPaymentIds: superseded.slice(-10),
+		lastSyncedAt: new Date().toISOString(),
+	};
+	await query(
+		`UPDATE registrations SET payment_data = ? WHERE id = ?
+		  AND registration_status = 'pending' AND payment_status = 'pending'
+		  AND payment_data IS ?`,
+		[JSON.stringify(cleared), registration.id, rawData],
+	).catch((error: unknown) => {
+		console.error("[paygate] could not record a terminal session:", error);
+	});
+}
+
+/** Record a paid session so no later retry opens a replacement. */
+async function rememberPaidSession(
+	registration: PaymentRegistration,
+	rawData: string | null,
+	data: Record<string, unknown>,
+	paymentId: string,
+): Promise<void> {
+	const paid = {
+		...data,
+		provider: PAYGATE_PROVIDER,
+		providerStatus: "paid",
+		paymentId,
+		createAttempt: undefined,
+		attemptReview: undefined,
+		sessionUnverified: false,
+		lastSyncedAt: new Date().toISOString(),
+	};
+	await query(
+		`UPDATE registrations SET payment_data = ? WHERE id = ?
+		  AND registration_status = 'pending' AND payment_status = 'pending'
+		  AND payment_data IS ?`,
+		[JSON.stringify(paid), registration.id, rawData],
+	).catch((error: unknown) => {
+		console.error("[paygate] could not record a paid session:", error);
+	});
+}
+
+/**
+ * Create a session, replacing a terminal one exactly once.
+ *
+ * The key is derived from the durable `previousPaymentId`, so:
+ *   - an ambiguous create replays the same key and cannot double-charge;
+ *   - concurrent retries compute the same key and the provider returns one
+ *     session to both;
+ *   - after an authoritative terminal disposition the key changes once, so the
+ *     provider opens a new session instead of replaying the dead one.
+ */
+async function createFresh(
+	registration: PaymentRegistration,
+	data: Record<string, unknown>,
+	fetchImpl: typeof fetch,
+): Promise<InitiateResult> {
 	const body = buildCreateBody(registration);
-	try {
-		const created = await createAtProvider(registration, body, {
-			idempotencyKey: idempotencyKeyFor(body),
-			fetchImpl,
-		});
-		if (!created) return paymentNoLongerAvailable();
-		return sessionFrom(
-			{ ...registration, payment_data: JSON.stringify(created.data) },
-			created.data,
-			{ providerStatus: "pending", alreadyPaid: false },
+	let previous = String(data.previousPaymentId ?? "");
+
+	for (let index = 0; index < 2; index += 1) {
+		const key = idempotencyKeyFor(body, previous);
+		let outcome: CreateOutcome | null;
+		try {
+			outcome = await createAtProvider(registration, body, { idempotencyKey: key, fetchImpl });
+		} catch (error) {
+			return await creationFailure(registration, body, key, error);
+		}
+		if (!outcome) return paymentNoLongerAvailable();
+		if (outcome.kind === "created") {
+			return sessionFrom(
+				{ ...registration, payment_data: JSON.stringify(outcome.data) },
+				outcome.data,
+				{ providerStatus: "pending", alreadyPaid: false },
+			);
+		}
+		if (outcome.kind === "paid") {
+			await rememberPaidSession(registration, registration.payment_data, data, outcome.paymentId);
+			return awaitingConfirmation();
+		}
+		// The key replayed a terminal session (the row was marked expired by an
+		// earlier event and the key predates the replacement). Record it and try
+		// once with the new identity.
+		await rememberTerminalSession(
+			registration,
+			registration.payment_data,
+			data,
+			outcome.paymentId,
+			outcome.status,
 		);
-	} catch (error) {
-		return await creationFailure(registration, body, error);
+		previous = outcome.paymentId;
 	}
+
+	// The provider replayed a terminal session even after one replacement. Do
+	// not loop or open anything else: a person has to look at it.
+	return {
+		ok: false,
+		status: 503,
+		code: "PAYGATE_NOT_AVAILABLE",
+		error: "UPI payment is temporarily unavailable for this event",
+		operatorReview: true,
+	};
 }
 
 /**
@@ -462,16 +645,32 @@ async function recoverAttempt(
 	// No id, identical request: replay it. The provider answers 200 with the
 	// original payment when the first attempt landed, or 201 when it did not.
 	try {
-		const created = await createAtProvider(registration, attempt.request, {
+		const outcome = await createAtProvider(registration, attempt.request, {
 			idempotencyKey: attempt.idempotencyKey,
 			fetchImpl,
 		});
-		if (!created) return paymentNoLongerAvailable();
-		return sessionFrom(
-			{ ...registration, payment_data: JSON.stringify(created.data) },
-			created.data,
-			{ providerStatus: "pending", alreadyPaid: false },
+		if (!outcome) return paymentNoLongerAvailable();
+		if (outcome.kind === "created") {
+			return sessionFrom(
+				{ ...registration, payment_data: JSON.stringify(outcome.data) },
+				outcome.data,
+				{ providerStatus: "pending", alreadyPaid: false },
+			);
+		}
+		if (outcome.kind === "paid") {
+			await rememberPaidSession(registration, registration.payment_data, data, outcome.paymentId);
+			return awaitingConfirmation();
+		}
+		// The stored attempt replayed a terminal session. Clear it so the caller
+		// posts one fresh create with the replacement identity.
+		await rememberTerminalSession(
+			registration,
+			registration.payment_data,
+			data,
+			outcome.paymentId,
+			outcome.status,
 		);
+		return null;
 	} catch (error) {
 		const failure = providerFailureOf(error);
 		if (failure === "conflict") {
@@ -485,7 +684,7 @@ async function recoverAttempt(
 		if (failure === "ambiguous") {
 			return await retryPending(registration, data, attempt);
 		}
-		return await creationFailure(registration, attempt.request, error);
+		return await creationFailure(registration, attempt.request, attempt.idempotencyKey, error);
 	}
 }
 
@@ -564,8 +763,13 @@ async function verifyKnownSession(
 		return retryPending(registration, data, attempt, "identity_unconfirmed");
 	}
 	// An affirmative terminal disposition clears this identity before retrying.
+	const superseded = Array.isArray(data.supersededPaymentIds)
+		? (data.supersededPaymentIds as unknown[]).map(String)
+		: [];
+	if (!superseded.includes(paymentId)) superseded.push(paymentId);
 	const cleared = { ...data, providerStatus: "not_initialized", previousPaymentId: paymentId,
-		paymentId: undefined, sessionUnverified: false, createAttempt: undefined, attemptReview: undefined };
+		paymentId: undefined, sessionUnverified: false, createAttempt: undefined, attemptReview: undefined,
+		lastSupersededStatus: status, supersededPaymentIds: superseded.slice(-10) };
 	const saved = await query(
 		`UPDATE registrations SET payment_data = ? WHERE id = ?
 		  AND registration_status = 'pending' AND payment_status = 'pending'
@@ -650,6 +854,7 @@ async function retryPending(
 async function creationFailure(
 	registration: PaymentRegistration,
 	body: Record<string, unknown>,
+	idempotencyKey: string,
 	error: unknown,
 ): Promise<InitiateResult> {
 	const failure = providerFailureOf(error);
@@ -660,7 +865,7 @@ async function creationFailure(
 		// keep the registration pending: nothing here may cancel a seat.
 		const data = parseData(registration.payment_data);
 		const attempt: CreateAttempt = createAttemptOf(data) ?? {
-			idempotencyKey: idempotencyKeyFor(body),
+			idempotencyKey,
 			request: body,
 			requestedAt: new Date().toISOString(),
 		};
@@ -717,16 +922,17 @@ async function creationFailure(
 	};
 }
 
-/** Current payment state for a registration the caller owns. */
+/** Current payment state for a registration the caller owns (or an admin reconciles). */
 export async function getPaymentStatus(
 	registrationId: string,
 	userId: string,
+	options: { allowForeign?: boolean } = {},
 ) {
 	const found = await query<PaymentRegistration>("SELECT * FROM registrations WHERE id = ?", [
 		registrationId,
 	]);
 	const registration = found.rows[0];
-	if (!registration || registration.user_id !== userId) {
+	if (!registration || (!options.allowForeign && registration.user_id !== userId)) {
 		return { ok: false, status: 404, code: "REGISTRATION_NOT_FOUND", error: "Registration not found" } as const;
 	}
 

@@ -497,7 +497,7 @@ test.describe("release gate — domain workflows", () => {
 		});
 		const verification = (session: Awaited<ReturnType<typeof mintSession>>, revoke = false) => request.post(`/api/admin/users/${memberId}/membership`, {
 			headers: { cookie: cookieHeader(session), origin: appUrl() },
-			data: { membershipId: "verified-fixture-id", validThrough: "2099-01-01", note: "Fixture verification", revoke },
+			data: { membershipId: "verified-fixture-id", validThrough: "2030-01-01", note: "Fixture verification", revoke },
 		});
 		expect((await preview()).ok()).toBeTruthy();
 		expect(await (await preview()).json()).toMatchObject({ finalFeePaise: 20_000 });

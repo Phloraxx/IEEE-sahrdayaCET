@@ -231,6 +231,51 @@ backup.
 for offsite copies; once the SQLite deployment is live, the in-app archive is the
 primary one.
 
+## Resource limits
+
+Production runs one `ieee-prod` container. Its limits are set on the Levelrail
+app (dashboard → Resources, stored in the app spec) and applied by a rollout;
+`docker update` can apply the same cgroup values live, but that does not change
+the desired state and will be reconciled away on the next deploy.
+
+Measured basis (2026-12-07, same image): steady request load ~70–75 MiB; a full
+certificate pipeline peaked at ~190 MB; a certificate render plus a large image
+resize peaked at ~264 MB. The certificate render cache is byte-capped at
+128 MiB.
+
+| Setting | Value | Why |
+|---|---|---|
+| memory | `1Gi` | ~5× the measured render peak, ~14× steady RSS |
+| swap | `1Gi` (total `2Gi`) | a burst degrades instead of being OOM-killed |
+| CPU | `2` of 4 vCPU | leaves SSR and the job runner room while `sharp` works |
+| `NODE_OPTIONS` | `--max-old-space-size=768` | V8 otherwise sizes its heap from host RAM, not the cgroup |
+
+Staging uses `512Mi` and may add `cpu: 1` for parity. Do not tighten below 1 GiB
+without a measured certificate run and a lower render-cache budget.
+
+## Offsite restore verification
+
+The nightly backup upload proves a copy was handed to B2. It does not prove the
+copy can be read back. `scripts/levelrail-restore-drill.sh` downloads the newest
+`levelrail/*.tar.gz.enc` and its detached SHA-256, checks the digest, authenticates
+and decrypts the archive, extracts it into a private temporary directory, runs
+SQLite's integrity check on every database, asserts the IEEE production database
+and uploads are present, and writes a drill marker under
+`/home/drvij/backups/levelrail/verify/`. It never targets a production directory
+and removes its scratch directory on exit.
+
+Host schedule (crontab, Sunday 05:30 UTC, after the 04:40 backup):
+
+```text
+30 5 * * 0 /home/drvij/bin/levelrail-restore-drill.sh >>/home/drvij/backups/levelrail/restore-drill.log 2>&1
+```
+
+The hourly watchdog treats a missing, stale (older than 8 days) or non-read-back
+drill marker as a failure. Recovery limitations: the archive's RPO is the last
+successful nightly upload (up to ~24 h plus the randomized delay), and the drill
+proves the archive, not a live cutover; restoring production still follows the
+rollback procedure below.
+
 ## Health and readiness
 
 There is one health endpoint, `GET /healthz`. It answers **readiness**, not

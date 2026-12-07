@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { getWorkspaceMe } from "@/lib/data/workspace.client";
+import { useAuth } from "@/lib/auth-context";
 import { hasScopedWorkspaceCapability } from "@/lib/workspace-permissions";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { ConfirmButton } from "@/components/admin/confirm-button";
@@ -64,7 +65,13 @@ interface RegistrationDetailProps {
 
 export function RegistrationDetail({ registrationId }: RegistrationDetailProps) {
   const queryClient = useQueryClient();
-  const workspace = useQuery({ queryKey: ["workspace-me"], queryFn: getWorkspaceMe, staleTime: 30_000 });
+  const { user } = useAuth();
+  const workspace = useQuery({
+    queryKey: ["workspace-me", user?.id ?? "anonymous"],
+    queryFn: getWorkspaceMe,
+    enabled: Boolean(user?.id),
+    staleTime: 30_000,
+  });
 
   const { data, isLoading, isError, error } = useQuery<{
     registration: AdminRegistration;

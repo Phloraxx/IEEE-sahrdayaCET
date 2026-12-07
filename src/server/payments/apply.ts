@@ -203,6 +203,46 @@ export async function applyProviderPaymentToRegistration(input: {
 		if (live.provider !== PAYGATE_PROVIDER) {
 			return { action: "", reason: "provider_changed", retry: true };
 		}
+		const superseded = Array.isArray(live.supersededPaymentIds)
+			? (live.supersededPaymentIds as unknown[]).map(String)
+			: [];
+		const livePaymentId = String(live.paymentId ?? "");
+		const supersededEvidence = Boolean(livePaymentId) && input.payment.id !== livePaymentId &&
+			superseded.includes(input.payment.id);
+		const supersededReason = "Payment received for a superseded payment session; finance must reconcile it";
+
+		if (supersededEvidence) {
+			// Apply the same amount and event-shape checks as the normal path.
+			const expectedPaise = finalFeePaise(registration);
+			if (expectedPaise <= 0 || input.payment.requestedAmountPaise !== expectedPaise) {
+				return { action: "error", error: "Amount mismatch" };
+			}
+			if (!eventMatchesStatus(input.eventType, input.payment.status)) {
+				return { action: "error", error: "PayGate event type does not match payment status" };
+			}
+			// Never let evidence for an old session move the live registration:
+			// it may already be paid for a newer session, or cancelled. Record
+			// the money and leave the decision to finance.
+			if (input.payment.status === "paid") {
+				await syncPaymentLedger(registration, input.payment, {
+					manualReview: true,
+					reviewReason: supersededReason,
+				});
+				await query(
+					`INSERT INTO admin_audit_log (id, event_id, registration_id, action, note, outcome)
+					 VALUES (?, ?, ?, 'payment.manual-review', ?, 'success')`,
+					[crypto.randomUUID(), registration.event_id, registration.id, supersededReason],
+				);
+				return {
+					action: "manual_review",
+					reason: supersededReason,
+					registrationStatus: registration.registration_status ?? undefined,
+					paymentStatus: registration.payment_status ?? undefined,
+				};
+			}
+			return { action: "noop", reason: "superseded_session" };
+		}
+
 		// The read that produced this payment must still describe the live row.
 		if (live.paymentId && String(live.paymentId) !== input.payment.id) {
 			return { action: "", reason: "payment_id_changed", retry: true };

@@ -343,7 +343,7 @@ describe("typed admin catalog policy is a positive field list", () => {
 		const spec = ADMIN_CATALOG_SPECS.events;
 		const columns = schemaColumns(spec.table);
 		expect(() => prepareCatalogPayload(spec, "update", { title: "x".repeat(201) }, columns, true)).toThrow(/longer/);
-		expect(() => prepareCatalogPayload(spec, "update", { description: "x".repeat(17 * 1024) }, columns, true)).toThrow(/larger/);
+		expect(() => prepareCatalogPayload(spec, "update", { description: "x".repeat(20_001) }, columns, true)).toThrow(/longer/);
 		expect(entries(prepareCatalogPayload(spec, "update", { venue: "Hall" }, columns, true))).toEqual({ venue: "Hall" });
 	});
 });

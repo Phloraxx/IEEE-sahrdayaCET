@@ -104,6 +104,8 @@ try:
     try:
         con = sqlite3.connect(f"file:{src_db}?mode=ro", uri=True)
         try:
+            # Bound the wait for a writer's checkpoint; never spin forever.
+            con.execute("PRAGMA busy_timeout = 5000")
             con.execute("VACUUM INTO ?", (str(snapshot),))
         finally:
             con.close()

@@ -17,6 +17,7 @@
  */
 
 import { query, withTransaction } from "@/lib/db.server";
+import { parseJsonArray, parseJsonObject, parseJsonStringArray } from "@/lib/json";
 import { audit } from "@/server/audit";
 import {
 	hasEventCapability,
@@ -54,7 +55,7 @@ import {
 import { verifiedMembership } from "@/server/registration/membership";
 import { calculate } from "@/server/registration/pricing";
 import { couponLookup } from "@/server/registration/coupons";
-import { approveRefund, recordExternalRefund, refundAmountPaise, updateRefundAttempt } from "@/server/payments/refunds";
+import { approveRefund, amendRefundAmount, recordExternalRefund, refundAmountPaise, updateRefundAttempt, withdrawRefund } from "@/server/payments/refunds";
 import { findLedgerForRegistration } from "@/server/payments/ledger";
 import { eventHasSessions } from "@/server/attendance/service";
 import { enqueueForRegistration } from "@/server/notifications/outbox";
@@ -66,16 +67,6 @@ function str(value: unknown): string {
 function num(value: unknown, fallback = 0): number {
 	const parsed = Number(value);
 	return Number.isFinite(parsed) ? parsed : fallback;
-}
-
-function parseJson(value: unknown): Record<string, unknown> {
-	if (typeof value !== "string" || !value) return {};
-	try {
-		const parsed = JSON.parse(value);
-		return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {};
-	} catch {
-		return {};
-	}
 }
 
 // ---------------------------------------------------------------------------
@@ -198,7 +189,7 @@ function refundedAmount(row: RegistrationRow): number {
 
 export function registrationSnapshot(row: RegistrationRow | null | undefined) {
 	if (!row) return null;
-	const data = parseJson(row.payment_data);
+	const data = parseJsonObject(row.payment_data);
 	return {
 		id: row.id,
 		event: str(row.event_id),
@@ -211,7 +202,7 @@ export function registrationSnapshot(row: RegistrationRow | null | undefined) {
 		amount: num(row.amount),
 		collectedAmount: collectedAmount(row),
 		refundedAmount: refundedAmount(row),
-		activeRefund: row.active_refund ? parseJson(row.active_refund) : null,
+		activeRefund: row.active_refund ? parseJsonObject(row.active_refund) : null,
 		netCollectedAmount: collectedAmount(row) - refundedAmount(row),
 		paymentMethod: paymentMethodOf(row as never),
 		couponCode: str(row.coupon_code),
@@ -255,7 +246,7 @@ function addToSummary(summary: ReturnType<typeof emptySummary>, rows: Registrati
 		const collected = collectedAmount(row);
 		const refunded = refundedAmount(row);
 		const source = str(row.registration_source) || "self_service";
-		const data = parseJson(row.payment_data);
+		const data = parseJsonObject(row.payment_data);
 		const kind = providerKind(row);
 
 		if (registrationStatus !== "cancelled") summary.active++;
@@ -266,7 +257,9 @@ function addToSummary(summary: ReturnType<typeof emptySummary>, rows: Registrati
 		if (source === "admin") summary.adminCreatedCount++;
 		else summary.selfServiceCount++;
 
-		summary.discountAmount += discountPaise(row as never) / 100;
+		if (registrationStatus !== "cancelled") {
+			summary.discountAmount += discountPaise(row as never) / 100;
+		}
 
 		if (collected > 0) {
 			summary.paidCount++;
@@ -323,7 +316,7 @@ function projectSummary(summary: ReturnType<typeof emptySummary>, flags: Project
 }
 
 function eventPayload(event: EventRow) {
-	const formTemplate = parseJson(`{"t":${event.form_template ?? "[]"}}`).t;
+	const formTemplate = parseJsonArray(event.form_template);
 	return {
 		id: event.id,
 		title: event.title ?? "",
@@ -336,8 +329,8 @@ function eventPayload(event: EventRow) {
 		registrationOpen: num(event.registration_open) === 1,
 		registrationMode: event.registration_mode ?? "",
 		collectIeeeMember: num(event.collect_ieee_member) === 1,
-		eligibleSemesters: parseJson(`{"t":${event.eligible_semesters ?? "[]"}}`).t ?? [],
-		eligibleProgrammes: parseJson(`{"t":${event.eligible_programmes ?? "[]"}}`).t ?? [],
+		eligibleSemesters: parseJsonStringArray(event.eligible_semesters),
+		eligibleProgrammes: parseJsonStringArray(event.eligible_programmes),
 		formTemplate: Array.isArray(formTemplate) ? formTemplate : [],
 		checkInEnabled: num(event.check_in_enabled) === 1,
 		isArchived: num(event.is_deleted) === 1,
@@ -869,6 +862,8 @@ export type RegistrationAdminAction =
 	| "refund-submitted"
 	| "refund-failed"
 	| "mark-refunded"
+	| "amend-refund"
+	| "withdraw-refund"
 	| "reopen-manual-payment";
 
 const ACTION_CAPABILITY: Record<RegistrationAdminAction, Capability> = {
@@ -880,6 +875,8 @@ const ACTION_CAPABILITY: Record<RegistrationAdminAction, Capability> = {
 	"refund-submitted": "finance.manage",
 	"refund-failed": "finance.manage",
 	"mark-refunded": "finance.manage",
+	"amend-refund": "finance.manage",
+	"withdraw-refund": "finance.manage",
 	"reopen-manual-payment": "finance.manage",
 };
 
@@ -889,6 +886,7 @@ export interface RegistrationCommandInput {
 	reference?: unknown;
 	amountPaise?: unknown;
 	expectedRefundedPaise?: unknown;
+	expectedRefundId?: unknown;
 	method?: unknown;
 	capacityOverride?: unknown;
 }
@@ -930,7 +928,8 @@ export async function runRegistrationCommand(
 		fail(409, "EVENT_FINAL", "Cancelled or archived events cannot restore registrations");
 	}
 	if (
-		(["approve-review-refund", "refund-submitted", "refund-failed", "mark-refunded", "restore", "reopen-manual-payment"].includes(action)) &&
+		(["approve-review-refund", "refund-submitted", "refund-failed", "mark-refunded",
+		  "amend-refund", "withdraw-refund", "restore", "reopen-manual-payment"].includes(action)) &&
 		!note
 	) {
 		fail(400, "NOTE_REQUIRED", "A note is required for this financial correction");
@@ -946,9 +945,17 @@ export async function runRegistrationCommand(
 		const reg = current.rows[0];
 		if (!reg) fail(404, "REGISTRATION_NOT_FOUND", "Registration not found");
 
+		// Re-read the actor's authority inside the write transaction: an
+		// assignment revoked while this request was queued must not authorize
+		// a financial or registration mutation.
+		const liveAssignments = await loadAssignments(actor.id);
+		if (!hasEventCapability(actor, ACTION_CAPABILITY[action], context, liveAssignments)) {
+			fail(404, "REGISTRATION_NOT_FOUND", "Registration not found");
+		}
+
 		const regStatus = str(reg.registration_status);
 		const payStatus = str(reg.payment_status);
-		const data = parseJson(reg.payment_data);
+		const data = parseJsonObject(reg.payment_data);
 		const now = new Date().toISOString();
 
 		if (action === "check-in") {
@@ -971,7 +978,7 @@ export async function runRegistrationCommand(
 					throw error;
 				}
 				const refreshed = await query<RegistrationRow>(`SELECT r.*, ${registrationSettlementColumns} FROM registrations r WHERE id = ?`, [registrationId]);
-				const nextData = parseJson(refreshed.rows[0]?.payment_data);
+				const nextData = parseJsonObject(refreshed.rows[0]?.payment_data);
 				nextData.adminCancellation = { cancelledAt: now, cancelledBy: actor.id, note };
 				await query(`UPDATE registrations SET payment_data = ?, updated_at = ? WHERE id = ?`, [
 					JSON.stringify(nextData), now, registrationId,
@@ -1113,7 +1120,24 @@ export async function runRegistrationCommand(
 			if (!(await approveRefund({
 				registrationId, amount: refundAmountPaise(input.amountPaise), actorId: actor.id, note, now,
 				source: eventCancelled ? "event_cancel" : "late_capture",
+				expectedRefundId: str(input.expectedRefundId) || undefined,
 			}))) return;
+		} else if (action === "amend-refund") {
+			await amendRefundAmount({
+				registrationId,
+				expectedRefundId: str(input.expectedRefundId),
+				amount: refundAmountPaise(input.amountPaise),
+				note,
+				now,
+			});
+		} else if (action === "withdraw-refund") {
+			await withdrawRefund({
+				registrationId,
+				expectedRefundId: str(input.expectedRefundId),
+				expectedAmountPaise: input.amountPaise === undefined ? undefined : refundAmountPaise(input.amountPaise),
+				note,
+				now,
+			});
 		} else if (action === "refund-submitted" || action === "refund-failed") {
 			const change = await updateRefundAttempt({
 				registrationId, status: action === "refund-submitted" ? "submitted" : "failed",
@@ -1125,6 +1149,7 @@ export async function runRegistrationCommand(
 			const reference = str(input.reference).trim();
 			const refund = await recordExternalRefund({
 				registrationId, amount: amountPaise, reference, actorId: actor.id, note, now,
+				expectedRefundId: str(input.expectedRefundId) || undefined,
 			});
 			if (refund.duplicate) return;
 
@@ -1198,19 +1223,25 @@ export async function runRegistrationCommand(
 				action: `registration.${action}`, note, before, after: registrationSnapshot(saved.rows[0]),
 			});
 		}
+
+		// Derived counters and the notification intent belong to this command's
+		// transaction: a committed mutation must not be able to lose them to a
+		// crash or to a recompute error reported after the write already stood.
+		const settled = await query<RegistrationRow>(
+			`SELECT r.*, ${registrationSettlementColumns} FROM registrations r WHERE id = ?`,
+			[registrationId],
+		);
+		await recomputeEventCounters(event.id);
+		const couponCode = str(settled.rows[0]?.coupon_code);
+		if (couponCode) await recomputeCouponUsedCount(couponCode, event.id);
+		if ((action === "confirm-payment" || action === "restore") &&
+		    str(settled.rows[0]?.registration_status) === "confirmed") {
+			await enqueueForRegistration(registrationId);
+		}
 	});
 
-	await recomputeEventCounters(event.id);
 	const saved = await query<RegistrationRow>(`SELECT r.*, ${registrationSettlementColumns} FROM registrations r WHERE id = ?`, [registrationId]);
 	const row = saved.rows[0];
-	if (row && str(row.coupon_code)) await recomputeCouponUsedCount(str(row.coupon_code), event.id);
-	if ((action === "confirm-payment" || action === "restore") && row && str(row.registration_status) === "confirmed") {
-		try {
-			await enqueueForRegistration(registrationId);
-		} catch (error) {
-			console.error("[admin-ops] admin operation notification queue failed:", error);
-		}
-	}
 
 	const snapshot = registrationSnapshot(row);
 	const canViewFinance = hasEventCapability(actor, "finance.manage", context, assignments) ||
