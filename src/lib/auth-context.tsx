@@ -89,12 +89,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 		}
 
 		void load();
+
+		// Revalidate when returning to the tab so a sign-out or role change in
+		// another tab is reflected promptly.
+		const onVisibility = () => {
+			if (document.visibilityState === "visible") void load();
+		};
+		const onFocus = () => {
+			void load();
+		};
+		document.addEventListener("visibilitychange", onVisibility);
+		window.addEventListener("focus", onFocus);
+
 		return () => {
 			active = false;
+			document.removeEventListener("visibilitychange", onVisibility);
+			window.removeEventListener("focus", onFocus);
 		};
 	}, []);
 
-	// A role change or a sign-out in another tab should be reflected here.
 	useEffect(() => {
 		if (user?.id) void queryClient.invalidateQueries({ queryKey: ["workspace-me"] });
 	}, [user?.id, user?.role, queryClient]);

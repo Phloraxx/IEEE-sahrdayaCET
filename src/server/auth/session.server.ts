@@ -179,7 +179,7 @@ export const __testing = { sessionCookie, TOUCH_INTERVAL_MS, nowIso };
 export async function requireApiUser(request: Request): Promise<SessionContext> {
 	const context = await getSessionUser(request);
 	if (context) return context;
-	throw new Response(JSON.stringify({ error: "Authentication required" }), {
+	throw new Response(JSON.stringify({ error: "Authentication required", code: "UNAUTHORIZED" }), {
 		status: 401,
 		headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
 	});

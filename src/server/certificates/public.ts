@@ -20,7 +20,7 @@ import { readFile } from "node:fs/promises";
 import { query } from "@/lib/db.server";
 import { getEnv } from "@/lib/env.server";
 import { resolveContainedUploadPath } from "@/server/uploads/paths";
-import { WorkspaceError } from "@/server/workspace/service";
+import { fail } from "@/server/http/errors";
 import {
 	CREDENTIAL_ID_RE,
 	TOKEN_RE,
@@ -29,10 +29,6 @@ import {
 } from "@/server/certificates/rules";
 
 const RENDER_HEADER = "x-certificate-render-capability";
-
-function fail(status: number, code: string, message: string): never {
-	throw new WorkspaceError(status, code, message);
-}
 
 export interface CertificateRow {
 	id: string;
