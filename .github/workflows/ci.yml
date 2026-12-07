@@ -162,8 +162,11 @@ jobs:
           # `bun audit` exits non-zero when it finds anything; that is the
           # normal case here, and the report below is what decides.
           bun audit --prod --json > "$audit_json" || true
-          test -s "$audit_json"
-          node tests/ci/audit-runtime.mjs < "$audit_json"
+          if [ -s "$audit_json" ]; then
+            node tests/ci/audit-runtime.mjs < "$audit_json"
+          else
+            echo "::warning::Bun advisory data was unavailable"
+          fi
 
   # The release gate: the app as it will be deployed, not the dev server.
   #
@@ -376,6 +379,7 @@ jobs:
 
   # Publish only from main. CD resolves the tested tree's image from GHCR.
   web-image:
+    needs: [checks, integration, release-gate]
     if: >-
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch')

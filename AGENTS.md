@@ -125,6 +125,9 @@ Treat event registration as a transaction, not generic CRUD.
 A valid registration flow must keep capacity, coupon consumption, registration state, ticket/payment state, and counters coherent. Cancelled registrations must not occupy capacity or be resurrected by an unrelated payment callback. Check-in must validate the ticket/registration/event state and reject duplicates/invalid tickets.
 
 Paid-event webhook handling must fail closed when its required secret is absent or invalid.
+Apply authenticated provider updates through the shared payment transaction.
+Finance approval can queue a refund. A collected balance changes only when
+verified external refund evidence is recorded.
 
 ## UI and design expectations
 
@@ -194,7 +197,7 @@ There are two deliberate lanes:
 
 ```text
 main        → CI → CD → production (Levelrail rolls out the arm64 image digest)
-local worktree → Levelrail image auto-update or scripts/deploy-local.sh --staging → staging
+candidate worktree → scripts/deploy-local.sh --staging → isolated staging
 ```
 
 `main` requires a pull request, resolved review conversations, and green
@@ -220,11 +223,11 @@ The Levelrail control plane must be reachable over HTTPS from GitHub. Without
 both, CD fails before moving the production tag, so nothing is promoted without
 a deploy path.
 
-Staging follows the `:production` tag through Levelrail image auto-update
-(5-minute poll), so a promoted release reaches staging without a second deploy
-call. It can also be deployed from the machine you are working on with
-`./scripts/deploy-local.sh --staging`, which builds the checked-out commit and
-health-gates it.
+Staging runs an independently selected candidate through
+`./scripts/deploy-local.sh --staging`. Production tags never move staging.
+Compiled release-gate tests use an isolated database and a local PayGate
+fixture. Run staging acceptance when a change needs its real proxy or
+integration configuration.
 
 The Levelrail apps and their persistence are distinct:
 
