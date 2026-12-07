@@ -1120,6 +1120,14 @@ export async function runRegistrationCommand(
 			if (num(reg.checked_in) === 1) {
 				fail(409, "ALREADY_CHECKED_IN", "Checked-in registrations cannot be reopened");
 			}
+			const refundInProgress = await query(
+				`SELECT 1 FROM payment_refunds f JOIN payments p ON p.id = f.payment_id
+				  WHERE p.registration_id = ? AND f.status IN ('queued', 'submitted', 'failed') LIMIT 1`,
+				[registrationId],
+			);
+			if (refundInProgress.rows[0]) {
+				fail(409, "REFUND_IN_PROGRESS", "A payment with an approved refund cannot be reopened");
+			}
 			const providerStatus = str(data.providerStatus);
 			if (providerStatus === "paid" || providerStatus === "captured") {
 				fail(409, "PROVIDER_ALREADY_PAID", "Provider reports this payment as paid; use refund/review actions instead");
