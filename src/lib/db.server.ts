@@ -712,54 +712,62 @@ export const users = {
 		name?: string | null;
 		avatar?: string | null;
 	}): Promise<UserRow> {
-		const email = input.email.trim().toLowerCase();
-		// Linking a pre-existing directory record to a Google identity is only
-		// safe when Google says the address is verified. The flag was stored and
-		// never consulted.
-		const existing = await users.findByGoogleSub(input.googleSub);
-		const byEmail = existing ? undefined : await users.findByEmail(email);
-		if (byEmail && !input.emailVerified) {
-			throw new Error("Google did not verify this email address");
-		}
-		const matched = existing ?? byEmail;
+		return withTransaction(async () => {
+			const email = input.email.trim().toLowerCase();
+			// Linking a pre-existing directory record to a Google identity is only
+			// safe when Google says the address is verified. The flag was stored and
+			// never consulted.
+			const existing = await users.findByGoogleSub(input.googleSub);
+			const byEmail = existing ? undefined : await users.findByEmail(email);
+			if (byEmail && !input.emailVerified) {
+				throw new Error("Google did not verify this email address");
+			}
+			if (byEmail?.google_sub && byEmail.google_sub !== input.googleSub) {
+				throw new Error("This email address is already linked to a different Google identity");
+			}
+			if (byEmail?.role === "admin") {
+				throw new Error("Establish the Google identity before granting administrator access");
+			}
+			const matched = existing ?? byEmail;
 
-		const timestamp = nowIso();
+			const timestamp = nowIso();
 
-		if (matched) {
+			if (matched) {
+				await execute(
+					`UPDATE users
+					    SET google_sub = ?, email = ?, email_verified = ?,
+					        name = coalesce(?, name), avatar = coalesce(?, avatar),
+					        last_login_at = ?
+					  WHERE id = ?`,
+					[
+						input.googleSub,
+						email,
+						input.emailVerified,
+						input.name ?? null,
+						input.avatar ?? null,
+						timestamp,
+						matched.id,
+					],
+				);
+				return (await users.findById(matched.id)) as UserRow;
+			}
+
+			const id = crypto.randomUUID();
 			await execute(
-				`UPDATE users
-				    SET google_sub = ?, email = ?, email_verified = ?,
-				        name = coalesce(?, name), avatar = coalesce(?, avatar),
-				        last_login_at = ?
-				  WHERE id = ?`,
+				`INSERT INTO users (id, email, email_verified, name, avatar, role, google_sub, last_login_at)
+				 VALUES (?, ?, ?, ?, ?, 'user', ?, ?)`,
 				[
-					input.googleSub,
+					id,
 					email,
 					input.emailVerified,
 					input.name ?? null,
 					input.avatar ?? null,
+					input.googleSub,
 					timestamp,
-					matched.id,
 				],
 			);
-			return (await users.findById(matched.id)) as UserRow;
-		}
-
-		const id = crypto.randomUUID();
-		await execute(
-			`INSERT INTO users (id, email, email_verified, name, avatar, role, google_sub, last_login_at)
-			 VALUES (?, ?, ?, ?, ?, 'user', ?, ?)`,
-			[
-				id,
-				email,
-				input.emailVerified,
-				input.name ?? null,
-				input.avatar ?? null,
-				input.googleSub,
-				timestamp,
-			],
-		);
-		return (await users.findById(id)) as UserRow;
+			return (await users.findById(id)) as UserRow;
+		});
 	},
 
 	/** Users with no Google identity — they exist but cannot sign in. */

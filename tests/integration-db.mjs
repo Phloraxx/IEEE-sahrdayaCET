@@ -237,6 +237,26 @@ try {
 		check(unlinked.length === 0, "listUnlinked is empty after linking", unlinked.length);
 
 		// The unique index on lower(email) rejects a direct duplicate insert.
+		let conflictingIdentityRejected = false;
+		try {
+			await users.upsertFromGoogle({
+				googleSub: "different-google-subject", email: linked.email, emailVerified: true,
+			});
+		} catch {
+			conflictingIdentityRejected = true;
+		}
+		check(conflictingIdentityRejected && (await users.findById(linked.id))?.google_sub === linked.google_sub,
+			"A different Google subject cannot take over a linked email");
+
+		await query("INSERT INTO users (id,email,role) VALUES ('auth-seeded-admin','seeded-admin@example.test','admin')");
+		const blockedPrivilegedLink = await users.upsertFromGoogle({
+			googleSub: "unapproved-admin-google-sub", email: "seeded-admin@example.test", emailVerified: true,
+		}).then(() => false, () => true);
+		const seededAdmin = await users.findById("auth-seeded-admin");
+		check(blockedPrivilegedLink && seededAdmin?.role === "admin" && !seededAdmin.google_sub,
+			"Verified email alone cannot establish a privileged bootstrap identity");
+		await query("DELETE FROM users WHERE id = 'auth-seeded-admin'");
+
 		// (`upsertFromGoogle` deliberately *links* by email instead of throwing,
 		// which is the behaviour asserted above.)
 		const dupDb = new Database(dbPath);
@@ -1268,6 +1288,18 @@ try {
 		check(unknownUser?.status === 404,
 			"granting a role to an unknown user is a 404", unknownUser?.code);
 
+		await query("INSERT INTO users (id,email) VALUES ('u-assignment-date-fixture','date-fixture@example.test')");
+
+		for (const [startsAt, endsAt, code] of [
+			["2027-02-30", "", "INVALID_ASSIGNMENT_DATE"],
+			["2027-05-10", "2027-05-09", "INVALID_ASSIGNMENT_WINDOW"],
+		]) {
+			const result = await workspace.createAssignment(adminActor, {
+				userId: "u-assignment-date-fixture", roleCode: "branch_chair", scopeType: "branch", startsAt, endsAt,
+			}).then(() => "", (error) => error.code);
+			check(result === code, "Invalid assignment bounds are rejected", result);
+		}
+
 		// --- IDOR: a scoped actor never sees another event's registrations -----
 		const scopedActor = { id: "u-scoped", role: "user" };
 		const scoped = await admin.listRegistrations(scopedActor, {});
@@ -2251,6 +2283,40 @@ try {
 			"the decision wrote exactly one audit row",
 			decisionAudit.rows,
 		);
+		const submit = { action: "refund-submitted", reference: "EXT-QUEUED-1", note: "Sent through bank fixture" };
+		check((await statusOf(() => ops.runRegistrationCommand(outsider, created.registration.id, submit))) === 404,
+			"An outsider cannot update the refund execution state");
+		await Promise.all([
+			ops.runRegistrationCommand(admin, created.registration.id, submit),
+			ops.runRegistrationCommand(admin, created.registration.id, submit),
+		]);
+		const attemptState = async () => (await db.query(`SELECT f.status, f.attempts, f.amount_paise, p.refunded_paise
+			FROM payment_refunds f JOIN payments p ON p.id = f.payment_id WHERE p.registration_id = ?`,
+			[created.registration.id])).rows[0];
+		let attempt = await attemptState();
+		check(attempt.status === "submitted" && attempt.attempts === 1 && attempt.refunded_paise === 0,
+			"Concurrent submission replay records one attempt without repaying the applied balance", attempt);
+		check((await statusOf(() => ops.runRegistrationCommand(admin, created.registration.id, {
+			action: "mark-refunded", amountPaise: 100, reference: "unrelated-ref", note: "Wrong reference fixture",
+		}))) === 409, "A submitted refund requires matching confirmation evidence");
+		await ops.runRegistrationCommand(admin, created.registration.id, {
+			action: "refund-failed", reference: submit.reference, note: "Bank transfer failed in fixture",
+		});
+		attempt = await attemptState();
+		check(attempt.status === "failed" && attempt.attempts === 1 && attempt.amount_paise === 100 &&
+			attempt.refunded_paise === 0, "A failed transfer retains the approved obligation", attempt);
+		await ops.runRegistrationCommand(admin, created.registration.id, { ...submit, reference: "EXT-QUEUED-2" });
+		check((await statusOf(() => ops.runRegistrationCommand(admin, created.registration.id, {
+			action: "refund-failed", reference: submit.reference, note: "Delayed failure of first attempt",
+		}))) === 409, "A stale failure cannot change a newer submitted refund attempt");
+
+		await ops.runRegistrationCommand(admin, created.registration.id, {
+			action: "mark-refunded", amountPaise: 100, reference: "EXT-QUEUED-2", note: "Confirmed by fixture",
+		});
+		attempt = await attemptState();
+		check(attempt.status === "processed" && attempt.attempts === 2 && attempt.refunded_paise === 100,
+			"Only confirmed matching evidence completes the refund", attempt);
+
 		const unpaid = await ops.createManualRegistration(admin, "ev-ops-a", {
 			name: "Pending cancellation", email: "pending-cancel@test.local", paymentMode: "pending",
 			capacityOverride: true, note: "Fixture for event cancellation",
@@ -2275,9 +2341,15 @@ try {
 			cancelledUnpaid.registration.paymentStatus === "failed", "Unpaid cancelled registration cannot collect");
 		const paidAfterCancel = await db.query("SELECT status, collected_paise, refunded_paise, manual_review FROM payments WHERE registration_id = ?",
 			[created.registration.id]);
-		check(paidAfterCancel.rows[0].status === "captured" && paidAfterCancel.rows[0].collected_paise > 0 &&
-			paidAfterCancel.rows[0].refunded_paise === 0 && paidAfterCancel.rows[0].manual_review === 1,
+		check(paidAfterCancel.rows[0].status === "partially_refunded" && paidAfterCancel.rows[0].collected_paise > 0 &&
+			paidAfterCancel.rows[0].refunded_paise === 100 && paidAfterCancel.rows[0].manual_review === 1,
 			"Cancellation marks paid balances for finance review without recording refunds", paidAfterCancel.rows);
+
+		const review = await ops.runRegistrationCommand(admin, created.registration.id, {
+			action: "approve-review-refund", amountPaise: 200, note: "Approved event cancellation refund",
+		});
+		check(review.registration.activeRefund?.amountPaise === 200 && review.registration.refundedAmount === 1,
+			"Event cancellation review can approve a separate explicit amount without refunding it");
 
 	}
 

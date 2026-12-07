@@ -272,6 +272,40 @@ test.describe("release gate — domain workflows", () => {
 			ticketId: expect.any(String), upiUri: "",
 		});
 
+		// The booked deadline remains applicable after staff edit the current deadline.
+		const policyEdit = new Database(releaseGateDbPath(), { timeout: 10_000 });
+		try {
+			policyEdit.prepare("UPDATE events SET allow_self_cancellation = 1, refund_request_until = ? WHERE id = ?")
+				.run(new Date(Date.now() - 86400_000).toISOString(), eventId);
+		} finally {
+			policyEdit.close();
+		}
+		const refundRequest = await request.post(`/api/registrations/${reg2.registrationId}/cancel`, {
+			headers: { cookie: cookieHeader(recUser), origin: appUrl() },
+			data: { reason: "Cannot attend fixture" },
+		});
+		expect(refundRequest.status()).toBe(202);
+		const refundRequestId = (await refundRequest.json()).request.id;
+		const approved = await request.post(`/api/admin/cancellation-requests/${refundRequestId}/decision`, {
+			headers: { cookie: cookieHeader(admin), origin: appUrl() },
+			data: { action: "accept", amountPaise: 20_037, note: "Approval fixture" },
+		});
+		expect(approved.status()).toBe(200);
+		const command = (data: unknown) => request.post(`/api/admin/registrations/${reg2.registrationId}/command`, {
+			headers: { cookie: cookieHeader(admin), origin: appUrl() }, data,
+		});
+		const queued = await request.get(`/api/registrations/${reg2.registrationId}/payment`, {
+			headers: { cookie: cookieHeader(recUser) },
+		});
+		expect(await queued.json()).toMatchObject({ refundStatus: "queued", paymentStatus: "paid" });
+		expect((await command({ action: "refund-submitted", reference: "test-ext-failed", note: "Submission fixture" })).status()).toBe(200);
+		expect((await command({ action: "refund-failed", reference: "test-ext-failed", note: "Failure fixture" })).status()).toBe(200);
+		const failed = await request.get(`/api/registrations/${reg2.registrationId}/payment`, {
+			headers: { cookie: cookieHeader(recUser) },
+		});
+		expect(await failed.json()).toMatchObject({ refundStatus: "failed", paymentStatus: "paid" });
+		expect((await command({ action: "refund-submitted", reference: "test-external-refund", note: "Second external attempt fixture" })).status()).toBe(200);
+
 		// 8. Admin refunds reg2, checks registrations filter & rejects unknown filter keys
 		const refundRes = await request.post(`/api/admin/registrations/${reg2.registrationId}/command`, {
 			headers: { cookie: cookieHeader(admin), origin: appUrl() },

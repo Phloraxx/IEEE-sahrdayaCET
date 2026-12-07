@@ -4,6 +4,7 @@ export interface RegistrationPaymentSession {
   registrationId: string;
   registrationStatus: string;
   paymentStatus: string;
+  refundStatus: string;
   amount: number;
   ticketId: string;
   paymentTicketId: string;
@@ -45,6 +46,7 @@ function normalizePaymentSession(value: unknown): RegistrationPaymentSession {
     registrationId: String(raw.registrationId || ""),
     registrationStatus: String(raw.registrationStatus || ""),
     paymentStatus: String(raw.paymentStatus || ""),
+    refundStatus: String(raw.refundStatus || ""),
     amount: Number(raw.amount) || 0,
     ticketId: String(raw.ticketId || ""),
     paymentTicketId: String(raw.paymentTicketId || ""),

@@ -1,6 +1,6 @@
 import { useState, type ComponentType } from "react";
 import { Link } from "react-router";
-import { BadgeCheck, Loader2, ReceiptText, UserCheck } from "lucide-react";
+import { BadgeCheck, Loader2, UserCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -305,11 +305,18 @@ export function ResolutionDialog({
   onSubmit: (input: { note: string; reference: string; capacityOverride: boolean; amountPaise?: number }) => void;
 }) {
   const [note, setNote] = useState("");
-  const [reference, setReference] = useState("");
-  const [amount, setAmount] = useState("");
   const recordingRefund = state?.action === "mark-refunded";
+  const approvingRefund = state?.action === "approve-review-refund";
+  const submittingRefund = state?.action === "refund-submitted";
+  const failingRefund = state?.action === "refund-failed";
+  const activeRefund = state?.row.activeRefund;
+  const [reference, setReference] = useState((recordingRefund || failingRefund) && activeRefund?.status === "submitted" ? activeRefund.reference ?? "" : "");
+  const [amount, setAmount] = useState(recordingRefund && activeRefund ? (activeRefund.amountPaise / 100).toFixed(2) : "");
   const [capacityOverride, setCapacityOverride] = useState(false);
-  const requiresNote = state?.action === "restore" || state?.action === "mark-refunded" || state?.action === "reopen-manual-payment";
+  const requiresAmount = recordingRefund || approvingRefund;
+  const requiresReference = recordingRefund || submittingRefund || failingRefund;
+  const requiresNote = requiresAmount || submittingRefund || failingRefund ||
+    state?.action === "restore" || state?.action === "reopen-manual-payment";
   return (
     <Dialog open={Boolean(state)} onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent>
@@ -320,15 +327,18 @@ export function ResolutionDialog({
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
-          {recordingRefund && <div className="grid gap-1.5">
-            <p className="text-sm text-muted-foreground">Record the amount that was returned using confirmed external evidence.</p>
-            <Label htmlFor="resolution-amount">Refund returned (₹)</Label>
-            <Input id="resolution-amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          {requiresAmount && <div className="grid gap-1.5">
+            <p className="text-sm text-muted-foreground">{approvingRefund
+              ? "Approve the amount due under the applicable policy. This creates an outstanding refund."
+              : "Record the amount that was returned using confirmed external evidence."}</p>
+            <Label htmlFor="resolution-amount">{approvingRefund ? "Approved refund (₹)" : "Refund returned (₹)"}</Label>
+            <Input id="resolution-amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} readOnly={recordingRefund && !!activeRefund} />
           </div>}
-          <div className="grid gap-1.5">
-            <Label htmlFor="resolution-reference">Reference</Label>
-            <Input id="resolution-reference" value={reference} onChange={(e) => setReference(e.target.value)} placeholder="UTR, refund reference, receipt…" />
-          </div>
+          {!approvingRefund && <div className="grid gap-1.5">
+            <Label htmlFor="resolution-reference">External reference</Label>
+            <Input id="resolution-reference" value={reference} onChange={(e) => setReference(e.target.value)}
+              readOnly={(recordingRefund || failingRefund) && activeRefund?.status === "submitted"} placeholder="UTR, refund reference, receipt…" />
+          </div>}
           <div className="grid gap-1.5">
             <Label htmlFor="resolution-note">Internal note {requiresNote ? "*" : ""}</Label>
             <Textarea id="resolution-note" rows={4} value={note} onChange={(e) => setNote(e.target.value)} />
@@ -344,8 +354,8 @@ export function ResolutionDialog({
           <Button variant="outline" onClick={onClose} disabled={pending}>Cancel</Button>
           <Button
             variant={state?.action === "mark-refunded" ? "destructive" : "default"}
-            disabled={pending || (requiresNote && !note.trim()) || (recordingRefund && (!reference.trim() || !parseRefundAmount(amount)))}
-            onClick={() => onSubmit({ note, reference, capacityOverride, amountPaise: recordingRefund ? parseRefundAmount(amount) : undefined })}
+            disabled={pending || (requiresNote && !note.trim()) || (requiresReference && !reference.trim()) || (requiresAmount && !parseRefundAmount(amount))}
+            onClick={() => onSubmit({ note, reference, capacityOverride, amountPaise: requiresAmount ? parseRefundAmount(amount) : undefined })}
           >
             {pending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Apply action
@@ -372,6 +382,27 @@ export function legacyCheckInAction({
   if (!canCheckIn || sessionAttendanceActive || checkedIn) return null;
   if (!eventCheckInActive) return null;
   return registrationStatus === "confirmed" ? "check-in" : null;
+}
+
+export function RefundActions({ row, disabled, onAction }: {
+  row: AdminRegistrationOperationRow;
+  disabled: boolean;
+  onAction: (action: RegistrationAdminAction, title: string) => void;
+}) {
+  const active = row.activeRefund;
+  return <>
+    {!active && row.registrationStatus === "cancelled" && row.manualReview &&
+      <Button type="button" variant="outline" size="sm" disabled={disabled}
+        onClick={() => onAction("approve-review-refund", "Approve refund amount")}>Approve refund</Button>}
+    {active && active.status !== "submitted" &&
+      <Button type="button" variant="outline" size="sm" disabled={disabled}
+        onClick={() => onAction("refund-submitted", "Record external submission")}>Record submission</Button>}
+    {active?.status === "submitted" &&
+      <Button type="button" variant="outline" size="sm" disabled={disabled}
+        onClick={() => onAction("refund-failed", "Record failed external refund")}>Record failure</Button>}
+    <Button type="button" variant="outline" size="sm" disabled={disabled}
+      onClick={() => onAction("mark-refunded", "Record completed refund")}>Record completed refund</Button>
+  </>;
 }
 
 export function OperationRow({
@@ -401,7 +432,6 @@ export function OperationRow({
   const canConfirm = canViewFinance && Boolean(permissions["finance.manage"]) && row.registrationStatus === "pending" && row.paymentStatus === "pending" && (row.amount ?? 0) > 0 && (!row.providerStatus || row.providerStatus === "not_initialized");
   const canRestore = eventRegistrationActive && Boolean(permissions["registrations.manage"]) && row.registrationStatus === "cancelled";
   const canRefund = canViewFinance && Boolean(permissions["finance.manage"]) && (row.collectedAmount ?? 0) > (row.refundedAmount ?? 0);
-  const refundTitle = "Record external refund";
   const canReopenManual = canViewFinance && Boolean(permissions["finance.manage"]) && Boolean(row.manualConfirmation) && row.paymentStatus === "paid";
   const checkInAction = legacyCheckInAction({
     canCheckIn: Boolean(permissions["checkin.manage"]),
@@ -451,11 +481,7 @@ export function OperationRow({
               Restore
             </Button>
           )}
-          {canRefund && (
-            <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs text-destructive" disabled={pending} onClick={() => onAction("mark-refunded", refundTitle)}>
-              <ReceiptText className="h-3.5 w-3.5" /> Refund
-            </Button>
-          )}
+          {canRefund && <RefundActions row={row} disabled={pending} onAction={onAction} />}
           {canReopenManual && (
             <Button variant="outline" size="sm" className="h-8 text-xs" disabled={pending} onClick={() => onAction("reopen-manual-payment", "Reverse manual payment confirmation")}>
               Reopen payment

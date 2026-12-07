@@ -7,7 +7,16 @@
  */
 
 import { query } from "@/lib/db.server";
-import type { CouponLookup, CouponRow } from "./pricing";
+import { allow, RATE_LIMITS } from "@/server/http/rate-limit";
+import { normalizedCouponCode, type CouponLookup, type CouponRow } from "./pricing";
+
+export function allowCouponAttempt(userId: string, eventId: string, code: unknown): boolean {
+	return !normalizedCouponCode(code) || allow(`coupon:${userId}:${eventId}`, RATE_LIMITS.coupon);
+}
+
+export const couponNotApplicable = { code: "COUPON_NOT_APPLICABLE", error: "This coupon code could not be applied" };
+export const couponRateLimited = { code: "TOO_MANY_REQUESTS", error: "Too many coupon attempts. Please wait a few minutes." };
+
 
 export const couponLookup: CouponLookup = {
 	async find(eventId: string, code: string): Promise<CouponRow | null> {

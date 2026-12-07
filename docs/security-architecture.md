@@ -116,9 +116,10 @@ Security-sensitive invariants include:
 - a payment whose webhook was lost can be confirmed by a bounded, validated
   provider status read on the reconciliation pass or the attendee refresh, so a
   confirmed payment never depends on webhook delivery alone;
-- the provider status read is opt-in (`PAYGATE_STATUS_READ`) and off by default
-  until its path and key scope are confirmed against a PayGate sandbox; while it
-  is off, no provider read happens at all;
+- provider status reads are opt-in per environment (`PAYGATE_STATUS_READ`).
+  Verify the configured key against the merchant GET route with a generated
+  payment identifier before activation. Use synthetic fixtures to exercise
+  successful payment states;
 - a reservation that holds a provider payment session is never released on
   local clock alone: only an affirmative provider answer may end it. An outage,
   a timeout, a rate limit, a 401/403 and **a 404** all keep the reservation,
@@ -137,6 +138,16 @@ A branch administrator records the membership evidence and expiry in Users.
 Attendee profile claims are retained separately for registration forms.
 Revocation of membership verification affects new quotes and registrations.
 Existing payments continue to use the booked amount.
+
+Google sign-in uses the stored subject once an account is linked. A new
+subject cannot acquire a linked account through its email address. Establish
+a pre-seeded administrator’s Google identity under the regular user role
+before an existing administrator grants the privileged role. The application
+retains existing roles and assignments when checking sign-in eligibility.
+
+Pricing preview and booking share a coupon attempt limit per account and
+event. Both return the same public response for invalid and exhausted codes.
+Assignment start and end bounds are checked before a grant is written.
 
 Public verification still reports revoked certificates. Every rendered
 download checks credential status before reading the render cache. The public
