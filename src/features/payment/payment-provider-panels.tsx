@@ -43,7 +43,7 @@ export function PaymentProgress({ complete = false }: { complete?: boolean }) {
             </div>
           )}
           <div
-            className={`flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.13em] ${index <= active ? "text-ieee-blue" : "text-slate-400"}`}
+            className={`flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.13em] ${index <= active ? "text-ieee-blue" : "text-slate-600"}`}
           >
             <span
               className={`flex h-5 w-5 items-center justify-center rounded-full border ${index < active ? "border-ieee-blue bg-ieee-blue text-white" : index === active ? "border-ieee-blue bg-ieee-blue/5" : "border-slate-200"}`}
@@ -200,7 +200,11 @@ export function PaymentProviderPanel({
               </p>
             )}
 
-            <div className="mx-auto mt-5 flex w-fit items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] font-bold text-slate-600">
+            <div
+              role="status"
+              aria-live="polite"
+              className="mx-auto mt-5 flex w-fit items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] font-bold text-slate-600"
+            >
               <motion.span
                 className={`h-2 w-2 rounded-full ${providerCheckDelayed ? "bg-amber-400" : "bg-emerald-500"}`}
                 animate={reduceMotion ? undefined : { opacity: [0.45, 1, 0.45] }}
@@ -309,13 +313,12 @@ export function PaymentProviderPanel({
                 <span className="font-mono text-base font-black text-slate-900">{formatCountdown(secondsLeft)}</span>
               </div>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
-                <motion.div
-                  className="h-full rounded-full bg-ieee-blue"
-                  animate={{ width: `${remainingPercent}%` }}
-                  transition={{ duration: reduceMotion ? 0 : 0.35 }}
+                <div
+                  className="h-full origin-left rounded-full bg-ieee-blue transition-transform duration-300 motion-reduce:transition-none"
+                  style={{ transform: `scaleX(${Math.max(0, Math.min(100, remainingPercent)) / 100})` }}
                 />
               </div>
-              <p className="mt-4 inline-flex items-center justify-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">
+              <p className="mt-4 inline-flex items-center justify-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-600">
                 <ShieldCheck className="h-3.5 w-3.5" /> Verified securely by PayGate
               </p>
             </div>

@@ -11,8 +11,8 @@ import {
   UserCheck,
 } from "lucide-react";
 import { PanelHeader } from "@/components/admin/panel-header";
+import { SearchField } from "@/components/admin/search-field";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { ConfirmButton } from "@/components/admin/confirm-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/lib/auth-context";
@@ -112,15 +112,12 @@ export default function AdminExecom() {
         }
       />
 
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          placeholder="Search members…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="pl-9"
-        />
-      </div>
+      <SearchField
+        label="Search executive committee members"
+        placeholder="Search members…"
+        value={search}
+        onChange={setSearch}
+      />
 
       {isLoading ? (
         <ExecomSkeleton />

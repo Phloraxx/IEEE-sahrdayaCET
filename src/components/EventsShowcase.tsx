@@ -83,9 +83,8 @@ export function EventsShowcase() {
       {/* Restored June gallery: a bright canvas, tilted image rail and oversized type. */}
       <div className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-b from-transparent via-transparent to-white/90" />
       <div
-        tabIndex={0}
         aria-label="Selected past event photographs"
-        className={`relative z-0 -rotate-3 scale-110 mb-12 md:mb-16 focus-visible:outline-2 focus-visible:outline-ieee-blue ${reduceMotion ? 'overflow-x-auto pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden' : 'overflow-hidden'}`}
+        className={`relative z-0 -rotate-3 scale-110 mb-12 md:mb-16 ${reduceMotion ? 'overflow-x-auto pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden' : 'overflow-hidden'}`}
       >
         <div ref={imagesRef} data-testid="curated-event-strip" className="flex w-max gap-4">
           {copies.flatMap(copy => eventImages.map((image, index) => (
@@ -104,7 +103,6 @@ export function EventsShowcase() {
       {/* Under reduced motion this rail stops scrolling itself and becomes a
           horizontal scroller, so it has to be reachable by keyboard. */}
       <div
-        tabIndex={reduceMotion ? 0 : undefined}
         aria-label={reduceMotion ? "Event formats" : undefined}
         className={`relative z-20 ${reduceMotion ? 'overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden' : 'overflow-hidden'}`}
       >
