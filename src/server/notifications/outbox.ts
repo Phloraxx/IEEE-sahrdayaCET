@@ -13,7 +13,7 @@
  * (`src/server/jobs/scheduler.server.ts`).
  */
 
-import { query } from "@/lib/db.server";
+import { isUniqueViolation, query } from "@/lib/db.server";
 
 export type NotificationKind = "ticket" | "receipt" | "certificate";
 
@@ -81,8 +81,11 @@ export async function enqueue(
 			 VALUES (?, ?, ?, 'pending', ?, ?, 0, ?, '', '', '', ?, ?)`,
 			[id, input.registrationId, kind, recipient, `${input.registrationId}:${kind}`, now, now, now],
 		);
-	} catch {
-		// A concurrent enqueue may have won the unique dedupe index.
+	} catch (error) {
+		// Only the unique dedupe race is benign. A CHECK or write failure must
+		// surface: silently committing a registration with no email is worse than
+		// failing the command.
+		if (!isUniqueViolation(error)) throw error;
 		const raced = await findOutbox(input.registrationId, kind);
 		return raced?.id ?? null;
 	}

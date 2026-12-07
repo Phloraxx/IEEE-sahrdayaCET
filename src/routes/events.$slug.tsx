@@ -338,10 +338,12 @@ export default function EventDetailPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#f4f2ed] text-[#111315] selection:bg-[#00629B] selection:text-white">
+    <>
       <link rel="canonical" href={canonicalUrl} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJson(eventSchema) }} />
       <Navbar />
+
+      <main className="min-h-screen bg-[#f4f2ed] text-[#111315] selection:bg-[#00629B] selection:text-white">
 
       <section data-testid="event-programme-hero" className="relative overflow-hidden bg-[#f4f2ed] text-[#111315]">
         <div className="relative mx-auto max-w-[1180px] px-5 pb-6 pt-16 sm:px-8 sm:pb-8 sm:pt-20 md:pt-24 lg:pt-28">
@@ -558,7 +560,8 @@ export default function EventDetailPage() {
           </div>
         </motion.div>
       )}
+      </main>
       <Footer mobileActionClearance />
-    </main>
+    </>
   );
 }

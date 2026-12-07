@@ -396,6 +396,11 @@ export interface TranslatedFilter {
 	params: unknown[];
 }
 
+/** Public filter limits. A legitimate admin search is far below all three. */
+const MAX_FILTER_LENGTH = 512;
+const MAX_FILTER_TOKENS = 128;
+const MAX_FILTER_DEPTH = 16;
+
 /**
  * Resolve a legacy backend field name to the column it means, or null.
  *
@@ -427,9 +432,16 @@ export function translateFilter(
 	allowedColumns: ReadonlySet<string>,
 	aliases: Readonly<Record<string, string>> = {},
 ): TranslatedFilter {
+	if (filter.length > MAX_FILTER_LENGTH) {
+		throw new Error(`Filter is longer than ${MAX_FILTER_LENGTH} characters`);
+	}
 	const tokens = tokenize(filter);
+	if (tokens.length > MAX_FILTER_TOKENS) {
+		throw new Error(`Filter has more than ${MAX_FILTER_TOKENS} tokens`);
+	}
 	const params: unknown[] = [];
 	let position = 0;
+	let depth = 0;
 
 	function parseExpression(): string {
 		let left = parseTerm();
@@ -454,10 +466,15 @@ export function translateFilter(
 	function parseFactor(): string {
 		const token = tokens[position];
 		if (token?.kind === "lparen") {
+			depth += 1;
+			if (depth > MAX_FILTER_DEPTH) {
+				throw new Error(`Filter is nested deeper than ${MAX_FILTER_DEPTH} levels`);
+			}
 			position += 1;
 			const inner = parseExpression();
 			if (tokens[position]?.kind !== "rparen") throw new Error("Unbalanced filter parentheses");
 			position += 1;
+			depth -= 1;
 			return inner;
 		}
 

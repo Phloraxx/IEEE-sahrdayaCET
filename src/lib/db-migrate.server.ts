@@ -236,6 +236,50 @@ export const SHAPE_MARKERS: Record<1 | 2 | 3, ObjectRequirement[]> = {
 	3: [
 		{ type: "table", name: "notification_outbox", columns: ["event_id"], sqlIncludes: "'event_cancelled'" },
 		{ type: "index", name: "event_waitlist_active_uq", sqlIncludes: "('waiting', 'offered')" },
+		// Financial structures. A v3 database that lost any of these can still
+		// look "current" by user_version, so the shape check must name them.
+		{
+			type: "table",
+			name: "payments",
+			columns: ["id", "status", "collected_paise", "refunded_paise", "provider_order_id", "manual_review"],
+		},
+		{ type: "index", name: "payments_provider_order_uq", sqlIncludes: "WHERE provider_order_id IS NOT NULL" },
+		{ type: "index", name: "payments_registration_idx" },
+		{
+			type: "table",
+			name: "payment_refunds",
+			columns: ["id", "payment_id", "idempotency_key", "amount_paise", "status", "provider_refund_id"],
+		},
+		{ type: "index", name: "payment_refunds_idem_uq" },
+		{ type: "index", name: "payment_refunds_payment_idx" },
+		{
+			type: "table",
+			name: "payment_webhook_events",
+			columns: ["id", "event_id", "event_type", "payload_hash", "status"],
+		},
+		{ type: "index", name: "payment_webhook_events_uq" },
+		{
+			type: "table",
+			name: "payment_attempts",
+			columns: ["id", "payment_id", "provider_payment_id", "status"],
+		},
+		// Registration and waitlist uniqueness are capacity invariants, not
+		// cosmetic indexes: losing one allows double booking or double queueing.
+		{ type: "index", name: "registrations_active_uq", sqlIncludes: "WHERE registration_status <> 'cancelled'" },
+		{ type: "index", name: "registrations_ticket_uq", sqlIncludes: "WHERE ticket_id IS NOT NULL" },
+		{ type: "table", name: "event_waitlist", columns: ["event_id", "user_id", "status", "active_key"] },
+		// Attendance is append-only. The triggers are what stop an UPDATE/DELETE
+		// from rewriting the record a frozen qualification snapshot was built on.
+		{ type: "trigger", name: "attendance_records_no_update" },
+		{ type: "trigger", name: "attendance_records_no_delete" },
+		// Authorization state used by every scoped capability check.
+		{
+			type: "table",
+			name: "organization_assignments",
+			columns: ["id", "user_id", "role_code", "scope_type", "society_id", "event_id", "active"],
+		},
+		{ type: "index", name: "oa_user_idx" },
+		{ type: "index", name: "oa_scope_idx" },
 	],
 };
 

@@ -232,6 +232,10 @@ export async function runBackup(): Promise<BackupResult> {
 
 		const source = new Database(dbPath, { readonly: true, fileMustExist: true });
 		try {
+			// Wait briefly for a writer's checkpoint instead of failing the whole
+			// backup on the first busy millisecond. Bounded so it cannot stall the
+			// scheduler behind a stuck writer.
+			source.pragma("busy_timeout = 5000");
 			source.prepare("VACUUM INTO ?").run(snapshot);
 		} finally {
 			source.close();
