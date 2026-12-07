@@ -129,6 +129,15 @@ test.describe("release gate — domain workflows", () => {
 		expect(paymentSession.paymentId).toMatch(/^pg_rg_/);
 		expect(paymentSession.payableAmount).toBe("200.37");
 
+		const paymentGet = await request.get(`/api/registrations/${reg.registrationId}/payment`, {
+			headers: { cookie: cookieHeader(member) },
+		});
+		expect(await paymentGet.json()).toMatchObject({
+			registrationId: reg.registrationId, provider: "paygate", registrationStatus: "pending",
+			paymentId: paymentSession.paymentId, payableAmount: "200.37",
+		});
+		expect(paymentSession).toMatchObject({ registrationStatus: "pending", provider: "paygate" });
+
 		// 3. Invalid HMAC signature rejected -> 401
 		const badSigRes = await request.post("/api/webhooks/paygate", {
 			headers: {
@@ -258,7 +267,10 @@ test.describe("release gate — domain workflows", () => {
 			headers: { cookie: cookieHeader(recUser), origin: appUrl() },
 		});
 		expect(reconcileRes.status()).toBe(200);
-		expect((await reconcileRes.json()).paymentStatus).toBe("paid");
+		expect(await reconcileRes.json()).toMatchObject({
+			registrationId: reg2.registrationId, provider: "paygate", paymentStatus: "paid",
+			ticketId: expect.any(String), upiUri: "",
+		});
 
 		// 8. Admin refunds reg2, checks registrations filter & rejects unknown filter keys
 		const refundRes = await request.post(`/api/admin/registrations/${reg2.registrationId}/command`, {

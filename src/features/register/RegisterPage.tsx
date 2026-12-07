@@ -365,30 +365,27 @@ export default function RegisterPage({ eventId, initialEvent }: PageProps) {
 
   useEffect(() => {
     if (!event || !user?.id || !event.isPaid) return;
-    const wantsMemberPrice = event.ieeeMemberDiscountPercent > 0 && isIeeeMember;
-    if (!wantsMemberPrice && !appliedCouponCode) {
+    const hasMemberPricing = event.ieeeMemberDiscountPercent > 0;
+    if (!hasMemberPricing && !appliedCouponCode) {
       setPricingPreview(null);
       return;
     }
-    if (wantsMemberPrice && !ieeeMembershipId.trim()) {
-      setPricingPreview(null);
-      return;
-    }
+    let active = true;
     const timer = window.setTimeout(() => {
       void previewPricing(event.id, {
-        isIeeeMember,
-        ieeeMembershipId,
         couponCode: appliedCouponCode,
       }).then((preview) => {
+        if (!active) return;
         setPricingPreview(preview);
         if (appliedCouponCode) setCouponError(null);
       }).catch((error) => {
+        if (!active) return;
         setPricingPreview(null);
         if (appliedCouponCode) setCouponError(requestErrorMessage(error, "Pricing could not be refreshed"));
       });
     }, 300);
-    return () => window.clearTimeout(timer);
-  }, [appliedCouponCode, event, ieeeMembershipId, isIeeeMember, user?.id]);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [appliedCouponCode, event, user?.id]);
 
   const handleApplyCoupon = async () => {
     if (!event || !couponCode.trim()) {
@@ -466,7 +463,6 @@ export default function RegisterPage({ eventId, initialEvent }: PageProps) {
       const value = customFields[field.id];
       if (!value || (field.type === "checkbox" && value !== "true")) next[field.id] = `${field.label} is required`;
     }
-    if (event?.ieeeMemberDiscountPercent && isIeeeMember && !ieeeMembershipId.trim()) next.ieeeMembershipId = "IEEE Membership ID is required for the member price";
     if (event?.isPaid && couponCode.trim() && appliedCouponCode !== couponCode.trim().toUpperCase()) next.coupon = "Apply or clear the coupon code before continuing";
     if (!acceptedTerms) next.terms = "Please confirm the information before continuing";
     setErrors(next);
@@ -663,7 +659,7 @@ export default function RegisterPage({ eventId, initialEvent }: PageProps) {
                       <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-black/58">IEEE membership</p>
                       <div>
                         <label className="flex cursor-pointer items-center gap-3"><input type="checkbox" checked={isIeeeMember} onChange={(e) => { setIsIeeeMember(e.target.checked); setErrors((current) => { const next = { ...current }; delete next.ieeeMembershipId; return next; }); }} className="h-4 w-4 accent-[#00629B]" /><span className="text-sm font-semibold">I am an IEEE member</span></label>
-                        <AnimatePresence initial={false}>{isIeeeMember && <motion.label initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="mt-5 block overflow-hidden"><span className="block text-xs font-bold">IEEE Membership ID{event.ieeeMemberDiscountPercent > 0 ? " *" : ""}</span><input id="registration-ieeeMembershipId" aria-invalid={Boolean(errors.ieeeMembershipId)} aria-describedby={errors.ieeeMembershipId ? "registration-ieeeMembershipId-error" : undefined} value={ieeeMembershipId} onChange={(e) => { setIeeeMembershipId(e.target.value); setErrors((current) => { const next = { ...current }; delete next.ieeeMembershipId; return next; }); }} className={`${fieldClass} ${errors.ieeeMembershipId ? "border-rose-500" : ""}`} placeholder="Membership ID" />{errors.ieeeMembershipId && <span id="registration-ieeeMembershipId-error" className="mt-1.5 block text-xs text-rose-600">{errors.ieeeMembershipId}</span>}{event.ieeeMemberDiscountPercent > 0 && <span className="mt-2 block text-xs text-black/58">IEEE members receive {event.ieeeMemberDiscountPercent}% off after providing a Membership ID.</span>}{pricingPreview?.discountSource === "ieee_member" && <span className="mt-2 block text-xs font-semibold text-emerald-700">{pricingPreview.label} · ₹{pricingPreview.amount}</span>}</motion.label>}</AnimatePresence>
+                        <AnimatePresence initial={false}>{isIeeeMember && <motion.label initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="mt-5 block overflow-hidden"><span className="block text-xs font-bold">IEEE Membership ID</span><input id="registration-ieeeMembershipId" aria-invalid={Boolean(errors.ieeeMembershipId)} aria-describedby={errors.ieeeMembershipId ? "registration-ieeeMembershipId-error" : undefined} value={ieeeMembershipId} onChange={(e) => { setIeeeMembershipId(e.target.value); setErrors((current) => { const next = { ...current }; delete next.ieeeMembershipId; return next; }); }} className={`${fieldClass} ${errors.ieeeMembershipId ? "border-rose-500" : ""}`} placeholder="Membership ID" />{errors.ieeeMembershipId && <span id="registration-ieeeMembershipId-error" className="mt-1.5 block text-xs text-rose-600">{errors.ieeeMembershipId}</span>}{event.ieeeMemberDiscountPercent > 0 && <span className="mt-2 block text-xs text-black/58">The {event.ieeeMemberDiscountPercent}% discount applies to accounts with current membership verification. Contact the organizers if you need your membership verified.</span>}{pricingPreview?.discountSource === "ieee_member" && <span className="mt-2 block text-xs font-semibold text-emerald-700">{pricingPreview.label} · ₹{pricingPreview.amount}</span>}</motion.label>}</AnimatePresence>
                       </div>
                     </div>
                   )}

@@ -24,7 +24,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
 		const { user } = await requireApiUser(request);
 		const result = await startPayment(String(params.id ?? ""), user.id);
 		if (!result.ok) return json({ code: result.code, error: result.error }, result.status);
-		return json(result, result.status);
+		const status = await getPaymentStatus(String(params.id ?? ""), user.id);
+		if (!status.ok) return json({ code: status.code, error: status.error }, status.status);
+		return json(status, result.status);
 	} catch (error) {
 		return toErrorResponse(error);
 	}

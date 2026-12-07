@@ -643,10 +643,13 @@ export async function runEventWorkflow(
 	}
 
 	await withTransaction(async () => {
-		await query(
-			`UPDATE events SET status = ?, registration_open = ?, updated_at = ? WHERE id = ?`,
-			[nextStatus, nextRegistrationOpen ? 1 : 0, new Date().toISOString(), event.id],
+		const updated = await query(
+			`UPDATE events SET status = ?, registration_open = ?, updated_at = ?
+			  WHERE id = ? AND status IS ? AND registration_open IS ? AND is_deleted IS ? RETURNING id`,
+			[nextStatus, nextRegistrationOpen ? 1 : 0, new Date().toISOString(),
+				event.id, event.status, event.registration_open, event.is_deleted],
 		);
+		if (!updated.rows[0]) fail(409, "EVENT_CHANGED", "The event changed. Refresh before trying again.");
 		await audit({
 			actorId: actor.id,
 			action: `event.lifecycle.${action}`,
