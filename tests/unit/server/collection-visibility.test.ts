@@ -17,7 +17,8 @@ describe("collection publication visibility", () => {
 	});
 
 	it("strips execom contact details without the manage capability", () => {
-		expect(COLLECTION_POLICIES.execom!.publicOmit).toEqual(["email", "phone"]);
+		expect(COLLECTION_POLICIES.execom!.publicFields).not.toContain("email");
+		expect(COLLECTION_POLICIES.execom!.publicFields).not.toContain("phone");
 		expect(COLLECTION_POLICIES.execom!.publicOmitBypass).toBe("execom.manage");
 	});
 
@@ -67,7 +68,7 @@ describe("full visibility is the bypass capability, not the absence of a deny-li
 	it("denies full visibility to a collection that declares no bypass capability", async () => {
 		await expect(
 			hasFullVisibility(
-				{ table: "t", read: "public", write: "capability", publicFields: ["id"] },
+				{ table: "t", read: "public", publicFields: ["id"] },
 				{ id: "u1", role: "user" },
 			),
 		).resolves.toBe(false);

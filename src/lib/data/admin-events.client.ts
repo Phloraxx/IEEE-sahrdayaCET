@@ -175,9 +175,15 @@ export async function saveAdminEvent(input: {
 
   let event: RecordModel;
   if (input.id) {
-    event = await client.records("events").update(input.id, body);
+    event = await client.send<RecordModel>(`/api/admin/events/${encodeURIComponent(input.id)}`, {
+      method: "PATCH",
+      body,
+    });
   } else {
-    event = await client.records("events").create(body);
+    event = await client.send<RecordModel>("/api/admin/events", {
+      method: "POST",
+      body,
+    });
   }
 
   if (input.bannerFile) {
@@ -198,7 +204,7 @@ export async function saveAdminEvent(input: {
     // the just-created event; on edits, the event update remains and the coupon
     // reconciliation can be retried without partially applying the coupon set.
     if (!input.id) {
-      try { await client.records("events").delete(event.id); } catch { /* best effort */ }
+      try { await client.send(`/api/admin/events/${encodeURIComponent(event.id)}`, { method: "DELETE" }); } catch { /* best effort */ }
     }
     throw error;
   }
