@@ -19,7 +19,7 @@ WORKDIR /app
 # a silent fallback.
 COPY package.json bun.lock ./
 # Keep the registry cache across builds: a lockfile change then costs an
-# install, not a re-download. Requires BuildKit; Dokploy builds with it.
+# install, not a re-download. Requires BuildKit.
 RUN --mount=type=cache,id=bun-cache,target=/root/.bun/install/cache,sharing=locked \
     bun install --frozen-lockfile
 

@@ -3,17 +3,16 @@
 ## Deployment platform (2026-12)
 
 The live platform is **Levelrail**: `ieee-prod` (ieeesahrdaya.com) and
-`ieee-staging` (staging.ieeesahrdaya.com) each run one blue-green replica of the
-published image, with digest-pinned releases. Production deploys only through CD's
-explicit image deploy after the GitHub `Production` environment gate; staging
-follows the `:production` tag by image auto-update (5-minute poll).
+`ieee-staging` (staging.ieeesahrdaya.com) each run one single-replica
+stop-first container (`deploy.stop_first_default=true`) of the published image,
+with digest-pinned releases. Production deploys only through CD's explicit image
+deploy after the GitHub `Production` environment gate; staging follows the
+`:production` tag by image auto-update (5-minute poll).
 
 **Dokploy was decommissioned on 2026-12-05.** Its control-plane and PostgreSQL
-containers, Compose records, Swarm services, webhook secrets, project networks and
-`/etc/dokploy` metadata were removed after every public domain and Traefik route
-was verified unaffected. Recovery copies of its metadata, database and TLS config
-are kept under `/home/drvij/ieee-backups/dokploy-*20261205*`. Sections below that
-still mention Dokploy are historical; do not reinstall or re-enable it.
+containers, Compose records, Swarm services, webhook secrets, project networks
+and `/etc/dokploy` metadata were removed; recovery archives remain under
+`/home/drvij/ieee-backups/dokploy-*20261205*`. Do not reinstall or re-enable it.
 
 ## Runtime images
 
@@ -50,7 +49,6 @@ SITE_HOST=ieeesahrdaya.com|staging.ieeesahrdaya.com
 ROUTER_KEY=ieee-production-web|ieee-staging-web
 SQLITE_DATA_DIR=/srv/ieee/data
 UPLOADS_HOST_DIR=/srv/ieee/data/uploads
-PB_ENCRYPTION_KEY=<32-character high-entropy key>
 CERTIFICATE_RENDER_CAPABILITY_KEY=<32+ character high-entropy key, unique per environment>
 ```
 
@@ -201,6 +199,10 @@ Rules the runner follows:
 - a failed backup retries after an hour, not every minute;
 - queued mail is capped at `MAIL_DAILY_LIMIT` over a rolling 24 hours, because
   Gmail's quota is per account and shared with every other client;
+- backups serialize through an exclusive `.backup.lock` lockfile so automated
+  daily runs and manual `scripts/backup-now.ts` runs never collide;
+- graceful shutdown (`SIGTERM`/`SIGINT`) closes the scheduler and runs a final
+  WAL checkpoint (`closeDatabase()`) before the container exits;
 - `GET /healthz` reports whether the runner is ticking (see **Health and
   readiness** below), not just whether the process answers.
 
@@ -486,11 +488,7 @@ the declared MIME type. PNG, JPEG, WebP and GIF are accepted; SVG and HTML are
 rejected even when declared as `image/png`, so librsvg never sees browser-uploaded
 markup.
 
-**Collection visibility.** `/api/records/*` applies publication state, not
-only deletion: events are public only when published/completed, societies only
-when not hidden, and execom `email`/`phone` are omitted. Staff
-with the matching capability (or an assignment scoped to the row) see the full
-set; a legacy `chair` keeps their own societies through `society_chairs`.
+**Collection visibility.** `/api/records/*` is read-only (`GET` only; mutations return 405) and applies publication state, not only deletion: events are public only when published/completed, societies only when not hidden, and execom `email`/`phone` are omitted. Staff with the matching capability (or an assignment scoped to the row) see the full set; scoped permissions come from active `organization_assignments`.
 
 **Workspace.** `/admin` requires `workspace.view`, not merely a session: an
 ordinary member gets a 403, not the admin shell.
@@ -693,7 +691,8 @@ Levelrail GitHub Action with the resolved digest:
 - `api-url` comes from the repository variable `LEVELRAIL_API_URL`;
 - the action swaps the job OIDC identity for a 15-minute deploy token, so there
   is no long-lived deploy secret (the app needs a CI trust);
-- it deploys `ieee-prod`, waits for the blue-green rollout to pass readiness,
+- it deploys `ieee-prod` with stop-first replacement (`deploy.stop_first_default=true`)
+  so two replicas never write to shared SQLite concurrently, waits for readiness,
   reports a GitHub deployment/check, and redeploys the previous image when the
   new one fails.
 
@@ -771,9 +770,9 @@ Production does not build on the deploy path. It pulls.
    upload. It resolves the resulting manifest digest.
 3. CD calls the Levelrail GitHub Action with that digest. Levelrail pulls only
    the layers the node does not already have (7/10 layers were reused across
-   recent releases), starts a blue-green replica, waits for readiness plus a
-   10-second stability window, then moves traffic. The previous digest stays as
-   the rollback target.
+   recent releases), stops the previous container, starts the new replica against
+   shared SQLite, and waits for `/healthz` readiness. The previous digest stays
+   as the rollback target.
 4. CD verifies the origin reports the tree it attached (see **Verifying a
    deploy**). A successful rollout is not the end of the deploy.
 
