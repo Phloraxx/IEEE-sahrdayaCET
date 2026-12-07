@@ -11,6 +11,7 @@
  * the loopback origin. No client-side token, no localStorage, no proxy.
  */
 
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { mintSession, releaseGateDbPath, requireReleaseGate, SESSION_COOKIE_NAME } from "./release-gate-support";
 
@@ -66,6 +67,17 @@ async function signInAsAdmin(page: Page): Promise<void> {
 	]);
 }
 
+async function assertNoSevereAxe(page: Page, label: string): Promise<void> {
+	const axeResults = await new AxeBuilder({ page })
+		.withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+		.analyze();
+	const severe = axeResults.violations.filter((v) => v.impact === "critical" || v.impact === "serious");
+	expect(
+		severe,
+		`Critical/serious WCAG AA violations on ${label}: ${severe.map((v) => `${v.id}(${v.nodes.length})`).join(", ")}`,
+	).toEqual([]);
+}
+
 test.describe("release gate — browser", () => {
 	test.beforeAll(() => {
 		requireReleaseGate();
@@ -75,6 +87,11 @@ test.describe("release gate — browser", () => {
 	test("public pages render and hydrate without console errors", async ({ page }) => {
 		const errors = collectErrors(page);
 		const failed = collectFailedApi(page);
+
+		const home = await page.goto("/");
+		expect(home?.status()).toBe(200);
+		await expect(page.locator("h1").first()).toBeVisible();
+		await assertNoSevereAxe(page, "/ (desktop)");
 
 		const events = await page.goto("/events");
 		expect(events?.status()).toBe(200);
@@ -86,6 +103,12 @@ test.describe("release gate — browser", () => {
 		const detail = await page.goto("/events/ci-release-gate-demo");
 		expect(detail?.status()).toBe(200);
 		await expect(page.getByRole("heading", { name: /CI Release Gate Demo Event/i }).first()).toBeVisible();
+		await assertNoSevereAxe(page, "/events/ci-release-gate-demo");
+
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.goto("/");
+		await expect(page.locator("h1").first()).toBeVisible();
+		await assertNoSevereAxe(page, "/ (mobile)");
 
 		expect(failed).toEqual([]);
 		expect(errors).toEqual([]);
@@ -139,5 +162,13 @@ test.describe("release gate — browser", () => {
 		await expect
 			.poll(() => calls.some((path) => path.startsWith("/api/")), { timeout: 15_000 })
 			.toBe(true);
+		await expect(page.locator("h1").first()).toBeVisible();
+		await assertNoSevereAxe(page, "/admin/dashboard");
+
+		await page.setViewportSize({ width: 390, height: 844 });
+		const registerResp = await page.goto("/register/ci-event-published");
+		expect(registerResp?.status()).toBe(200);
+		await expect(page.locator("h1").first()).toBeVisible();
+		await assertNoSevereAxe(page, "/register/ci-event-published (mobile)");
 	});
 });

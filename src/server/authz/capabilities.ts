@@ -154,31 +154,6 @@ for (const [alias, canonical] of Object.entries(ROLE_ALIASES)) {
 	ROLE_CAPABILITIES[alias] = CANONICAL_ROLE_CAPABILITIES[canonical];
 }
 
-/** What a legacy `chair` gets, before society scoping is applied. */
-export const LEGACY_CHAIR_CAPABILITIES: readonly Capability[] = [
-	"workspace.view",
-	"events.view",
-	"events.create",
-	"events.edit",
-	"events.publish",
-	"events.cancel",
-	"events.archive",
-	"events.complete",
-	"registrations.view",
-	"registrations.manage",
-	"registrations.manual",
-	"checkin.manage",
-	"finance.view",
-	"societies.view",
-	"societies.edit",
-	"reports.view",
-	"certificates.view",
-	"certificates.manage_templates",
-	"certificates.issue",
-	"certificates.send",
-	"certificates.revoke",
-];
-
 /** Which scopes each canonical role may be granted at. */
 export const CANONICAL_ROLE_SCOPES: Record<CanonicalRole, readonly ScopeType[]> = {
 	organizer: ["branch", "society", "event"],
@@ -358,39 +333,22 @@ export function activeAssignments(
 // ---------------------------------------------------------------------------
 
 /**
- * A legacy `chair` owns a society when its id is in `societies.chairs`.
- *
- * `societyChairIds` is passed in rather than looked up, so this stays pure.
- */
-export function legacyChairOwnsSociety(
-	actor: Actor | null | undefined,
-	societyId: string | null | undefined,
-	societyChairIds: readonly string[] = [],
-): boolean {
-	if (authRole(actor) !== "chair" || !societyId) return false;
-	return societyChairIds.includes(String(actor?.id ?? ""));
-}
-
-/**
  * Capabilities from the legacy `users.role` column alone.
  *
- * `admin` gets everything; `content` gets the content pair; `chair` gets the
- * legacy set but only inside a society it chairs (except `workspace.view`).
+ * `admin` gets everything; `content` gets content management; `chair` retains
+ * workspace entry only (`workspace.view`) while society permissions come from
+ * `organization_assignments`.
  */
 export function legacyHasCapability(
 	actor: Actor | null | undefined,
 	capability: Capability,
-	context: ScopeContext = {},
-	societyChairIds: readonly string[] = [],
 ): boolean {
 	const role = authRole(actor);
 	if (role === "admin") return true;
 	if (role === "content") {
 		return capability === "workspace.view" || capability === "content.manage";
 	}
-	if (role !== "chair" || !contains(LEGACY_CHAIR_CAPABILITIES, capability)) return false;
-	if (capability === "workspace.view") return true;
-	return legacyChairOwnsSociety(actor, context.societyId, societyChairIds);
+	return role === "chair" && capability === "workspace.view";
 }
 
 // ---------------------------------------------------------------------------
@@ -408,11 +366,10 @@ export function hasCapability(
 	capability: Capability,
 	context: ScopeContext = {},
 	assignments: readonly Assignment[] = [],
-	societyChairIds: readonly string[] = [],
 	nowMs?: number,
 ): boolean {
 	if (!actor?.id || !capability) return false;
-	if (legacyHasCapability(actor, capability, context, societyChairIds)) return true;
+	if (legacyHasCapability(actor, capability)) return true;
 
 	for (const row of activeAssignments(assignments, nowMs)) {
 		if (!capabilitiesForRole(row.roleCode).includes(capability)) continue;
@@ -435,17 +392,9 @@ export function hasEventCapability(
 	capability: Capability,
 	event: { id?: string; societyId?: string | null } | null | undefined,
 	assignments: readonly Assignment[] = [],
-	societyChairIds: readonly string[] = [],
 	nowMs?: number,
 ): boolean {
-	return hasCapability(
-		actor,
-		capability,
-		eventContext(event),
-		assignments,
-		societyChairIds,
-		nowMs,
-	);
+	return hasCapability(actor, capability, eventContext(event), assignments, nowMs);
 }
 
 /**
@@ -482,7 +431,7 @@ export function effectiveCapabilities(
 		out.add("content.manage");
 	}
 	if (role === "chair") {
-		for (const capability of LEGACY_CHAIR_CAPABILITIES) out.add(capability);
+		out.add("workspace.view");
 	}
 	for (const row of activeAssignments(assignments, nowMs)) {
 		for (const capability of capabilitiesForRole(row.roleCode)) out.add(capability);
@@ -530,7 +479,7 @@ export function mayManageAssignments(
 ): boolean {
 	if (authRole(actor) === "admin") return true;
 	if (scopeType === "branch") {
-		return hasCapability(actor, "assignments.manage", {}, assignments, [], nowMs);
+		return hasCapability(actor, "assignments.manage", {}, assignments, nowMs);
 	}
 	if (scopeType === "society") {
 		return hasCapability(
@@ -538,7 +487,6 @@ export function mayManageAssignments(
 			"assignments.manage",
 			{ societyId: societyId ?? "" },
 			assignments,
-			[],
 			nowMs,
 		);
 	}
@@ -549,7 +497,6 @@ export function mayManageAssignments(
 			"assignments.manage",
 			event,
 			assignments,
-			[],
 			nowMs,
 		);
 	}

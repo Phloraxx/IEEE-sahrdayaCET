@@ -16,6 +16,7 @@ import Database from "better-sqlite3";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { checkCoherence, countFiles, verifyArchive } from "../src/server/jobs/backup-verify";
 
 interface Manifest {
 	createdAt?: string;
@@ -26,6 +27,7 @@ interface Manifest {
 	tables?: number;
 	uploadsEntry?: string;
 	uploadFiles?: number;
+	referencedFiles?: number;
 }
 
 interface Check {
@@ -39,20 +41,11 @@ function argument(name: string): string {
 	return index >= 0 ? String(process.argv[index + 1] ?? "").trim() : "";
 }
 
-function countFiles(root: string): number {
-	if (!existsSync(root)) return 0;
-	let count = 0;
-	for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
-		if (entry.isFile()) count += 1;
-	}
-	return count;
-}
-
 function fail(message: string): never {
 	throw new Error(message);
 }
 
-function main() {
+async function main() {
 	const archive = resolve(argument("--archive") || "");
 	const target = resolve(argument("--to") || "");
 	const force = process.argv.includes("--force");
@@ -65,6 +58,12 @@ function main() {
 	if (existsSync(target) && readdirSync(target).length > 0 && !force) {
 		fail(`target is not empty: ${target} (pass --force to extract anyway)`);
 	}
+
+	const preflight = await verifyArchive({ path: archive, format: "tar.gz" });
+	if (!preflight.ok) {
+		fail(`archive preflight failed: ${preflight.problems.join("; ")}`);
+	}
+
 	mkdirSync(target, { recursive: true });
 
 	execFileSync("tar", ["-xzf", archive, "-C", target], { stdio: ["ignore", "pipe", "pipe"] });
@@ -126,6 +125,10 @@ function main() {
 		if (typeof manifest.uploadFiles === "number") {
 			push("uploads files", files === manifest.uploadFiles, `${files}/${manifest.uploadFiles}`);
 		}
+		if (typeof manifest.referencedFiles === "number") {
+			const coherence = checkCoherence({ referencedFiles: manifest.referencedFiles, presentFiles: files });
+			push("db/media coherence", coherence.ok, coherence.reason);
+		}
 	}
 
 	const ok = checks.every((check) => check.ok);
@@ -147,9 +150,7 @@ function main() {
 	if (!ok) process.exitCode = 1;
 }
 
-try {
-	main();
-} catch (error) {
+main().catch((error) => {
 	console.error("[restore-backup] failed:", error instanceof Error ? error.message : error);
 	process.exitCode = 1;
-}
+});

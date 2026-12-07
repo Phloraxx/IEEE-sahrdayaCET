@@ -106,18 +106,18 @@ export interface EventWaitlistResponse {
 
 export async function getEventWaitlist(eventId: string): Promise<EventWaitlistResponse> {
   const client = getRecordsClient();
-  return client.send(`/api/events/${encodeURIComponent(eventId)}/waitlist`, { method: "GET" }) as Promise<EventWaitlistResponse>;
+  return client.send<EventWaitlistResponse>(`/api/events/${encodeURIComponent(eventId)}/waitlist`, { method: "GET" });
 }
 
 export async function joinEventWaitlist(eventId: string, academic: { programmeCode?: string; branch?: string; semester?: string } = {}) {
-  return getRecordsClient().send(`/api/events/${encodeURIComponent(eventId)}/waitlist/join`, {
+  return getRecordsClient().send<{ joined: boolean; reused: boolean; state: EventWaitlistState }>(`/api/events/${encodeURIComponent(eventId)}/waitlist/join`, {
     method: "POST",
     body: academic,
-  }) as Promise<{ joined: boolean; reused: boolean; state: EventWaitlistState }>;
+  });
 }
 
 export async function leaveEventWaitlist(eventId: string) {
-  return getRecordsClient().send(`/api/events/${encodeURIComponent(eventId)}/waitlist/leave`, { method: "POST" }) as Promise<{ left: boolean; alreadyLeft: boolean }>;
+  return getRecordsClient().send<{ left: boolean; alreadyLeft: boolean }>(`/api/events/${encodeURIComponent(eventId)}/waitlist/leave`, { method: "POST" });
 }
 
 export interface EventJoinDetails {

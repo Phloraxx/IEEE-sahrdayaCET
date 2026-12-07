@@ -37,5 +37,5 @@ export interface DataHealthReport {
  */
 export async function getAdminDataHealth(): Promise<DataHealthReport> {
   const client = getRecordsClient();
-  return client.send("/api/admin/data-health", { method: "GET" }) as Promise<DataHealthReport>;
+  return client.send<DataHealthReport>("/api/admin/data-health", { method: "GET" });
 }

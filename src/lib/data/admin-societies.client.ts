@@ -1,4 +1,4 @@
-import { getRecordsClient } from "@/lib/records-client";
+import { getRecordsClient, type RecordModel } from "@/lib/records-client";
 import { buildFileUrl, escapeFilterValue } from "@/lib/records";
 import { uploadFile } from "@/lib/data/upload.client";
 
@@ -88,12 +88,21 @@ export async function saveAdminSociety(input: {
     delete payload.chairs;
   }
   const society = input.id
-    ? await client.records("societies").update(input.id, payload)
-    : await client.records("societies").create(payload);
+    ? await client.send<RecordModel>(`/api/admin/societies/${encodeURIComponent(input.id)}`, {
+        method: "PATCH",
+        body: payload,
+      })
+    : await client.send<RecordModel>("/api/admin/societies", {
+        method: "POST",
+        body: payload,
+      });
   await uploadSocietyFiles(String(society.id), { logo: input.logo, banner: input.banner });
   return { society };
 }
 
 export async function archiveAdminSociety(id: string) {
-  await getRecordsClient().records("societies").update(id, { isHidden: true });
+  await getRecordsClient().send(`/api/admin/societies/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: { isHidden: true },
+  });
 }

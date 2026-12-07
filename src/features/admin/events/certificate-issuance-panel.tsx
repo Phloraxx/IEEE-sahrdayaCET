@@ -337,8 +337,9 @@ export function CertificateIssuancePanel({
                     </div>
                   </div>
                   <div className="relative w-full md:w-72">
+                    <label htmlFor="cert-candidate-search" className="sr-only">Search recipients by name or email</label>
                     <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                    <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search name or email" className="pl-9" />
+                    <Input id="cert-candidate-search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search name or email" className="pl-9" />
                   </div>
                 </div>
                 <div className="flex items-center justify-between border-b border-border bg-muted/10 px-4 py-2 text-xs text-muted-foreground">
@@ -466,7 +467,26 @@ export function CertificateIssuancePanel({
               <div className="border-b border-border bg-muted/20 px-4 py-3">
                 <p className="text-sm font-semibold">Included recipients</p>
               </div>
-              <div className="overflow-x-auto">
+              <div className="divide-y divide-border md:hidden">
+                {preview.recipients.map((recipient) => {
+                  const nameWarnings = renderWarningsByRegistration.get(recipient.id) ?? [];
+                  return (
+                    <div key={recipient.id} className="space-y-1.5 px-4 py-3 text-sm">
+                      <p className="font-medium">{recipient.name}</p>
+                      <p className="truncate text-xs text-muted-foreground">{recipient.email || "No email address"}</p>
+                      <div className="flex flex-wrap items-center gap-3 pt-1 text-xs">
+                        {nameWarnings.length > 0 ? <span className="font-medium text-amber-600">Name review ({nameWarnings.length})</span> : <span className="font-medium text-emerald-600">Preflight clear</span>}
+                        {recipient.emailEligible ? (
+                          <span className="inline-flex items-center gap-1 font-medium text-emerald-600"><Mail className="h-3.5 w-3.5" />Email ready</span>
+                        ) : (
+                          <span className="font-medium text-amber-600">Missing email</span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="hidden overflow-x-auto md:block">
                 <table className="w-full min-w-[640px] text-sm">
                   <thead className="border-b border-border text-left text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
                     <tr><th className="px-4 py-3 font-semibold">Name</th><th className="px-4 py-3 font-semibold">Email snapshot</th><th className="px-4 py-3 font-semibold">Name fit</th><th className="px-4 py-3 font-semibold">Delivery</th></tr>
@@ -517,8 +537,9 @@ export function CertificateIssuancePanel({
                   <Label htmlFor="certificate-batch-note">Internal batch note <span className="font-normal text-muted-foreground">(optional)</span></Label>
                   <Textarea id="certificate-batch-note" rows={3} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Why this audience was approved, organizer reference, etc." />
                 </div>
-                <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-background p-4">
+                <label htmlFor="cert-confirm-issue" className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-background p-4">
                   <input
+                    id="cert-confirm-issue"
                     type="checkbox"
                     checked={confirmed}
                     onChange={(event) => setConfirmed(event.target.checked)}
@@ -574,7 +595,19 @@ export function CertificateIssuancePanel({
                 <div><p className="text-sm font-semibold">Issued credentials</p><p className="mt-0.5 font-mono text-[10px] text-muted-foreground">BATCH {issued.batch.id}</p></div>
                 {issued.idempotent && <Badge variant="secondary">Idempotent replay</Badge>}
               </div>
-              <div className="overflow-x-auto">
+              <div className="divide-y divide-border md:hidden">
+                {issued.certificates.map((certificate) => (
+                  <div key={certificate.id} className="space-y-1.5 px-4 py-3 text-sm">
+                    <p className="font-medium">{certificate.recipientName}</p>
+                    <p className="truncate text-xs text-muted-foreground">{certificate.recipientEmail || "No email"}</p>
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <span className="font-mono text-xs font-semibold">{certificate.credentialId}</span>
+                      {certificate.recipientEmail ? <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600"><Mail className="h-3.5 w-3.5" />Ready for later delivery</span> : <span className="text-xs font-medium text-amber-600">Missing email</span>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="hidden overflow-x-auto md:block">
                 <table className="w-full min-w-[720px] text-sm">
                   <thead className="border-b border-border text-left text-[10px] uppercase tracking-[0.14em] text-muted-foreground"><tr><th className="px-4 py-3">Recipient</th><th className="px-4 py-3">Credential ID</th><th className="px-4 py-3">Email status</th></tr></thead>
                   <tbody>

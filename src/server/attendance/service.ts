@@ -20,15 +20,12 @@
 import { query, withTransaction } from "@/lib/db.server";
 import { audit } from "@/server/audit";
 import { hasEventCapability, type Actor } from "@/server/authz/capabilities";
-import { loadAssignments, WorkspaceError } from "@/server/workspace/service";
+import { loadAssignments } from "@/server/workspace/service";
+import { fail } from "@/server/http/errors";
 import { recomputeEventCounters } from "@/server/registration/waitlist";
 
 /** Row types that credit attendance. Anything else leaves state unchanged. */
 export const CREDITING_TYPES = ["present", "entry", "manual_add"] as const;
-
-function fail(status: number, code: string, message: string): never {
-	throw new WorkspaceError(status, code, message);
-}
 
 function clip(value: unknown, max: number): string {
 	return String(value ?? "").trim().slice(0, max);

@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { useQuery } from "@tanstack/react-query";
-import { Award, BadgeCheck, Download, ExternalLink, MailCheck, MailWarning, Search } from "lucide-react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { Award, BadgeCheck, Download, ExternalLink, MailCheck, MailWarning } from "lucide-react";
 import { toast } from "sonner";
 
 import { PanelHeader } from "@/components/admin/panel-header";
+import { SearchField, useDebouncedValue } from "@/components/admin/search-field";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/lib/auth-context";
@@ -69,14 +69,16 @@ export default function AdminCertificates() {
   const [delivery, setDelivery] = useState("all");
   const [page, setPage] = useState(1);
   const [exporting, setExporting] = useState(false);
+  const debouncedSearch = useDebouncedValue(search);
 
   const workspace = useQuery({ queryKey: ["workspace-me", user?.id], queryFn: getWorkspaceMe, enabled: Boolean(user?.id), staleTime: 30_000 });
   const canView = Boolean(workspace.data?.capabilities.includes("certificates.view"));
-  const query = { page, perPage: PER_PAGE, search, event: event === "all" ? "" : event, status, type, delivery };
+  const query = { page, perPage: PER_PAGE, search: debouncedSearch, event: event === "all" ? "" : event, status, type, delivery };
   const registry = useQuery({
     queryKey: ["certificate-registry", query],
     queryFn: () => listCertificateRegistry(query),
     enabled: Boolean(workspace.data && canView),
+    placeholderData: keepPreviousData,
   });
 
   const resetPage = (setter: (value: string) => void) => (value: string) => {
@@ -119,10 +121,12 @@ export default function AdminCertificates() {
         <Metric label="Delivery issues" value={data?.summary.failed ?? 0} icon={MailWarning} />
       </div>
       <div className="grid gap-3 rounded-2xl border border-border bg-card p-4 lg:grid-cols-[minmax(260px,1.4fr)_minmax(200px,1fr)_170px_170px_180px]">
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Name, email, Credential ID or event" className="pl-9" />
-        </div>
+        <SearchField
+          label="Search certificates"
+          value={search}
+          onChange={(nextValue) => { setSearch(nextValue); setPage(1); }}
+          placeholder="Name, email, Credential ID or event"
+        />
         <Select value={event} onValueChange={resetPage(setEvent)}>
           <SelectTrigger><SelectValue placeholder="All events" /></SelectTrigger>
           <SelectContent><SelectItem value="all">All events</SelectItem>{data?.events.map((item) => <SelectItem key={item.id} value={item.id}>{item.title}</SelectItem>)}</SelectContent>

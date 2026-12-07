@@ -56,6 +56,9 @@ const STALE = [
 	[/Content editors own their blog posts/, "the blog product was removed"],
 	[/Blogs and societies also have stable/, "the blog product was removed"],
 	[/POCKETBASE_INTERNAL_URL/, "public server reads query SQLite directly"],
+	[/PB_ENCRYPTION_KEY/, "PB_ENCRYPTION_KEY is a retired PocketBase setting"],
+	[/blue-green\s+(?:containers|replica|rollout)/i, "SQLite uses single-replica stop-first deployment, not simultaneous blue-green replicas"],
+	[/write:\s*"self"|collection CRUD/i, "/api/records/* is read-only; writes use typed /api/admin/* endpoints"],
 ];
 
 function markdownFiles(dir) {

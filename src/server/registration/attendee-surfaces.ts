@@ -25,7 +25,8 @@ import { hasEventCapability, type Actor } from "@/server/authz/capabilities";
 import { getEventAttendanceMode } from "@/lib/event-presentation";
 import { evaluateAudienceEligibility } from "@/lib/event-audience";
 import { normalizeEventRequirements } from "@/lib/event-requirements";
-import { loadAssignments, WorkspaceError } from "@/server/workspace/service";
+import { loadAssignments } from "@/server/workspace/service";
+import { fail } from "@/server/http/errors";
 import { finalFeePaise, jsonObject } from "./helpers";
 import {
 	activeOffers,
@@ -36,10 +37,6 @@ import {
 	type EventRow,
 	type RegistrationRow,
 } from "./waitlist";
-
-function fail(status: number, code: string, message: string): never {
-	throw new WorkspaceError(status, code, message);
-}
 
 function clip(value: unknown, max: number): string {
 	return String(value ?? "").trim().slice(0, max);

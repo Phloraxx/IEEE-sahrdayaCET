@@ -9,10 +9,8 @@
  *
  * Rows are deduped on `<registrationId>:<kind>`, so a webhook replay or a
  * reconciliation pass that re-confirms the same registration does not create a
- * second job.
- *
- * Delivery itself is stubbed (see `certificates/delivery.ts`): rows are recorded
- * and never transmitted.
+ * second job. Pending rows are delivered by the background mail scheduler
+ * (`src/server/jobs/scheduler.server.ts`).
  */
 
 import { query } from "@/lib/db.server";

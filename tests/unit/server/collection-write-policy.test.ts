@@ -5,16 +5,15 @@ import { describe, expect, it } from "vitest";
 import {
 	COLLECTION_POLICIES,
 	auditPreimage,
-	createEntries,
-	normaliseWriteBody,
 	projectRelated,
 	projectRow,
 	resolveProjection,
-	updateEntries,
-	validateWriteBody,
 	type CollectionPolicy,
 	type ExpandSpec,
 } from "@/server/records/policy";
+import { ADMIN_CATALOG_SPECS, prepareCatalogPayload } from "@/server/admin/catalog";
+import { action as recordCollectionAction } from "@/routes/api.records.$name";
+import { action as recordItemAction } from "@/routes/api.records.$name.$id";
 import { collectionAuditInput } from "@/server/records/audit";
 import { parseRegistrationBody } from "@/routes/api.events.$id.register";
 
@@ -77,17 +76,14 @@ function schemaRequiredColumns(table: string): string[] {
 
 describe("read projection is deny-by-default", () => {
 	it("gives every collection an explicit allow-list", () => {
-		// `publicOmit` is the older, weaker form: a column added to the schema
-		// later is served by `SELECT *` until someone remembers to omit it. Every
-		// collection now names the columns it may serve instead.
 		const withoutAllowList = Object.entries(COLLECTION_POLICIES)
-			.filter(([, policy]) => !policy.publicFields?.length && !policy.publicOmit?.length)
+			.filter(([, policy]) => !policy.publicFields?.length)
 			.map(([name]) => name);
 		expect(withoutAllowList, "collections with no projection decision").toEqual([]);
 	});
 
-	it("answers with no columns when a policy declares neither allow nor omit list", () => {
-		const bare: CollectionPolicy = { table: "x", read: "public", write: "capability" };
+	it("answers with no columns when a policy declares no public allow-list", () => {
+		const bare: CollectionPolicy = { table: "x", read: "public" };
 		expect(resolveProjection(bare, false).columns).toEqual(new Set());
 	});
 
@@ -168,19 +164,15 @@ describe("relation expansion needs its own scoped visibility and summary", () =>
 		expect(projectRelated({ id: "soc-1", name: "Computer Society" }, unguarded, true)).toBeNull();
 	});
 
-	it("omits a relation with no positive field list instead of falling back to a deny-list", () => {
-		// A related target that only declares `publicOmit` (or nothing) is not a
-		// summary; the source reader's omit list must not decide its shape.
-		const denyOnly: CollectionPolicy = {
+	it("omits a relation with no positive field list", () => {
+		const noFields: CollectionPolicy = {
 			table: "registrations",
 			read: "capability",
-			write: "capability",
-			publicOmit: ["payment_data"],
 		};
 		const spec: ExpandSpec = {
 			column: "registration_id",
 			table: "registrations",
-			policy: denyOnly,
+			policy: noFields,
 			visibility: { sql: "1 = 1", capability: "reports.view" },
 		};
 		expect(projectRelated({ id: "reg-1", user_email: "person@example.com", payment_data: "{}" }, spec, false)).toBeNull();
@@ -204,56 +196,40 @@ describe("the policy table agrees with the schema", () => {
 			const columns = schemaColumns(policy.table);
 			const unknown = (policy.publicFields ?? []).filter((column) => !columns.has(column));
 			expect(unknown, `${name}: publicFields the schema does not have`).toEqual([]);
-			const unwritable = (policy.readonlyColumns ?? []).filter((column) => !columns.has(column));
-			expect(unwritable, `${name}: readonlyColumns the schema does not have`).toEqual([]);
-			const misSized = Object.keys(policy.maxTextBytes ?? {}).filter((column) => !columns.has(column));
-			expect(misSized, `${name}: maxTextBytes for a missing column`).toEqual([]);
-			const writable = [...(policy.writableFields?.create ?? []), ...(policy.writableFields?.update ?? [])].filter(
-				(column) => !columns.has(column),
-			);
-			expect(writable, `${name}: writableFields the schema does not have`).toEqual([]);
-			const defaults = Object.keys(policy.createDefaults ?? {}).filter((column) => !columns.has(column));
-			expect(defaults, `${name}: createDefaults for a missing column`).toEqual([]);
-			for (const column of [...(policy.jsonArrayColumns ?? []), ...(policy.jsonObjectColumns ?? [])]) {
-				expect(columns.has(column), `${name}: json column ${column}`).toBe(true);
+		}
+		for (const spec of Object.values(ADMIN_CATALOG_SPECS)) {
+			const columns = schemaColumns(spec.table);
+			const misSized = Object.keys(spec.maxTextBytes).filter((column) => !columns.has(column));
+			expect(misSized, `${spec.entity}: maxTextBytes for a missing column`).toEqual([]);
+			const defaults = Object.keys(spec.createDefaults).filter((column) => !columns.has(column));
+			expect(defaults, `${spec.entity}: createDefaults for a missing column`).toEqual([]);
+			for (const column of spec.jsonArrayFields ?? []) {
+				expect(columns.has(column), `${spec.entity}: json column ${column}`).toBe(true);
 			}
 		}
 	});
 
 	it("keeps every self policy scoped to its owner column", () => {
 		const broken = Object.entries(COLLECTION_POLICIES)
-			.filter(([, policy]) => (policy.read === "self" || policy.write === "self") && !policy.ownerColumn)
+			.filter(([, policy]) => policy.read === "self" && !policy.ownerColumn)
 			.map(([name]) => name);
 		expect(broken).toEqual([]);
 	});
 
-	it("never lists a readonly column as writable", () => {
-		for (const [name, policy] of Object.entries(COLLECTION_POLICIES)) {
-			const readonly = new Set(policy.readonlyColumns ?? []);
-			const conflict = [...(policy.writableFields?.create ?? []), ...(policy.writableFields?.update ?? [])].filter((column) =>
-				readonly.has(column),
-			);
-			expect(conflict, `${name}: writable and readonly at once`).toEqual([]);
-			const owner = policy.write === "self" ? policy.ownerColumn : undefined;
-			if (owner) {
-				const ownerWritable = [...(policy.writableFields?.create ?? []), ...(policy.writableFields?.update ?? [])].includes(owner);
-				expect(ownerWritable, `${name}: owner column is client-writable`).toBe(false);
+	it("keeps typed catalog fields aligned with the schema", () => {
+		for (const spec of Object.values(ADMIN_CATALOG_SPECS)) {
+			const cols = schemaColumns(spec.table);
+			for (const col of [...spec.createFields, ...spec.updateFields]) {
+				expect(cols.has(col), `${spec.entity}.${col}`).toBe(true);
 			}
 		}
 	});
-
-	it("gives every collection that accepts writes a positive field list", () => {
-		const unpoliced = Object.entries(COLLECTION_POLICIES)
-			.filter(([, policy]) => policy.genericWrite !== false && !policy.writableFields)
-			.map(([name]) => name);
-		expect(unpoliced, "writable collections without writableFields").toEqual([]);
-	});
 });
 
-describe("write policy is a positive field list", () => {
+describe("typed admin catalog policy is a positive field list", () => {
 	it("takes an event's approval, finance and counter columns out of reach on every operation", () => {
-		const policy = COLLECTION_POLICIES.events as CollectionPolicy;
-		const columns = schemaColumns(policy.table);
+		const spec = ADMIN_CATALOG_SPECS.events;
+		const columns = schemaColumns(spec.table);
 		const body = {
 			title: "New title",
 			venue: "Hall",
@@ -264,8 +240,8 @@ describe("write policy is a positive field list", () => {
 			is_deleted: 1,
 			status: "published",
 		};
-		const updated = entries(updateEntries(policy, body, columns, true));
-		const created = entries(createEntries(policy, body, columns));
+		const updated = entries(prepareCatalogPayload(spec, "update", body, columns, true));
+		const created = entries(prepareCatalogPayload(spec, "create", body, columns, true));
 		for (const dropped of ["registered_count", "approval_status", "finance_approval_status", "submitted_by", "is_deleted"]) {
 			expect(updated, `update ${dropped}`).not.toHaveProperty(dropped);
 			expect(created, `create ${dropped}`).not.toHaveProperty(dropped);
@@ -274,22 +250,17 @@ describe("write policy is a positive field list", () => {
 	});
 
 	it("never makes a schema column client-writable by existing alone", () => {
-		// The whole point of the allow-list: a column the policy does not name is
-		// inert, whether the table has it or not.
-		const policy = COLLECTION_POLICIES.events as CollectionPolicy;
-		const columns = new Set([...schemaColumns(policy.table), "future_review_note", "future_billing_state"]);
-		expect(entries(updateEntries(policy, { future_review_note: "x", future_billing_state: "x" }, columns, true))).toEqual({});
-		expect(entries(createEntries(policy, { future_review_note: "x" }, columns))).toEqual({ status: "draft" });
+		const spec = ADMIN_CATALOG_SPECS.events;
+		const columns = new Set([...schemaColumns(spec.table), "future_review_note", "future_billing_state"]);
+		expect(entries(prepareCatalogPayload(spec, "update", { future_review_note: "x", future_billing_state: "x" }, columns, true))).toEqual({});
+		expect(entries(prepareCatalogPayload(spec, "create", { future_review_note: "x" }, columns, true))).toEqual({ status: "draft" });
 	});
 
 	it("creates an event as a draft, keeping the host society the client named", () => {
-		const policy = COLLECTION_POLICIES.events as CollectionPolicy;
-		const columns = schemaColumns(policy.table);
+		const spec = ADMIN_CATALOG_SPECS.events;
+		const columns = schemaColumns(spec.table);
 		const body = { title: "Workshop", slug: "workshop", date: "2026-12-01", society_id: "soc-1", status: "published" };
-
-		// `status` is the workflow's and is always the create default; a host
-		// society is a real choice on create and survives.
-		expect(entries(createEntries(policy, body, columns))).toMatchObject({
+		expect(entries(prepareCatalogPayload(spec, "create", body, columns, true))).toMatchObject({
 			status: "draft",
 			title: "Workshop",
 			society_id: "soc-1",
@@ -297,92 +268,44 @@ describe("write policy is a positive field list", () => {
 	});
 
 	it("does not let an event edit move the event to another society", () => {
-		const policy = COLLECTION_POLICIES.events as CollectionPolicy;
-		const columns = schemaColumns(policy.table);
-		expect(entries(updateEntries(policy, { society_id: "soc-2", title: "T" }, columns, true))).toEqual({ title: "T" });
+		const spec = ADMIN_CATALOG_SPECS.events;
+		const columns = schemaColumns(spec.table);
+		expect(entries(prepareCatalogPayload(spec, "update", { society_id: "soc-2", title: "T" }, columns, true))).toEqual({ title: "T" });
 	});
 
 	it("creates a society hidden and lets only a full-visibility actor hide it", () => {
-		const policy = COLLECTION_POLICIES.societies as CollectionPolicy;
-		const columns = schemaColumns(policy.table);
-		expect(entries(createEntries(policy, { name: "New", slug: "new" }, columns))).toEqual({
+		const spec = ADMIN_CATALOG_SPECS.societies;
+		const columns = schemaColumns(spec.table);
+		expect(entries(prepareCatalogPayload(spec, "create", { name: "New", slug: "new" }, columns, true))).toEqual({
 			name: "New",
 			slug: "new",
 			is_hidden: 1,
 		});
-		expect(entries(updateEntries(policy, { bio: "b", is_hidden: 1 }, columns, false))).toEqual({ bio: "b" });
-		expect(entries(updateEntries(policy, { bio: "b", is_hidden: 1 }, columns, true))).toEqual({ bio: "b", is_hidden: 1 });
-	});
-
-	it("lets a member edit their own profile but not their email, role or OAuth link", () => {
-		const policy = COLLECTION_POLICIES.users as CollectionPolicy;
-		const body = {
-			name: "New Name",
-			display_name: "New",
-			avatar: "a.png",
-			email: "someone-elses@example.com",
-			role: "admin",
-			google_sub: "x",
-			email_verified: 1,
-		};
-		expect(entries(updateEntries(policy, body, schemaColumns(policy.table), false))).toEqual({
-			name: "New Name",
-			display_name: "New",
-			avatar: "a.png",
-		});
-	});
-
-	it("does not accept a user create through the generic surface", () => {
-		const policy = COLLECTION_POLICIES.users as CollectionPolicy;
-		expect(createEntries(policy, { email: "new@example.com" }, schemaColumns(policy.table))).toBeUndefined();
-	});
-
-	it("does not accept an assignment create, and edits only its descriptive fields", () => {
-		const policy = COLLECTION_POLICIES.organization_assignments as CollectionPolicy;
-		const columns = schemaColumns(policy.table);
-		expect(createEntries(policy, { user_id: "u2", role_code: "organizer", scope_type: "branch" }, columns)).toBeUndefined();
-		expect(
-			entries(updateEntries(policy, { role_code: "organizer", scope_type: "branch", title: "Chair", term: "2026" }, columns, false)),
-		).toEqual({ title: "Chair", term: "2026" });
+		expect(entries(prepareCatalogPayload(spec, "update", { bio: "b", is_hidden: 1 }, columns, false))).toEqual({ bio: "b" });
+		expect(entries(prepareCatalogPayload(spec, "update", { bio: "b", is_hidden: 1 }, columns, true))).toEqual({ bio: "b", is_hidden: 1 });
 	});
 
 	it("keeps execom account and assignment links out of the member form", () => {
-		const policy = COLLECTION_POLICIES.execom as CollectionPolicy;
-		const columns = schemaColumns(policy.table);
+		const spec = ADMIN_CATALOG_SPECS.execom;
+		const columns = schemaColumns(spec.table);
 		const body = { name: "A", position: "Chair", user_id: "u2", role_code: "organizer", assignment_id: "a1", email: "e@x" };
-		expect(entries(updateEntries(policy, body, columns, false))).toEqual({ name: "A", position: "Chair", email: "e@x" });
-		expect(createEntries(policy, body, columns)).not.toHaveProperty("user_id");
-	});
-
-	it("keeps a coupon's used count and its event fixed", () => {
-		const policy = COLLECTION_POLICIES.coupons as CollectionPolicy;
-		const columns = schemaColumns(policy.table);
-		expect(entries(updateEntries(policy, { code: "X", used_count: 0, event_id: "evt-2" }, columns, true))).toEqual({ code: "X" });
-		expect(entries(createEntries(policy, { event_id: "evt-1", society_id: "soc-1", code: "X" }, columns))).toEqual({
-			event_id: "evt-1",
-			society_id: "soc-1",
-			code: "X",
-		});
+		expect(entries(prepareCatalogPayload(spec, "update", body, columns, false))).toEqual({ name: "A", position: "Chair", email: "e@x" });
+		expect(entries(prepareCatalogPayload(spec, "create", body, columns, true))).not.toHaveProperty("user_id");
 	});
 
 	it("refuses a structured field with the wrong shape", () => {
-		const policy = COLLECTION_POLICIES.events as CollectionPolicy;
-		const columns = schemaColumns(policy.table);
-		expect(validateWriteBody(policy, { form_template: { not: "an array" } }, columns)).toMatchObject({ status: 400, code: "INVALID_FIELD" });
-		expect(validateWriteBody(policy, { form_template: "[not json" }, columns)).toMatchObject({ status: 400, code: "INVALID_FIELD" });
-		expect(validateWriteBody(policy, { form_template: '[{"label":"Name"}]' }, columns)).toBeNull();
+		const spec = ADMIN_CATALOG_SPECS.events;
+		const columns = schemaColumns(spec.table);
+		expect(() => prepareCatalogPayload(spec, "update", { form_template: { not: "an array" } }, columns, true)).toThrow(/array/);
+		expect(() => prepareCatalogPayload(spec, "update", { form_template: "[not json" }, columns, true)).toThrow(/JSON/);
+		expect(entries(prepareCatalogPayload(spec, "update", { form_template: '[{"label":"Name"}]' }, columns, true))).toEqual({
+			form_template: '[{"label":"Name"}]',
+		});
 	});
 
-	/**
-	 * The admin form posts its structured fields as arrays, not JSON strings.
-	 * Binding one directly threw `Unsupported SQLite bind value of type object`
-	 * — a 500 on every event save that carried `eligibleSemesters`,
-	 * `requirements` or `formTemplate`. The array is accepted and stored as the
-	 * JSON text the column and its readers expect.
-	 */
 	it("accepts the arrays the admin form sends and stores them as JSON text", () => {
-		const policy = COLLECTION_POLICIES.events as CollectionPolicy;
-		const columns = schemaColumns(policy.table);
+		const spec = ADMIN_CATALOG_SPECS.events;
+		const columns = schemaColumns(spec.table);
 		const body: Record<string, unknown> = {
 			title: "Fixture",
 			eligible_semesters: ["S5", "S6"],
@@ -390,35 +313,26 @@ describe("write policy is a positive field list", () => {
 			requirements: [{ label: "Laptop", required: true }],
 			form_template: [{ label: "Name" }],
 		};
-		normaliseWriteBody(policy, body);
-		expect(validateWriteBody(policy, body, columns)).toBeNull();
-		expect(body.eligible_semesters).toBe('["S5","S6"]');
-		expect(body.eligible_programmes).toBe('["CSE"]');
-		expect(JSON.parse(body.requirements as string)).toEqual([{ label: "Laptop", required: true }]);
-		expect(body.title).toBe("Fixture");
-		const kept = entries(createEntries(policy, body, columns));
+		const kept = entries(prepareCatalogPayload(spec, "create", body, columns, true));
 		expect(kept.eligible_semesters).toBe('["S5","S6"]');
+		expect(kept.eligible_programmes).toBe('["CSE"]');
+		expect(JSON.parse(kept.requirements as string)).toEqual([{ label: "Laptop", required: true }]);
+		expect(kept.title).toBe("Fixture");
 	});
 
 	it("leaves a JSON string and a plain value alone", () => {
-		const policy = COLLECTION_POLICIES.events as CollectionPolicy;
+		const spec = ADMIN_CATALOG_SPECS.events;
+		const columns = schemaColumns(spec.table);
 		const body: Record<string, unknown> = { eligible_semesters: '["S5"]', tags: "workshop, security", title: "x" };
-		normaliseWriteBody(policy, body);
-		expect(body).toEqual({ eligible_semesters: '["S5"]', tags: "workshop, security", title: "x" });
+		expect(entries(prepareCatalogPayload(spec, "update", body, columns, true))).toEqual(body);
 	});
 
-	/**
-	 * `createDefaults` always contributes an entry (`events.status`), so the
-	 * "no writable fields" guard never fired for `{}`: the INSERT ran and
-	 * answered 500 with `NOT NULL constraint failed: events.title`. The route
-	 * now checks the schema's required columns first.
-	 */
 	it("reports a required column the body left out, so a create cannot 500", () => {
-		const policy = COLLECTION_POLICIES.events as CollectionPolicy;
-		const columns = schemaColumns(policy.table);
-		const required = schemaRequiredColumns(policy.table);
+		const spec = ADMIN_CATALOG_SPECS.events;
+		const columns = schemaColumns(spec.table);
+		const required = schemaRequiredColumns(spec.table);
 		expect(required).toEqual(expect.arrayContaining(["title", "slug", "date"]));
-		const entriesFor = entries(createEntries(policy, {}, columns));
+		const entriesFor = entries(prepareCatalogPayload(spec, "create", {}, columns, true));
 		expect(entriesFor).toEqual({ status: "draft" });
 		const supplied = new Set(Object.keys(entriesFor));
 		const missing = required.filter((column) => !supplied.has(column));
@@ -426,26 +340,26 @@ describe("write policy is a positive field list", () => {
 	});
 
 	it("bounds a sized text column and a JSON value with the shared cap", () => {
-		const policy = COLLECTION_POLICIES.events as CollectionPolicy;
-		const columns = schemaColumns(policy.table);
-		expect(validateWriteBody(policy, { title: "x".repeat(201) }, columns)).toMatchObject({ status: 400, code: "FIELD_TOO_LONG" });
-		expect(validateWriteBody(policy, { description: "x".repeat(17 * 1024) }, columns)).toMatchObject({ status: 413, code: "FIELD_TOO_LARGE" });
-		expect(validateWriteBody(policy, { venue: "Hall" }, columns)).toBeNull();
+		const spec = ADMIN_CATALOG_SPECS.events;
+		const columns = schemaColumns(spec.table);
+		expect(() => prepareCatalogPayload(spec, "update", { title: "x".repeat(201) }, columns, true)).toThrow(/longer/);
+		expect(() => prepareCatalogPayload(spec, "update", { description: "x".repeat(17 * 1024) }, columns, true)).toThrow(/larger/);
+		expect(entries(prepareCatalogPayload(spec, "update", { venue: "Hall" }, columns, true))).toEqual({ venue: "Hall" });
 	});
 });
 
-describe("generic writes are disabled where a command owns the record", () => {
-	it("serves the audit log, the outbox and the waitlist read-only", () => {
-		for (const name of ["admin_audit_log", "notification_outbox", "event_waitlist"]) {
-			expect(COLLECTION_POLICIES[name]?.genericWrite, name).toBe(false);
-		}
+describe("generic /api/records surface is strictly read-only", () => {
+	it("returns 405 on collection and item write actions", () => {
+		expect(recordCollectionAction().status).toBe(405);
+		expect(recordItemAction().status).toBe(405);
 	});
 
-	it("keeps the collections the admin UI saves writable", () => {
-		for (const name of ["events", "societies", "execom", "coupons", "community_profiles", "users"]) {
-			expect(COLLECTION_POLICIES[name]?.genericWrite, name).not.toBe(false);
-			expect(COLLECTION_POLICIES[name]?.writableFields?.update?.length, name).toBeGreaterThan(0);
-		}
+	it("rejects arbitrary file-reference writes on typed admin payloads", () => {
+		const spec = ADMIN_CATALOG_SPECS.events;
+		const columns = schemaColumns(spec.table);
+		expect(() => prepareCatalogPayload(spec, "update", { banner: "../../../portal.db" }, columns, true)).toThrow(/upload endpoint/);
+		expect(entries(prepareCatalogPayload(spec, "update", { banner: "" }, columns, true))).toEqual({ banner: "" });
+		expect(entries(prepareCatalogPayload(spec, "update", { banner: null }, columns, true))).toEqual({ banner: null });
 	});
 
 	it("does not expose an audit snapshot in the feed", () => {
@@ -458,12 +372,6 @@ describe("generic writes are disabled where a command owns the record", () => {
 		const projection = resolveProjection(COLLECTION_POLICIES.notification_outbox as CollectionPolicy, false);
 		const row = { id: "o1", status: "failed", attempts: 9, recipient: "person@example.com", last_error: "boom", dedupe_key: "k" };
 		expect(projectRow(row, projection)).toEqual({ id: "o1", status: "failed", attempts: 9 });
-	});
-
-	it("gives a member only their own waitlist entry, without the offer plumbing", () => {
-		const projection = resolveProjection(COLLECTION_POLICIES.event_waitlist as CollectionPolicy, false);
-		const row = { id: "w1", event_id: "evt-1", user_id: "member-1", status: "waiting", active_key: "evt-1:member-1", accepted_registration: "reg-1" };
-		expect(projectRow(row, projection)).toEqual({ id: "w1", event_id: "evt-1", user_id: "member-1", status: "waiting" });
 	});
 });
 

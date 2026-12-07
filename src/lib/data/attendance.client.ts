@@ -117,38 +117,38 @@ export function attendanceRequestError(error: unknown): AttendanceRequestError {
 }
 
 export async function listEventAttendanceSessions(eventId: string) {
-  return getRecordsClient().send(`/api/events/${encodeURIComponent(eventId)}/attendance/sessions`, {}) as Promise<AttendanceSessionsResponse>;
+  return getRecordsClient().send<AttendanceSessionsResponse>(`/api/events/${encodeURIComponent(eventId)}/attendance/sessions`, {});
 }
 
 export async function createAttendanceSession(eventId: string, input: AttendanceSessionInput) {
-  return getRecordsClient().send(`/api/events/${encodeURIComponent(eventId)}/attendance/sessions`, {
+  return getRecordsClient().send<{ session: AttendanceSession }>(`/api/events/${encodeURIComponent(eventId)}/attendance/sessions`, {
     method: "POST",
     body: input,
-  }) as Promise<{ session: AttendanceSession }>;
+  });
 }
 
 export async function updateAttendanceSession(sessionId: string, input: Partial<AttendanceSessionInput>) {
-  return getRecordsClient().send(`/api/event-sessions/${encodeURIComponent(sessionId)}`, {
+  return getRecordsClient().send<{ session: AttendanceSession }>(`/api/event-sessions/${encodeURIComponent(sessionId)}`, {
     method: "PUT",
     body: input,
-  }) as Promise<{ session: AttendanceSession }>;
+  });
 }
 
 export async function deleteAttendanceSession(sessionId: string) {
-  return getRecordsClient().send(`/api/event-sessions/${encodeURIComponent(sessionId)}`, {
+  return getRecordsClient().send<{ deleted: boolean }>(`/api/event-sessions/${encodeURIComponent(sessionId)}`, {
     method: "DELETE",
-  }) as Promise<{ deleted: boolean }>;
+  });
 }
 
 export async function getAttendanceContext() {
-  return getRecordsClient().send("/api/workspace/attendance/context", {}) as Promise<{ events: AttendanceContextEvent[] }>;
+  return getRecordsClient().send<{ events: AttendanceContextEvent[] }>("/api/workspace/attendance/context", {});
 }
 
 export async function getAttendanceSessionState(sessionId: string) {
-  return getRecordsClient().send(`/api/workspace/attendance/sessions/${encodeURIComponent(sessionId)}/state`, {}) as Promise<{
+  return getRecordsClient().send<{
     session: AttendanceSession;
     recent: AttendanceRecentRow[];
-  }>;
+  }>(`/api/workspace/attendance/sessions/${encodeURIComponent(sessionId)}/state`, {});
 }
 
 export async function recordSessionAttendance(input: {

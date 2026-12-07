@@ -12,13 +12,15 @@
  * cannot learn whether a template exists.
  */
 
-import { join, resolve, sep } from "node:path";
+import { resolve } from "node:path";
 import { readFile } from "node:fs/promises";
 import { query, withTransaction } from "@/lib/db.server";
 import { getEnv } from "@/lib/env.server";
 import { audit } from "@/server/audit";
 import { hasEventCapability, type Actor, type Capability } from "@/server/authz/capabilities";
-import { loadAssignments, WorkspaceError } from "@/server/workspace/service";
+import { resolveContainedUploadPath } from "@/server/uploads/paths";
+import { loadAssignments } from "@/server/workspace/service";
+import { AppError as WorkspaceError, fail } from "@/server/http/errors";
 import {
 	CERTIFICATE_TYPES,
 	objectValue,
@@ -28,10 +30,6 @@ import {
 	templateNameWarnings,
 	validateLayout,
 } from "@/server/certificates/rules";
-
-function fail(status: number, code: string, message: string): never {
-	throw new WorkspaceError(status, code, message);
-}
 
 function clip(value: unknown, max: number): string {
 	return String(value ?? "").trim().slice(0, max);
@@ -199,10 +197,8 @@ export async function resolveAsset(
 	if (!allowed) fail(404, "ASSET_NOT_FOUND", "Certificate template asset not found");
 
 	const uploadsDir = resolve(getEnv().UPLOADS_DIR);
-	const filePath = resolve(join(uploadsDir, "certificate_templates", template.id, filename));
-	// Path containment: the resolved path must sit inside this template's folder.
-	const templateDir = resolve(join(uploadsDir, "certificate_templates", template.id));
-	if (filePath !== templateDir && !filePath.startsWith(templateDir + sep)) {
+	const filePath = resolveContainedUploadPath(uploadsDir, ["certificate_templates", template.id, filename]);
+	if (!filePath) {
 		fail(404, "ASSET_NOT_FOUND", "Certificate template asset not found");
 	}
 
@@ -311,7 +307,7 @@ export async function createTemplate(
 			   (id, name, scope_type, society_id, event_id, certificate_type, version, status,
 			    canvas_width, canvas_height, layout, email_subject, email_text, email_html,
 			    created_by, created_at, updated_at)
-			 VALUES (?, ?, 'event', ?, ?, ?, ?, 'draft', 0, 0, ?, ?, ?, '', ?, ?, ?)`,
+			 VALUES (?, ?, 'event', ?, ?, ?, ?, 'draft', NULL, NULL, ?, ?, ?, '', ?, ?, ?)`,
 			[
 				id,
 				name,

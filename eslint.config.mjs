@@ -1,5 +1,6 @@
 import tseslint from "@typescript-eslint/eslint-plugin"
 import tsparser from "@typescript-eslint/parser"
+import jsxA11y from "eslint-plugin-jsx-a11y"
 import reactHooks from "eslint-plugin-react-hooks"
 
 export default [
@@ -10,13 +11,27 @@ export default [
       parserOptions: {
         ecmaVersion: 2022,
         sourceType: "module",
+        ecmaFeatures: { jsx: true },
       },
     },
     plugins: {
       "@typescript-eslint": tseslint,
       "react-hooks": reactHooks,
+      "jsx-a11y": jsxA11y,
+    },
+    settings: {
+      "jsx-a11y": {
+        components: {
+          Input: "input",
+          Textarea: "textarea",
+          Select: "select",
+          Button: "button",
+        },
+      },
     },
     rules: {
+      ...jsxA11y.flatConfigs.recommended.rules,
+      "jsx-a11y/label-has-associated-control": ["error", { assert: "either", depth: 4 }],
       // Manually selected TypeScript-ESLint recommended rules
       "@typescript-eslint/adjacent-overload-signatures": "warn",
       "@typescript-eslint/ban-ts-comment": "warn",

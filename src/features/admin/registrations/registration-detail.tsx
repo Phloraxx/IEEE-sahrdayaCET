@@ -92,9 +92,11 @@ export function RegistrationDetail({ registrationId }: RegistrationDetailProps) 
 
   const resendMutation = useMutation({
     mutationFn: (kind: "ticket" | "receipt") => resendRegistrationNotification(registrationId, kind),
-    onSuccess: () => {
+    onSuccess: (_result, kind) => {
       queryClient.invalidateQueries({ queryKey: ["admin-registration-notifications", registrationId] });
+      toast.success(`Queued ${kind} email`);
     },
+    onError: (mutationError: Error) => toast.error(mutationError.message || "Could not queue email"),
   });
 
   const checkInMutation = useMutation({
@@ -105,7 +107,9 @@ export function RegistrationDetail({ registrationId }: RegistrationDetailProps) 
       });
       queryClient.invalidateQueries({ queryKey: ["admin-registrations"] });
       queryClient.invalidateQueries({ queryKey: ["admin-stats"] });
+      toast.success("Attendee checked in");
     },
+    onError: (mutationError: Error) => toast.error(mutationError.message || "Could not check in attendee"),
   });
 
 
@@ -118,7 +122,9 @@ export function RegistrationDetail({ registrationId }: RegistrationDetailProps) 
       queryClient.invalidateQueries({ queryKey: ["admin-registrations"] });
       queryClient.invalidateQueries({ queryKey: ["admin-stats"] });
       queryClient.invalidateQueries({ queryKey: ["admin-payment-desk"] });
+      toast.success("Registration cancelled");
     },
+    onError: (mutationError: Error) => toast.error(mutationError.message || "Could not cancel registration"),
   });
 
   const confirmPaymentMutation = useMutation({

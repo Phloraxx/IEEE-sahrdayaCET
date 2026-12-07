@@ -54,7 +54,12 @@ export function ConfirmButton({
   };
 
   const handleConfirm = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (disabled) return;
     if (onConfirm && onConfirm() === false) {
+      setConfirming(false);
+      return;
+    }
+    if (onConfirm) {
       setConfirming(false);
       return;
     }
@@ -84,7 +89,8 @@ export function ConfirmButton({
         </span>
         <button
           type="button"
-          className="inline-flex h-7 items-center gap-1 rounded-md bg-danger px-2.5 text-xs font-medium text-danger-foreground hover:opacity-90"
+          disabled={disabled}
+          className="inline-flex h-7 items-center gap-1 rounded-md bg-danger px-2.5 text-xs font-medium text-danger-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
           onClick={handleConfirm}
         >
           <Check className="h-3 w-3" />
@@ -93,7 +99,8 @@ export function ConfirmButton({
         <button
           ref={cancelRef}
           type="button"
-          className="inline-flex h-7 items-center gap-1 rounded-md border border-border px-2.5 text-xs font-medium hover:bg-muted"
+          disabled={disabled}
+          className="inline-flex h-7 items-center gap-1 rounded-md border border-border px-2.5 text-xs font-medium hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
           onClick={handleCancel}
         >
           <X className="h-3 w-3" />

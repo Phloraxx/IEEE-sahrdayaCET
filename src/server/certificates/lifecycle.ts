@@ -12,13 +12,10 @@
 import { query, withTransaction } from "@/lib/db.server";
 import { audit } from "@/server/audit";
 import { hasEventCapability, type Actor } from "@/server/authz/capabilities";
-import { loadAssignments, WorkspaceError } from "@/server/workspace/service";
+import { loadAssignments } from "@/server/workspace/service";
+import { fail } from "@/server/http/errors";
 import { credentialId, sha256, stableStringify, verificationToken } from "@/server/certificates/rules";
 import type { CertificateRow } from "@/server/certificates/public";
-
-function fail(status: number, code: string, message: string): never {
-	throw new WorkspaceError(status, code, message);
-}
 
 function clean(value: unknown): string {
 	return String(value ?? "").trim();

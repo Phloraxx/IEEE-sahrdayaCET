@@ -19,11 +19,12 @@
  */
 
 import { existsSync, statSync } from "node:fs";
-import { extname, join, resolve, sep } from "node:path";
+import { extname, resolve } from "node:path";
 import type { LoaderFunctionArgs } from "react-router";
 import { query } from "@/lib/db.server";
 import { getEnv } from "@/lib/env.server";
 import { ResizeBusyError, resizeGate } from "@/server/http/resize-gate";
+import { isSafeUploadSegment, resolveContainedUploadPath } from "@/server/uploads/paths";
 
 const NOT_FOUND = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
 
@@ -146,23 +147,15 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
 	if (!spec || !recordId || !filename) throw notFound();
 
 	// Reject anything that is not a plain generated filename.
-	if (filename.includes("/") || filename.includes("\\") || filename.includes("..")) {
-		throw notFound();
-	}
-	if (!/^[A-Za-z0-9._-]+$/.test(filename)) throw notFound();
+	if (!isSafeUploadSegment(recordId) || !isSafeUploadSegment(filename)) throw notFound();
 
 	if (!(await isPubliclyVisible(collection, recordId, filename))) {
 		throw notFound();
 	}
 
 	const uploadsDir = resolve(getEnv().UPLOADS_DIR);
-	const filePath = resolve(join(uploadsDir, spec.dir, recordId, filename));
-
-	// Path containment: the resolved path must sit inside the uploads volume.
-	if (filePath !== uploadsDir && !filePath.startsWith(uploadsDir + sep)) {
-		throw notFound();
-	}
-	if (!existsSync(filePath) || !statSync(filePath).isFile()) throw notFound();
+	const filePath = resolveContainedUploadPath(uploadsDir, [spec.dir, recordId, filename]);
+	if (!filePath || !existsSync(filePath) || !statSync(filePath).isFile()) throw notFound();
 
 	const ext = extname(filename).toLowerCase();
 	const contentType = CONTENT_TYPES[ext] ?? "application/octet-stream";

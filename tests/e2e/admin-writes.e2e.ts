@@ -75,7 +75,7 @@ test.describe("admin writes", () => {
 
 	test.afterAll(async () => {
 		if (createdId) {
-			await fetch(`${BASE}/api/records/societies/${createdId}`, {
+			await fetch(`${BASE}/api/admin/societies/${createdId}`, {
 				method: "DELETE",
 				headers: { Cookie: `${COOKIE}=${cookie}` },
 			});
@@ -85,7 +85,7 @@ test.describe("admin writes", () => {
 	test("creates a row with JSON, edits it, then uploads an image to it", async () => {
 		const slug = `audit-write-${Date.now()}`;
 
-		const created = await fetch(`${BASE}/api/records/societies`, {
+		const created = await fetch(`${BASE}/api/admin/societies`, {
 			method: "POST",
 			headers: { "Content-Type": "application/json", Cookie: `${COOKIE}=${cookie}` },
 			body: JSON.stringify({ name: "Write Probe", slug }),
@@ -94,7 +94,7 @@ test.describe("admin writes", () => {
 		const row = (await created.json()) as { id: string };
 		createdId = row.id;
 
-		const edited = await fetch(`${BASE}/api/records/societies/${createdId}`, {
+		const edited = await fetch(`${BASE}/api/admin/societies/${createdId}`, {
 			method: "PATCH",
 			headers: { "Content-Type": "application/json", Cookie: `${COOKIE}=${cookie}` },
 			body: JSON.stringify({ bio: "edited by the audit spec" }),
@@ -116,12 +116,18 @@ test.describe("admin writes", () => {
 		expect(societyRow(createdId)?.logo, "row carries the generated filename").toBe(filename);
 	});
 
-	test("rejects a multipart body on the collections endpoint", async () => {
-		// Documents *why* the split exists: this is what the client used to send.
+	test("rejects multipart on admin JSON endpoint and writes on generic collections", async () => {
 		const form = new FormData();
 		form.append("name", "Multipart Probe");
 		form.append("slug", `multipart-${Date.now()}`);
-		const response = await fetch(`${BASE}/api/records/societies`, {
+		const genericResp = await fetch(`${BASE}/api/records/societies`, {
+			method: "POST",
+			headers: { Cookie: `${COOKIE}=${cookie}` },
+			body: form,
+		});
+		expect(genericResp.status).toBe(405);
+
+		const response = await fetch(`${BASE}/api/admin/societies`, {
 			method: "POST",
 			headers: { Cookie: `${COOKIE}=${cookie}` },
 			body: form,

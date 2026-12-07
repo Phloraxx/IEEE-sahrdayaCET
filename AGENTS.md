@@ -7,7 +7,7 @@ This file is the operational contract for humans and coding agents working in th
 - React 19 + React Router 7 Framework Mode (SSR), TypeScript, Vite 8.3, Tailwind CSS 4
 - TanStack Query for browser-side query caching only
 - better-sqlite3 as the single application database, owned by the app server
-- Docker Compose service topology for local/staging, deployed by Levelrail as blue-green containers; Cloudflare in front. A small standalone Traefik still fronts a few non-IEEE host routes. Dokploy was removed on 2026-12-05 (see the deployment contract).
+- Docker Compose service topology for local runs, deployed by Levelrail in production/staging as single-replica stop-first containers (`deploy.stop_first_default=true`); Cloudflare in front. Dokploy was retired on 2026-12-05.
 
 The application has **one** runtime service per environment: the `web` app server.
 It owns HTML, SSR, `/api/*`, authentication, file serving, and the SQLite
@@ -26,7 +26,7 @@ database rollback is a restore from backup, not a swap back to that service.
 2. Browser authentication is an opaque session token in an HttpOnly `__Host-` cookie. The browser never holds a readable credential, and logout is a server-side delete.
 3. Public SSR reads use `src/server/public/*.server.ts`, which query SQLite directly. There is no credential-free HTTP client and no internal API base URL.
 4. Never expose the session token to JavaScript, and never put a signing key in the browser bundle.
-5. Ordinary single-record CRUD goes through the policy-gated collection surface (`/api/records/:name`). Use a dedicated command route only for a real transaction, privileged command, webhook, or server-only integration. Every collection create, edit and delete must append an `admin_audit_log` row in the same transaction.
+5. `/api/records/:name` is read-only (`GET` only; mutations return 405). Societies, execom, and events writes go through typed `/api/admin/{societies,execom,events}(/:id)` routes backed by `src/server/admin/catalog.ts`. Every catalog and command mutation appends an `admin_audit_log` row in the same transaction.
 6. `sqlite/schema.sql` is the only schema source of truth. A change to an existing table needs a forward step in `src/lib/db-migrate.server.ts` and a `SCHEMA_VERSION` bump; the database is upgraded in place, never rebuilt.
 7. Financial, ticket, capacity, coupon, role, and check-in invariants must remain correct when the React UI is bypassed.
 8. Staging and production databases, files, OAuth configuration, encryption keys, payment secrets, and domains are isolated.
@@ -104,8 +104,7 @@ admin
 ```
 
 - `user` can access their own protected records plus public data.
-- `chair` is scoped to societies they chair.
-- `content` has elevated editorial capabilities; the public blog product was removed on 2026-11-22.
+- `chair` and `content` carry only legacy baseline access (`chair` grants `workspace.view`); scoped society and event permissions come from active rows in `organization_assignments`.
 - `admin` has administrative access and privileged commands.
 
 Workspace assignments use the simplified capability roles `Organizer`,
@@ -205,8 +204,8 @@ Neither `main` nor `dev` can be deleted or force-pushed under the branch rules.
 Production CD reacts to successful CI from a push to this repository's `main`.
 It verifies that the tested SHA is still the current `main` head, pins it to
 `deploy/production`, retags the CI-published image, and asks Levelrail to roll
-the pinned digest out to `ieee-prod` blue-green (the official Levelrail GitHub
-Action, OIDC, no long-lived deploy secret). It then verifies that `/healthz`
+the pinned digest out to `ieee-prod` using single-replica stop-first replacement
+(the official Levelrail GitHub Action, OIDC, no long-lived deploy secret). It then verifies that `/healthz`
 reports the tested release's build fingerprint. A `dev` push runs CI but deploys
 nothing.
 
@@ -232,24 +231,11 @@ The Levelrail apps and their persistence are distinct:
 ```text
 production app:  ieee-prod     volumes app-ieee-prod-data (/app/data), app-ieee-prod-backups
 staging app:     ieee-staging  volume app-ieee-staging-data (/app/data)
-frozen legacy volumes: ieee-rewrite-i9ir8q_pb_data, ieee-dev-staging_pb_data (unused)
+frozen legacy volumes: ieee-rewrite-i9ir8q_pb_data, ieee-dev-staging_pb_data (unused historical volumes)
 ```
 
 Application data lives in the Levelrail volumes above; production backup copies
-stay on the host. Do not attach either app to a retired Dokploy project.
-
-The `Production` GitHub environment only accepts `main`. Privileged CD runs
-must also validate the triggering event, repository, and branch before doing
-any work.
-
-Dokploy was removed on 2026-12-05. Its control plane, PostgreSQL, Compose
-records, PayGate Swarm specs, preview service, webhook secrets, project networks
-and `/etc/dokploy` metadata are gone; recovery copies are under
-`/home/drvij/ieee-backups/dokploy-*20261205*`. Do not reinstall it or start a
-container under the old project names: it would run production jobs and live mail
-against the old host database. The standalone Traefik container remains for a few
-non-IEEE host routes; its config lives under `/etc/dokploy/traefik` only for
-historical reasons.
+stay on the host. Dokploy was removed on 2026-12-05 (recovery backups remain under `/home/drvij/ieee-backups/dokploy-*20261205*`); never attach an app to retired containers or project names.
 
 ## Environment and container safety
 
@@ -281,7 +267,7 @@ Staging is configured with `DEPLOY_ENV=staging`, `SITE_URL=https://staging.ieees
 
 If staging or production serves stale code, inspect running container provenance before changing application code. A container created from a temporary Compose file can shadow the canonical service even when it is healthy.
 
-Never point staging at the production `pb_data` volume or the production `portal.db`, and never copy production OAuth, payment, SMTP, or other integration secrets into staging.
+Never point staging at the production SQLite database (`portal.db`) or production uploads, and never copy production OAuth, payment, SMTP, or other integration secrets into staging.
 
 If a container's provenance is unclear, `docker exec <container> cat /app/build/git-commit` names the commit it was built from, and `/healthz` reports a fingerprint of it.
 

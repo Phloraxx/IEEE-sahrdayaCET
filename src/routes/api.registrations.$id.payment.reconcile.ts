@@ -45,9 +45,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
 			registrationId,
 		]);
 		const registration = found.rows[0];
-		if (!registration) return json({ error: "Registration not found" }, 404);
+		if (!registration) return json({ code: "REGISTRATION_NOT_FOUND", error: "Registration not found" }, 404);
 		if (user.role !== "admin" && registration.user_id !== user.id) {
-			return json({ error: "You cannot access this registration" }, 403);
+			return json({ code: "FORBIDDEN", error: "You cannot access this registration" }, 403);
 		}
 
 		// A registration that already left `pending` needs no provider read: its

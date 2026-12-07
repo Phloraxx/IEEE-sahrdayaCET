@@ -11,14 +11,10 @@
 import { query } from "@/lib/db.server";
 import type { Actor } from "@/server/authz/capabilities";
 import { getTemplate } from "@/server/certificates/templates";
-import { WorkspaceError } from "@/server/workspace/service";
+import { fail } from "@/server/http/errors";
 import { MailDeliveryBlockedError, prepare } from "./policy";
 import { certificateTestEmail } from "./templates/certificate";
 import { fromAddress, getTransport, smtpSettings } from "./transport.server";
-
-function fail(status: number, code: string, message: string): never {
-	throw new WorkspaceError(status, code, message);
-}
 
 export async function sendTemplateTestEmail(actor: Actor, templateId: string, recipient: string) {
 	const { template } = await getTemplate(actor, templateId);

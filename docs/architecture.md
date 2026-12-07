@@ -61,11 +61,11 @@ There is no proxy for `/api`. A leftover proxy entry shadows the app's own
 routes — that is the dev-time mirror of the production Traefik bypass that broke
 the cutover once already.
 
-## CRUD versus commands
+## Collection reads versus commands
 
-Use ordinary collection CRUD when one record operation naturally represents the intent. Examples include editing a society biography, listing events, or updating ordinary content metadata.
+`/api/records/:name` is strictly read-only (`GET` only) via `src/server/records/policy.ts` and `src/server/records/expands.ts`. Societies, execom, and events admin writes go through typed endpoints (`/api/admin/{societies,execom,events}(/:id)`) backed by `src/server/admin/catalog.ts`.
 
-Use a dedicated command route when the operation is a command:
+Use a dedicated command route when an operation must enforce cross-table state invariants inside `withTransaction`:
 
 | Command | Why it is not ordinary CRUD |
 | --- | --- |
@@ -83,8 +83,8 @@ transaction as the change:
 
 - command routes (publication, registration, payments, certificates, check-in,
   role changes) call `audit()` from `src/server/audit.ts`;
-- generic collection creates, edits and deletes, and image uploads, call
-  `auditCollectionWrite()` from `src/server/records/audit.ts`, which records `<entity>.<kind>`, the
+- admin catalog writes (`src/server/admin/catalog.ts`) and image uploads record `admin_audit_log` rows via
+  `auditCollectionWrite()` (`src/server/records/audit.ts`), which records `<entity>.<kind>`, the
   entity id, the event/registration links, and only the changed columns in
   `before`/`after`. A delete is audited before the row disappears, because
   `event_id` and `registration_id` are foreign keys with `ON DELETE SET NULL`.
@@ -179,13 +179,13 @@ Source changes belong in Git/GitHub and are deployed through CI-gated CD. See `d
 ## Branch deployment model
 
 ```text
-main            → CI → CD → Levelrail deploys the arm64 image digest (blue-green)
+main            → CI → CD → Levelrail deploys the arm64 image digest (stop-first single replica)
 local worktree  → Levelrail image auto-update / scripts/deploy-local.sh --staging
 ```
 
 CD reacts only to successful CI from a push to this repository's `main`, verifies the tested SHA is still the
 branch head, pins that exact SHA to `deploy/production`, and asks Levelrail to
-roll the pinned digest out to `ieee-prod`. Dokploy was removed on 2026-12-05.
+roll the pinned digest out to `ieee-prod`.
 
 Staging is not in CD. It follows the `:production` tag through Levelrail image
 auto-update, or `./scripts/deploy-local.sh --staging` builds the checked-out

@@ -29,21 +29,9 @@ import {
 } from "@/server/authz/capabilities";
 import { getEventEndTimestamp } from "@/lib/event-lifecycle";
 import { recomputeEventCounters, reconcileEventWaitlist } from "@/server/registration/waitlist";
+import { AppError, WorkspaceError, fail } from "@/server/http/errors";
 
-export class WorkspaceError extends Error {
-	constructor(
-		readonly status: number,
-		readonly code: string,
-		message: string,
-	) {
-		super(message);
-		this.name = "WorkspaceError";
-	}
-}
-
-function fail(status: number, code: string, message: string): never {
-	throw new WorkspaceError(status, code, message);
-}
+export { AppError, WorkspaceError };
 
 function clip(value: unknown, max: number): string {
 	return String(value ?? "").trim().slice(0, max);
@@ -111,34 +99,36 @@ export async function loadAssignments(userId: string): Promise<Assignment[]> {
 	return result.rows.map(toAssignment);
 }
 
-/** Attach the display names the admin UI needs. */
-async function enrichAssignment(row: AssignmentRow): Promise<Record<string, unknown>> {
-	let userName = "";
-	let userEmail = "";
-	let societyName = "";
-	let eventTitle = "";
+interface EnrichedAssignmentRow extends AssignmentRow {
+	user_name: string | null;
+	user_email: string | null;
+	society_name: string | null;
+	event_title: string | null;
+}
 
-	if (row.user_id) {
-		const user = await query<{ name: string | null; email: string | null; display_name: string | null }>(
-			`SELECT name, email, display_name FROM users WHERE id = ?`,
-			[row.user_id],
-		);
-		userName = user.rows[0]?.name ?? user.rows[0]?.display_name ?? "";
-		userEmail = user.rows[0]?.email ?? "";
-	}
-	if (row.society_id) {
-		const society = await query<{ name: string | null }>(`SELECT name FROM societies WHERE id = ?`, [
-			row.society_id,
-		]);
-		societyName = society.rows[0]?.name ?? "";
-	}
-	if (row.event_id) {
-		const event = await query<{ title: string | null }>(`SELECT title FROM events WHERE id = ?`, [
-			row.event_id,
-		]);
-		eventTitle = event.rows[0]?.title ?? "";
-	}
+async function queryEnrichedAssignments(
+	whereSql: string,
+	params: unknown[],
+	orderBy = "",
+): Promise<EnrichedAssignmentRow[]> {
+	const result = await query<EnrichedAssignmentRow>(
+		`SELECT a.id, a.user_id, a.role_code, a.title, a.scope_type, a.society_id, a.event_id,
+		        a.term, a.starts_at, a.ends_at, a.active, a.source, a.created_by, a.notes,
+		        COALESCE(u.name, u.display_name, '') AS user_name,
+		        COALESCE(u.email, '') AS user_email,
+		        COALESCE(s.name, '') AS society_name,
+		        COALESCE(e.title, '') AS event_title
+		   FROM organization_assignments a
+		   LEFT JOIN users u ON u.id = a.user_id
+		   LEFT JOIN societies s ON s.id = a.society_id
+		   LEFT JOIN events e ON e.id = a.event_id
+		  WHERE ${whereSql}${orderBy}`,
+		params,
+	);
+	return result.rows;
+}
 
+function formatAssignmentRow(row: EnrichedAssignmentRow): Record<string, unknown> {
 	return {
 		id: row.id,
 		userId: row.user_id,
@@ -148,8 +138,8 @@ async function enrichAssignment(row: AssignmentRow): Promise<Record<string, unkn
 		scopeType: row.scope_type,
 		societyId: row.society_id ?? "",
 		eventId: row.event_id ?? "",
-		societyName,
-		eventTitle,
+		societyName: row.society_name ?? "",
+		eventTitle: row.event_title ?? "",
 		term: row.term ?? "",
 		startsAt: row.starts_at ?? "",
 		endsAt: row.ends_at ?? "",
@@ -157,8 +147,8 @@ async function enrichAssignment(row: AssignmentRow): Promise<Record<string, unkn
 		source: row.source ?? "",
 		createdBy: row.created_by ?? "",
 		notes: row.notes ?? "",
-		userName,
-		userEmail,
+		userName: row.user_name ?? "",
+		userEmail: row.user_email ?? "",
 	};
 }
 
@@ -167,21 +157,12 @@ async function enrichAssignment(row: AssignmentRow): Promise<Record<string, unkn
 // ---------------------------------------------------------------------------
 
 export async function getWorkspaceMe(actor: Actor) {
-	const assignments = await loadAssignments(actor.id);
+	const rows = await queryEnrichedAssignments("a.user_id = ? AND a.active = 1", [actor.id]);
+	const assignments = rows.map(toAssignment);
 	const capabilities = effectiveCapabilities(actor, assignments);
-
-	// `branchCapabilities` answers "which capabilities do I hold anywhere in the
-	// branch", independent of any one scope.
-	const effective = new Set(effectiveCapabilities(actor, assignments));
+	const effective = new Set(capabilities);
 	const branchCapabilities: Capability[] = ALL_CAPABILITIES.filter((capability) =>
 		effective.has(capability),
-	);
-
-	const rows = await query<AssignmentRow>(
-		`SELECT id, user_id, role_code, title, scope_type, society_id, event_id, term,
-		        starts_at, ends_at, active, source, created_by, notes
-		   FROM organization_assignments WHERE user_id = ? AND active = 1`,
-		[actor.id],
 	);
 
 	return {
@@ -189,7 +170,7 @@ export async function getWorkspaceMe(actor: Actor) {
 		legacyRole: authRole(actor),
 		capabilities,
 		branchCapabilities,
-		assignments: await Promise.all(rows.rows.map(enrichAssignment)),
+		assignments: rows.map(formatAssignmentRow),
 	};
 }
 
@@ -211,26 +192,23 @@ export async function listAssignments(
 		fail(403, "FORBIDDEN", "You cannot manage assignments in this scope");
 	}
 
-	const where = ["scope_type = ?"];
+	const where = ["a.scope_type = ?"];
 	const params: unknown[] = [scopeType];
 	if (scopeType === "society") {
-		where.push("society_id = ?");
+		where.push("a.society_id = ?");
 		params.push(scopeId);
 	}
 	if (scopeType === "event") {
-		where.push("event_id = ?");
+		where.push("a.event_id = ?");
 		params.push(scopeId);
 	}
 
-	const rows = await query<AssignmentRow>(
-		`SELECT id, user_id, role_code, title, scope_type, society_id, event_id, term,
-		        starts_at, ends_at, active, source, created_by, notes
-		   FROM organization_assignments
-		  WHERE ${where.join(" AND ")}
-		  ORDER BY active DESC, role_code ASC, created_at ASC`,
+	const rows = await queryEnrichedAssignments(
+		where.join(" AND "),
 		params,
+		" ORDER BY a.active DESC, a.role_code ASC, a.created_at ASC",
 	);
-	return { assignments: await Promise.all(rows.rows.map(enrichAssignment)) };
+	return { assignments: rows.map(formatAssignmentRow) };
 }
 
 // ---------------------------------------------------------------------------
@@ -355,13 +333,8 @@ export async function createAssignment(actor: Actor, input: CreateAssignmentInpu
 		});
 	});
 
-	const created = await query<AssignmentRow>(
-		`SELECT id, user_id, role_code, title, scope_type, society_id, event_id, term,
-		        starts_at, ends_at, active, source, created_by, notes
-		   FROM organization_assignments WHERE id = ?`,
-		[id],
-	);
-	return { assignment: await enrichAssignment(created.rows[0] as AssignmentRow) };
+	const created = await queryEnrichedAssignments("a.id = ?", [id]);
+	return { assignment: formatAssignmentRow(created[0] as EnrichedAssignmentRow) };
 }
 
 // ---------------------------------------------------------------------------
@@ -409,13 +382,8 @@ export async function deactivateAssignment(actor: Actor, id: string) {
 		});
 	});
 
-	const updated = await query<AssignmentRow>(
-		`SELECT id, user_id, role_code, title, scope_type, society_id, event_id, term,
-		        starts_at, ends_at, active, source, created_by, notes
-		   FROM organization_assignments WHERE id = ?`,
-		[id],
-	);
-	return { assignment: await enrichAssignment(updated.rows[0] as AssignmentRow) };
+	const updated = await queryEnrichedAssignments("a.id = ?", [id]);
+	return { assignment: formatAssignmentRow(updated[0] as EnrichedAssignmentRow) };
 }
 
 // ---------------------------------------------------------------------------
@@ -438,11 +406,14 @@ export async function searchUsers(
 	}
 	if (q.length < 2) return { users: [] };
 
+	const term = q.toLowerCase();
 	const rows = await query<{ id: string; name: string | null; email: string | null; display_name: string | null }>(
 		`SELECT id, name, email, display_name FROM users
-		  WHERE name LIKE ? OR email LIKE ? OR display_name LIKE ?
+		  WHERE instr(lower(COALESCE(name, '')), ?) > 0
+		     OR instr(lower(COALESCE(email, '')), ?) > 0
+		     OR instr(lower(COALESCE(display_name, '')), ?) > 0
 		  ORDER BY name LIMIT 20`,
-		[`%${q}%`, `%${q}%`, `%${q}%`],
+		[term, term, term],
 	);
 
 	return {

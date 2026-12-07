@@ -1,4 +1,4 @@
-import { getRecordsClient } from "@/lib/records-client";
+import { getRecordsClient, type RecordModel } from "@/lib/records-client";
 import { splitFormData, uploadFile } from "@/lib/data/upload.client";
 
 export async function listAdminExecom() {
@@ -55,8 +55,14 @@ export async function saveAdminExecomMember(id: string | undefined, body: FormDa
   const client = getRecordsClient();
   const { payload, files } = splitFormData(body);
   const member = id
-    ? await client.records("execom").update(id, payload)
-    : await client.records("execom").create(payload);
+    ? await client.send<RecordModel>(`/api/admin/execom/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: payload,
+      })
+    : await client.send<RecordModel>("/api/admin/execom", {
+        method: "POST",
+        body: payload,
+      });
   for (const item of files) {
     await uploadFile("execom", String(member.id), item.field, item.file);
   }
@@ -64,5 +70,7 @@ export async function saveAdminExecomMember(id: string | undefined, body: FormDa
 }
 
 export async function deleteAdminExecomMember(id: string) {
-  await getRecordsClient().records("execom").delete(id);
+  await getRecordsClient().send(`/api/admin/execom/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
 }
