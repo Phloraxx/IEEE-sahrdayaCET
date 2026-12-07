@@ -11,6 +11,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { query } = vi.hoisted(() => ({ query: vi.fn() }));
 
+vi.mock("@/server/jobs/scheduler.server", () => ({ paymentHealth: () => "" }));
+
 vi.mock("@/lib/db.server", () => ({ query, withTransaction: vi.fn() }));
 vi.mock("@/server/workspace/service", () => ({
 	loadAssignments: vi.fn().mockResolvedValue([]),

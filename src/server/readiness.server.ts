@@ -72,6 +72,7 @@ export interface ReadinessDependencies {
 	lastError: () => string;
 	/** Whether the job runner is supposed to be running in this process. */
 	expectJobs: boolean;
+	paymentIssue?: () => string;
 	/** Newest backup archive for this environment, in ms since epoch; 0 when none. */
 	latestBackupMs: () => number;
 	/** Now, injectable so a test does not have to sleep. */
@@ -192,6 +193,11 @@ export async function readinessReport(deps: ReadinessDependencies): Promise<Read
 			detail: "not enabled in this process",
 			role: "diagnostic",
 		});
+	}
+
+	if (deps.paymentIssue) {
+		const detail = deps.paymentIssue();
+		checks.push({ name: "payments", status: detail ? "warn" : "ok", detail, role: "diagnostic" });
 	}
 
 	const lastBackup = deps.latestBackupMs();
