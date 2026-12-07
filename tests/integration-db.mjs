@@ -1494,6 +1494,12 @@ try {
 
 		// --- qualification lock blocks configuration and corrections ----------
 		await attendance.lockQualification(adminActor, "ev-att-1", "results frozen");
+		const snapshotLock = await db.query(
+			"SELECT attendance_qualification_snapshot AS snapshot FROM events WHERE id = 'ev-att-1'",
+		);
+		const frozen = JSON.parse(snapshotLock.rows[0].snapshot);
+		check(frozen.requiredSessionCount > 0 && typeof frozen.attendedByRegistration["reg-att-1"] === "number",
+			"Qualification stores attendance by confirmed registrant at lock time", frozen);
 		let lockedCreate = null;
 		try {
 			await attendance.createSession(adminActor, "ev-att-1", {
@@ -2240,6 +2246,24 @@ try {
 			"the decision wrote exactly one audit row",
 			decisionAudit.rows,
 		);
+		const unpaid = await ops.createManualRegistration(admin, "ev-ops-a", {
+			name: "Pending cancellation", email: "pending-cancel@test.local", paymentMode: "pending",
+			capacityOverride: true, note: "Fixture for event cancellation",
+		});
+		const { cancelEvent } = await import("../src/server/admin/service.ts");
+		const cancelled = await cancelEvent(admin, "ev-ops-a", "Cancelled fixture");
+		const cancelledAgain = await cancelEvent(admin, "ev-ops-a", "Repeated cancellation");
+		check(cancelled.cancelled > 0 && cancelled.refundReview > 0 && cancelled.releasedPending > 0 &&
+			cancelledAgain.alreadyCancelled, "Event cancellation releases and flags registrations exactly once", cancelled);
+		const cancelledUnpaid = await ops.runRegistrationCommand(admin, unpaid.registration.id, { action: "cancel" });
+		check(cancelledUnpaid.registration.registrationStatus === "cancelled" &&
+			cancelledUnpaid.registration.paymentStatus === "failed", "Unpaid cancelled registration cannot collect");
+		const paidAfterCancel = await db.query("SELECT status, collected_paise, refunded_paise, manual_review FROM payments WHERE registration_id = ?",
+			[created.registration.id]);
+		check(paidAfterCancel.rows[0].status === "captured" && paidAfterCancel.rows[0].collected_paise > 0 &&
+			paidAfterCancel.rows[0].refunded_paise === 0 && paidAfterCancel.rows[0].manual_review === 1,
+			"Cancellation marks paid balances for finance review without recording refunds", paidAfterCancel.rows);
+
 	}
 
 	// -----------------------------------------------------------------------

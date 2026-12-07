@@ -426,6 +426,13 @@ export async function joinWaitlist(actor: Actor, eventId: string, input: Record<
 			return;
 		}
 
+		// The prior accepted offer no longer holds a seat. Keep its registration
+		// link as history while releasing the active uniqueness slot.
+		await query(
+			`UPDATE event_waitlist SET status = 'cancelled', active_key = NULL
+			  WHERE event_id = ? AND user_id = ? AND status = 'accepted'`,
+			[eventId, actor.id],
+		);
 		const id = crypto.randomUUID();
 		await query(
 			`INSERT INTO event_waitlist

@@ -31,7 +31,7 @@
 
 import { query, withTransaction } from "@/lib/db.server";
 import { audit } from "@/server/audit";
-import { recomputeEventCounters, recomputeCouponUsedCount } from "@/server/registration/waitlist";
+import { recomputeEventCounters, recomputeCouponUsedCount, reconcileEventWaitlist } from "@/server/registration/waitlist";
 import {
 	PAYGATE_PROVIDER,
 	deploymentNamespace,
@@ -279,8 +279,6 @@ export async function reconcileExpiredRegistrations(
 		}
 
 		let released = false;
-		let eventId = "";
-		let couponCode = "";
 
 		await withTransaction(async () => {
 			// Re-read inside the transaction: a webhook may have confirmed it.
@@ -331,15 +329,14 @@ export async function reconcileExpiredRegistrations(
 			});
 
 			released = true;
-			eventId = currentRow.event_id;
-			couponCode = currentRow.coupon_code ?? "";
+			await reconcileEventWaitlist(currentRow.event_id, nowIso);
+			await recomputeEventCounters(currentRow.event_id);
+			if (currentRow.coupon_code) await recomputeCouponUsedCount(currentRow.coupon_code, currentRow.event_id);
 		});
 
 		if (released) {
 			result.released += 1;
 			result.releasedIds.push(row.id);
-			await recomputeEventCounters(eventId);
-			if (couponCode) await recomputeCouponUsedCount(couponCode, eventId);
 		}
 	}
 

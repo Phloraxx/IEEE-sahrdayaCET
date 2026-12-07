@@ -14,7 +14,7 @@
  *   - A direct registration may not steal a seat that is offered to someone.
  */
 
-import { query } from "@/lib/db.server";
+import { query, withTransaction } from "@/lib/db.server";
 import { getEventEndTimestamp, type EventLifecycleInput } from "@/lib/event-lifecycle";
 import { nowIso } from "@/lib/db.server";
 
@@ -223,7 +223,7 @@ function waitlistTerminal(event: EventRow, nowMs: number): boolean {
 async function retireActiveWaitlist(eventId: string): Promise<number> {
 	const result = await query<{ id: string }>(
 		`UPDATE event_waitlist SET status = 'expired', active_key = NULL
-		  WHERE event_id = ? AND status IN ('waiting', 'offered')`,
+		  WHERE event_id = ? AND status IN ('waiting', 'offered') RETURNING id`,
 		[eventId],
 	);
 	return result.rows.length;
@@ -254,49 +254,51 @@ export async function reconcileEventWaitlist(
 	eventId: string,
 	nowIsoValue: string,
 ): Promise<{ expired: number; offered: number; activeRegistrations: number; reservedOffers: number }> {
-	const nowMs = dateMs(nowIsoValue) || Date.now();
-	const found = await query<EventRow>("SELECT * FROM events WHERE id = ?", [eventId]);
-	const event = found.rows[0];
-	if (!event) return { expired: 0, offered: 0, activeRegistrations: 0, reservedOffers: 0 };
+	return withTransaction(async () => {
+		const nowMs = dateMs(nowIsoValue) || Date.now();
+		const found = await query<EventRow>("SELECT * FROM events WHERE id = ?", [eventId]);
+		const event = found.rows[0];
+		if (!event) return { expired: 0, offered: 0, activeRegistrations: 0, reservedOffers: 0 };
 
-	let expired = await expireOffers(eventId, nowMs);
+		let expired = await expireOffers(eventId, nowMs);
 
-	const capacity = Number(event.max_capacity) || 0;
-	if (waitlistTerminal(event, nowMs) || event.waitlist_enabled !== 1 || capacity <= 0) {
-		expired += await retireActiveWaitlist(eventId);
-	}
-
-	let counts = await updateSeatCounters(event, nowMs);
-
-	if (
-		event.waitlist_enabled !== 1 ||
-		capacity <= 0 ||
-		!registrationWindowOpen(event, nowMs)
-	) {
-		return { expired, offered: 0, ...counts };
-	}
-
-	let slots = Math.max(0, capacity - counts.activeRegistrations - counts.reservedOffers);
-	let offered = 0;
-	if (slots > 0) {
-		const waiting = await waitingRows(eventId);
-		for (const row of waiting) {
-			if (slots <= 0) break;
-			const expiry = offerExpiry(event, nowMs);
-			if (!expiry) break;
-			await query(
-				`UPDATE event_waitlist
-				    SET status = 'offered', offered_at = ?, offer_expires_at = ?
-				  WHERE id = ?`,
-				[new Date(nowMs).toISOString(), expiry, row.id],
-			);
-			offered += 1;
-			slots -= 1;
+		const capacity = Number(event.max_capacity) || 0;
+		if (waitlistTerminal(event, nowMs) || event.waitlist_enabled !== 1 || capacity <= 0) {
+			expired += await retireActiveWaitlist(eventId);
 		}
-	}
 
-	counts = await updateSeatCounters(event, nowMs);
-	return { expired, offered, ...counts };
+		let counts = await updateSeatCounters(event, nowMs);
+
+		if (
+			event.waitlist_enabled !== 1 ||
+			capacity <= 0 ||
+			!registrationWindowOpen(event, nowMs)
+		) {
+			return { expired, offered: 0, ...counts };
+		}
+
+		let slots = Math.max(0, capacity - counts.activeRegistrations - counts.reservedOffers);
+		let offered = 0;
+		if (slots > 0) {
+			const waiting = await waitingRows(eventId);
+			for (const row of waiting) {
+				if (slots <= 0) break;
+				const expiry = offerExpiry(event, nowMs);
+				if (!expiry) break;
+				await query(
+					`UPDATE event_waitlist
+					    SET status = 'offered', offered_at = ?, offer_expires_at = ?
+					  WHERE id = ?`,
+					[new Date(nowMs).toISOString(), expiry, row.id],
+				);
+				offered += 1;
+				slots -= 1;
+			}
+		}
+
+		counts = await updateSeatCounters(event, nowMs);
+		return { expired, offered, ...counts };
+	});
 }
 
 /** The user's active waitlist entry (waiting or offered), if any. */
@@ -516,35 +518,20 @@ export async function cancelUnpaidRegistration(
 /** Recompute `coupons.used_count` from active registrations. Self-healing. */
 export async function recomputeCouponUsedCount(couponCode: string, eventId: string): Promise<void> {
 	if (!couponCode) return;
-	const used = await query<{ n: number }>(
-		`SELECT count(*) AS n FROM registrations
-		  WHERE coupon_code = ? AND event_id = ? AND registration_status <> 'cancelled'`,
-		[couponCode, eventId],
-	);
-	await query("UPDATE coupons SET used_count = ? WHERE code = ? AND event_id = ?", [
-		used.rows[0]?.n ?? 0,
-		couponCode,
-		eventId,
-	]);
+	await query(`UPDATE coupons
+		SET used_count = (SELECT COUNT(*) FROM registrations r
+			WHERE r.coupon_code = coupons.code AND r.event_id = coupons.event_id AND r.registration_status <> 'cancelled')
+		WHERE code = ? AND event_id = ?`, [couponCode, eventId]);
 }
 
 /** Recompute the event's counters from live rows. Self-healing. */
 export async function recomputeEventCounters(eventId: string): Promise<void> {
-	const active = await query<{ n: number }>(
-		`SELECT count(*) AS n FROM registrations
-		  WHERE event_id = ? AND registration_status <> 'cancelled'`,
-		[eventId],
-	);
-	const checkedIn = await query<{ n: number }>(
-		`SELECT count(*) AS n FROM registrations
-		  WHERE event_id = ? AND registration_status = 'confirmed' AND checked_in = 1`,
-		[eventId],
-	);
-	await query("UPDATE events SET registered_count = ?, checked_in_count = ? WHERE id = ?", [
-		active.rows[0]?.n ?? 0,
-		checkedIn.rows[0]?.n ?? 0,
-		eventId,
-	]);
+	await query(`UPDATE events SET
+		registered_count = (SELECT COUNT(*) FROM registrations r
+			WHERE r.event_id = events.id AND r.registration_status <> 'cancelled'),
+		checked_in_count = (SELECT COUNT(*) FROM registrations r
+			WHERE r.event_id = events.id AND r.registration_status = 'confirmed' AND r.checked_in = 1)
+		WHERE id = ?`, [eventId]);
 }
 
 export { nowIso };
