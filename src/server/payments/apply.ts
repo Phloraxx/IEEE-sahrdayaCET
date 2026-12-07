@@ -1,28 +1,18 @@
 /**
- * Apply a provider state to a registration — port of `applyProviderState` from
- * the legacy helper, plus the one transaction all three payment
- * paths use.
+ * Apply a provider state to a registration and its payment ledger.
  *
  * The signed webhook, the reconciliation pass's provider read and the attendee's
  * "check this payment" refresh all end in `applyProviderPaymentToRegistration`,
- * which re-reads the row under the write lock and then calls
- * `applyProviderState`. So the three paths converge on one state machine and on
- * one transaction: whichever arrives first wins, the others become no-ops, and
- * the reservation state, ledger row and notification outbox rows commit or roll
- * back together.
- *
- * The `noop` branch is deliberately non-mutating for provider state: a stale or
- * out-of-order terminal event must not regress a confirmed payment. It still
- * records the webhook event id (so retries stay idempotent) and re-syncs the
- * ledger (so an interrupted ledger write repairs itself).
+ * which re-reads registration and ledger state under the write lock. The
+ * reservation, ledger and notification outbox commit or roll back together.
  */
 
 import { query, withTransaction } from "@/lib/db.server";
 import { enqueueForRegistration } from "@/server/notifications/outbox";
 import { finalFeePaise, generateTicketId } from "@/server/registration/helpers";
 import { recomputeCouponUsedCount, recomputeEventCounters } from "@/server/registration/waitlist";
-import { paymentConfirmationDisposition, recordPaidManualReview } from "./guard";
-import { syncPaymentLedger } from "./ledger";
+import { paymentConfirmationDisposition } from "./guard";
+import { findProviderLedger, syncPaymentLedger } from "./ledger";
 import {
 	PAYGATE_PROVIDER,
 	deploymentNamespace,
@@ -66,12 +56,12 @@ function parseData(value: string | null): Record<string, unknown> {
 /** Remember a webhook event id so a retry is recognised. */
 function appendEventId(data: Record<string, unknown>, eventId: string): Record<string, unknown> {
 	const seen = Array.isArray(data.eventIds) ? (data.eventIds as unknown[]).map(String) : [];
-	if (!seen.includes(eventId)) seen.push(eventId);
+	if (eventId && !seen.includes(eventId)) seen.push(eventId);
 	// Keep the list bounded; only recent ids matter for replay detection.
 	return { ...data, eventIds: seen.slice(-50) };
 }
 
-export function hasEventId(data: Record<string, unknown>, eventId: string): boolean {
+function hasEventId(data: Record<string, unknown>, eventId: string): boolean {
 	const seen = Array.isArray(data.eventIds) ? (data.eventIds as unknown[]).map(String) : [];
 	return seen.includes(eventId);
 }
@@ -156,130 +146,11 @@ async function cancelRegistration(
 	}
 }
 
-/**
- * Apply one provider event.
- *
- * Returns the transition so the caller can decide whether to notify.
- */
-export async function applyProviderState(
-	registration: ApplyRegistration,
-	payment: ProviderPayment,
-	eventType: string,
-	eventId: string,
-): Promise<Transition> {
-	const data = parseData(registration.payment_data);
-	// `finalFeePaise` is authoritative (paise, with the legacy rupee fallback);
-	// `amount` alone would reject a migrated row whose paise column is set.
-	const expectedPaise = finalFeePaise(registration);
-
-	if (!eventMatchesStatus(eventType, payment.status)) {
-		return { action: "error", error: "PayGate event type does not match payment status" };
-	}
-
-	const transition = resolveProviderTransition({
-		eventType,
-		registrationStatus: registration.registration_status ?? "",
-		paymentStatus: registration.payment_status ?? "",
-		amountMatches: payment.requestedAmountPaise === expectedPaise,
-		paymentIdMatches: !data.paymentId || String(data.paymentId) === payment.id,
-	});
-
-	if (transition.action === "error") return transition;
-
-	if (transition.action === "noop") {
-		// Non-mutating for provider state, but remember the event id and repair
-		// the ledger if an earlier write was interrupted.
-		if (eventId) {
-			await query("UPDATE registrations SET payment_data = ? WHERE id = ?", [
-				JSON.stringify(appendEventId(data, eventId)),
-				registration.id,
-			]);
-		}
-		await syncPaymentLedger(registration, payment, {
-			manualReview: data.manualReview === true,
-			reviewReason: String(data.reviewReason ?? ""),
-		});
-		return transition;
-	}
-
-	if (transition.action === "confirm") {
-		await confirmRegistration(registration, payment, eventId);
-		return transition;
-	}
-
-	if (transition.action === "cancel") {
-		await cancelRegistration(registration, payment, eventId, "PayGate payment was cancelled", false);
-		return transition;
-	}
-
-	if (transition.action === "mark_expired") {
-		const expired = appendEventId(
-			updateProviderData(data, payment, { providerStatus: "expired", manualReview: false }),
-			eventId,
-		);
-		await query("UPDATE registrations SET payment_data = ? WHERE id = ?", [
-			JSON.stringify(expired),
-			registration.id,
-		]);
-		await syncPaymentLedger(registration, payment, { manualReview: false, reviewReason: "" });
-		return transition;
-	}
-
-	if (transition.action === "manual_review") {
-		const cancelled = registration.registration_status === "cancelled";
-		const reason =
-			eventType === "payment.late"
-				? "PayGate detected a payment after the accepted payment window"
-				: "PayGate reported payment after the registration seat was released";
-
-		if (cancelled) {
-			const review = appendEventId(
-				updateProviderData(data, payment, {
-					providerStatus: payment.status,
-					manualReview: true,
-					reviewReason: reason,
-				}),
-				eventId,
-			);
-			await query("UPDATE registrations SET payment_data = ? WHERE id = ?", [
-				JSON.stringify(review),
-				registration.id,
-			]);
-			await syncPaymentLedger(registration, payment, { manualReview: true, reviewReason: reason });
-		} else {
-			await cancelRegistration(registration, payment, eventId, reason, true);
-		}
-		return transition;
-	}
-
-	// Any other transition: record provider data only.
-	const next = appendEventId(updateProviderData(data, payment, {}), eventId);
-	await query("UPDATE registrations SET payment_data = ? WHERE id = ?", [
-		JSON.stringify(next),
-		registration.id,
-	]);
-	return transition;
-}
-
-// ---------------------------------------------------------------------------
-// One scoped, idempotent transaction shared by poll, webhook and user refresh
-// ---------------------------------------------------------------------------
-
-/**
- * Queue the ticket/receipt for a registration.
- *
- * `enqueueForRegistration` only writes outbox rows — it never transmits mail —
- * so it is safe inside the transition's transaction. Returning its promise (not
- * awaiting it) keeps the SQLite work on the transaction's connection.
- */
-function enqueueWithinTransaction(registrationId: string): Promise<unknown> {
-	return enqueueForRegistration(registrationId);
-}
-
 export interface ProviderConfirmationResult {
 	/** The transition the state machine chose. `""` when the read could not be applied. */
 	action: TransitionAction | "";
 	error?: string;
+	duplicate?: boolean;
 	/** Why nothing was applied: a stale read, a changed identity. */
 	reason?: string;
 	/** True when the caller's provider read must not be used (kept, retried later). */
@@ -304,8 +175,7 @@ export interface ProviderConfirmationResult {
  * fetched) is refused rather than misapplied. The reservation state, the
  * payment row and the outbox rows commit together; no SMTP runs here.
  *
- * Notifications are queued on `confirm` and on `noop`, matching the hook: a
- * `noop` still repairs an outbox write that an earlier pass lost.
+ * A confirmed registration can also repair missing outbox rows on replay.
  */
 export async function applyProviderPaymentToRegistration(input: {
 	registrationId: string;
@@ -354,38 +224,90 @@ export async function applyProviderPaymentToRegistration(input: {
 			return { action: "error", error: "Amount mismatch" };
 		}
 
-		// Money that arrives after the seat was released is parked, not applied.
-		if (input.payment.status === "paid") {
-			const disposition = await paymentConfirmationDisposition(registration);
-			if (disposition.blocked) {
-				await recordPaidManualReview(
-					registration.id,
-					{
-						id: input.payment.id,
-						payableAmountPaise: input.payment.payableAmountPaise,
-						paidAt: input.payment.paidAt,
-					},
-					registration.event_id,
-					disposition.reason,
-				);
-				await syncPaymentLedger(registration, input.payment, {
-					manualReview: true,
-					reviewReason: disposition.reason,
-				});
-				return { action: "manual_review", reason: disposition.reason };
-			}
+		if (!eventMatchesStatus(input.eventType, input.payment.status)) {
+			return { action: "error", error: "PayGate event type does not match payment status" };
 		}
 
-		const result = await applyProviderState(
-			registration,
-			input.payment,
-			input.eventType,
-			input.eventId,
+		const { payment, eventId } = input;
+		const ledger = await findProviderLedger(registration.id, payment.id);
+		if (ledger && ledger.registration_id !== registration.id) {
+			return { action: "error", error: "Payment identity mismatch" };
+		}
+		const duplicate = Boolean(eventId && hasEventId(live, eventId));
+		const refunded = registration.payment_status === "refunded" ||
+			(ledger?.refunded_paise ?? 0) > 0 ||
+			ledger?.status === "refunded" || ledger?.status === "partially_refunded";
+		const collected = (ledger?.collected_paise ?? 0) > 0 || registration.payment_status === "paid";
+		const review = ledger?.manual_review === 1 || live.manualReview === true;
+		const paidEvidence = (payment.status === "paid" && input.eventType === "payment.paid" && collected) ||
+			(duplicate && review && live.providerStatus === payment.status && input.eventType === "payment.late");
+		const expectedLedgerStatus = review ? "manual_review" : "captured";
+		const canRepair = !refunded && (
+			(paidEvidence && (!ledger?.collected_paise || ledger.status !== expectedLedgerStatus)) ||
+			(!ledger && !collected && live.providerStatus === payment.status && input.eventType !== "payment.late")
 		);
-		if (result.action === "error") return { action: "error", error: result.error };
 
-		if (result.action === "confirm" || result.action === "noop") {
-			await enqueueWithinTransaction(registration.id);
+		let transition: Transition = duplicate || refunded || collected
+			? { action: "noop" }
+			: resolveProviderTransition({
+				eventType: input.eventType,
+				registrationStatus: registration.registration_status ?? "",
+				paymentStatus: registration.payment_status ?? "",
+				amountMatches: true,
+				paymentIdMatches: true,
+			});
+
+		if (transition.action === "confirm") {
+			const disposition = await paymentConfirmationDisposition(registration);
+			if (disposition.blocked) transition = { action: "manual_review", error: disposition.reason };
+		}
+
+		switch (transition.action) {
+			case "confirm":
+				await confirmRegistration(registration, payment, eventId);
+				break;
+			case "cancel":
+				await cancelRegistration(registration, payment, eventId, "PayGate payment was cancelled", false);
+				break;
+			case "manual_review": {
+				const reason = transition.error ?? (input.eventType === "payment.late"
+					? "PayGate detected a payment after the accepted payment window"
+					: "PayGate reported payment after the registration seat was released");
+				await cancelRegistration(registration, payment, eventId, reason, true);
+				await query(
+					`INSERT INTO admin_audit_log (id, event_id, registration_id, action, note, outcome)
+					 VALUES (?, ?, ?, 'payment.manual-review', ?, 'success')`,
+					[crypto.randomUUID(), registration.event_id, registration.id, reason],
+				);
+				break;
+			}
+			case "mark_expired": {
+				const expired = appendEventId(updateProviderData(live, payment, { manualReview: false }), eventId);
+				await query("UPDATE registrations SET payment_data = ? WHERE id = ?", [JSON.stringify(expired), registration.id]);
+				await syncPaymentLedger(registration, payment);
+				break;
+			}
+			case "noop":
+				if (eventId && !duplicate) {
+					await query("UPDATE registrations SET payment_data = ? WHERE id = ?", [
+						JSON.stringify(appendEventId(live, eventId)), registration.id,
+					]);
+				}
+				if (canRepair) {
+					await syncPaymentLedger(registration, payment, {
+						manualReview: review,
+						reviewReason: ledger?.review_reason || String(live.reviewReason ?? ""),
+					});
+				}
+				break;
+			case "error":
+				return { action: "error", error: transition.error };
+		}
+
+		if (transition.action === "confirm" ||
+			(transition.action === "noop" && registration.registration_status === "confirmed" &&
+			 registration.payment_status === "paid" && !refunded)) {
+			await enqueueForRegistration(registration.id);
 		}
 
 		const after = await query<{ registration_status: string; payment_status: string }>(
@@ -393,7 +315,9 @@ export async function applyProviderPaymentToRegistration(input: {
 			[registration.id],
 		);
 		return {
-			action: result.action,
+			action: transition.action,
+			duplicate,
+			reason: transition.error,
 			registrationStatus: after.rows[0]?.registration_status,
 			paymentStatus: after.rows[0]?.payment_status,
 		};
