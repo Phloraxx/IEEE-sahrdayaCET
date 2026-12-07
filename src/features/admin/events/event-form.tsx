@@ -14,6 +14,7 @@ import { ImageUpload } from "@/components/admin/image-upload";
 import { CustomFieldBuilder, type FormField } from "@/components/admin/custom-field-builder";
 import { CouponManager } from "@/components/admin/coupon-manager";
 import type { Coupon } from "@/types";
+import { finalPaiseAfterPercentDiscount, isFractionalRupeePaise } from "@/lib/pricing";
 import {
   getAdminEvent,
   getAdminEventPrivateDetails,
@@ -184,9 +185,9 @@ export function EventForm({ mode, eventId, initialSocietyId, allowSocietyTransfe
       if (feeMode === "paid") {
         const basePaise = Math.round(Number(form.price) * 100);
         if (basePaise % 100 !== 0) return ["fees", "PayGate requires a whole-rupee registration fee."] as const;
-        const memberFinalPaise = Math.max(0, basePaise - Math.round(basePaise * memberDiscount / 100));
-        if (memberDiscount > 0 && memberFinalPaise > 0 && memberFinalPaise % 100 !== 0) return ["fees", "PayGate requires the IEEE member price to be a whole rupee."] as const;
-        const invalidCoupon = coupons.find((coupon) => coupon.isActive !== false && (() => { const finalPaise = Math.max(0, basePaise - Math.round(basePaise * Number(coupon.discountPercent || 0) / 100)); return finalPaise > 0 && finalPaise % 100 !== 0; })());
+        const memberFinalPaise = finalPaiseAfterPercentDiscount(basePaise, memberDiscount);
+        if (memberDiscount > 0 && isFractionalRupeePaise(memberFinalPaise)) return ["fees", "PayGate requires the IEEE member price to be a whole rupee."] as const;
+        const invalidCoupon = coupons.find((coupon) => coupon.isActive !== false && isFractionalRupeePaise(finalPaiseAfterPercentDiscount(basePaise, Number(coupon.discountPercent || 0))));
         if (invalidCoupon) return ["fees", `Coupon ${invalidCoupon.code || "discount"} creates a paise amount. PayGate requires whole-rupee final prices.`] as const;
       }
     }

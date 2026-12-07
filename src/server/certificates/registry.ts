@@ -90,9 +90,10 @@ export async function registry(actor: Actor, input: RegistryQuery) {
 		params.push(input.certificateType);
 	}
 	if (input.search) {
-		where.push("(c.recipient_name_snapshot LIKE ? OR c.credential_id LIKE ? OR c.recipient_email_snapshot LIKE ?)");
-		const like = `%${input.search}%`;
-		params.push(like, like, like);
+		where.push(
+			"(instr(lower(c.recipient_name_snapshot), lower(?)) > 0 OR instr(lower(c.credential_id), lower(?)) > 0 OR instr(lower(c.recipient_email_snapshot), lower(?)) > 0)",
+		);
+		params.push(input.search, input.search, input.search);
 	}
 	if (input.delivery === "queued") {
 		where.push("o.status = 'pending'");

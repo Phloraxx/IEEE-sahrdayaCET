@@ -68,19 +68,6 @@ export function shouldReleasePendingRegistration(
 	return false;
 }
 
-/**
- * Is this reservation waiting on a real provider session?
- *
- * When it is, the local clock is *not* authoritative: only a provider answer
- * (or a provider 404) may end it. This is the guard that stops a missed webhook
- * from turning into a lost seat while the money is still collectable.
- */
-export function awaitsProviderSession(paymentData: string | null): boolean {
-	const data = asObject(paymentData);
-	if (data.provider !== PAYGATE_PROVIDER) return false;
-	return Boolean(String(data.paymentId ?? "").trim());
-}
-
 /** Why the seat was released — recorded so the audit trail explains itself. */
 export function releaseReasonFor(providerStatus: string): string {
 	if (providerStatus === "expired") {
