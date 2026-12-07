@@ -50,6 +50,7 @@ import {
   OpsMetric,
   ProviderPill,
   ResolutionDialog,
+  RefundActions,
   type ResolutionState,
 } from "@/features/admin/events/event-operations-components";
 import { useAuth } from "@/lib/auth-context";
@@ -189,6 +190,7 @@ export default function AdminEventOperationsRoute() {
       note: input.note,
       reference: input.reference,
       amountPaise: input.amountPaise,
+      expectedRefundedPaise: input.action === "approve-review-refund" ? Math.round((input.row.refundedAmount ?? 0) * 100) : undefined,
       capacityOverride: input.capacityOverride,
     }),
     onSuccess: () => {
@@ -597,14 +599,18 @@ export default function AdminEventOperationsRoute() {
                       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className={`rounded-full px-2 py-1 text-[10px] font-semibold uppercase tracking-wider ${accepted ? "bg-emerald-500/10 text-emerald-700" : "bg-amber-500/10 text-amber-700"}`}>{accepted ? "Accepted · refund pending" : "Needs decision"}</span>
+                            <span className={`rounded-full px-2 py-1 text-[10px] font-semibold uppercase tracking-wider ${accepted ? "bg-emerald-500/10 text-emerald-700" : "bg-amber-500/10 text-amber-700"}`}>{!accepted ? "Needs decision" : row?.activeRefund?.status === "submitted" ? "Submitted" : row?.activeRefund?.status === "failed" ? "Attempt failed" : "Approved · awaiting repayment"}</span>
                             {row && <ProviderPill provider={row.provider ?? "unknown"} />}
                             <span className="text-xs text-muted-foreground">Requested {formatDateTime(item.request.requestedAt)}</span>
                           </div>
                           <p className="mt-3 text-sm font-semibold">{row?.userName || "Attendee"}</p>
                           <p className="mt-0.5 text-xs text-muted-foreground">{row?.userEmail || "Registration record unavailable"}{row && row.amount !== undefined ? ` · ${money(row.amount)}` : ""}</p>
                           {item.request.reason && <p className="mt-3 max-w-2xl text-sm leading-6 text-foreground/75"><strong>Reason:</strong> {item.request.reason}</p>}
-                          {accepted && row && <p className="mt-3 max-w-2xl text-xs leading-5 text-muted-foreground">Record the completed external refund below only after the money has actually been returned.</p>}
+                          {row?.activeRefund && <p className="mt-3 max-w-2xl text-xs leading-5 text-muted-foreground">
+                            Approved refund {money(row.activeRefund.amountPaise / 100)}
+                            {row.activeRefund.reference && ` · Reference ${row.activeRefund.reference}`}
+                            {row.activeRefund.failureReason && ` · ${row.activeRefund.failureReason}`}
+                          </p>}
                         </div>
                         <div className="flex shrink-0 flex-wrap gap-2">
                           {row && <Button variant="outline" size="sm" asChild><Link to={`/admin/registrations/${row.id}`}>Open registration</Link></Button>}
@@ -614,8 +620,9 @@ export default function AdminEventOperationsRoute() {
                               <Button variant="outline" size="sm" disabled={cancellationDecisionMutation.isPending} onClick={() => setCancellationDecision({ item, action: "decline" })}>Decline</Button>
                             </>
                           )}
-                          {accepted && row && row.paymentStatus === "paid" && permissions["finance.manage"] && (
-                            <Button variant="destructive" size="sm" onClick={() => setResolution({ row, action: "mark-refunded", title: "Record attendee refund" })}>Record refund</Button>
+                          {accepted && row && permissions["finance.manage"] && (
+                            <RefundActions row={row} disabled={actionMutation.isPending}
+                              onAction={(action, title) => setResolution({ row, action, title })} />
                           )}
                         </div>
                       </div>

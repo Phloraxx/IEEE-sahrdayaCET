@@ -56,23 +56,27 @@ export async function loader({ request }: LoaderFunctionArgs) {
 		return failure("exchange_failed");
 	}
 
-	const user = await users.upsertFromGoogle({
-		googleSub: identity.sub,
-		email: identity.email,
-		emailVerified: identity.emailVerified,
-		name: identity.name,
-		avatar: identity.picture,
-	});
+	try {
+		const user = await users.upsertFromGoogle({
+			googleSub: identity.sub,
+			email: identity.email,
+			emailVerified: identity.emailVerified,
+			name: identity.name,
+			avatar: identity.picture,
+		});
 
-	const { cookie } = await startSession(user.id, request);
-	const clearState = await oauthStateCookie().serialize("", { maxAge: 0 });
+		const { cookie } = await startSession(user.id, request);
+		const clearState = await oauthStateCookie().serialize("", { maxAge: 0 });
 
-	const headers = new Headers({
-		Location: state.next || "/",
-		"Cache-Control": "no-store",
-	});
-	headers.append("Set-Cookie", cookie);
-	headers.append("Set-Cookie", clearState);
+		const headers = new Headers({
+			Location: state.next || "/",
+			"Cache-Control": "no-store",
+		});
+		headers.append("Set-Cookie", cookie);
+		headers.append("Set-Cookie", clearState);
 
-	return new Response(null, { status: 302, headers });
+		return new Response(null, { status: 302, headers });
+	} catch {
+		return failure("account_sign_in_failed");
+	}
 }

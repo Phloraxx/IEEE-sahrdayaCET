@@ -228,6 +228,19 @@ export interface CreateAssignmentInput {
 	notes?: unknown;
 }
 
+function assignmentDate(value: unknown): string {
+	if (value === undefined || value === null || value === "") return "";
+	const date = typeof value === "string" ? value.trim() : "";
+	const day = date.slice(0, 10);
+	const parsedDay = new Date(`${day}T00:00:00Z`);
+	if (!/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2}))?$/.test(date) ||
+	    !Number.isFinite(Date.parse(date)) ||
+	    !Number.isFinite(parsedDay.getTime()) || parsedDay.toISOString().slice(0, 10) !== day) {
+		fail(400, "INVALID_ASSIGNMENT_DATE", "Enter a valid date or time with a timezone for each assignment bound");
+	}
+	return date;
+}
+
 export async function createAssignment(actor: Actor, input: CreateAssignmentInput) {
 	const userId = clip(input.userId, 80);
 	const roleCode = clip(input.roleCode, 80);
@@ -296,6 +309,12 @@ export async function createAssignment(actor: Actor, input: CreateAssignmentInpu
 		fail(409, "ASSIGNMENT_EXISTS", "This active assignment already exists");
 	}
 
+	const startsAt = assignmentDate(input.startsAt);
+	const endsAt = assignmentDate(input.endsAt);
+	if (startsAt && endsAt && Date.parse(endsAt) < Date.parse(startsAt)) {
+		fail(400, "INVALID_ASSIGNMENT_WINDOW", "The assignment cannot end before it starts");
+	}
+
 	const id = crypto.randomUUID();
 	const now = new Date().toISOString();
 
@@ -314,8 +333,8 @@ export async function createAssignment(actor: Actor, input: CreateAssignmentInpu
 				societyId || null,
 				eventId || null,
 				clip(input.term, 80),
-				clip(input.startsAt, 40),
-				clip(input.endsAt, 40),
+				startsAt,
+				endsAt,
 				actor.id,
 				clip(input.notes, 2000),
 				now,
@@ -329,7 +348,7 @@ export async function createAssignment(actor: Actor, input: CreateAssignmentInpu
 			entityType: "organization_assignment",
 			entityId: id,
 			note: `${canonicalRoleCode(roleCode)} → ${userId}`,
-			after: { userId, roleCode: storedRoleCode, scopeType, societyId, eventId },
+			after: { userId, roleCode: storedRoleCode, scopeType, societyId, eventId, startsAt, endsAt },
 		});
 	});
 

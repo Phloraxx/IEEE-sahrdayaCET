@@ -753,11 +753,28 @@ export async function getPaymentStatus(
 	);
 	const event = eventResult.rows[0];
 
+	const refund = await query<{ status: string }>(
+		`SELECT CASE
+		   WHEN r.payment_status = 'refunded' THEN 'completed'
+		   ELSE COALESCE(
+		     (SELECT f.status FROM payment_refunds f JOIN payments p ON p.id = f.payment_id
+		       WHERE p.registration_id = r.id AND f.status IN ('queued', 'submitted', 'failed')
+		       ORDER BY f.created_at DESC LIMIT 1),
+		     (SELECT CASE WHEN c.status = 'open' THEN 'requested' ELSE 'awaiting_review' END
+		       FROM registration_cancellation_requests c WHERE c.registration_id = r.id AND c.status IN ('open', 'accepted')
+		       LIMIT 1),
+		     (SELECT 'partially_refunded' FROM payments p WHERE p.registration_id = r.id AND p.refunded_paise > 0 LIMIT 1),
+		     ''
+		   ) END AS status FROM registrations r WHERE r.id = ?`,
+		[registrationId],
+	);
+
 	return {
 		...session,
 		paymentRequired: pendingHere && paygate,
 		paygateAvailable: paygate,
 		registrationId,
+		refundStatus: refund.rows[0]?.status ?? "",
 		paymentStatus,
 		registrationStatus: status,
 		provider: String(data.provider ?? ""),
