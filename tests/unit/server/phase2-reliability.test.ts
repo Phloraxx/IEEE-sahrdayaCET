@@ -88,10 +88,12 @@ describe("Phase II backup locking, archive verification, and WAL checkpoint", ()
 			`INSERT INTO events (id, title, slug, date, status)
 			 VALUES ('evt-wal', 'WAL Test', 'wal-test', '2027-01-02T00:00:00.000Z', 'draft')`,
 		);
-		closeDatabase();
 		const walPath = `${dbPath}-wal`;
-		if (existsSync(walPath)) {
-			expect(statSync(walPath).size).toBe(0);
-		}
+		// A write in WAL mode must leave a sidecar; asserting that first stops the
+		// "it is gone, so it must be checkpointed" assertion from passing when it
+		// never existed at all.
+		expect(existsSync(walPath)).toBe(true);
+		closeDatabase();
+		expect(!existsSync(walPath) || statSync(walPath).size === 0).toBe(true);
 	});
 });
