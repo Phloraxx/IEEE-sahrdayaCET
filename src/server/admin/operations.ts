@@ -1212,7 +1212,11 @@ export async function runRegistrationCommand(
 		}
 	}
 
-	return { registration: registrationSnapshot(row) };
+	const snapshot = registrationSnapshot(row);
+	const canViewFinance = hasEventCapability(actor, "finance.manage", context, assignments) ||
+		hasEventCapability(actor, "finance.view", context, assignments);
+	if (snapshot && !canViewFinance) snapshot.activeRefund = null;
+	return { registration: snapshot };
 }
 
 // ---------------------------------------------------------------------------

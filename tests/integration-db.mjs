@@ -2311,6 +2311,11 @@ try {
 		}))) === 409, "A stale failure cannot change a newer submitted refund attempt");
 
 		await ops.runRegistrationCommand(admin, created.registration.id, {
+			action: "refund-failed", reference: "EXT-QUEUED-2", note: "Second transfer failure in fixture",
+		});
+		check((await statusOf(() => ops.runRegistrationCommand(admin, created.registration.id, submit))) === 409,
+			"A failed reference remains unavailable after a newer attempt replaces it");
+		await ops.runRegistrationCommand(admin, created.registration.id, {
 			action: "mark-refunded", amountPaise: 100, reference: "EXT-QUEUED-2", note: "Confirmed by fixture",
 		});
 		attempt = await attemptState();
