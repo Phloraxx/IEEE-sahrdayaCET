@@ -23,7 +23,19 @@ async function refundablePayment(registrationId: string) {
 		[registrationId],
 	);
 	const payment = result.rows[0];
-	if (!payment) fail(409, "NO_REFUNDABLE_PAYMENT", "This registration has no remaining recorded collection");
+	if (!payment) {
+		const registration = await query<{ payment_status: string | null }>(
+			`SELECT payment_status FROM registrations WHERE id = ?`,
+			[registrationId],
+		);
+		if (registration.rows[0]?.payment_status === "paid") {
+			// Legacy rows can be paid without a ledger collection (the ledger
+			// arrived after some bookings). Do not synthesise money: finance must
+			// reconcile the evidence first.
+			fail(409, "REFUND_LEDGER_MISSING", "This paid registration has no recorded collection. Reconcile its payment ledger before refunding.");
+		}
+		fail(409, "NO_REFUNDABLE_PAYMENT", "This registration has no remaining recorded collection");
+	}
 	if (result.rows.length !== 1) fail(409, "AMBIGUOUS_PAYMENT", "Reconcile the payment rows before recording a refund");
 	return payment;
 }
@@ -50,6 +62,20 @@ async function activeRefund(paymentId: string) {
 	);
 	if (result.rows.length > 1) fail(409, "AMBIGUOUS_REFUND", "Reconcile multiple active refunds before continuing");
 	return result.rows[0];
+}
+
+async function refundById(id: string) {
+	const result = await query<{ id: string; payment_id: string; amount_paise: number; status: string }>(
+		`SELECT id, payment_id, amount_paise, status FROM payment_refunds WHERE id = ?`,
+		[id],
+	);
+	return result.rows[0];
+}
+
+/** The current active approval id for a payment, or "" (test/UI helper). */
+export async function activeRefundId(paymentId: string): Promise<string> {
+	const refund = await activeRefund(paymentId);
+	return refund?.id ?? "";
 }
 
 function validateReference(reference: string) {
@@ -87,6 +113,8 @@ export async function approveRefund(input: {
 	actorId: string;
 	note: string;
 	now: string;
+	/** The approval the operator was looking at; rejects a withdrawn one. */
+	expectedRefundId?: string;
 }) {
 	const payment = await refundablePayment(input.registrationId);
 	verifyBalance(payment, input.amount);
@@ -94,6 +122,14 @@ export async function approveRefund(input: {
 	if (existing) {
 		if (!input.requestId && existing.amount_paise === input.amount) return false;
 		fail(409, "REFUND_IN_PROGRESS", "A refund amount is already approved");
+	}
+	if (input.expectedRefundId) {
+		// A stale tab may still show an approval that was withdrawn. It must not
+		// silently recreate the obligation.
+		const expected = await refundById(input.expectedRefundId);
+		if (!expected || expected.status === "cancelled" || expected.payment_id !== payment.id) {
+			fail(409, "REFUND_APPROVAL_WITHDRAWN", "This refund approval was withdrawn. Refresh and review the remaining balance.");
+		}
 	}
 	const key = input.requestId ? `refund-request:${input.requestId}` : `review-refund:${payment.id}:${payment.refunded_paise}`;
 	await query(
@@ -103,6 +139,102 @@ export async function approveRefund(input: {
 		[crypto.randomUUID(), payment.id, key, input.amount, input.note, input.source ?? "admin", input.actorId, input.now],
 	);
 	return true;
+}
+
+/**
+ * Correct an approval that has not been sent to the provider.
+ *
+ * Only `queued` may be amended: once an external transfer is submitted its
+ * amount is evidence, not intent. The id/status/amount CAS rejects a concurrent
+ * submission or a second correction.
+ */
+export async function amendRefundAmount(input: {
+	registrationId: string;
+	expectedRefundId: string;
+	amount: number;
+	note: string;
+	now: string;
+}) {
+	const payment = await refundablePayment(input.registrationId);
+	verifyBalance(payment, input.amount);
+	const refund = await activeRefund(payment.id);
+	if (!refund) fail(409, "REFUND_NOT_APPROVED", "There is no approved refund to correct");
+	if (refund.id !== input.expectedRefundId) {
+		fail(409, "REFUND_STATE_CHANGED", "The refund changed. Refresh before correcting it.");
+	}
+	if (refund.status !== "queued") {
+		fail(409, "REFUND_NOT_QUEUED", "A submitted or failed external refund cannot be re-priced");
+	}
+	const result = await query(
+		`UPDATE payment_refunds SET amount_paise = ?, updated_at = ?
+		  WHERE id = ? AND status = 'queued' AND amount_paise = ? RETURNING id`,
+		[input.amount, input.now, refund.id, refund.amount_paise],
+	);
+	if (!result.rows[0]) fail(409, "REFUND_STATE_CHANGED", "The refund changed. Refresh before correcting it.");
+	return { id: refund.id, amountPaise: input.amount, previousAmountPaise: refund.amount_paise };
+}
+
+/**
+ * Withdraw an approval that has not been paid out.
+ *
+ * A `submitted` transfer may already have left the bank, so it can never be
+ * cancelled locally; it must be resolved with provider evidence. `queued` and
+ * `failed` attempts can be closed, and the idempotency key is tombstoned so the
+ * same approval slot can be reintroduced deliberately without a constraint
+ * collision.
+ */
+export async function withdrawRefund(input: {
+	registrationId: string;
+	expectedRefundId: string;
+	expectedAmountPaise?: number;
+	note: string;
+	now: string;
+}) {
+	const payment = await refundablePayment(input.registrationId);
+	const refund = await activeRefund(payment.id);
+	if (!refund) fail(409, "REFUND_NOT_APPROVED", "There is no approved refund to withdraw");
+	if (refund.id !== input.expectedRefundId) {
+		fail(409, "REFUND_STATE_CHANGED", "The refund changed. Refresh before withdrawing it.");
+	}
+	if (refund.status === "submitted") {
+		fail(409, "REFUND_SUBMITTED", "A submitted transfer may already have left the bank; resolve it with provider evidence instead of cancelling it");
+	}
+	if (input.expectedAmountPaise !== undefined && refund.amount_paise !== input.expectedAmountPaise) {
+		fail(409, "REFUND_STATE_CHANGED", "The approved amount changed. Refresh before withdrawing it.");
+	}
+
+	const source = await query<{ idempotency_key: string }>(
+		`SELECT idempotency_key FROM payment_refunds WHERE id = ?`,
+		[refund.id],
+	);
+	const idempotencyKey = source.rows[0]?.idempotency_key ?? "";
+	const reason = input.note.slice(0, 2000);
+
+	const result = await query(
+		`UPDATE payment_refunds
+		    SET status = 'cancelled', idempotency_key = ?, failure_reason = ?, updated_at = ?
+		  WHERE id = ? AND status = ? AND amount_paise = ? RETURNING id`,
+		[`withdrawn:${refund.id}`, reason, input.now, refund.id, refund.status, refund.amount_paise],
+	);
+	if (!result.rows[0]) fail(409, "REFUND_STATE_CHANGED", "The refund changed. Refresh before withdrawing it.");
+
+	// An attendee cancellation request is only as good as its approved refund.
+	if (idempotencyKey.startsWith("refund-request:")) {
+		const requestId = idempotencyKey.slice("refund-request:".length);
+		await query(
+			`UPDATE registration_cancellation_requests
+			    SET status = 'withdrawn', active_key = '', resolved_at = ?, resolution_note = ?, updated_at = ?
+			  WHERE id = ? AND status IN ('open', 'accepted')`,
+			[input.now, reason, input.now, requestId],
+		);
+	}
+
+	return {
+		id: refund.id,
+		previousStatus: refund.status,
+		amountPaise: refund.amount_paise,
+		status: "cancelled" as const,
+	};
 }
 
 /** Record an external submission or failure and leave the approved balance outstanding. */
@@ -158,6 +290,8 @@ export async function recordExternalRefund(input: {
 	actorId: string;
 	note: string;
 	now: string;
+	/** The approval the operator was looking at; rejects a withdrawn one. */
+	expectedRefundId?: string;
 }) {
 	validateReference(input.reference);
 	const recorded = await referencedRefund(input.reference);
@@ -165,6 +299,12 @@ export async function recordExternalRefund(input: {
 		if (recorded.registration_id === input.registrationId &&
 		    recorded.amount_paise === input.amount) return { duplicate: true } as const;
 		fail(409, "REFUND_REFERENCE_IN_USE", "This reference already records a different refund");
+	}
+	if (input.expectedRefundId) {
+		const expected = await refundById(input.expectedRefundId);
+		if (!expected || expected.status === "cancelled") {
+			fail(409, "REFUND_APPROVAL_WITHDRAWN", "This refund approval was withdrawn. Refresh before recording a refund.");
+		}
 	}
 
 	const payment = await refundablePayment(input.registrationId);

@@ -342,6 +342,8 @@ export function normalizeProviderPayment(raw: unknown): ProviderPayment | null {
 
 export interface ValidateOptions {
 	paymentId?: string;
+	/** Any of these identities is acceptable (the live session or one it replaced). */
+	paymentIds?: readonly string[];
 	externalId?: string;
 	registrationId?: string;
 	environment?: string;
@@ -386,6 +388,9 @@ export function validateProviderPayment(
 	}
 
 	if (options.paymentId && payment.id !== options.paymentId) {
+		return { ok: false, error: "PayGate payment identity mismatch" };
+	}
+	if (options.paymentIds && !options.paymentIds.includes(payment.id)) {
 		return { ok: false, error: "PayGate payment identity mismatch" };
 	}
 	if (options.externalId && payment.externalId !== options.externalId) {

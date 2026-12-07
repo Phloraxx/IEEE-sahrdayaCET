@@ -463,6 +463,22 @@ export async function deleteSession(actor: Actor, sessionId: string) {
 	}
 
 	await withTransaction(async () => {
+		// Re-check inside the transaction: a lock (or a scan) that committed
+		// after the fast-fail above must win, not be deleted through.
+		const locked = await query<{ attendance_qualification_locked: number }>(
+			`SELECT attendance_qualification_locked FROM events WHERE id = ?`,
+			[session.event_id],
+		);
+		if (locked.rows[0]?.attendance_qualification_locked === 1) {
+			fail(409, "ATTENDANCE_QUALIFICATION_LOCKED", "Reopen attendance qualification before changing session configuration");
+		}
+		const rows = await query<{ count: number }>(
+			`SELECT COUNT(*) AS count FROM attendance_records WHERE session_id = ?`,
+			[sessionId],
+		);
+		if ((rows.rows[0]?.count ?? 0) > 0) {
+			fail(409, "SESSION_HAS_ATTENDANCE", "This session has attendance records and cannot be deleted");
+		}
 		await query(`DELETE FROM event_sessions WHERE id = ?`, [sessionId]);
 		await audit({
 			actorId: actor.id,
@@ -615,9 +631,9 @@ export async function attendanceCheckIn(actor: Actor, input: CheckInInput) {
 			before: { sessionId: session.id, present: false },
 			after: { sessionId: session.id, present: true, occurredAt },
 		});
-	});
 
-	await recomputeEventCounters(eventId);
+		await recomputeEventCounters(eventId);
+	});
 
 	return {
 		success: true,
@@ -737,6 +753,30 @@ export async function correctAttendance(actor: Actor, input: CorrectInput) {
 				  WHERE id = ? AND checked_in = 0`,
 				[occurredAt, occurredAt, registration.id],
 			);
+		} else {
+			// Removing the last credit must clear the legacy projection, or a
+			// removed attendee keeps counting as checked in for certificates,
+			// exports and self-cancellation.
+			const remaining = await query<{ present: number }>(
+				`SELECT EXISTS (
+				   SELECT 1 FROM (
+				     SELECT type, ROW_NUMBER() OVER (
+				       PARTITION BY session_id
+				       ORDER BY occurred_at DESC, created_at DESC, rowid DESC
+				     ) AS rn
+				     FROM attendance_records
+				     WHERE registration_id = ? AND event_id = ?
+				   ) latest
+				   WHERE latest.rn = 1 AND latest.type IN ('present', 'entry', 'manual_add')
+				 ) AS present`,
+				[registration.id, event.id],
+			);
+			if (Number(remaining.rows[0]?.present ?? 0) === 0) {
+				await query(
+					`UPDATE registrations SET checked_in = 0, checked_in_at = NULL, updated_at = ? WHERE id = ?`,
+					[occurredAt, registration.id],
+				);
+			}
 		}
 
 		await audit({
@@ -750,9 +790,9 @@ export async function correctAttendance(actor: Actor, input: CorrectInput) {
 			before: { sessionId: session.id, present: state.present },
 			after: { sessionId: session.id, present: action === "manual_add", occurredAt },
 		});
-	});
 
-	await recomputeEventCounters(event.id);
+		await recomputeEventCounters(event.id);
+	});
 
 	return {
 		corrected: true,

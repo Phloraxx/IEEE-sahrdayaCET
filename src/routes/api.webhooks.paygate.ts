@@ -16,6 +16,7 @@
  */
 
 import type { ActionFunctionArgs } from "react-router";
+import { createHash } from "node:crypto";
 import { query } from "@/lib/db.server";
 import { MAX_WEBHOOK_BYTES, readBoundedText } from "@/server/http/api";
 import { applyProviderPaymentToRegistration } from "@/server/payments/apply";
@@ -59,6 +60,34 @@ function parseData(value: string | null): Record<string, unknown> {
 			: {};
 	} catch {
 		return {};
+	}
+}
+
+/**
+ * Record a signed delivery we cannot act on.
+ *
+ * The provider has no refund event, so a `payment.refunded` (or any future
+ * event) is refused, not retried. Keeping an `ignored` row makes that visible
+ * to an operator instead of losing the only evidence that money moved.
+ */
+async function recordIgnoredEvent(eventId: string, eventType: string, rawBody: string): Promise<void> {
+	try {
+		await query(
+			`INSERT INTO payment_webhook_events
+			   (id, event_id, event_type, payload_hash, status, last_error)
+			 VALUES (?, ?, ?, ?, 'ignored', 'unsupported_event_type')
+			 ON CONFLICT(event_id) DO NOTHING`,
+			[
+				crypto.randomUUID(),
+				eventId,
+				eventType,
+				createHash("sha256").update(rawBody).digest("hex"),
+			],
+		);
+	} catch (error) {
+		// The 422 is the contract; losing the local trace must not turn it into
+		// a retryable 500.
+		console.error("[paygate] could not record an ignored webhook:", error instanceof Error ? error.message : "unknown");
 	}
 }
 
@@ -135,6 +164,9 @@ export async function action({ request }: ActionFunctionArgs) {
 		// event we cannot interpret stops retrying and stays visible in its
 		// Activity log for an operator — where an unreachable 200/501 would
 		// either be retried eight times over two days or recorded as delivered.
+		// Keep a local trace as well: a provider-side refund must not vanish
+		// without anyone noticing.
+		await recordIgnoredEvent(eventId, eventType, rawBody);
 		return json({ code: "PAYGATE_EVENT_UNHANDLED", error: "Unsupported PayGate event type", type: eventType }, 422);
 	}
 
@@ -176,6 +208,14 @@ export async function action({ request }: ActionFunctionArgs) {
 			);
 		}
 
+		// The live session and any session it replaced are the only identities
+		// this registration may apply. Superseded evidence is parked for finance
+		// rather than rejected, so a late payment is not lost.
+		const allowedIds = [
+			current.paymentId,
+			...(Array.isArray(current.supersededPaymentIds) ? current.supersededPaymentIds : []),
+		].map((value) => String(value ?? "")).filter(Boolean);
+
 		// Everything below this line is authenticated: the provider signs its
 		// own events, so a refusal here means *we* could not apply it yet. It is
 		// answered non-2xx on purpose — the provider retries, and a transient
@@ -191,7 +231,8 @@ export async function action({ request }: ActionFunctionArgs) {
 		}
 
 		const validated = validateProviderPayment(rawPayment, finalPaise / 100, {
-			paymentId: current.paymentId ? String(current.paymentId) : undefined,
+			paymentId: allowedIds.length ? undefined : current.paymentId ? String(current.paymentId) : undefined,
+			paymentIds: allowedIds.length ? allowedIds : undefined,
 			externalId: registration.event_id,
 			registrationId: registration.id,
 		});

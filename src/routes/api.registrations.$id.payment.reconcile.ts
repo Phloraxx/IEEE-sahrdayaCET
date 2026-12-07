@@ -65,7 +65,12 @@ export async function action({ request, params }: ActionFunctionArgs) {
 			reachable = sync.providerReachable || !sync.state.retry;
 		}
 
-		const state = await getPaymentStatus(registrationId, user.id);
+		const state = await getPaymentStatus(registrationId, user.id, {
+			// The route already admitted this admin above; without this the
+			// successful reconciliation answered 404 because the row belongs to
+			// another attendee.
+			allowForeign: user.role === "admin",
+		});
 		if (!state.ok) return json({ code: state.code, error: state.error }, state.status);
 		return json({ ...state, providerReachable: reachable });
 	} catch (error) {

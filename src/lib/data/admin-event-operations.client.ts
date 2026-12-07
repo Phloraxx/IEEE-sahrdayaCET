@@ -13,7 +13,7 @@ export interface AdminRegistrationOperationRow {
   amount?: number;
   collectedAmount?: number;
   refundedAmount?: number;
-  activeRefund?: { amountPaise: number; status: "queued" | "submitted" | "failed"; reference?: string | null; failureReason?: string | null } | null;
+  activeRefund?: { id: string; amountPaise: number; status: "queued" | "submitted" | "failed"; reference?: string | null; failureReason?: string | null } | null;
   paymentMethod?: string;
   couponCode?: string;
   discountAmount?: number;
@@ -236,6 +236,8 @@ export type RegistrationAdminAction =
   | "refund-submitted"
   | "refund-failed"
   | "mark-refunded"
+  | "amend-refund"
+  | "withdraw-refund"
   | "reopen-manual-payment";
 
 export async function runAdminRegistrationCommand(
@@ -246,6 +248,7 @@ export async function runAdminRegistrationCommand(
     reference?: string;
     amountPaise?: number;
     expectedRefundedPaise?: number;
+    expectedRefundId?: string;
     capacityOverride?: boolean;
   },
 ) {
