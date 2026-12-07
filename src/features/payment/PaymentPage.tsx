@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { motion, useReducedMotion } from "framer-motion";
 import {
@@ -69,6 +69,7 @@ export default function PaymentPage({ registrationId }: PageProps) {
   const [reconciling, setReconciling] = useState(false);
   const [providerCheckDelayed, setProviderCheckDelayed] = useState(false);
   const [successWhatsappUrl, setSuccessWhatsappUrl] = useState("");
+  const confirmedHeadingRef = useRef<HTMLHeadingElement>(null);
   const reduceMotion = useReducedMotion();
 
   useEffect(() => {
@@ -204,6 +205,9 @@ export default function PaymentPage({ registrationId }: PageProps) {
   const confirmed =
     session?.registrationStatus === "confirmed" &&
     session?.paymentStatus === "paid";
+  useEffect(() => {
+    if (confirmed) confirmedHeadingRef.current?.focus();
+  }, [confirmed]);
   useEffect(() => {
     if (!confirmed || !session?.event?.id) {
       setSuccessWhatsappUrl("");
@@ -369,10 +373,12 @@ export default function PaymentPage({ registrationId }: PageProps) {
             </div>
           </motion.div>
           <motion.h1
+            ref={confirmedHeadingRef}
+            tabIndex={-1}
             initial={reduceMotion ? false : { opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: reduceMotion ? 0 : MOTION_DURATION.ui, ease: MOTION_EASE, delay: reduceMotion ? 0 : 0.18 }}
-            className="mt-7 text-3xl font-black tracking-tight"
+            className="mt-7 text-3xl font-black tracking-tight outline-none"
           >
             Payment confirmed
           </motion.h1>

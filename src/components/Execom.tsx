@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect, useCallback } from "react";
 import { motion } from "framer-motion";
 import { useHydratedReducedMotion } from "@/lib/use-hydrated-reduced-motion";
 import { Link } from "react-router";
-import { ArrowUpRight, Globe2, Users } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronRight, Globe2, Users } from "lucide-react";
 import { Linkedin } from "@/components/icons";
 import type { ExecomMemberDoc } from "@/features/execom/ExecomClient";
 import { RAIL_PX_PER_SECOND } from "@/lib/marquee";
@@ -361,25 +361,15 @@ const DragCarousel: React.FC<{ members: Member[] }> = ({ members }) => {
   };
 
   return (
-    <div ref={sectionRef} role="group" aria-label="Core executive committee" className="relative w-full select-none">
+    <div ref={sectionRef} role="region" aria-roledescription="carousel" aria-label="Core executive committee" className="relative w-full select-none">
       <div
-        tabIndex={0}
-        aria-label="Executive committee carousel. Drag, or use the arrow keys."
-        className="overflow-hidden cursor-grab active:cursor-grabbing py-4 touch-pan-y focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ieee-blue"
+        aria-label="Executive committee members track"
+        className="overflow-hidden cursor-grab active:cursor-grabbing py-4 touch-pan-y"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
         onPointerLeave={onPointerUp}
-        onKeyDown={(event) => {
-          if (event.key === "ArrowLeft") {
-            nudge(-1);
-            event.preventDefault();
-          } else if (event.key === "ArrowRight") {
-            nudge(1);
-            event.preventDefault();
-          }
-        }}
       >
         <div
           ref={trackRef}
@@ -402,6 +392,24 @@ const DragCarousel: React.FC<{ members: Member[] }> = ({ members }) => {
             </div>
           ))}
         </div>
+      </div>
+      <div className="mt-2 flex items-center justify-end gap-2">
+        <button
+          type="button"
+          onClick={() => nudge(-1)}
+          aria-label="Previous executive committee members"
+          className="grid h-11 w-11 place-items-center rounded-full border border-slate-200 bg-white text-slate-700 transition-colors hover:border-ieee-blue hover:text-ieee-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ieee-blue"
+        >
+          <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          onClick={() => nudge(1)}
+          aria-label="Next executive committee members"
+          className="grid h-11 w-11 place-items-center rounded-full border border-slate-200 bg-white text-slate-700 transition-colors hover:border-ieee-blue hover:text-ieee-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ieee-blue"
+        >
+          <ChevronRight className="h-4 w-4" aria-hidden="true" />
+        </button>
       </div>
     </div>
   );

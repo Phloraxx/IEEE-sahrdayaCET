@@ -70,20 +70,24 @@ function BookingProgress({ paid, stage = "details" }: { paid: boolean; stage?: "
     : stage === "ticket" ? 1 : 0;
 
   return (
-    <div className="flex items-center gap-2" aria-label="Registration progress">
+    <ol className="flex items-center gap-2" aria-label="Registration progress">
       {steps.map((step, index) => (
-        <div key={step} className="contents">
+        <li
+          key={step}
+          aria-current={index === stageIndex ? "step" : undefined}
+          className="flex items-center gap-2"
+        >
           {index > 0 && (
-            <div className="relative h-px w-5 overflow-hidden bg-black/15 sm:w-9">
+            <span aria-hidden="true" className="relative h-px w-5 overflow-hidden bg-black/15 sm:w-9">
               {index <= stageIndex && (
-                <motion.div
+                <motion.span
                   initial={reduceMotion ? false : { scaleX: 0 }}
                   animate={{ scaleX: 1 }}
                   transition={{ duration: reduceMotion ? 0 : MOTION_DURATION.ui, ease: MOTION_EASE }}
                   className="absolute inset-0 origin-left bg-[#00629B]"
                 />
               )}
-            </div>
+            </span>
           )}
           <div className={`flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.16em] ${index <= stageIndex ? "text-[#00629B]" : "text-black/58"}`}>
             <span className={`grid h-5 w-5 place-items-center rounded-full border text-[9px] ${index < stageIndex ? "border-[#00629B] bg-[#00629B] text-white" : index === stageIndex ? "border-[#00629B]" : "border-black/15"}`}>
@@ -91,9 +95,9 @@ function BookingProgress({ paid, stage = "details" }: { paid: boolean; stage?: "
             </span>
             <span className="hidden sm:inline">{step}</span>
           </div>
-        </div>
+        </li>
       ))}
-    </div>
+    </ol>
   );
 }
 
@@ -109,7 +113,7 @@ function FieldLabel({ label, complete = false }: { label: string; complete?: boo
             exit={{ opacity: 0, scale: 0.75 }}
             transition={{ duration: MOTION_DURATION.micro, ease: MOTION_EASE }}
             className="text-emerald-600"
-            aria-label="Complete"
+            aria-hidden="true"
           >
             <Check className="h-3.5 w-3.5" />
           </motion.span>
@@ -254,6 +258,7 @@ export default function RegisterPage({ eventId, initialEvent }: PageProps) {
   const [pricingPreview, setPricingPreview] = useState<PricingPreview | null>(null);
   const [couponApplying, setCouponApplying] = useState(false);
   const [couponError, setCouponError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -447,7 +452,9 @@ export default function RegisterPage({ eventId, initialEvent }: PageProps) {
     const next: Record<string, string> = {};
     if (!name.trim()) next.name = "Full name is required";
     if (!email.trim()) next.email = "Your signed-in account needs an email address";
+    const phoneDigits = phone.replace(/\D/g, "");
     if (!phone.trim()) next.phone = "Phone number is required";
+    else if (phoneDigits.length < 10) next.phone = "Enter a valid phone number with at least 10 digits";
     if (!college.trim()) next.college = "College or institution is required";
     const eligibility = event ? evaluateAudienceEligibility(event, { programmeCode, branch, semester }) : null;
     if (eligibility && !eligibility.eligible) {
@@ -469,6 +476,7 @@ export default function RegisterPage({ eventId, initialEvent }: PageProps) {
 
   const handleSubmit = async (submitEvent: React.FormEvent) => {
     submitEvent.preventDefault();
+    setSubmitError(null);
     if (!event || !user?.id || !validate()) return;
     setSubmitting(true);
     try {
@@ -501,7 +509,10 @@ export default function RegisterPage({ eventId, initialEvent }: PageProps) {
         throw new Error("Registration was saved but no ticket was returned");
       }
     } catch (err) {
-      toast.error(requestErrorMessage(err, "Something went wrong"));
+      const message = requestErrorMessage(err, "Something went wrong");
+      setSubmitError(message);
+      toast.error(message);
+      window.requestAnimationFrame(() => document.getElementById("registration-submit-error")?.focus());
     } finally {
       setSubmitting(false);
     }
@@ -632,7 +643,7 @@ export default function RegisterPage({ eventId, initialEvent }: PageProps) {
                   </div>
                 )}
                 {Object.keys(errors).length > 0 && <div id="registration-errors" tabIndex={-1} role="alert" className="my-6 border-l-2 border-rose-600 bg-rose-50 p-5 text-sm text-rose-800"><h2 className="font-semibold">Please check your registration details</h2><ul className="mt-2 list-disc space-y-1 pl-5">{Object.entries(errors).map(([key, message]) => <li key={key}>{message}</li>)}</ul></div>}
-                <motion.section initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: MOTION_DURATION.reveal, ease: MOTION_EASE }} className="border-t border-black/12 py-8 sm:py-10">
+                <section className="border-t border-black/12 py-8 sm:py-10">
                   <div className="grid gap-6 sm:grid-cols-[180px_minmax(0,1fr)] sm:gap-10">
                     <div>
                       <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-[#00629B]">01 / Attendee</p>
@@ -656,10 +667,10 @@ export default function RegisterPage({ eventId, initialEvent }: PageProps) {
                       </div>
                     </div>
                   )}
-                </motion.section>
+                </section>
 
                 {event.formFields.length > 0 && (
-                  <motion.section initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: MOTION_DURATION.reveal, ease: MOTION_EASE, delay: 0.06 }} className="border-t border-black/12 py-8 sm:py-10">
+                  <section className="border-t border-black/12 py-8 sm:py-10">
                     <div className="grid gap-6 sm:grid-cols-[180px_minmax(0,1fr)] sm:gap-10">
                       <div>
                         <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-[#00629B]">02 / Event</p>
@@ -675,10 +686,10 @@ export default function RegisterPage({ eventId, initialEvent }: PageProps) {
                         ))}
                       </div>
                     </div>
-                  </motion.section>
+                  </section>
                 )}
 
-                <motion.section initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: MOTION_DURATION.reveal, ease: MOTION_EASE, delay: 0.1 }} className="border-y border-black/12 py-8 sm:py-10">
+                <section className="border-y border-black/12 py-8 sm:py-10">
                   <div className="grid gap-7 sm:grid-cols-[180px_minmax(0,1fr)] sm:gap-10">
                     <div>
                       <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-[#00629B]">{event.formFields.length > 0 ? "03" : "02"} / Confirm</p>
@@ -695,7 +706,9 @@ export default function RegisterPage({ eventId, initialEvent }: PageProps) {
                             </div>
                           </div>
                           <div className="mt-4 flex max-w-lg gap-3">
+                            <label htmlFor="registration-coupon-code" className="sr-only">Coupon code</label>
                             <input
+                              id="registration-coupon-code"
                               value={couponCode}
                               onChange={(e) => { setCouponCode(e.target.value.toUpperCase()); setAppliedCouponCode(""); setPricingPreview(null); setCouponError(null); setErrors((current) => { const next = { ...current }; delete next.coupon; return next; }); }}
                               onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void handleApplyCoupon(); } }}
@@ -708,7 +721,7 @@ export default function RegisterPage({ eventId, initialEvent }: PageProps) {
                               type="button"
                               onClick={() => void handleApplyCoupon()}
                               disabled={couponApplying || !couponCode.trim()}
-                              className="shrink-0 border-b border-[#00629B] px-2 text-xs font-bold uppercase tracking-[0.12em] text-[#00629B] disabled:border-black/15 disabled:text-black/25"
+                              className="min-h-11 shrink-0 border-b border-[#00629B] px-4 text-xs font-bold uppercase tracking-[0.12em] text-[#00629B] disabled:border-black/15 disabled:text-black/40"
                             >
                               {couponApplying ? "Checking…" : "Apply"}
                             </button>
@@ -722,8 +735,18 @@ export default function RegisterPage({ eventId, initialEvent }: PageProps) {
                           )}
                         </div>
                       )}
-                      <label className="flex cursor-pointer items-start gap-3"><input type="checkbox" checked={acceptedTerms} onChange={(e) => setAcceptedTerms(e.target.checked)} className="mt-1 h-4 w-4 accent-[#00629B]" /><span className="text-sm leading-6 text-black/55">I confirm that the information above is accurate and agree to the event terms.</span></label>
+                      <label className="flex cursor-pointer items-start gap-3"><input type="checkbox" checked={acceptedTerms} onChange={(e) => setAcceptedTerms(e.target.checked)} className="mt-1 h-4 w-4 accent-[#00629B]" /><span className="text-sm leading-6 text-black/70">I confirm that the information above is accurate and agree to the event terms.</span></label>
                       {errors.terms && <p className="mt-2 text-xs text-rose-600">{errors.terms}</p>}
+                      {submitError && (
+                        <div
+                          id="registration-submit-error"
+                          tabIndex={-1}
+                          role="alert"
+                          className="mt-5 max-w-lg border-l-2 border-rose-600 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800"
+                        >
+                          {submitError}
+                        </div>
+                      )}
 
                       <motion.button
                         type="submit"
@@ -747,7 +770,7 @@ export default function RegisterPage({ eventId, initialEvent }: PageProps) {
                       <p className="mt-4 max-w-lg text-xs leading-5 text-black/58">{effectivePaid ? "Your ticket is issued only after payment is captured. Coupons are revalidated when you continue." : "Your ticket is created immediately after confirmation."}</p>
                     </div>
                   </div>
-                </motion.section>
+                </section>
               </form>
             )}
           </section>

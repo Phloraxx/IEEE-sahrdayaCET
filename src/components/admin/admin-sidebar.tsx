@@ -36,8 +36,6 @@ const GROUPS: NavGroup[] = [
     { label: "Users", href: "/admin/users", icon: Users, platformAdminOnly: true },
     { label: "Execom", href: "/admin/execom", icon: UserCheck, platformAdminOnly: true },
   ]},
-  { label: "Content", items: [
-  ]},
 ];
 
 function visible(item: NavItem, workspace: WorkspaceMe, legacyRole: string): boolean {

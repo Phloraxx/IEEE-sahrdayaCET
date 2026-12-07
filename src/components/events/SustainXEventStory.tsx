@@ -340,8 +340,9 @@ function LivePhotos() {
         onKeyDown={onDialogKeyDown}
       >
         {selected !== null && (
-          <div className="relative grid h-full w-full place-items-center p-4 sm:p-8" onClick={() => setSelected(null)}>
-            <button type="button" autoFocus onClick={(event) => { event.stopPropagation(); setSelected(null); }} className="absolute right-4 top-4 z-10 grid h-11 w-11 place-items-center rounded-full border border-white/25 bg-black/45 text-white sm:right-8 sm:top-8" aria-label="Close photo viewer">
+          <div className="relative grid h-full w-full place-items-center p-4 sm:p-8">
+            <button type="button" tabIndex={-1} aria-label="Close photo viewer" onClick={() => setSelected(null)} className="absolute inset-0 cursor-default" />
+            <button type="button" onClick={() => setSelected(null)} className="absolute right-4 top-4 z-10 grid h-11 w-11 place-items-center rounded-full border border-white/25 bg-black/45 text-white sm:right-8 sm:top-8" aria-label="Close photo viewer">
               <X className="h-5 w-5" />
             </button>
             <button type="button" onClick={(event) => { event.stopPropagation(); showPrevious(); }} className="absolute left-3 top-1/2 z-10 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-white/25 bg-black/45 text-white sm:left-8" aria-label="Previous photo">

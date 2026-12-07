@@ -1,10 +1,10 @@
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Archive, Building2, ChevronRight, Loader2, Pencil, Plus, Search } from "lucide-react";
+import { Archive, Building2, ChevronRight, Loader2, Pencil, Plus } from "lucide-react";
 import { PanelHeader } from "@/components/admin/panel-header";
 import { ConfirmButton } from "@/components/admin/confirm-button";
-import { Input } from "@/components/ui/input";
+import { SearchField, useDebouncedValue } from "@/components/admin/search-field";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/lib/auth-context";
@@ -53,10 +53,12 @@ export default function AdminSocieties() {
   const canEdit = Boolean(workspace.data?.capabilities.includes("societies.edit"));
   const isPlatformAdmin = user?.role === "admin";
 
+  const debouncedSearch = useDebouncedValue(search);
   const { data, isLoading } = useQuery<SocietiesResponse>({
-    queryKey: ["admin-societies", { search, page, allowedIds }],
-    queryFn: () => listAdminSocieties({ search, page, perPage: 40, allowedIds }),
+    queryKey: ["admin-societies", { search: debouncedSearch, page, allowedIds }],
+    queryFn: () => listAdminSocieties({ search: debouncedSearch, page, perPage: 40, allowedIds }),
     enabled: Boolean(workspace.data),
+    placeholderData: keepPreviousData,
   });
   const setPage = (nextPage: number) => {
     const next = new URLSearchParams(searchParams);
@@ -91,15 +93,13 @@ export default function AdminSocieties() {
         }
       />
 
-      <div className="relative max-w-sm">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          placeholder="Search societies…"
-          value={search}
-          onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-          className="pl-9"
-        />
-      </div>
+      <SearchField
+        label="Search societies"
+        placeholder="Search societies…"
+        value={search}
+        onChange={(nextValue) => { setSearch(nextValue); setPage(1); }}
+        className="max-w-sm"
+      />
 
       {isLoading ? (
         <SocietiesSkeleton />

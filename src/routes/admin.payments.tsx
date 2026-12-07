@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Banknote, ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { AlertTriangle, Banknote, ChevronLeft, ChevronRight } from "lucide-react";
+import { SearchField, useDebouncedValue } from "@/components/admin/search-field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { getAdminPaymentDesk } from "@/lib/data/admin-event-operations.client";
@@ -51,9 +51,14 @@ function PaymentRow({ row, attention = false }: { row: AdminPaymentLedgerRow; at
 
 export default function AdminPayments() {
   const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search);
   const [page, setPage] = useState(1);
   const desk = useQuery({ queryKey: ["admin-payment-desk"], queryFn: getAdminPaymentDesk, refetchInterval: 20_000 });
-  const ledger = useQuery({ queryKey: ["admin-payment-ledger", search, page], queryFn: () => listAdminPayments({ page, perPage: 40, search }) });
+  const ledger = useQuery({
+    queryKey: ["admin-payment-ledger", debouncedSearch, page],
+    queryFn: () => listAdminPayments({ page, perPage: 40, search: debouncedSearch }),
+    placeholderData: keepPreviousData,
+  });
   const attention = useQuery({ queryKey: ["admin-payment-attention"], queryFn: () => listAdminPayments({ page: 1, perPage: 25, attentionOnly: true }), refetchInterval: 20_000 });
   if (desk.isLoading) return <div className="space-y-4"><Skeleton className="h-24" /><Skeleton className="h-72" /></div>;
   if (!desk.data) return <div className="rounded-lg border border-border p-8">Could not load payment operations.</div>;
@@ -83,7 +88,7 @@ export default function AdminPayments() {
     </section>
     <section className="overflow-hidden rounded-lg border border-border bg-card">
       <div className="border-b border-border px-4 py-3"><h2 className="text-sm font-semibold">Ledger</h2><p className="text-xs text-muted-foreground">Fee, actually collected amount and refunded amount are stored separately in integer paise.</p></div>
-      <div className="border-b border-border p-4"><div className="relative max-w-lg"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Search attendee, event, ticket, Order ID or Payment ID" className="pl-9" /></div></div>
+      <div className="border-b border-border p-4"><SearchField label="Search payment ledger" value={search} onChange={(nextValue) => { setSearch(nextValue); setPage(1); }} placeholder="Search attendee, event, ticket, Order ID or Payment ID" className="max-w-lg" /></div>
       {ledger.isLoading ? <div className="space-y-2 p-4">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-16" />)}</div> : ledger.data?.payments.length ? ledger.data.payments.map((row) => <PaymentRow key={row.id} row={row} />) : <div className="px-4 py-12 text-center text-sm text-muted-foreground">No payment records match this search.</div>}
       {ledger.data && ledger.data.total > ledger.data.perPage && <div className="flex items-center justify-between border-t border-border px-4 py-3"><span className="text-xs text-muted-foreground">Page {ledger.data.page} · {ledger.data.total} records</span><div className="flex gap-2"><Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}><ChevronLeft className="h-3.5 w-3.5" />Previous</Button><Button size="sm" variant="outline" disabled={!ledger.data.hasMore} onClick={() => setPage((value) => value + 1)}>Next<ChevronRight className="h-3.5 w-3.5" /></Button></div></div>}
     </section>

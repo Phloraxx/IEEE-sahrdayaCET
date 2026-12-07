@@ -555,7 +555,7 @@ export default function SocietiesClient({ societies, activityBySociety, upcoming
                 className="absolute inset-x-0 top-1/2 h-px origin-left bg-slate-200"
                 initial={reduceMotion ? false : { scaleX: 0 }}
                 animate={{ scaleX: 1 }}
-                transition={{ duration: 0.9, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
+                transition={{ duration: reduceMotion ? 0 : 0.9, delay: reduceMotion ? 0 : 0.15, ease: [0.22, 1, 0.36, 1] }}
               />
               <div className="relative grid" style={{ gridTemplateColumns: `repeat(${societies.length}, minmax(0, 1fr))` }}>
                 {societies.map((society, index) => {
@@ -568,7 +568,7 @@ export default function SocietiesClient({ societies, activityBySociety, upcoming
                       type="button"
                       initial={false}
                       animate={{ opacity: 1, scale: 1 }}
-                      transition={{ duration: 0.3, delay: reduceMotion ? 0 : 0.2 + index * 0.035 }}
+                      transition={{ duration: reduceMotion ? 0 : 0.3, delay: reduceMotion ? 0 : 0.2 + index * 0.035 }}
                       onPointerDown={(event) => {
                         event.preventDefault();
                         scrollToSociety(society.id);
@@ -624,21 +624,21 @@ export default function SocietiesClient({ societies, activityBySociety, upcoming
                 {societies.length ? <button type="button" onClick={() => setQuery("")} className="mt-5 inline-flex min-h-11 items-center px-4 text-sm font-semibold text-ieee-blue hover:underline">Clear search</button> : <Link to="/events" className="mt-5 inline-flex min-h-11 items-center px-4 text-sm font-semibold text-ieee-blue hover:underline">Explore events</Link>}
               </div>
             ) : view === "grid" ? (
-              <motion.div layout className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-                {filtered.map((society, index) => (
-                  <motion.div key={society.id} layout initial={false} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, delay: reduceMotion ? 0 : Math.min(index * 0.025, 0.2) }}>
-                    <GridCard society={society} index={societies.indexOf(society)} total={societies.length} activity={activityBySociety[society.id]} onActivate={setHoveredSocietyId} />
-                  </motion.div>
-                ))}
-              </motion.div>
-            ) : (
-              <motion.div layout>
+              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                 {filtered.map((society) => (
-                  <motion.div key={society.id} layout initial={false} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}>
-                    <ListRow society={society} index={societies.indexOf(society)} activity={activityBySociety[society.id]} onActivate={setHoveredSocietyId} />
-                  </motion.div>
+                  <div key={society.id}>
+                    <GridCard society={society} index={societies.indexOf(society)} total={societies.length} activity={activityBySociety[society.id]} onActivate={setHoveredSocietyId} />
+                  </div>
                 ))}
-              </motion.div>
+              </div>
+            ) : (
+              <div>
+                {filtered.map((society) => (
+                  <div key={society.id}>
+                    <ListRow society={society} index={societies.indexOf(society)} activity={activityBySociety[society.id]} onActivate={setHoveredSocietyId} />
+                  </div>
+                ))}
+              </div>
             )}
           </section>
 

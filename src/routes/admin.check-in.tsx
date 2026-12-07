@@ -157,6 +157,7 @@ export default function AdminCheckIn() {
   const [correction, setCorrection] = useState<CorrectionState | null>(null);
   const [correctionNote, setCorrectionNote] = useState("");
   const videoRef = useRef<HTMLVideoElement>(null);
+  const ticketInputRef = useRef<HTMLInputElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const scanTimerRef = useRef<number | null>(null);
   const busyRef = useRef(false);
@@ -274,6 +275,11 @@ export default function AdminCheckIn() {
     } finally {
       busyRef.current = false;
       setSubmitting(false);
+      setTicketId("");
+      window.requestAnimationFrame(() => {
+        ticketInputRef.current?.focus();
+        ticketInputRef.current?.select();
+      });
     }
   }, [refreshAttendance, selectedEvent, selectedSession]);
 
@@ -483,8 +489,11 @@ export default function AdminCheckIn() {
                   </div>
                   <div className="mt-4 flex gap-2">
                     <div className="relative flex-1">
+                      <label htmlFor="checkin-ticket-id" className="sr-only">Ticket ID</label>
                       <ScanLine className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                       <Input
+                        id="checkin-ticket-id"
+                        ref={ticketInputRef}
                         placeholder="TKT-…"
                         value={ticketId}
                         onChange={(event) => setTicketId(event.target.value)}
@@ -502,7 +511,7 @@ export default function AdminCheckIn() {
                 <Card
                   role={feedback.kind === "error" ? "alert" : "status"}
                   aria-live={feedback.kind === "error" ? "assertive" : "polite"}
-                  className={feedback.kind === "success" ? "border-success/30 bg-success/5" : feedback.kind === "error" ? "border-danger/30 bg-danger/5" : "border-warning/30 bg-warning/5"}
+                  className={`sticky bottom-3 z-20 shadow-md lg:static lg:shadow-none ${feedback.kind === "success" ? "border-success/30 bg-success/5 backdrop-blur-sm" : feedback.kind === "error" ? "border-danger/30 bg-danger/5 backdrop-blur-sm" : "border-warning/30 bg-warning/5 backdrop-blur-sm"}`}
                 >
                   <CardContent className="flex items-start gap-3 p-5">
                     {feedbackIcon}

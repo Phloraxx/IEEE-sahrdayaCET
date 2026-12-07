@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -14,7 +14,6 @@ import {
   Settings2,
   Plus,
   RefreshCw,
-  Search,
   UserCheck,
   Users,
   WalletCards,
@@ -23,7 +22,6 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -35,6 +33,7 @@ import {
 } from "@/components/ui/select";
 import { PanelHeader } from "@/components/admin/panel-header";
 import { ConfirmButton } from "@/components/admin/confirm-button";
+import { SearchField, useDebouncedValue } from "@/components/admin/search-field";
 import { EventCancelDialog } from "@/components/admin/event-cancel-dialog";
 import { EventTeamPanel } from "@/features/admin/events/event-team-panel";
 import { EventWorkflowPanel } from "@/features/admin/events/event-workflow-panel";
@@ -108,6 +107,7 @@ export default function AdminEventOperationsRoute() {
   const [resolution, setResolution] = useState<ResolutionState | null>(null);
   const [cancellationDecision, setCancellationDecision] = useState<CancellationDecisionState | null>(null);
   const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search);
   const [registrationStatus, setRegistrationStatus] = useState("all");
   const [paymentStatus, setPaymentStatus] = useState("all");
   const [attendeePage, setAttendeePage] = useState(1);
@@ -134,17 +134,18 @@ export default function AdminEventOperationsRoute() {
     setSearchParams(params, { replace: true });
   }, [activeTab, operations.data, requestedTab, searchParams, setSearchParams]);
   const registrations = useQuery({
-    queryKey: ["admin-event-registrations", id, search, registrationStatus, paymentStatus, attendeePage, canViewFinance],
+    queryKey: ["admin-event-registrations", id, debouncedSearch, registrationStatus, paymentStatus, attendeePage, canViewFinance],
     queryFn: () => listAdminRegistrations({
       page: attendeePage,
       perPage: 40,
       eventId: id,
-      search,
+      search: debouncedSearch,
       status: registrationStatus,
       paymentStatus,
       financeAuthorized: canViewFinance,
     }),
     enabled: Boolean(id) && activeTab === "attendees",
+    placeholderData: keepPreviousData,
   });
 
   const invalidate = () => {
@@ -501,10 +502,7 @@ export default function AdminEventOperationsRoute() {
                   : "Search, inspect, and manage registrations.")}
             />
             <div className={`mt-5 grid gap-3 ${canViewFinance ? "md:grid-cols-[1fr_170px_170px]" : "md:grid-cols-[1fr_170px]"}`}>
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input value={search} onChange={(e) => { setSearch(e.target.value); setAttendeePage(1); }} placeholder="Search name, email, phone or ticket" className="pl-9" />
-              </div>
+              <SearchField label="Search event registrations" value={search} onChange={(nextValue) => { setSearch(nextValue); setAttendeePage(1); }} placeholder="Search name, email, phone or ticket" />
               <Select value={registrationStatus} onValueChange={(value) => { setRegistrationStatus(value); setAttendeePage(1); }}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
