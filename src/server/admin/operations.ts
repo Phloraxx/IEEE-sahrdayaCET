@@ -26,6 +26,7 @@ import {
 import { loadAssignments } from "@/server/workspace/service";
 import { fail } from "@/server/http/errors";
 import {
+	cancellationDeadline,
 	cancelUnpaidRegistration,
 	recomputeCouponUsedCount,
 	recomputeEventCounters,
@@ -53,7 +54,7 @@ import {
 import { verifiedMembership } from "@/server/registration/membership";
 import { calculate } from "@/server/registration/pricing";
 import { couponLookup } from "@/server/registration/coupons";
-import { approveRefund, recordExternalRefund, refundAmountPaise } from "@/server/payments/refunds";
+import { approveRefund, recordExternalRefund, refundAmountPaise, updateRefundAttempt } from "@/server/payments/refunds";
 import { findLedgerForRegistration } from "@/server/payments/ledger";
 import { eventHasSessions } from "@/server/attendance/service";
 import { enqueueForRegistration } from "@/server/notifications/outbox";
@@ -85,7 +86,7 @@ interface EventRow {
 	id: string;
 	title: string;
 	slug: string;
-	date: string | null;
+	date: string;
 	end_date: string | null;
 	venue: string | null;
 	status: string | null;
@@ -106,6 +107,9 @@ interface EventRow {
 	waitlist_reserved_count: number | null;
 	ieee_member_discount_percent: number | null;
 	refund_policy: string | null;
+	refund_request_until: string | null;
+	self_cancellation_until: string | null;
+	registration_deadline: string | null;
 }
 
 type RegistrationRow = Record<string, unknown> & { id: string; collected_paise?: number; refunded_paise?: number };
@@ -207,6 +211,7 @@ export function registrationSnapshot(row: RegistrationRow | null | undefined) {
 		amount: num(row.amount),
 		collectedAmount: collectedAmount(row),
 		refundedAmount: refundedAmount(row),
+		activeRefund: row.active_refund ? parseJson(row.active_refund) : null,
 		netCollectedAmount: collectedAmount(row) - refundedAmount(row),
 		paymentMethod: paymentMethodOf(row as never),
 		couponCode: str(row.coupon_code),
@@ -712,7 +717,7 @@ export async function createManualRegistration(
 			const overrideAmount = Number(input.amountOverride);
 			const overridePaise = Math.round(overrideAmount * 100);
 			if (
-				!Number.isFinite(overrideAmount) ||
+				!Number.isSafeInteger(overridePaise) || !Number.isFinite(overrideAmount) ||
 				overrideAmount < 0 ||
 				Math.abs(overrideAmount * 100 - overridePaise) > 0.000001
 			) {
@@ -730,7 +735,8 @@ export async function createManualRegistration(
 			providerStatus: "manual_pending",
 			paymentMethod: paymentMode === "paid" ? paymentMethod : "",
 			createdAt: now,
-			refundPolicyText: event.refund_policy ?? "",
+			refundPolicyText: currentEvent.refund_policy ?? "",
+			refundDeadline: cancellationDeadline(currentEvent, true),
 			manualReview: false,
 		};
 
@@ -859,6 +865,9 @@ export type RegistrationAdminAction =
 	| "cancel"
 	| "confirm-payment"
 	| "restore"
+	| "approve-review-refund"
+	| "refund-submitted"
+	| "refund-failed"
 	| "mark-refunded"
 	| "reopen-manual-payment";
 
@@ -867,6 +876,9 @@ const ACTION_CAPABILITY: Record<RegistrationAdminAction, Capability> = {
 	cancel: "registrations.manage",
 	"confirm-payment": "finance.manage",
 	restore: "registrations.manage",
+	"approve-review-refund": "finance.manage",
+	"refund-submitted": "finance.manage",
+	"refund-failed": "finance.manage",
 	"mark-refunded": "finance.manage",
 	"reopen-manual-payment": "finance.manage",
 };
@@ -896,7 +908,7 @@ export async function runRegistrationCommand(
 
 	// Unknown action: reject before consulting capabilities, so a typo is a 400
 	// rather than a misleading 403.
-	if (!(action in ACTION_CAPABILITY)) fail(400, "INVALID_ACTION", "Unknown registration action");
+	if (!Object.hasOwn(ACTION_CAPABILITY, action)) fail(400, "INVALID_ACTION", "Unknown registration action");
 
 	if (!hasEventCapability(actor, ACTION_CAPABILITY[action], context, assignments)) {
 		fail(404, "REGISTRATION_NOT_FOUND", "Registration not found");
@@ -917,7 +929,7 @@ export async function runRegistrationCommand(
 		fail(409, "EVENT_FINAL", "Cancelled or archived events cannot restore registrations");
 	}
 	if (
-		(action === "mark-refunded" || action === "restore" || action === "reopen-manual-payment") &&
+		(["approve-review-refund", "refund-submitted", "refund-failed", "mark-refunded", "restore", "reopen-manual-payment"].includes(action)) &&
 		!note
 	) {
 		fail(400, "NOTE_REQUIRED", "A note is required for this financial correction");
@@ -1088,6 +1100,22 @@ export async function runRegistrationCommand(
 			if (capacity.offer) {
 				await finalizeAcceptedOffer(capacity.offer.id, registrationId, now);
 			}
+		} else if (action === "approve-review-refund") {
+			const liveEvent = await loadEvent(event.id);
+			const eventCancelled = liveEvent.status === "cancelled";
+			if (regStatus !== "cancelled" || (!eventCancelled && data.manualReview !== true)) {
+				fail(409, "REFUND_REVIEW_REQUIRED", "Approval requires an event cancellation or a payment under review");
+			}
+			if (!(await approveRefund({
+				registrationId, amount: refundAmountPaise(input.amountPaise), actorId: actor.id, note, now,
+				source: eventCancelled ? "event_cancel" : "late_capture",
+			}))) return;
+		} else if (action === "refund-submitted" || action === "refund-failed") {
+			const change = await updateRefundAttempt({
+				registrationId, status: action === "refund-submitted" ? "submitted" : "failed",
+				reference: str(input.reference).trim(), note: note.slice(0, 2000), now,
+			});
+			if (!change) return;
 		} else if (action === "mark-refunded") {
 			const amountPaise = refundAmountPaise(input.amountPaise);
 			const reference = str(input.reference).trim();

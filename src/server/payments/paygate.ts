@@ -145,13 +145,9 @@ export function getConfig(): PayGateConfig {
 /**
  * Is the provider status read switched on?
  *
- * **Opt-in, and off by default on purpose.** The read path and response shape
- * are verified against the provider's source, but not yet against a sandbox
- * deployment with a real key. Until an operator sets `PAYGATE_STATUS_READ=1`
- * (or `true`/`on`/`yes`) after that check, the poller performs no reads and
- * therefore *cannot* confirm or release anything from provider state: recovery
- * falls back to the signed webhook and the local grace rules, exactly as
- * before this change. Failing closed beats guessing at production.
+ * Off by default. Set `PAYGATE_STATUS_READ=1` after confirming the
+ * configured credential reaches the merchant GET route for the deployment.
+ * When disabled, recovery uses signed webhook delivery and local grace rules.
  */
 export function statusReadEnabled(config: { url?: string; apiKey?: string }): boolean {
 	const flag = String(process.env.PAYGATE_STATUS_READ ?? "").trim().toLowerCase();

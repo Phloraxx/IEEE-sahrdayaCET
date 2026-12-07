@@ -9,10 +9,9 @@ import type { ActionFunctionArgs } from "react-router";
 import { query } from "@/lib/db.server";
 import { requireApiUser } from "@/server/auth/session.server";
 import { json, methodNotAllowed, readJsonBody, toErrorResponse } from "@/server/http/api";
-import { RATE_LIMITS, allow } from "@/server/http/rate-limit";
-import { couponLookup } from "@/server/registration/coupons";
+import { allowCouponAttempt, couponLookup, couponNotApplicable, couponRateLimited } from "@/server/registration/coupons";
 import { verifiedMembership } from "@/server/registration/membership";
-import { calculate, normalizedCouponCode } from "@/server/registration/pricing";
+import { calculate } from "@/server/registration/pricing";
 import { registrationMode, registrationWindowOpen, type EventRow } from "@/server/registration/waitlist";
 
 export async function action({ request, params }: ActionFunctionArgs) {
@@ -38,16 +37,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 			return json({ code: "REGISTRATION_CLOSED", error: "Registration is closed for this event" }, 400);
 		}
 
-	const requestedCoupon = normalizedCouponCode(body.couponCode);
-	if (requestedCoupon) {
-		if (!allow(`coupon:${user.id}:${event.id}`, RATE_LIMITS.coupon)) {
-			console.warn(`[pricing-preview] coupon rate limit exceeded user=${user.id} event=${event.id}`);
-			return json(
-				{ code: "TOO_MANY_REQUESTS", error: "Too many coupon attempts. Please wait a few minutes." },
-				429,
-			);
-		}
-	}
+	if (!allowCouponAttempt(user.id, event.id, body.couponCode)) return json(couponRateLimited, 429);
 
 	const membershipId = await verifiedMembership(user.id);
 	const result = await calculate(
@@ -69,7 +59,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 		// Do not act as an oracle distinguishing invalid vs exhausted coupons on preview.
 		if (result.code === "INVALID_COUPON" || result.code === "COUPON_EXHAUSTED") {
 			console.warn(`[pricing-preview] coupon rejected user=${user.id} event=${event.id} reason=${result.code}`);
-			return json({ code: "COUPON_NOT_APPLICABLE", error: "This coupon code could not be applied" }, 400);
+			return json(couponNotApplicable, 400);
 		}
 		return json({ code: result.code, error: result.error }, result.status);
 	}
