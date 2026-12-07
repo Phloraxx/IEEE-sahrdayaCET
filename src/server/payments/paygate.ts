@@ -15,7 +15,7 @@
  *     review, not a resurrection.
  *
  * The webhook is an optimisation; reconciliation is the independent correctness
- * path. That distinction is preserved: `applyProviderState` is shared by both.
+ * path. Both apply results through the same SQLite transaction.
  */
 
 import { createHmac, timingSafeEqual } from "node:crypto";

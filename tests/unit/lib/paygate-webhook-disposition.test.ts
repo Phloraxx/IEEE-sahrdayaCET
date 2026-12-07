@@ -251,3 +251,67 @@ describe("transient failures are never acknowledged", () => {
 		expect(await second.json()).toMatchObject({ message: "Already processed" });
 	});
 });
+
+describe("settled payment ledger", () => {
+	it("keeps a capture after stale pending, expired and cancelled deliveries, including replay", async () => {
+		const { id } = await makeRegistration();
+		const paid = paidDelivery(id);
+		for (const status of ["pending", "expired", "cancelled"]) {
+			const stale = { ...paidDelivery(id, { status }), id: `evt_${status}`, type: `payment.${status}` };
+			if (status === "pending") expect((await send(stale)).status).toBe(200);
+			expect((await send(paid)).status).toBe(200);
+			expect((await send(stale)).status).toBe(200);
+		}
+		const ledger = await query("SELECT status, collected_paise FROM payments WHERE registration_id = ?", [id]);
+		expect(ledger.rows).toEqual([{ status: "captured", collected_paise: 50_037 }]);
+		expect((await query("SELECT payment_status FROM registrations WHERE id = ?", [id])).rows)
+			.toEqual([{ payment_status: "paid" }]);
+	});
+
+	it("repairs capture state only from matching paid evidence", async () => {
+		const { id } = await makeRegistration();
+		const paid = paidDelivery(id);
+		expect((await send(paid)).status).toBe(200);
+		await query("UPDATE payments SET status = 'cancelled' WHERE registration_id = ?", [id]);
+		expect((await send(paid)).status).toBe(200);
+		expect((await query("SELECT status, collected_paise FROM payments WHERE registration_id = ?", [id])).rows)
+			.toEqual([{ status: "captured", collected_paise: 50_037 }]);
+		await query("DELETE FROM payments WHERE registration_id = ?", [id]);
+		expect((await send(paid)).status).toBe(200);
+		expect((await query("SELECT status, collected_paise FROM payments WHERE registration_id = ?", [id])).rows)
+			.toEqual([{ status: "captured", collected_paise: 50_037 }]);
+	});
+
+	it("keeps both a full refund and a partially refunded capture across paid deliveries", async () => {
+		const { id } = await makeRegistration();
+		const paid = paidDelivery(id);
+		expect((await send(paid)).status).toBe(200);
+		await query("UPDATE payments SET status = 'partially_refunded', refunded_paise = 20000 WHERE registration_id = ?", [id]);
+		expect((await send({ ...paid, id: "evt_again" })).status).toBe(200);
+		expect((await query("SELECT status, refunded_paise FROM payments WHERE registration_id = ?", [id])).rows)
+			.toEqual([{ status: "partially_refunded", refunded_paise: 20_000 }]);
+		await query("UPDATE registrations SET payment_status = 'refunded', registration_status = 'cancelled' WHERE id = ?", [id]);
+		await query("UPDATE payments SET status = 'refunded', refunded_paise = collected_paise WHERE registration_id = ?", [id]);
+		await Promise.all([send(paid), send({ ...paid, id: "evt_new" })]).then((responses) => {
+			expect(responses.map((response) => response.status)).toEqual([200, 200]);
+		});
+		expect((await query("SELECT status, refunded_paise FROM payments WHERE registration_id = ?", [id])).rows)
+			.toEqual([{ status: "refunded", refunded_paise: 50_037 }]);
+		expect((await query("SELECT payment_status FROM registrations WHERE id = ?", [id])).rows)
+			.toEqual([{ payment_status: "refunded" }]);
+	});
+
+	it("records a late capture and audits it once across concurrent deliveries", async () => {
+		const { id } = await makeRegistration();
+		await query("UPDATE registrations SET registration_status = 'cancelled', payment_status = 'failed' WHERE id = ?", [id]);
+		const paid = paidDelivery(id);
+		const responses = await Promise.all([send(paid), send(paid), send({ ...paid, id: "evt_second" })]);
+		expect(responses.map((response) => response.status)).toEqual([200, 200, 200]);
+		expect((await query("SELECT status, collected_paise FROM payments WHERE registration_id = ?", [id])).rows)
+			.toEqual([{ status: "manual_review", collected_paise: 50_037 }]);
+		expect((await query("SELECT action FROM admin_audit_log WHERE registration_id = ?", [id])).rows)
+			.toEqual([{ action: "payment.manual-review" }]);
+		expect((await query("SELECT registration_status, payment_status FROM registrations WHERE id = ?", [id])).rows)
+			.toEqual([{ registration_status: "cancelled", payment_status: "failed" }]);
+	});
+});
