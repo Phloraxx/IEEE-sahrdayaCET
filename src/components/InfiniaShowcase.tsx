@@ -60,7 +60,7 @@ function FlagshipTimeline() {
       <h2 id="timeline-heading">Flagship timeline</h2>
       <p>Infinia and Altair, from 2025 back to 2022. Each edition has its own programme and photographs.</p>
     </header>
-    <ol className="infinia-timeline-list" role="list">
+    <ol className="infinia-timeline-list">
       {FLAGSHIP_TIMELINE.map(({ flagship, edition, href }) => <li key={`${flagship.slug}-${edition.year}`}>
         <Link to={href} className="infinia-timeline-entry">
           <span className="infinia-timeline-year">{edition.year}</span>

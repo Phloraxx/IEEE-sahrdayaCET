@@ -1,12 +1,21 @@
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { useSearchParams } from "react-router";
-import { Search, Users } from "lucide-react";
+import { Users } from "lucide-react";
+import { toast } from "sonner";
 import { PanelHeader } from "@/components/admin/panel-header";
+import { SearchField, useDebouncedValue } from "@/components/admin/search-field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   Select,
   SelectContent,
@@ -61,25 +70,28 @@ function UsersSkeleton() {
 export default function AdminUsers() {
   const { user: currentUser } = useAuth();
   const queryClient = useQueryClient();
-  const [search, setSearch] = useState("");
   const [inputValue, setInputValue] = useState("");
+  const debouncedSearch = useDebouncedValue(inputValue, 300);
   const [searchParams, setSearchParams] = useSearchParams();
   const page = Math.max(1, Number(searchParams.get("page") || 1) || 1);
   const [roleFilter, setRoleFilter] = useState("all");
-  const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [pendingRoleChange, setPendingRoleChange] = useState<{ user: UserRow; role: string } | null>(null);
 
   const { data, isLoading } = useQuery<UsersResponse>({
-    queryKey: ["admin-users", { search, roleFilter, page }],
-    queryFn: () => listAdminUsers({ search, role: roleFilter, page, perPage: 40 }),
+    queryKey: ["admin-users", { search: debouncedSearch, roleFilter, page }],
+    queryFn: () => listAdminUsers({ search: debouncedSearch, role: roleFilter, page, perPage: 40 }),
+    placeholderData: keepPreviousData,
   });
 
   const roleMutation = useMutation({
     mutationFn: ({ id, role }: { id: string; role: string }) => updateAdminUserRole(id, role),
     onSuccess: () => {
+      setPendingRoleChange(null);
       queryClient.invalidateQueries({ queryKey: ["admin-users"] });
+      toast.success("User role updated");
     },
-    onError: () => {
-      alert('Failed to update role. Please try again.');
+    onError: (error: Error) => {
+      toast.error(error?.message || "Failed to update role. Please try again.");
       queryClient.invalidateQueries({ queryKey: ["admin-users"] });
     },
   });
@@ -99,19 +111,16 @@ export default function AdminUsers() {
       />
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="relative max-w-sm flex-1">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            placeholder="Search by name or email…"
-            value={inputValue}
-            onChange={(e) => {
-              setInputValue(e.target.value);
-              if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
-              searchTimeoutRef.current = setTimeout(() => { setSearch(e.target.value); setPage(1); }, 300);
-            }}
-            className="pl-9"
-          />
-        </div>
+        <SearchField
+          label="Search users"
+          placeholder="Search by name or email…"
+          value={inputValue}
+          onChange={(nextValue) => {
+            setInputValue(nextValue);
+            setPage(1);
+          }}
+          className="max-w-sm flex-1"
+        />
         <Select value={roleFilter} onValueChange={(value) => { setRoleFilter(value); setPage(1); }}>
           <SelectTrigger className="w-[160px]" aria-label="Filter by role">
             <SelectValue placeholder="All roles" />
@@ -138,9 +147,35 @@ export default function AdminUsers() {
           rows={filteredUsers}
           currentUserId={currentUser?.id}
           isAdmin={currentUser?.role === "admin"}
-          onRoleChange={(id, role) => roleMutation.mutate({ id, role })}
+          onRoleChange={(row, role) => setPendingRoleChange({ user: row, role })}
         />
       )}
+      <Dialog open={Boolean(pendingRoleChange)} onOpenChange={(open) => { if (!open && !roleMutation.isPending) setPendingRoleChange(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Confirm role change</DialogTitle>
+            <DialogDescription>
+              Change {pendingRoleChange?.user.name || pendingRoleChange?.user.email}&apos;s platform role from{" "}
+              <span className="font-medium text-foreground">{pendingRoleChange?.user.role}</span> to{" "}
+              <span className="font-medium text-foreground">{pendingRoleChange?.role}</span>? Existing active sessions for this user will be invalidated.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="outline" disabled={roleMutation.isPending} onClick={() => setPendingRoleChange(null)}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              disabled={!pendingRoleChange || roleMutation.isPending}
+              onClick={() => {
+                if (pendingRoleChange) roleMutation.mutate({ id: pendingRoleChange.user.id, role: pendingRoleChange.role });
+              }}
+            >
+              {roleMutation.isPending ? "Updating…" : "Confirm change"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       {data && data.total > data.perPage && (
         <div className="flex items-center justify-between gap-3">
           <p className="text-xs text-muted-foreground">Page {data.page} · {data.total} users</p>
@@ -158,7 +193,7 @@ interface UserListProps {
   rows: UserRow[];
   currentUserId: string | undefined;
   isAdmin: boolean;
-  onRoleChange: (id: string, role: string) => void;
+  onRoleChange: (user: UserRow, role: string) => void;
 }
 
 function UserList({
@@ -210,7 +245,7 @@ function UserList({
               {canEditRole ? (
                 <Select
                   value={u.role}
-                  onValueChange={(role) => { if (!window.confirm('Change this user\'s role?')) return; onRoleChange(u.id, role); }}
+                  onValueChange={(role) => { if (role !== u.role) onRoleChange(u, role); }}
                 >
                   <SelectTrigger
                     className="h-7 w-[100px] text-xs"
