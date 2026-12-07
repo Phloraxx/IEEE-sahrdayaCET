@@ -12,12 +12,13 @@
  * cannot learn whether a template exists.
  */
 
-import { join, resolve, sep } from "node:path";
+import { resolve } from "node:path";
 import { readFile } from "node:fs/promises";
 import { query, withTransaction } from "@/lib/db.server";
 import { getEnv } from "@/lib/env.server";
 import { audit } from "@/server/audit";
 import { hasEventCapability, type Actor, type Capability } from "@/server/authz/capabilities";
+import { resolveContainedUploadPath } from "@/server/uploads/paths";
 import { loadAssignments, WorkspaceError } from "@/server/workspace/service";
 import {
 	CERTIFICATE_TYPES,
@@ -199,10 +200,8 @@ export async function resolveAsset(
 	if (!allowed) fail(404, "ASSET_NOT_FOUND", "Certificate template asset not found");
 
 	const uploadsDir = resolve(getEnv().UPLOADS_DIR);
-	const filePath = resolve(join(uploadsDir, "certificate_templates", template.id, filename));
-	// Path containment: the resolved path must sit inside this template's folder.
-	const templateDir = resolve(join(uploadsDir, "certificate_templates", template.id));
-	if (filePath !== templateDir && !filePath.startsWith(templateDir + sep)) {
+	const filePath = resolveContainedUploadPath(uploadsDir, ["certificate_templates", template.id, filename]);
+	if (!filePath) {
 		fail(404, "ASSET_NOT_FOUND", "Certificate template asset not found");
 	}
 

@@ -828,10 +828,21 @@ export const sessions = {
 		return { session, user };
 	},
 
-	/** Slide the expiry forward. Returns the new expiry. */
-	async touch(id: string, ttlDays: number): Promise<string> {
+	/** Slide the expiry forward, capped by an optional absolute lifetime from `created_at`. */
+	async touch(id: string, ttlDays: number, maxAbsoluteDays?: number): Promise<string> {
 		const timestamp = nowIso();
-		const expiresAt = isoInDays(ttlDays);
+		let expiresAt = isoInDays(ttlDays);
+		if (maxAbsoluteDays && maxAbsoluteDays > 0) {
+			const existing = await selectOne<{ created_at: string }>(
+				"SELECT created_at FROM sessions WHERE id = ?",
+				[id],
+			);
+			const createdMs = existing ? Date.parse(existing.created_at) : NaN;
+			if (Number.isFinite(createdMs)) {
+				const maxAt = new Date(createdMs + maxAbsoluteDays * 24 * 60 * 60 * 1000).toISOString();
+				if (maxAt < expiresAt) expiresAt = maxAt;
+			}
+		}
 		await execute("UPDATE sessions SET last_seen_at = ?, expires_at = ? WHERE id = ?", [
 			timestamp,
 			expiresAt,

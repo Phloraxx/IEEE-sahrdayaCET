@@ -314,22 +314,10 @@ describe("write policy is a positive field list", () => {
 		expect(entries(updateEntries(policy, { bio: "b", is_hidden: 1 }, columns, true))).toEqual({ bio: "b", is_hidden: 1 });
 	});
 
-	it("lets a member edit their own profile but not their email, role or OAuth link", () => {
+	it("keeps users read-only through the generic surface", () => {
 		const policy = COLLECTION_POLICIES.users as CollectionPolicy;
-		const body = {
-			name: "New Name",
-			display_name: "New",
-			avatar: "a.png",
-			email: "someone-elses@example.com",
-			role: "admin",
-			google_sub: "x",
-			email_verified: 1,
-		};
-		expect(entries(updateEntries(policy, body, schemaColumns(policy.table), false))).toEqual({
-			name: "New Name",
-			display_name: "New",
-			avatar: "a.png",
-		});
+		expect(policy.genericWrite).toBe(false);
+		expect(policy.allowDelete).not.toBe(true);
 	});
 
 	it("does not accept a user create through the generic surface", () => {
@@ -435,17 +423,28 @@ describe("write policy is a positive field list", () => {
 });
 
 describe("generic writes are disabled where a command owns the record", () => {
-	it("serves the audit log, the outbox and the waitlist read-only", () => {
-		for (const name of ["admin_audit_log", "notification_outbox", "event_waitlist"]) {
+	it("serves the audit log, the outbox, the waitlist and users read-only", () => {
+		for (const name of ["admin_audit_log", "notification_outbox", "event_waitlist", "users"]) {
 			expect(COLLECTION_POLICIES[name]?.genericWrite, name).toBe(false);
 		}
 	});
 
 	it("keeps the collections the admin UI saves writable", () => {
-		for (const name of ["events", "societies", "execom", "coupons", "community_profiles", "users"]) {
+		for (const name of ["events", "societies", "execom", "coupons", "community_profiles"]) {
 			expect(COLLECTION_POLICIES[name]?.genericWrite, name).not.toBe(false);
 			expect(COLLECTION_POLICIES[name]?.writableFields?.update?.length, name).toBeGreaterThan(0);
 		}
+	});
+
+	it("rejects arbitrary file-reference writes on generic collection payloads", () => {
+		const eventsPolicy = COLLECTION_POLICIES.events as CollectionPolicy;
+		const eventsCols = schemaColumns(eventsPolicy.table);
+		expect(validateWriteBody(eventsPolicy, { banner: "../../../portal.db" }, eventsCols)).toMatchObject({
+			status: 400,
+			code: "INVALID_FIELD",
+		});
+		expect(validateWriteBody(eventsPolicy, { banner: "" }, eventsCols)).toBeNull();
+		expect(validateWriteBody(eventsPolicy, { banner: null }, eventsCols)).toBeNull();
 	});
 
 	it("does not expose an audit snapshot in the feed", () => {

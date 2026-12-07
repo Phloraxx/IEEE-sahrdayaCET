@@ -40,6 +40,11 @@ export function toErrorResponse(error: unknown): Response {
  * already funnels through.
  */
 export const MAX_JSON_BYTES = 256 * 1024;
+export const MAX_WEBHOOK_BYTES = 256 * 1024;
+
+export type BoundedBodyResult =
+	| { ok: true; bytes: Uint8Array }
+	| { ok: false; status: 400 | 413; code: "INVALID_BODY" | "BODY_TOO_LARGE"; error: string };
 
 /**
  * Discard an oversized body before refusing it.
@@ -61,54 +66,134 @@ export async function discardOversizedBody(request: Request, limit = MAX_JSON_BY
 			if (chunk.done) return;
 			read += chunk.value?.byteLength ?? 0;
 		}
+	} catch {
+		// Stream already errored or closed.
 	} finally {
 		await reader.cancel().catch(() => undefined);
 	}
 }
 
-function tooLarge(request: Request): boolean {
-	const declared = Number(request.headers.get("Content-Length") ?? "0");
-	return Number.isFinite(declared) && declared > MAX_JSON_BYTES;
+function declaredOverLimit(request: Request, maxBytes: number): boolean {
+	const header = request.headers.get("Content-Length");
+	if (!header) return false;
+	const declared = Number(header);
+	return Number.isFinite(declared) && declared > maxBytes;
+}
+
+/**
+ * Consume a request body up to `maxBytes` while counting actual streamed bytes.
+ *
+ * `Content-Length` is only an optimization for early rejection; a chunked
+ * request or omitted header cannot bypass the byte cap.
+ */
+export async function readBoundedBody(request: Request, maxBytes: number): Promise<BoundedBodyResult> {
+	if (declaredOverLimit(request, maxBytes)) {
+		await discardOversizedBody(request, maxBytes * 4);
+		return { ok: false, status: 413, code: "BODY_TOO_LARGE", error: "Request body is too large" };
+	}
+
+	const stream = request.body;
+	if (!stream) {
+		try {
+			const bytes = new Uint8Array(await request.arrayBuffer());
+			if (bytes.byteLength > maxBytes) {
+				return { ok: false, status: 413, code: "BODY_TOO_LARGE", error: "Request body is too large" };
+			}
+			return { ok: true, bytes };
+		} catch {
+			return { ok: false, status: 400, code: "INVALID_BODY", error: "Could not read request body" };
+		}
+	}
+
+	const reader = stream.getReader();
+	const chunks: Uint8Array[] = [];
+	let total = 0;
+	try {
+		while (true) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			if (!value || value.byteLength === 0) continue;
+			total += value.byteLength;
+			if (total > maxBytes) {
+				await reader.cancel().catch(() => undefined);
+				return { ok: false, status: 413, code: "BODY_TOO_LARGE", error: "Request body is too large" };
+			}
+			chunks.push(value);
+		}
+	} catch {
+		return { ok: false, status: 400, code: "INVALID_BODY", error: "Malformed request body" };
+	}
+
+	const combined = new Uint8Array(total);
+	let offset = 0;
+	for (const chunk of chunks) {
+		combined.set(chunk, offset);
+		offset += chunk.byteLength;
+	}
+	return { ok: true, bytes: combined };
+}
+
+export async function readBoundedText(
+	request: Request,
+	maxBytes: number,
+): Promise<{ ok: true; text: string } | { ok: false; status: 400 | 413; code: "INVALID_BODY" | "BODY_TOO_LARGE"; error: string }> {
+	const raw = await readBoundedBody(request, maxBytes);
+	if (!raw.ok) return raw;
+	return { ok: true, text: new TextDecoder().decode(raw.bytes) };
+}
+
+export async function readBoundedFormData(
+	request: Request,
+	maxBytes: number,
+): Promise<{ ok: true; formData: FormData } | { ok: false; status: 400 | 413; code: "INVALID_BODY" | "BODY_TOO_LARGE"; error: string }> {
+	const raw = await readBoundedBody(request, maxBytes);
+	if (!raw.ok) return raw;
+	const headers = new Headers();
+	const contentType = request.headers.get("Content-Type");
+	if (contentType) headers.set("Content-Type", contentType);
+	try {
+		const formData = await new Request(request.url, {
+			method: "POST",
+			headers,
+			body: Buffer.from(raw.bytes),
+		}).formData();
+		return { ok: true, formData };
+	} catch {
+		return { ok: false, status: 400, code: "INVALID_BODY", error: "Expected multipart form data" };
+	}
 }
 
 export async function readJson(request: Request): Promise<Record<string, unknown>> {
-	if (tooLarge(request)) {
-		await discardOversizedBody(request);
-		throw new WorkspaceError(413, "BODY_TOO_LARGE", "Request body is too large");
+	const result = await readJsonBody(request);
+	if (!result.ok) {
+		throw new WorkspaceError(result.status, result.code, result.error);
 	}
-	try {
-		const body = (await request.json()) as unknown;
-		if (!body || typeof body !== "object" || Array.isArray(body)) {
-			throw new Error("not an object");
-		}
-		return body as Record<string, unknown>;
-	} catch {
-		throw new WorkspaceError(400, "INVALID_BODY", "Expected a JSON object");
-	}
+	return result.body;
 }
 
 /** The result of reading a JSON object under the shared cap. */
 export type JsonBodyResult =
-	| { ok: true; body: Record<string, unknown> }
+	| { ok: true; body: Record<string, unknown>; empty?: boolean }
 	| { ok: false; status: 400 | 413; code: "INVALID_BODY" | "BODY_TOO_LARGE"; error: string };
 
 /**
  * Read a JSON object under `MAX_JSON_BYTES`, without throwing.
  *
- * Routes that answer their own status codes (the collection handlers, the
- * registration command) used to re-declare the cap and the parse rules; three
- * copies drifted. This is the one implementation: a declared body over the cap
- * is drained and refused with 413, and anything that is not a JSON object is a
- * 400 — never silently coerced to `{}`.
+ * Enforces the byte cap on the actual streamed body (not only Content-Length).
  */
-export async function readJsonBody(request: Request): Promise<JsonBodyResult> {
-	if (tooLarge(request)) {
-		await discardOversizedBody(request);
-		return { ok: false, status: 413, code: "BODY_TOO_LARGE", error: "Request body is too large" };
+export async function readJsonBody(
+	request: Request,
+	options: { allowEmpty?: boolean; maxBytes?: number } = {},
+): Promise<JsonBodyResult> {
+	const maxBytes = options.maxBytes ?? MAX_JSON_BYTES;
+	const raw = await readBoundedText(request, maxBytes);
+	if (!raw.ok) return raw;
+	if (options.allowEmpty && raw.text.trim() === "") {
+		return { ok: true, body: {}, empty: true };
 	}
 	let parsed: unknown;
 	try {
-		parsed = await request.json();
+		parsed = JSON.parse(raw.text);
 	} catch {
 		return { ok: false, status: 400, code: "INVALID_BODY", error: "Expected a JSON object" };
 	}

@@ -15,10 +15,11 @@
  *     artwork and a leaked link should not hand it out.
  */
 
-import { join, resolve, sep } from "node:path";
+import { resolve } from "node:path";
 import { readFile } from "node:fs/promises";
 import { query } from "@/lib/db.server";
 import { getEnv } from "@/lib/env.server";
+import { resolveContainedUploadPath } from "@/server/uploads/paths";
 import { WorkspaceError } from "@/server/workspace/service";
 import {
 	CREDENTIAL_ID_RE,
@@ -160,9 +161,8 @@ export async function renderBase(request: Request, token: string) {
 	const filename = ctx.template.render_base as string;
 
 	const uploadsDir = resolve(getEnv().UPLOADS_DIR);
-	const templateDir = resolve(join(uploadsDir, "certificate_templates", ctx.template.id));
-	const filePath = resolve(join(templateDir, filename));
-	if (filePath !== templateDir && !filePath.startsWith(templateDir + sep)) {
+	const filePath = resolveContainedUploadPath(uploadsDir, ["certificate_templates", ctx.template.id, filename]);
+	if (!filePath) {
 		fail(404, "RENDER_INPUT_UNAVAILABLE", "Certificate render input is unavailable");
 	}
 
