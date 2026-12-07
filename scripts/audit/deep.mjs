@@ -242,12 +242,12 @@ if (createdRegId) {
 
 // --------------------------------------------------- 9. admin CRUD lifecycle
 const societyPayload = { name: "Staging Audit Society", slug: TEST_SLUG, bio: "Temporary row created by the staging audit.", is_hidden: 0 };
-const createdSociety = await req("/api/records/societies", { method: "POST", cookie: admin.cookie, headers: { "Content-Type": "application/json" }, body: JSON.stringify(societyPayload) });
+const createdSociety = await req("/api/admin/societies", { method: "POST", cookie: admin.cookie, headers: { "Content-Type": "application/json" }, body: JSON.stringify(societyPayload) });
 const societyBody = json(createdSociety) || {};
 const societyId = societyBody.id || "";
 check("admin creates society", [200, 201].includes(createdSociety.status) && Boolean(societyId), `${createdSociety.status} ${createdSociety.body.slice(0, 120)}`);
 if (societyId) {
-  const patch = await req(`/api/records/societies/${societyId}`, { method: "PATCH", cookie: admin.cookie, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bio: "Updated by the staging audit." }) });
+  const patch = await req(`/api/admin/societies/${societyId}`, { method: "PATCH", cookie: admin.cookie, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bio: "Updated by the staging audit." }) });
   check("admin patches society", patch.status === 200 && json(patch)?.bio === "Updated by the staging audit.", `${patch.status}`);
   const logoForm = new FormData();
   logoForm.set("file", new Blob([png], { type: "image/png" }), "logo.png");
@@ -258,10 +258,10 @@ if (societyId) {
     const served = await req(`/files/societies/${societyId}/${logoName}`);
     check("uploaded logo served", served.status === 200 && /^image\//.test(served.headers["content-type"] || ""), `${served.status} ${served.headers["content-type"]}`);
   }
-  const hide = await req(`/api/records/societies/${societyId}`, { method: "PATCH", cookie: admin.cookie, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ is_hidden: 1 }) });
+  const hide = await req(`/api/admin/societies/${societyId}`, { method: "PATCH", cookie: admin.cookie, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ is_hidden: 1 }) });
   check("admin hides society", hide.status === 200, hide.status);
   check("hidden society not public", (await req(`/societies/${TEST_SLUG}`)).status === 404, "");
-  const del = await req(`/api/records/societies/${societyId}`, { method: "DELETE", cookie: admin.cookie });
+  const del = await req(`/api/admin/societies/${societyId}`, { method: "DELETE", cookie: admin.cookie });
   check("admin deletes society", del.status === 200 || del.status === 204, del.status);
   const societyAudit = json(await req(`/api/records/admin_audit_log?filter=${encodeURIComponent(`entity_id = '${societyId}'`)}&sort=-created&perPage=20`, { cookie: admin.cookie }));
   const societyActions = (societyAudit?.items ?? []).map((row) => row.action);
@@ -271,13 +271,13 @@ if (societyId) {
   check("logo upload is audited", (societyAudit?.items ?? []).some((row) => row.action === "society.update" && String(row.after).includes('"logo"')), societyActions.join(","));
 }
 const execomPayload = { name: TEST_EXECOM, position: "Audit", department: "Quality", batch: "2026", section: "A", order: 999 };
-const createdExecom = await req("/api/records/execom", { method: "POST", cookie: admin.cookie, headers: { "Content-Type": "application/json" }, body: JSON.stringify(execomPayload) });
+const createdExecom = await req("/api/admin/execom", { method: "POST", cookie: admin.cookie, headers: { "Content-Type": "application/json" }, body: JSON.stringify(execomPayload) });
 const execomBody = json(createdExecom) || {};
 check("admin creates execom member", [200, 201].includes(createdExecom.status) && Boolean(execomBody.id), `${createdExecom.status} ${createdExecom.body.slice(0, 120)}`);
 if (execomBody.id) {
-  const patch = await req(`/api/records/execom/${execomBody.id}`, { method: "PATCH", cookie: admin.cookie, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ position: "Audit Lead" }) });
+  const patch = await req(`/api/admin/execom/${execomBody.id}`, { method: "PATCH", cookie: admin.cookie, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ position: "Audit Lead" }) });
   check("admin patches execom member", patch.status === 200 && json(patch)?.position === "Audit Lead", patch.status);
-  const del = await req(`/api/records/execom/${execomBody.id}`, { method: "DELETE", cookie: admin.cookie });
+  const del = await req(`/api/admin/execom/${execomBody.id}`, { method: "DELETE", cookie: admin.cookie });
   check("admin deletes execom member", del.status === 200 || del.status === 204, del.status);
   const execomAudit = json(await req(`/api/records/admin_audit_log?filter=${encodeURIComponent(`entity_id = '${execomBody.id}'`)}&sort=-created&perPage=20`, { cookie: admin.cookie }));
   const execomActions = (execomAudit?.items ?? []).map((row) => row.action);
@@ -286,13 +286,13 @@ if (execomBody.id) {
 
 // ------------------------------------------- 9b. event write and FK behaviour
 const eventPayload = { title: "Staging Audit API Event", slug: "staging-audit-api-event", date: new Date(Date.now() + 86400e3).toISOString(), status: "draft" };
-const createdEvent = await req("/api/records/events", { method: "POST", cookie: admin.cookie, headers: { "Content-Type": "application/json" }, body: JSON.stringify(eventPayload) });
+const createdEvent = await req("/api/admin/events", { method: "POST", cookie: admin.cookie, headers: { "Content-Type": "application/json" }, body: JSON.stringify(eventPayload) });
 const eventRow = json(createdEvent) || {};
 check("admin creates event", [200, 201].includes(createdEvent.status) && Boolean(eventRow.id), `${createdEvent.status} ${createdEvent.body.slice(0, 120)}`);
 if (eventRow.id) {
-  const patch = await req(`/api/records/events/${eventRow.id}`, { method: "PATCH", cookie: admin.cookie, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: "Staging Audit API Event (edited)" }) });
+  const patch = await req(`/api/admin/events/${eventRow.id}`, { method: "PATCH", cookie: admin.cookie, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: "Staging Audit API Event (edited)" }) });
   check("admin patches event", patch.status === 200 && json(patch)?.title === "Staging Audit API Event (edited)", patch.status);
-  const del = await req(`/api/records/events/${eventRow.id}`, { method: "DELETE", cookie: admin.cookie });
+  const del = await req(`/api/admin/events/${eventRow.id}`, { method: "DELETE", cookie: admin.cookie });
   check("admin deletes event", del.status === 204, del.status);
   const eventAudit = json(await req(`/api/records/admin_audit_log?filter=${encodeURIComponent(`entity_id = '${eventRow.id}'`)}&sort=-created&perPage=20`, { cookie: admin.cookie }));
   const rows = eventAudit?.items ?? [];

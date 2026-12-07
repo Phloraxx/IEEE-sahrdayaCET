@@ -9,6 +9,8 @@ import { isMutationOriginAllowed } from "@/server/http/origin";
 import { __testing as rateLimitTesting, clientKey, ruleFor } from "@/server/http/rate-limit";
 import { verifyWebhookSignature } from "@/server/payments/paygate";
 import { loader as adminRegistrationsLoader } from "@/routes/api.admin.registrations";
+import { action as adminEventItemAction } from "@/routes/api.admin.events.$id";
+import { action as adminSocietiesAction } from "@/routes/api.admin.societies";
 import { action as recordItemAction } from "@/routes/api.records.$name.$id";
 import { action as pricingPreviewAction } from "@/routes/api.events.$id.pricing-preview";
 import { getSessionUser, startSession } from "@/server/auth/session.server";
@@ -277,40 +279,33 @@ describe("real-DB authorization, registration filters, coupon throttling, and se
 		await closeDatabase();
 	});
 
-	it("prevents users from deleting or writing their own user row via /api/records/users", async () => {
-		const delRes = await recordItemAction({
-			request: new Request(`https://example.test/api/records/users/${memberId}`, {
-				method: "DELETE",
-				headers: { Cookie: memberCookie },
-			}),
-			params: { name: "users", id: memberId },
-			context: {},
-		} as never);
-		expect(delRes.status).toBe(405);
+	it("returns 405 on all write methods to /api/records/:name/:id", async () => {
+		const res = recordItemAction();
+		expect(res.status).toBe(405);
 		expect(await users.findById(memberId)).toBeDefined();
-
-		const patchRes = await recordItemAction({
-			request: new Request(`https://example.test/api/records/users/${memberId}`, {
-				method: "PATCH",
-				headers: { Cookie: memberCookie, "Content-Type": "application/json" },
-				body: JSON.stringify({ avatar: "../../../portal.db" }),
-			}),
-			params: { name: "users", id: memberId },
-			context: {},
-		} as never);
-		expect(patchRes.status).toBe(405);
 	});
 
-	it("prevents hard-deleting a published event via /api/records/events", async () => {
-		const res = await recordItemAction({
-			request: new Request(`https://example.test/api/records/events/${eventA}`, {
+	it("prevents hard-deleting a published event or writing traversal filenames via /api/admin/*", async () => {
+		const delRes = await adminEventItemAction({
+			request: new Request(`https://example.test/api/admin/events/${eventA}`, {
 				method: "DELETE",
 				headers: { Cookie: adminCookie },
 			}),
-			params: { name: "events", id: eventA },
+			params: { id: eventA },
 			context: {},
 		} as never);
-		expect(res.status).toBe(409);
+		expect(delRes.status).toBe(409);
+
+		const fileRes = await adminSocietiesAction({
+			request: new Request("https://example.test/api/admin/societies", {
+				method: "POST",
+				headers: { Cookie: adminCookie, "Content-Type": "application/json" },
+				body: JSON.stringify({ name: "S", slug: "s-sec", logo: "../../../portal.db" }),
+			}),
+			params: {},
+			context: {},
+		} as never);
+		expect(fileRes.status).toBe(400);
 	});
 
 	it("honours event, search, source, and date filters on /api/admin/registrations and rejects unknown keys", async () => {
