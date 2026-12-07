@@ -245,6 +245,7 @@ export async function runAdminRegistrationCommand(
     note?: string;
     reference?: string;
     amountPaise?: number;
+    expectedRefundedPaise?: number;
     capacityOverride?: boolean;
   },
 ) {

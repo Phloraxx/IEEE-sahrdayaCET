@@ -888,6 +888,7 @@ export interface RegistrationCommandInput {
 	note?: unknown;
 	reference?: unknown;
 	amountPaise?: unknown;
+	expectedRefundedPaise?: unknown;
 	method?: unknown;
 	capacityOverride?: unknown;
 }
@@ -1105,6 +1106,9 @@ export async function runRegistrationCommand(
 			const eventCancelled = liveEvent.status === "cancelled";
 			if (regStatus !== "cancelled" || (!eventCancelled && data.manualReview !== true)) {
 				fail(409, "REFUND_REVIEW_REQUIRED", "Approval requires an event cancellation or a payment under review");
+			}
+			if (input.expectedRefundedPaise !== num(reg.refunded_paise)) {
+				fail(409, "REFUND_BALANCE_CHANGED", "Refresh the registration and review the remaining balance before approving");
 			}
 			if (!(await approveRefund({
 				registrationId, amount: refundAmountPaise(input.amountPaise), actorId: actor.id, note, now,

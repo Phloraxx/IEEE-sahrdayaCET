@@ -142,7 +142,7 @@ Existing payments continue to use the booked amount.
 Google sign-in uses the stored subject once an account is linked. A new
 subject cannot acquire a linked account through its email address. Establish
 a pre-seeded administrator’s Google identity under the regular user role
-before an existing administrator grants the privileged role. The application
+before an existing administrator grants the privileged role or active staff assignment. The application
 retains existing roles and assignments when checking sign-in eligibility.
 
 Pricing preview and booking share a coupon attempt limit per account and

@@ -725,8 +725,14 @@ export const users = {
 			if (byEmail?.google_sub && byEmail.google_sub !== input.googleSub) {
 				throw new Error("This email address is already linked to a different Google identity");
 			}
-			if (byEmail?.role === "admin") {
-				throw new Error("Establish the Google identity before granting administrator access");
+			if (byEmail) {
+				const delegation = await selectOne(
+					"SELECT 1 FROM organization_assignments WHERE user_id = ? AND active = 1 LIMIT 1",
+					[byEmail.id],
+				);
+				if (byEmail.role === "admin" || delegation) {
+					throw new Error("Establish the Google identity before granting privileged access");
+				}
 			}
 			const matched = existing ?? byEmail;
 

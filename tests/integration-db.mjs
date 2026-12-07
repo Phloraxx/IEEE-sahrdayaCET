@@ -2346,10 +2346,18 @@ try {
 			"Cancellation marks paid balances for finance review without recording refunds", paidAfterCancel.rows);
 
 		const review = await ops.runRegistrationCommand(admin, created.registration.id, {
-			action: "approve-review-refund", amountPaise: 200, note: "Approved event cancellation refund",
+			action: "approve-review-refund", amountPaise: 200, expectedRefundedPaise: 100, note: "Approved event cancellation refund",
 		});
 		check(review.registration.activeRefund?.amountPaise === 200 && review.registration.refundedAmount === 1,
 			"Event cancellation review can approve a separate explicit amount without refunding it");
+		await ops.runRegistrationCommand(admin, created.registration.id, {
+			action: "mark-refunded", amountPaise: 200, reference: "reviewed-partial-ref", note: "Bank evidence fixture",
+		});
+		const staleReview = await statusOf(() => ops.runRegistrationCommand(admin, created.registration.id, {
+			action: "approve-review-refund", amountPaise: 200, expectedRefundedPaise: 100, note: "Repeated request",
+		}));
+		check(staleReview === 409, "A replay after a completed partial refund cannot reserve the same amount again");
+
 
 	}
 
