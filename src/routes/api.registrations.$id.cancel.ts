@@ -2,6 +2,7 @@
 
 import type { ActionFunctionArgs } from "react-router";
 import { requireApiUser } from "@/server/auth/session.server";
+import { readJsonBody } from "@/server/http/api";
 import { cancelRegistration } from "@/server/registration/cancel";
 
 function json(body: unknown, status: number): Response {
@@ -18,7 +19,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
 	const { user } = await requireApiUser(request);
 	const registrationId = String(params.id ?? "");
-	const body = (await request.json().catch(() => ({}))) as { reason?: string };
+	const parsed = await readJsonBody(request, { allowEmpty: true });
+	if (!parsed.ok) return json({ code: parsed.code, error: parsed.error }, parsed.status);
+	const body = parsed.body as { reason?: string };
 
 	const result = await cancelRegistration({
 		registrationId,

@@ -438,11 +438,14 @@ export async function searchUsers(
 	}
 	if (q.length < 2) return { users: [] };
 
+	const term = q.toLowerCase();
 	const rows = await query<{ id: string; name: string | null; email: string | null; display_name: string | null }>(
 		`SELECT id, name, email, display_name FROM users
-		  WHERE name LIKE ? OR email LIKE ? OR display_name LIKE ?
+		  WHERE instr(lower(COALESCE(name, '')), ?) > 0
+		     OR instr(lower(COALESCE(email, '')), ?) > 0
+		     OR instr(lower(COALESCE(display_name, '')), ?) > 0
 		  ORDER BY name LIMIT 20`,
-		[`%${q}%`, `%${q}%`, `%${q}%`],
+		[term, term, term],
 	);
 
 	return {

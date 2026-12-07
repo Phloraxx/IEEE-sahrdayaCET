@@ -13,17 +13,17 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { mkdir, unlink, writeFile } from "node:fs/promises";
-import { join, resolve, sep } from "node:path";
+import { mkdir, writeFile } from "node:fs/promises";
+import { dirname, resolve } from "node:path";
 import type { ActionFunctionArgs } from "react-router";
 import { query, withTransaction } from "@/lib/db.server";
 import { getEnv } from "@/lib/env.server";
 import { auditCollectionWrite } from "@/server/records/audit";
 import { requireApiUser } from "@/server/auth/session.server";
 import { hasCapability, hasEventCapability, type Actor } from "@/server/authz/capabilities";
-import { loadAssignments } from "@/server/workspace/service";
-import { json, methodNotAllowed, toErrorResponse, discardOversizedBody } from "@/server/http/api";
-import { WorkspaceError } from "@/server/workspace/service";
+import { loadAssignments, WorkspaceError } from "@/server/workspace/service";
+import { json, methodNotAllowed, readBoundedFormData, toErrorResponse } from "@/server/http/api";
+import { resolveContainedUploadPath, safeUnlinkUpload } from "@/server/uploads/paths";
 import { normalizeDeclaredImageType, sniffImageMime } from "@/server/uploads/sniff";
 
 /** Collection -> uploads subdirectory + the file columns it exposes. */
@@ -39,9 +39,8 @@ const MAX_BYTES = 5 * 1024 * 1024;
 /**
  * Bound for the whole multipart envelope.
  *
- * `file.size` is checked only after `request.formData()` has parsed and buffered
- * every part, so a request could carry an unbounded number of parts (or a
- * multi-gigabyte body) before the 5 MB image check ever ran. The envelope cap is
+ * `readBoundedFormData` counts streamed bytes and aborts at this cap before
+ * the multipart parser allocates or buffers the parts. The envelope cap is
  * the image cap plus a megabyte for part headers and field text.
  */
 const MAX_REQUEST_BYTES = MAX_BYTES + 1024 * 1024;
@@ -128,15 +127,19 @@ export async function action({ request, params }: ActionFunctionArgs) {
 		);
 		if (!row.rows[0]) return json({ error: "The requested resource wasn't found." }, 404);
 
-		// Refuse an oversized envelope before the multipart parser buffers it.
-		const envelopeBytes = Number(request.headers.get("Content-Length") ?? "0");
-		if (Number.isFinite(envelopeBytes) && envelopeBytes > MAX_REQUEST_BYTES) {
-			await discardOversizedBody(request, MAX_REQUEST_BYTES);
-			return json({ error: "The upload is larger than 5 MB", code: "BODY_TOO_LARGE" }, 413);
+		// Refuse an oversized envelope while reading the stream, even if Content-Length is omitted.
+		const bounded = await readBoundedFormData(request, MAX_REQUEST_BYTES);
+		if (!bounded.ok) {
+			return json(
+				{
+					error: bounded.status === 413 ? "The upload is larger than 5 MB" : bounded.error,
+					code: bounded.code,
+				},
+				bounded.status,
+			);
 		}
-
-		const form = await request.formData().catch(() => null);
-		const file = form?.get("file");
+		const form = bounded.formData;
+		const file = form.get("file");
 		if (!(file instanceof File)) return json({ error: "Expected a file field" }, 400);
 		if (file.size === 0) return json({ error: "The file is empty" }, 400);
 		if (file.size > MAX_BYTES) return json({ error: "The file is larger than 5 MB" }, 413);
@@ -158,13 +161,13 @@ export async function action({ request, params }: ActionFunctionArgs) {
 		const extension = EXTENSIONS[sniffed];
 		const filename = `${randomUUID()}${extension}`;
 		const uploadsDir = resolve(getEnv().UPLOADS_DIR);
-		const recordDir = resolve(join(uploadsDir, spec.dir, recordId));
-		if (recordDir !== uploadsDir && !recordDir.startsWith(uploadsDir + sep)) {
+		const targetPath = resolveContainedUploadPath(uploadsDir, [spec.dir, recordId, filename]);
+		if (!targetPath) {
 			return json({ error: "Unknown upload target" }, 404);
 		}
 
-		await mkdir(recordDir, { recursive: true });
-		await writeFile(join(recordDir, filename), buffer);
+		await mkdir(dirname(targetPath), { recursive: true });
+		await writeFile(targetPath, buffer);
 
 		const previous = String(row.rows[0][field] ?? "");
 		const before = row.rows[0];
@@ -185,8 +188,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
 		});
 
 		// Best effort: a leftover file is harmless, a failed save is not.
+		// Stored filenames are treated as untrusted: refuse any traversal,
+		// malformed name, or symlink outside the record's directory.
 		if (previous && previous !== filename) {
-			await unlink(join(recordDir, previous)).catch(() => undefined);
+			await safeUnlinkUpload(uploadsDir, [spec.dir, recordId], previous);
 		}
 
 		return json({ filename, url: `/files/${spec.dir}/${recordId}/${filename}` }, 201);

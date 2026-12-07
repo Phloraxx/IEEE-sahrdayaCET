@@ -71,9 +71,14 @@ export function isMutationOriginAllowed(
 	const method = request.method.toUpperCase();
 	if (SAFE_METHODS.has(method)) return true;
 
+	// Fetch Metadata defense: browsers send Sec-Fetch-Site on cross-site requests
+	// even when Origin is omitted.
+	const fetchSite = request.headers.get("Sec-Fetch-Site")?.trim().toLowerCase();
+	if (fetchSite === "cross-site") return false;
+
 	const origin = request.headers.get("Origin");
-	// No Origin: not a browser navigation, so the cookie cannot be attached by a
-	// third-party page. The session cookie is still required by every route.
+	// No Origin: not a browser cross-origin request (or non-browser client).
+	// The session cookie is SameSite=Lax and required by every route.
 	if (origin === null) return true;
 
 	const normalized = normalizeOrigin(origin);

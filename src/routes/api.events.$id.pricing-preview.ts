@@ -8,25 +8,22 @@
 import type { ActionFunctionArgs } from "react-router";
 import { query } from "@/lib/db.server";
 import { requireApiUser } from "@/server/auth/session.server";
+import { json, readJsonBody } from "@/server/http/api";
+import { RATE_LIMITS, allow } from "@/server/http/rate-limit";
 import { couponLookup } from "@/server/registration/coupons";
-import { calculate } from "@/server/registration/pricing";
+import { calculate, normalizedCouponCode } from "@/server/registration/pricing";
 import { registrationMode, registrationWindowOpen, type EventRow } from "@/server/registration/waitlist";
-
-function json(body: unknown, status: number): Response {
-	return new Response(JSON.stringify(body), {
-		status,
-		headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
-	});
-}
 
 export async function action({ request, params }: ActionFunctionArgs) {
 	if (request.method !== "POST") {
 		return new Response("Method Not Allowed", { status: 405, headers: { Allow: "POST" } });
 	}
 
-	await requireApiUser(request);
+	const { user } = await requireApiUser(request);
 	const eventId = String(params.id ?? "");
-	const body = (await request.json().catch(() => ({}))) as {
+	const parsed = await readJsonBody(request, { allowEmpty: true });
+	if (!parsed.ok) return json({ code: parsed.code, error: parsed.error }, parsed.status);
+	const body = parsed.body as {
 		isIeeeMember?: boolean;
 		ieeeMembershipId?: string;
 		couponCode?: string;
@@ -40,6 +37,17 @@ export async function action({ request, params }: ActionFunctionArgs) {
 	}
 	if (registrationMode(event) !== "internal" || !registrationWindowOpen(event, Date.now())) {
 		return json({ error: "Registration is closed for this event" }, 400);
+	}
+
+	const requestedCoupon = normalizedCouponCode(body.couponCode);
+	if (requestedCoupon) {
+		if (!allow(`coupon:${user.id}:${event.id}`, RATE_LIMITS.coupon)) {
+			console.warn(`[pricing-preview] coupon rate limit exceeded user=${user.id} event=${event.id}`);
+			return json(
+				{ code: "TOO_MANY_REQUESTS", error: "Too many coupon attempts. Please wait a few minutes." },
+				429,
+			);
+		}
 	}
 
 	const result = await calculate(
@@ -57,7 +65,14 @@ export async function action({ request, params }: ActionFunctionArgs) {
 		couponLookup,
 	);
 
-	if (!result.ok) return json({ code: result.code, error: result.error }, result.status);
+	if (!result.ok) {
+		// Do not act as an oracle distinguishing invalid vs exhausted coupons on preview.
+		if (result.code === "INVALID_COUPON" || result.code === "COUPON_EXHAUSTED") {
+			console.warn(`[pricing-preview] coupon rejected user=${user.id} event=${event.id} reason=${result.code}`);
+			return json({ code: "COUPON_NOT_APPLICABLE", error: "This coupon code could not be applied" }, 400);
+		}
+		return json({ code: result.code, error: result.error }, result.status);
+	}
 
 	return json(
 		{

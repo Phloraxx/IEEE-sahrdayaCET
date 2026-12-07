@@ -201,7 +201,7 @@ async function rateLimitMiddleware(
 	next: () => Promise<Response>,
 ): Promise<Response> {
 	const rule = ruleFor(request);
-	if (rule && !allow(`${rule.limit}:${clientKey(request)}`, rule)) {
+	if (rule && !allow(`${rule.bucket ?? rule.limit}:${clientKey(request)}`, rule)) {
 		return new Response(JSON.stringify({ error: "Too many requests" }), {
 			status: 429,
 			headers: { "Content-Type": "application/json", "Retry-After": "60", "Cache-Control": "no-store" },
