@@ -99,6 +99,18 @@ recorded refunds, and records the approval separately from completion.
 Historical refund totals stay on their original ledger rows. Reports use ledger
 collections and refunds, including when the registration status differs.
 
+Event cancellation closes registrations and releases active seats and
+waitlist offers in one transaction. Collected and refunded amounts stay on
+the ledger. Remaining paid balances are sent to finance review for a policy
+and amount decision. Existing provider sessions can still report late money
+for review without restoring a seat. Manual unpaid registrations are staff
+holds. Staff release them through the cancellation command.
+
+Locking attendance takes a snapshot of the required session counts for
+confirmed registrants. Normal scans can continue. The certificate audience
+uses the snapshot until an authorized organizer reopens qualification.
+An older lock without a snapshot must be reopened and locked again.
+
 ## Audit trail
 
 Every privileged mutation appends one row to `admin_audit_log` inside the same

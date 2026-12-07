@@ -37,12 +37,13 @@ interface EventRow {
 	attendance_qualification_locked: number;
 	attendance_qualification_version: number;
 	attendance_qualification_locked_at: string | null;
+	attendance_qualification_snapshot: string | null;
 }
 
 async function loadEvent(id: string): Promise<EventRow | null> {
 	const result = await query<EventRow>(
 		`SELECT id, title, date, society_id, attendance_qualification_locked,
-		        attendance_qualification_version, attendance_qualification_locked_at
+		        attendance_qualification_version, attendance_qualification_locked_at, attendance_qualification_snapshot
 		   FROM events WHERE id = ?`,
 		[id],
 	);
@@ -71,91 +72,15 @@ export async function publishedTemplate(
 // Attendance qualification
 // ---------------------------------------------------------------------------
 
-interface QualificationStatus {
-	locked: boolean;
-	version: number;
-	requiredSessionCount: number;
-	lockedAt: string;
-}
-
-/**
- * The qualification state for an event.
- *
- * "Locked" means the organizer froze the attendance result, so the audience can
- * no longer shift underneath a batch. Required sessions are the ones flagged
- * `required_for_certificate`.
- */
-export async function qualificationStatus(eventId: string): Promise<QualificationStatus> {
-	const event = await loadEvent(eventId);
-	if (!event) fail(404, "EVENT_NOT_FOUND", "Event not found");
-
-	const required = await query<{ count: number }>(
-		`SELECT COUNT(*) AS count FROM event_sessions WHERE event_id = ? AND required_for_certificate = 1`,
-		[eventId],
-	);
-
-	return {
-		locked: event.attendance_qualification_locked === 1,
-		version: event.attendance_qualification_version ?? 0,
-		requiredSessionCount: required.rows[0]?.count ?? 0,
-		lockedAt: event.attendance_qualification_locked_at ?? "",
-	};
-}
-
 interface QualificationResult {
 	qualified: boolean;
 	attendedRequired: number;
 	requiredSessionCount: number;
 }
 
-/**
- * Did this registration attend every required session?
- *
- * State is the fold of the attendance history (phase 5), so a removal followed
- * by a re-add counts as present. Break timestamp ties in append order, as the
- * attendance service does.
- */
-async function registrationQualification(
-	eventId: string,
-	registrationId: string,
-): Promise<QualificationResult> {
-	const required = await query<{ id: string }>(
-		`SELECT id FROM event_sessions WHERE event_id = ? AND required_for_certificate = 1`,
-		[eventId],
-	);
-	if (!required.rows.length) {
-		return { qualified: false, attendedRequired: 0, requiredSessionCount: 0 };
-	}
-
-	const rows = await query<{ session_id: string; type: string }>(
-		`SELECT session_id, type FROM attendance_records
-		  WHERE event_id = ? AND registration_id = ?
-		  ORDER BY occurred_at ASC, created_at ASC, rowid ASC`,
-		[eventId, registrationId],
-	);
-
-	const state = new Map<string, boolean>();
-	for (const row of rows.rows) {
-		const current = state.get(row.session_id) === true;
-		const next =
-			row.type === "present" || row.type === "entry" || row.type === "manual_add"
-				? true
-				: row.type === "manual_remove"
-					? false
-					: current;
-		state.set(row.session_id, next);
-	}
-
-	let attendedRequired = 0;
-	for (const session of required.rows) {
-		if (state.get(session.id) === true) attendedRequired += 1;
-	}
-
-	return {
-		qualified: attendedRequired === required.rows.length,
-		attendedRequired,
-		requiredSessionCount: required.rows.length,
-	};
+interface QualificationSnapshot {
+	requiredSessionCount: number;
+	attendedByRegistration: Record<string, number>;
 }
 
 // ---------------------------------------------------------------------------
@@ -230,20 +155,25 @@ export async function buildAudience(input: BuildInput): Promise<BuiltAudience> {
 	if (errors.length) fail(400, "INVALID_AUDIENCE", errors.join(". "));
 
 	let qualificationMeta: Record<string, unknown> | null = null;
+	let qualificationSnapshot: QualificationSnapshot | null = null;
 	if (input.audienceType === "attendance_qualified") {
-		const status = await qualificationStatus(input.eventId);
-		if (!status.locked || !status.requiredSessionCount) {
+		const event = await loadEvent(input.eventId);
+		if (event?.attendance_qualification_snapshot) {
+			qualificationSnapshot = JSON.parse(event.attendance_qualification_snapshot) as QualificationSnapshot;
+		}
+		if (event?.attendance_qualification_locked !== 1 || !qualificationSnapshot?.requiredSessionCount ||
+		    !qualificationSnapshot.attendedByRegistration) {
 			fail(
 				409,
 				"ATTENDANCE_QUALIFICATION_UNLOCKED",
-				"Lock attendance qualification after reconciling required sessions before using this audience",
+				"Reopen and lock attendance qualification to capture the required sessions and eligible cohort",
 			);
 		}
 		qualificationMeta = {
-			version: status.version,
+			version: event.attendance_qualification_version,
 			rule: "all_required_sessions",
-			requiredSessionCount: status.requiredSessionCount,
-			lockedAt: status.lockedAt,
+			requiredSessionCount: qualificationSnapshot.requiredSessionCount,
+			lockedAt: event.attendance_qualification_locked_at,
 		};
 	}
 
@@ -327,9 +257,11 @@ export async function buildAudience(input: BuildInput): Promise<BuiltAudience> {
 
 			let qualification: QualificationResult | null = null;
 
-			if (input.audienceType === "attendance_qualified") {
+			if (qualificationSnapshot) {
 				if (row.registrationStatus !== "confirmed") continue;
-				qualification = await registrationQualification(input.eventId, row.id);
+				const attendedRequired = qualificationSnapshot.attendedByRegistration[row.id] ?? 0;
+				qualification = { attendedRequired, requiredSessionCount: qualificationSnapshot.requiredSessionCount,
+					qualified: attendedRequired === qualificationSnapshot.requiredSessionCount };
 				if (!qualification.qualified) {
 					excluded.push({ ...row, reason: "attendance_not_qualified", qualification });
 					continue;

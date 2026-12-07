@@ -748,23 +748,49 @@ export async function correctAttendance(actor: Actor, input: CorrectInput) {
 // Qualification lock
 // ---------------------------------------------------------------------------
 
+/** Read the qualifying attendance state at the point the lock is taken. */
+async function qualificationSnapshot(eventId: string) {
+	const required = await query<{ n: number }>(
+		"SELECT COUNT(*) AS n FROM event_sessions WHERE event_id = ? AND required_for_certificate = 1", [eventId],
+	);
+	const attendees = await query<{ id: string; attended: number }>(
+		`WITH latest AS (
+		   SELECT a.registration_id, a.type, ROW_NUMBER() OVER (
+		     PARTITION BY a.registration_id, a.session_id
+		     ORDER BY a.occurred_at DESC, a.created_at DESC, a.rowid DESC
+		   ) AS rn
+		     FROM attendance_records a JOIN event_sessions s ON s.id = a.session_id
+		    WHERE a.event_id = ? AND s.required_for_certificate = 1
+		      AND a.type IN ('present', 'entry', 'manual_add', 'manual_remove')
+		 )
+		 SELECT r.id, COUNT(l.type) AS attended
+		   FROM registrations r LEFT JOIN latest l
+		     ON l.registration_id = r.id AND l.rn = 1 AND l.type <> 'manual_remove'
+		  WHERE r.event_id = ? AND r.registration_status = 'confirmed'
+		  GROUP BY r.id`, [eventId, eventId],
+	);
+	return { requiredSessionCount: required.rows[0]?.n ?? 0,
+		attendedByRegistration: Object.fromEntries(attendees.rows.map((row) => [row.id, row.attended])) };
+}
+
 export async function lockQualification(actor: Actor, eventId: string, note: string) {
 	const event = await loadEvent(eventId);
 	await requireEventCapability(actor, "events.edit", event);
-	if (event.attendance_qualification_locked === 1) {
-		fail(409, "ALREADY_LOCKED", "Attendance qualification is already locked");
-	}
 
 	const now = new Date().toISOString();
 	await withTransaction(async () => {
+		const current = await loadEvent(eventId);
+		if (current.attendance_qualification_locked === 1) fail(409, "ALREADY_LOCKED", "Attendance qualification is already locked");
+		const snapshot = await qualificationSnapshot(eventId);
 		await query(
 			`UPDATE events
 			    SET attendance_qualification_locked = 1,
 			        attendance_qualification_locked_at = ?,
 			        attendance_qualification_locked_by = ?,
+			        attendance_qualification_snapshot = ?,
 			        updated_at = ?
 			  WHERE id = ?`,
-			[now, actor.id, now, eventId],
+			[now, actor.id, JSON.stringify(snapshot), now, eventId],
 		);
 		await audit({
 			actorId: actor.id,
@@ -774,7 +800,7 @@ export async function lockQualification(actor: Actor, eventId: string, note: str
 			entityId: eventId,
 			note,
 			before: { locked: false },
-			after: { locked: true, lockedAt: now },
+			after: { locked: true, lockedAt: now, requiredSessionCount: snapshot.requiredSessionCount },
 		});
 	});
 
@@ -784,15 +810,15 @@ export async function lockQualification(actor: Actor, eventId: string, note: str
 export async function reopenQualification(actor: Actor, eventId: string, note: string) {
 	const event = await loadEvent(eventId);
 	await requireEventCapability(actor, "events.edit", event);
-	if (event.attendance_qualification_locked !== 1) {
-		fail(409, "NOT_LOCKED", "Attendance qualification is not locked");
-	}
 
 	await withTransaction(async () => {
+		const current = await loadEvent(eventId);
+		if (current.attendance_qualification_locked !== 1) fail(409, "NOT_LOCKED", "Attendance qualification is not locked");
 		await query(
 			`UPDATE events
 			    SET attendance_qualification_locked = 0,
 			        attendance_qualification_version = attendance_qualification_version + 1,
+			        attendance_qualification_snapshot = NULL,
 			        updated_at = ?
 			  WHERE id = ?`,
 			[new Date().toISOString(), eventId],

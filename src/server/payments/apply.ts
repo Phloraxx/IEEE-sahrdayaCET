@@ -10,7 +10,7 @@
 import { query, withTransaction } from "@/lib/db.server";
 import { enqueueForRegistration } from "@/server/notifications/outbox";
 import { finalFeePaise, generateTicketId } from "@/server/registration/helpers";
-import { recomputeCouponUsedCount, recomputeEventCounters } from "@/server/registration/waitlist";
+import { recomputeCouponUsedCount, recomputeEventCounters, reconcileEventWaitlist } from "@/server/registration/waitlist";
 import { paymentConfirmationDisposition } from "./guard";
 import { findProviderLedger, syncPaymentLedger } from "./ledger";
 import {
@@ -140,6 +140,7 @@ async function cancelRegistration(
 	);
 
 	await syncPaymentLedger(registration, payment, { manualReview, reviewReason: reason });
+	await reconcileEventWaitlist(registration.event_id, new Date().toISOString());
 	await recomputeEventCounters(registration.event_id);
 	if (registration.coupon_code) {
 		await recomputeCouponUsedCount(registration.coupon_code, registration.event_id);
