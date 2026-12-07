@@ -294,7 +294,7 @@ export async function createRegistration(input: CreateInput): Promise<CreateResu
 				ticketId,
 				paymentTicketId,
 				paymentData: needsPayment
-					? JSON.stringify({ provider: "paygate", providerStatus: "not_initialized" })
+					? JSON.stringify({ provider: "paygate", providerStatus: "not_initialized", refundPolicyText: currentEvent.refund_policy ?? "" })
 					: null,
 				registrationSource: "self_service",
 				nowIso: nowIsoValue,
