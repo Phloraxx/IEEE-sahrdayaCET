@@ -27,6 +27,7 @@ import {
   reconcilePaymentSession,
   type RegistrationPaymentSession,
 } from "@/lib/data/payment.client";
+import { ApiError } from "@/lib/records-client";
 import { getEventJoinDetails } from "@/lib/data/public-client";
 import { MOTION_DURATION, MOTION_EASE } from "@/lib/motion";
 import {
@@ -34,6 +35,8 @@ import {
   providerReconcileDelayMs,
   providerRetryAfterMs,
 } from "@/lib/payment-reconciliation";
+const MAX_PREPARATION_RETRIES = 4;
+
 interface PageProps {
   registrationId: string;
 }
@@ -62,6 +65,9 @@ export default function PaymentPage({ registrationId }: PageProps) {
   );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [preparationRun, setPreparationRun] = useState(0);
+  const [willRetry, setWillRetry] = useState(false);
+  const reconcileInFlight = useRef(false);
   const [now, setNow] = useState(() => Date.now());
   const [isMobileUpi, setIsMobileUpi] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState("");
@@ -78,56 +84,109 @@ export default function PaymentPage({ registrationId }: PageProps) {
     );
   }, []);
 
-  const startPayment = useCallback(async () => {
-    if (!registrationId || authStatus !== "authenticated") return;
-    setLoading(true);
-    setError(null);
-    try {
-      setSession(await createOrResumePayment(registrationId));
-    } catch (requestError) {
-      setError(paymentErrorMessage(requestError));
-    } finally {
-      setLoading(false);
-    }
-  }, [authStatus, registrationId]);
-
-  const refreshPayment = useCallback(async () => {
-    if (!registrationId || authStatus !== "authenticated") return;
-    try {
-      setSession(await getPaymentSession(registrationId));
-      setError(null);
-    } catch (requestError) {
-      setError(paymentErrorMessage(requestError));
-    }
-  }, [authStatus, registrationId]);
+  const applyStatus = useCallback((next: RegistrationPaymentSession) => {
+    setSession((current) => {
+      if (current?.registrationId === next.registrationId && current.registrationStatus !== "pending" &&
+          next.registrationStatus === "pending") return current;
+      if (current?.registrationId === next.registrationId && current.providerStatus === "paid" &&
+          next.registrationStatus === "pending") return { ...next, providerStatus: "paid", upiUri: "" };
+      return next;
+    });
+  }, []);
 
   const reconcilePayment = useCallback(
     async (surfaceError = false) => {
-      if (!registrationId || authStatus !== "authenticated") return;
+      if (!registrationId || authStatus !== "authenticated" || reconcileInFlight.current) return;
+      reconcileInFlight.current = true;
       setReconciling(true);
       try {
         const next = await reconcilePaymentSession(registrationId);
-        setSession(next);
+        applyStatus(next);
         setProviderCheckDelayed(!next.providerReachable);
         if (next.providerReachable) setError(null);
       } catch (requestError) {
         setProviderCheckDelayed(true);
         if (surfaceError) setError(paymentErrorMessage(requestError));
       } finally {
+        reconcileInFlight.current = false;
         setReconciling(false);
       }
     },
-    [authStatus, registrationId],
+    [applyStatus, authStatus, registrationId],
   );
 
   useEffect(() => {
     if (authStatus === "loading") return;
-    if (authStatus === "unauthenticated") {
+    setSession(null);
+    if (!registrationId || authStatus !== "authenticated") {
       setLoading(false);
       return;
     }
-    void startPayment();
-  }, [authStatus, startPayment]);
+
+    const controller = new AbortController();
+    let timer = 0;
+    let inFlight = false;
+    let failures = 0;
+    let deadline = Date.now();
+
+    const schedule = () => {
+      window.clearTimeout(timer);
+      if (document.visibilityState === "visible" && !controller.signal.aborted) {
+        timer = window.setTimeout(() => void prepare(), Math.max(0, deadline - Date.now()));
+      }
+    };
+
+    const prepare = async () => {
+      if (inFlight || controller.signal.aborted || document.visibilityState !== "visible") return;
+      inFlight = true;
+      setLoading(true);
+      try {
+        setSession(await createOrResumePayment(registrationId, controller.signal));
+        setWillRetry(false);
+        setError(null);
+        deadline = Infinity;
+      } catch (requestError) {
+        if (controller.signal.aborted) return;
+        const status = requestError instanceof ApiError ? requestError.status : 0;
+        if (status === 409) {
+          const current = await getPaymentSession(registrationId, controller.signal).catch(() => null);
+          if (controller.signal.aborted) return;
+          const providerPaid = requestError instanceof ApiError && requestError.code === "PAYMENT_AWAITING_CONFIRMATION";
+          if (current && (current.registrationStatus !== "pending" || providerPaid)) {
+            setSession(providerPaid && current.registrationStatus === "pending"
+              ? { ...current, providerStatus: "paid", upiUri: "" } : current);
+            setError(null);
+            setWillRetry(false);
+            deadline = Infinity;
+            return;
+          }
+        }
+        const retry = (status === 0 || status === 429 || status >= 500) && failures < MAX_PREPARATION_RETRIES;
+        setError(paymentErrorMessage(requestError));
+        setWillRetry(retry);
+        if (retry) {
+          deadline = Date.now() + providerRetryAfterMs(requestError, providerReconcileDelayMs(failures));
+          failures += 1;
+          schedule();
+        } else deadline = Infinity;
+      } finally {
+        inFlight = false;
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    };
+
+    const onVisibility = () => {
+      if (Number.isFinite(deadline)) schedule();
+    };
+    setWillRetry(false);
+    schedule();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [authStatus, preparationRun, registrationId]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -137,23 +196,31 @@ export default function PaymentPage({ registrationId }: PageProps) {
   const paymentPending = session?.registrationStatus === "pending";
   useEffect(() => {
     if (!paymentPending) return;
-    let active = true;
-    const poll = () => {
-      if (active && document.visibilityState === "visible")
-        void refreshPayment();
+    const controller = new AbortController();
+    let inFlight = false;
+    const poll = async () => {
+      if (inFlight || controller.signal.aborted || document.visibilityState !== "visible") return;
+      inFlight = true;
+      try {
+        const next = await getPaymentSession(registrationId, controller.signal);
+        if (!controller.signal.aborted) applyStatus(next);
+      } finally {
+        inFlight = false;
+      }
     };
-    const timer = window.setInterval(poll, LOCAL_PAYMENT_STATUS_POLL_MS);
+    const pollLocal = () => { void poll().catch(() => { /* A failed read leaves the current status in place. */ }); };
+    const timer = window.setInterval(pollLocal, LOCAL_PAYMENT_STATUS_POLL_MS);
     const onVisibility = () => {
       if (document.visibilityState !== "visible") return;
-      poll();
+      pollLocal();
     };
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
-      active = false;
+      controller.abort();
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [paymentPending, refreshPayment]);
+  }, [applyStatus, paymentPending, registrationId]);
 
   // Provider reconciliation is a fallback, not the primary status channel.
   // It starts slowly, backs off to once per minute, and honors provider 429 hints.
@@ -171,11 +238,16 @@ export default function PaymentPage({ registrationId }: PageProps) {
           schedule(providerReconcileDelayMs(attempt));
           return;
         }
+        if (reconcileInFlight.current) {
+          schedule();
+          return;
+        }
+        reconcileInFlight.current = true;
         setReconciling(true);
         try {
           const next = await reconcilePaymentSession(registrationId);
           if (disposed) return;
-          setSession(next);
+          applyStatus(next);
           setProviderCheckDelayed(!next.providerReachable);
           attempt += 1;
           schedule();
@@ -190,6 +262,7 @@ export default function PaymentPage({ registrationId }: PageProps) {
             ),
           );
         } finally {
+          reconcileInFlight.current = false;
           if (!disposed) setReconciling(false);
         }
       }, delay);
@@ -200,7 +273,7 @@ export default function PaymentPage({ registrationId }: PageProps) {
       disposed = true;
       if (timer) window.clearTimeout(timer);
     };
-  }, [authStatus, paymentPending, registrationId]);
+  }, [applyStatus, authStatus, paymentPending, registrationId]);
 
   const confirmed =
     session?.registrationStatus === "confirmed" &&
@@ -226,14 +299,7 @@ export default function PaymentPage({ registrationId }: PageProps) {
     };
   }, [confirmed, session?.event?.id]);
 
-  useEffect(() => {
-    if (session || !error || authStatus !== "authenticated") return;
-    const timer = window.setTimeout(
-      () => void startPayment(),
-      providerReconcileDelayMs(0),
-    );
-    return () => window.clearTimeout(timer);
-  }, [authStatus, error, session, startPayment]);
+
 
   const expiresMs = session?.expiresAt
     ? Date.parse(session.expiresAt)
@@ -333,12 +399,9 @@ export default function PaymentPage({ registrationId }: PageProps) {
     return (
       <PassiveState
         icon={<TriangleAlert className="h-8 w-8" />}
-        title="Payment unavailable"
-        description={
-          error
-            ? `${error} We’ll retry automatically.`
-            : "We couldn’t prepare this payment. We’ll retry automatically."
-        }
+        title="Payment preparation delayed"
+        description={`${error || "We couldn’t prepare this payment."}${willRetry ? " We’ll check again automatically." : ""}`}
+        action={<button type="button" className="mt-5 rounded border px-4 py-2 font-semibold" onClick={() => { setLoading(true); setPreparationRun((run) => run + 1); }}>Retry payment check</button>}
       />
     );
   }
@@ -414,6 +477,11 @@ export default function PaymentPage({ registrationId }: PageProps) {
     );
   }
 
+  if (session.paymentStatus === "refunded") {
+    return <PassiveState icon={<CheckCircle2 className="h-8 w-8" />} title="Refund recorded"
+      description="The finance team recorded the full refund. Contact the event organizer if you need help matching it to your account." />;
+  }
+
   if (session.registrationStatus === "cancelled") {
     return (
       <PassiveState
@@ -434,6 +502,11 @@ export default function PaymentPage({ registrationId }: PageProps) {
     );
   }
 
+  if (session.providerStatus === "paid" && paymentPending) {
+    return <PassiveState icon={<Clock3 className="h-8 w-8" />} title="Payment received. Confirming registration"
+      description="We’ll keep checking. Keep your UPI reference and contact the organizer if confirmation is delayed. Please avoid a second payment." />;
+  }
+
   if (locallyExpired) {
     return (
       <PaymentShell>
@@ -444,8 +517,7 @@ export default function PaymentPage({ registrationId }: PageProps) {
             <Clock3 className="mx-auto mt-10 h-11 w-11 text-amber-500" />
             <h2 className="mt-5 text-2xl font-black">Payment window ended</h2>
             <p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-slate-600">
-              Please don’t send this payment now. We’re still checking
-              automatically in case a payment already made is being confirmed.
+              We’ll keep checking for payments already sent. If you paid, keep your UPI reference and contact the event organizer if confirmation is delayed. Please avoid a second payment.
             </p>
           </section>
         </div>

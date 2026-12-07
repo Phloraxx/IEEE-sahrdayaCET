@@ -7,6 +7,8 @@ import { toast } from "sonner";
 import { PanelHeader } from "@/components/admin/panel-header";
 import { SearchField, useDebouncedValue } from "@/components/admin/search-field";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -25,7 +27,7 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/lib/auth-context";
-import { listAdminUsers, updateAdminUserRole } from "@/lib/data/admin-users.client";
+import { listAdminUsers, updateAdminMembership, updateAdminUserRole } from "@/lib/data/admin-users.client";
 import { formatDateCell} from "@/lib/dates";
 import { adminMeta } from "@/lib/admin-meta";
 
@@ -76,6 +78,17 @@ export default function AdminUsers() {
   const page = Math.max(1, Number(searchParams.get("page") || 1) || 1);
   const [roleFilter, setRoleFilter] = useState("all");
   const [pendingRoleChange, setPendingRoleChange] = useState<{ user: UserRow; role: string } | null>(null);
+
+  const [membershipUser, setMembershipUser] = useState<UserRow | null>(null);
+  const membershipMutation = useMutation({
+    mutationFn: ({ id, ...input }: { id: string; membershipId: string; validThrough: string; note: string; revoke: boolean }) =>
+      updateAdminMembership(id, input),
+    onSuccess: (_, input) => {
+      setMembershipUser(null);
+      toast.success(input.revoke ? "Membership verification revoked" : "Membership verified");
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
 
   const { data, isLoading } = useQuery<UsersResponse>({
     queryKey: ["admin-users", { search: debouncedSearch, roleFilter, page }],
@@ -148,8 +161,40 @@ export default function AdminUsers() {
           currentUserId={currentUser?.id}
           isAdmin={currentUser?.role === "admin"}
           onRoleChange={(row, role) => setPendingRoleChange({ user: row, role })}
+          onMembershipChange={setMembershipUser}
         />
       )}
+      <Dialog open={Boolean(membershipUser)} onOpenChange={(open) => { if (!open && !membershipMutation.isPending) setMembershipUser(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>IEEE membership verification</DialogTitle>
+            <DialogDescription>{membershipUser?.name || membershipUser?.email}. Verify the member’s evidence before approving the discount.</DialogDescription>
+          </DialogHeader>
+          <form className="grid gap-3" onSubmit={(event) => {
+            event.preventDefault();
+            if (!membershipUser || membershipMutation.isPending) return;
+            const form = new FormData(event.currentTarget, (event.nativeEvent as SubmitEvent).submitter);
+            membershipMutation.mutate({
+              id: membershipUser.id,
+              membershipId: String(form.get("membershipId") ?? ""),
+              validThrough: String(form.get("validThrough") ?? ""),
+              note: String(form.get("note") ?? ""),
+              revoke: form.get("decision") === "revoke",
+            });
+          }}>
+            <Label htmlFor="membership-id">Membership ID</Label>
+            <Input id="membership-id" name="membershipId" maxLength={80} required />
+            <Label htmlFor="membership-valid-through">Valid through</Label>
+            <Input id="membership-valid-through" name="validThrough" type="date" required />
+            <Label htmlFor="membership-note">Evidence reference or reason for revocation</Label>
+            <Input id="membership-note" name="note" required />
+            <DialogFooter>
+              <Button type="submit" name="decision" value="revoke" variant="outline" formNoValidate disabled={membershipMutation.isPending}>Revoke</Button>
+              <Button type="submit" name="decision" value="verify" disabled={membershipMutation.isPending}>Verify membership</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
       <Dialog open={Boolean(pendingRoleChange)} onOpenChange={(open) => { if (!open && !roleMutation.isPending) setPendingRoleChange(null); }}>
         <DialogContent>
           <DialogHeader>
@@ -194,6 +239,7 @@ interface UserListProps {
   currentUserId: string | undefined;
   isAdmin: boolean;
   onRoleChange: (user: UserRow, role: string) => void;
+  onMembershipChange: (user: UserRow) => void;
 }
 
 function UserList({
@@ -201,6 +247,7 @@ function UserList({
   currentUserId,
   isAdmin,
   onRoleChange,
+  onMembershipChange,
 }: UserListProps) {
   return (
     <div className="overflow-hidden rounded-lg border border-border bg-card divide-y divide-border">
@@ -274,6 +321,7 @@ function UserList({
                 Joined ·{" "}
               </span>
               {formatDateCell(u.created)}
+              {isAdmin && <Button type="button" variant="ghost" size="sm" className="mt-1 block" onClick={() => onMembershipChange(u)}>Membership</Button>}
             </div>
           </div>
         );

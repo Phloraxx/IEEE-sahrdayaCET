@@ -39,7 +39,6 @@ import { pruneExpiredSessions } from "@/server/auth/session.server";
 import { closeDatabase, runMaintenance } from "@/lib/db.server";
 
 const MAIL_BATCH = 25;
-const SHUTDOWN_GRACE_MS = 8_000;
 const BACKUP_RETRY_MS = HOUR_MS;
 
 interface SchedulerState {
@@ -50,6 +49,7 @@ interface SchedulerState {
 	lastTickAt: string;
 	lastError: string;
 	lastBackupAt: string;
+	paymentFailureStreak: number;
 	sessionsAt: number;
 	maintenanceAt: number;
 	backupRetryAt: number;
@@ -72,6 +72,7 @@ function initialState(): SchedulerState {
 		lastTickAt: "",
 		lastError: "",
 		lastBackupAt: "",
+		paymentFailureStreak: 0,
 		sessionsAt: 0,
 		maintenanceAt: 0,
 		backupRetryAt: 0,
@@ -100,6 +101,7 @@ function log(message: string, detail?: Record<string, unknown>): void {
 async function safe(name: string, fn: () => Promise<void>): Promise<void> {
 	try {
 		await fn();
+		if (state().lastError.startsWith(`${name}:`)) state().lastError = "";
 	} catch (error) {
 		const message = error instanceof Error ? error.message : String(error);
 		const current = state();
@@ -177,6 +179,9 @@ export async function runJobsTickOnce(): Promise<void> {
 		// transaction the provider still holds. An unavailable provider keeps
 		// the seats and is retried on the next minute.
 		const result = await reconcileExpiredRegistrations();
+		if (result.polled > result.readsDisabled) {
+			current.paymentFailureStreak = result.providerFailures ? current.paymentFailureStreak + 1 : 0;
+		}
 		if (result.scanned || result.released || result.confirmed || result.keptForProvider) {
 			log("payment reconciliation", {
 				scanned: result.scanned,
@@ -185,6 +190,7 @@ export async function runJobsTickOnce(): Promise<void> {
 				released: result.released,
 				keptForProvider: result.keptForProvider,
 				readsDisabled: result.readsDisabled,
+				providerFailures: result.providerFailures,
 			});
 		}
 	});
@@ -249,18 +255,9 @@ export function startScheduler(): void {
 			current.stopping = true;
 			if (current.timer) clearTimeout(current.timer);
 			current.timer = null;
-			log(`received ${signal}; waiting for the current tick`);
-			const deadline = Date.now() + SHUTDOWN_GRACE_MS;
-			const wait = () => {
-				if (!current.running || Date.now() >= deadline) {
-					closeDatabase();
-					process.exit(0);
-					return;
-				}
-				setTimeout(wait, 200).unref?.();
-			};
-			wait();
+			log(`received ${signal}; no new jobs will start during HTTP shutdown`);
 		};
+		process.once("exit", () => closeDatabase());
 		process.once("SIGTERM", () => stop("SIGTERM"));
 		process.once("SIGINT", () => stop("SIGINT"));
 	}
@@ -273,6 +270,13 @@ export function stopScheduler(): void {
 	if (current.timer) clearTimeout(current.timer);
 	current.timer = null;
 	current.enabled = false;
+}
+
+export function paymentHealth(): string {
+	const current = state();
+	if (current.lastError.startsWith("payments:")) return "The payment reconciliation pass failed";
+	if (current.paymentFailureStreak >= 3) return "Provider status checks failed on three consecutive reconciliation passes";
+	return "";
 }
 
 export interface SchedulerStatus {

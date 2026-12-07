@@ -230,7 +230,7 @@ After Levelrail reports a healthy release, verify:
 - the boot log line `[boot] integrations: …` names the integrations you expect
   for this environment.
 
-If a rollback is required, roll Levelrail back to the previous recorded digest (`lrail apps rollback ieee-prod`) or restore application code through Git/CD. Treat database rollback as a separate explicit operation based on the backup and the exact migrations that ran.
+Before choosing a rollback image, check whether it supports the live SQLite schema. A version-2 image refuses version 3. Prefer a verified image that supports the live schema. Restoring a pre-migration backup requires a separate operator action and reconciliation of subsequent writes.
 
 ## 10. Operator steps this repository cannot perform
 

@@ -182,11 +182,13 @@ export default function AdminEventOperationsRoute() {
       action: RegistrationAdminAction;
       note?: string;
       reference?: string;
+      amountPaise?: number;
       capacityOverride?: boolean;
     }) => runAdminRegistrationCommand(input.row.id, {
       action: input.action,
       note: input.note,
       reference: input.reference,
+      amountPaise: input.amountPaise,
       capacityOverride: input.capacityOverride,
     }),
     onSuccess: () => {
@@ -198,8 +200,8 @@ export default function AdminEventOperationsRoute() {
   });
 
   const cancellationDecisionMutation = useMutation({
-    mutationFn: (input: { requestId: string; action: "accept" | "decline"; note: string }) =>
-      decideCancellationRequest(input.requestId, { action: input.action, note: input.note }),
+    mutationFn: (input: { requestId: string; action: "accept" | "decline"; note: string; amountPaise?: number }) =>
+      decideCancellationRequest(input.requestId, { action: input.action, note: input.note, amountPaise: input.amountPaise }),
     onSuccess: (_, input) => {
       setCancellationDecision(null);
       invalidate();
@@ -754,15 +756,17 @@ export default function AdminEventOperationsRoute() {
         onConfirm={() => cancelEventMutation.mutate()}
       />
       <CancellationDecisionDialog
+        key={cancellationDecision?.item.request.id ?? ""}
         state={cancellationDecision}
         onClose={() => setCancellationDecision(null)}
         pending={cancellationDecisionMutation.isPending}
-        onSubmit={(note) => {
+        onSubmit={(note, amountPaise) => {
           if (!cancellationDecision) return;
-          cancellationDecisionMutation.mutate({ requestId: cancellationDecision.item.request.id, action: cancellationDecision.action, note });
+          cancellationDecisionMutation.mutate({ requestId: cancellationDecision.item.request.id, action: cancellationDecision.action, note, amountPaise });
         }}
       />
       <ResolutionDialog
+        key={resolution ? `${resolution.row.id}:${resolution.action}` : ""}
         state={resolution}
         onClose={() => setResolution(null)}
         pending={actionMutation.isPending}

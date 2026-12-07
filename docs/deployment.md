@@ -6,8 +6,7 @@ The live platform is **Levelrail**: `ieee-prod` (ieeesahrdaya.com) and
 `ieee-staging` (staging.ieeesahrdaya.com) each run one single-replica
 stop-first container (`deploy.stop_first_default=true`) of the published image,
 with digest-pinned releases. Production deploys only through CD's explicit image
-deploy after the GitHub `Production` environment gate; staging follows the
-`:production` tag by image auto-update (5-minute poll).
+deploy after the GitHub `Production` environment gate. Staging runs explicitly selected candidates.
 
 **Dokploy was decommissioned on 2026-12-05.** Its control-plane and PostgreSQL
 containers, Compose records, Swarm services, webhook secrets, project networks
@@ -536,10 +535,9 @@ volume: app-ieee-staging-data → /app/data   (db/portal.db, uploads)
 frozen legacy volume: ieee-dev-staging_pb_data (unused)
 ```
 
-Staging follows the `:production` tag through Levelrail image auto-update
-(5-minute poll), so a promoted release reaches it without a second deploy. For an
-unmerged commit, `./scripts/deploy-local.sh --staging` builds and health-gates the
-worktree image instead. It uses:
+Staging starts a selected candidate when an operator runs
+`./scripts/deploy-local.sh --staging` from its worktree. This builds and
+health-gates the candidate in the isolated environment. It uses:
 
 ```text
 DEPLOY_ENV=staging
@@ -724,10 +722,9 @@ comes from the artifact's own `ieee.tree` label, not from main's commit, so a
 merge commit whose SHA differs from the tested PR head still passes. A green CD
 run therefore means the new image is serving.
 
-Staging follows the `:production` tag through Levelrail image auto-update
-(5-minute poll), so a promoted release reaches staging without a second deploy
-call. `scripts/deploy-local.sh --staging` remains the way to deploy an unmerged
-commit.
+Staging auto-update is disabled. The compiled release gate is the mandatory
+pre-production verification. Staging is an independent acceptance environment
+for checks that depend on real ingress or staging integration settings.
 
 `workflow_run` workflows are evaluated from the repository default branch, so
 this definition must exist on `main`.
@@ -791,14 +788,12 @@ the running app compare that tree's fingerprint.
 - The image was built without the identity args: it reports `source` (or the
   previous tree), and CD's verification fails after the 300 s window. See
   **The image must carry the tested identity** below.
-- The rollout fails readiness: the action's `rollback-on-failure` redeploys the
-  previous image, and CD's health verification fails on the tree it expected.
-  Check the Levelrail deploy attempt for the failure cause (missing env,
+- The rollout fails readiness: CD records the failed rollout. Resolve the fault or select a schema-compatible recovery image. Check the Levelrail deploy attempt for the failure cause (missing env,
   unwritable volume, crash loop).
 - A missing `LEVELRAIL_API_URL` or CI trust: CD fails before moving the
   `:production` tag. The old release keeps serving.
-- Staging follows `:production` through image auto-update; an unmerged commit is
-  still deployed with `scripts/deploy-local.sh`, which carries its own identity.
+- Staging stays on its selected build until the next explicit candidate
+  rollout. Compare its build fingerprint to the candidate before acceptance.
 
 **The image must carry the tested identity**
 
@@ -833,9 +828,8 @@ tree fingerprint of the commit it built; a reused or unreplaced container fails
 the check instead of being reported as success. Run as your own user (Docker
 group), not root.
 
-Staging normally needs no manual deploy at all: it follows the `:production` tag
-through Levelrail image auto-update (5-minute poll). The script exists for an
-unmerged commit that needs a real environment before it joins `main`.
+Use this script to run candidate acceptance in staging before merging to
+`main`. Staging does not follow the production tag.
 
 ### Production: through CI
 
@@ -1009,9 +1003,10 @@ the two is an orphan in the archive, which is harmless and already reported by
 the data-health page. The reverse order would be worse — a file deleted between
 the two would be referenced by the database but missing from the archive.
 
-`scripts/ieee-ops-watchdog.sh` alerts when the newest `*.zip` in the export
-directory is stale, so the archive extension and location are part of the
-contract.
+The Levelrail host watchdog checks the live single replica, application
+readiness, backup freshness and completed offsite upload receipts. The
+in-app archive stays on the host. The offsite job logs a successful upload
+only after both the encrypted archive and detached checksum reach the provider.
 
 A recent local zip proves only that this script ran. It is not evidence of an
 offsite copy; that needs the verified-success marker described under **Offsite
@@ -1105,14 +1100,15 @@ The one-sided rule is deliberate. An orphan is harmless; a missing file is not.
 
 ### Offsite backups
 
-The local archive is not an offsite copy. A copy job that is disabled, failing,
-or sealing archives without uploading leaves the local file present and recent,
-and the watchdog used to read that as success. It now requires evidence from the
-copy step itself.
+The nightly Levelrail backup uploads the sealed archive and its checksum.
+The watchdog accepts the backup log entry written after both provider uploads
+complete and checks the corresponding archive against the freshness budget.
+Archive creation alone leaves this check pending. The watchdog opens or updates
+the GitHub issue when the set of failures changes and closes it on recovery.
 
 The interface is the **marker**, not any particular store or tool: whatever
 copies the archive offsite writes the same JSON after its own verification check,
-and the watchdog reads only that. Restic is one possible mechanism and is *not*
+which operators and backup verification tooling can inspect. Restic is one possible mechanism and is *not*
 the one in use (see "Current host state" below).
 
 **Two kinds of evidence, two cadences.** A full read-back is expensive — the daily
@@ -1170,12 +1166,8 @@ not match and requires `--restore-checked`. A marker looks like:
 ```
 
 Markers are append-only: each is evidence for one run, and rotation does not
-rewrite them. `scripts/ieee-ops-watchdog.sh` alerts unless the newest upload marker
-is younger than `IEEE_OFFSITE_MAX_AGE_SECONDS` (31 h), is complete, and does not
-predate the newest local archive. With `IEEE_OFFSITE_REQUIRE_DRILL=1` it also alerts
-when the newest drill is older than `IEEE_OFFSITE_DRILL_MAX_AGE_SECONDS`
-(90 days) or absent. Sealing an archive produces neither marker, so sealing can
-never be mistaken for a successful copy.
+rewrite them. The upload marker verifier checks that the newest marker is within the configured
+age budget. The current Levelrail host watchdog uses the completed-upload log.
 
 How the copy job gets the archive back depends on the store. A drill fetches one
 archive back from the target into a scratch directory and restores it; the tool
@@ -1186,59 +1178,25 @@ Restic target and is optional everywhere else.
 regressions "a recent local archive with no marker fails" and "a fresh drill cannot
 mask a stale upload".
 
-**Current host state, 2026-11-24.** The offsite copy is handled by the host job
-**`important-backup.py`**, not by Restic. Restic is not the current mechanism and
-must not be re-enabled: the 2026-11-24 audit verified the B2 archive it
-produces, so the offsite copy itself is live and healthy.
+**Levelrail host evidence.** The nightly timer and hourly watchdog run on
+the Oracle server. Use a full remote read-back and isolated restore to verify
+the encrypted bundle after confirming its checksum and authentication.
 
-`important-backup.py` does not write the upload marker yet. Until it is wired to
-call `scripts/backup-offsite-verify.sh --mode upload` at the end of a successful
-run, the watchdog reports a missing offsite upload marker once
-`IEEE_BACKUP_GRACE_UNTIL_EPOCH` passes. That alert is accurate and is not a
-reason to change the copy job. The local export at 22:00 UTC and the hourly
-watchdog at :12 are unchanged.
 
-The restore drill is separate from the daily copy and runs on its own slow
-cadence. Keep it under the B2 egress allowance: free egress is roughly three
-times stored data per day and the archive is about 98 MB, so a daily read-back
-would exhaust it. Monthly is reasonable; opt in with
-`IEEE_OFFSITE_REQUIRE_DRILL=1` once a drill schedule exists.
-### Staging
+### Staging backups
 
-Staging is covered by the same nightly host backup
-(`app-ieee-staging-data`, database at `db/portal.db` plus uploads), so there is no
-separate host cron to check. Staging data is disposable but its volume must remain
-separate from production. Refreshing staging from production is an explicit
-scrubbed-copy operation, not continuous replication.
+The isolated staging database and uploads are part of the host Levelrail backup
+set. The staging application uses disposable payment and mail fixtures for
+acceptance. Keep production credentials and live attendee activity out of
+staging.
 
 ### Rollback
 
-Application rollback is a Levelrail release operation: redeploy the previous
-recorded digest with `lrail apps rollback ieee-prod`, or restore application code
-through Git/CD. A rollout that fails readiness is rolled back automatically by
-CD's `rollback-on-failure`.
-
-**Database rollback is not an image rollback.** Once the SQLite app server takes a
-write — a registration, a payment, a check-in — that write exists only in
-`portal.db`. Deploying an older image leaves it in place; restoring an older
-database discards it. Choose deliberately:
-
-- **Code rollback:** deploy the previous digest; keep the current database.
-- **Data restore:** only for corruption or a bad migration, and only after taking
-  a fresh copy of the current volume; every write after the archive's timestamp
-  is lost.
-
-The retired PocketBase volumes have been frozen since the cutover; starting one is
-not a rollback path and would strand every write made since. A database rollback
-is a restore from backup.
-
-Migrations must be forward-safe on a recent copy of production data before
-rollout. Prefer additive migrations and explicit data migrations; do not assume a
-schema change can be reversed.
-
-Rolling back to a commit that predates the image flow has no `:tree-` image, so CD
-stops with an explicit error instead of deploying. Use `scripts/deploy-local.sh
---production` only for a tree whose image exists in GHCR.
+Record the live image digest and SQLite schema before deployment. CD waits for
+readiness and the expected build fingerprint. Select a rollback image only
+after verifying it can open the live database. Schema v3 requires a compatible
+image. Before reverting to v2, authorize a database restore and account for
+writes made after the recovery archive was taken.
 
 ## Edge caching
 

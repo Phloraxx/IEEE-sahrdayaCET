@@ -19,7 +19,9 @@
 
 import { query, sessions, withTransaction } from "@/lib/db.server";
 import { audit } from "@/server/audit";
+import { enqueueEventCancellation } from "@/server/notifications/outbox";
 import { integrationReport } from "@/server/integrations.server";
+import { paymentHealth } from "@/server/jobs/scheduler.server";
 import { latestBackupMs } from "@/server/jobs/backup";
 import { readinessReport } from "@/server/readiness.server";
 import {
@@ -30,8 +32,8 @@ import {
 } from "@/server/authz/capabilities";
 import { loadAssignments } from "@/server/workspace/service";
 import { fail } from "@/server/http/errors";
-import { collectedAmount, paymentMethodOf, refundedAmount } from "@/server/registration/projection";
-import { recomputeEventCounters } from "@/server/registration/waitlist";
+import { registrationSettlementColumns, collectedAmount, parsePaymentData, paymentMethodOf, refundedAmount } from "@/server/registration/projection";
+import { recomputeEventCounters, reconcileEventWaitlist } from "@/server/registration/waitlist";
 
 function num(value: unknown, fallback = 0): number {
 	const parsed = Number(value);
@@ -183,8 +185,10 @@ function registrationProjection(
 
 	if (!includeFinance) return base;
 
-	const paymentData = row.payment_data ? JSON.parse(String(row.payment_data)) : null;
+	const paymentData = parsePaymentData(row.payment_data);
 	const projectionRow = {
+		collected_paise: num(row.collected_paise),
+		refunded_paise: num(row.refunded_paise),
 		amount: num(row.amount),
 		final_fee_paise: row.final_fee_paise as number | null | undefined,
 		payment_status: String(row.payment_status ?? ""),
@@ -196,6 +200,7 @@ function registrationProjection(
 		amount: num(row.amount),
 		collectedAmount: collectedAmount(projectionRow),
 		refundedAmount: refundedAmount(projectionRow),
+		netCollectedAmount: collectedAmount(projectionRow) - refundedAmount(projectionRow),
 		paymentMethod: paymentMethodOf(projectionRow),
 		couponCode: row.coupon_code ?? "",
 		discountSource: row.discount_source ?? "",
@@ -306,7 +311,7 @@ export async function listRegistrations(actor: Actor, filters: RegistrationFilte
 		params,
 	);
 	const rows = await query<Record<string, unknown>>(
-		`SELECT r.*, e.title AS event_title, e.society_id AS event_society_id
+		`SELECT r.*, ${registrationSettlementColumns}, e.title AS event_title, e.society_id AS event_society_id
 		   FROM registrations r
 		   LEFT JOIN events e ON e.id = r.event_id
 		   ${whereSql}
@@ -349,7 +354,7 @@ export async function listRegistrations(actor: Actor, filters: RegistrationFilte
 
 export async function getRegistration(actor: Actor, id: string) {
 	const found = await query<Record<string, unknown>>(
-		`SELECT r.*, e.title AS event_title, e.society_id AS event_society_id
+		`SELECT r.*, ${registrationSettlementColumns}, e.title AS event_title, e.society_id AS event_society_id
 		   FROM registrations r LEFT JOIN events e ON e.id = r.event_id
 		  WHERE r.id = ?`,
 		[id],
@@ -544,17 +549,20 @@ export async function paymentsSummary(actor: Actor) {
 		historical_count: number;
 		historical_collected_paise: number;
 		attention_count: number;
+		outstanding_refund_paise: number;
 	}>(
-		`SELECT COUNT(*) AS payment_count,
+		`SELECT COUNT(*) FILTER (WHERE collected_paise > 0) AS payment_count,
 		        COALESCE(SUM(CASE WHEN collected_paise > 0 THEN collected_paise ELSE 0 END), 0) AS gross_collected_paise,
 		        COALESCE(SUM(CASE WHEN refunded_paise > 0 THEN refunded_paise ELSE 0 END), 0) AS refunded_paise,
-		        COALESCE(SUM(CASE WHEN provider = 'paygate' THEN 1 ELSE 0 END), 0) AS paygate_count,
+		        COALESCE(SUM(CASE WHEN provider = 'paygate' AND collected_paise > 0 THEN 1 ELSE 0 END), 0) AS paygate_count,
 		        COALESCE(SUM(CASE WHEN provider = 'paygate' AND collected_paise > 0 THEN collected_paise ELSE 0 END), 0) AS paygate_collected_paise,
-		        COALESCE(SUM(CASE WHEN provider = 'manual' THEN 1 ELSE 0 END), 0) AS manual_count,
+		        COALESCE(SUM(CASE WHEN provider = 'manual' AND collected_paise > 0 THEN 1 ELSE 0 END), 0) AS manual_count,
 		        COALESCE(SUM(CASE WHEN provider = 'manual' AND collected_paise > 0 THEN collected_paise ELSE 0 END), 0) AS manual_collected_paise,
-		        COALESCE(SUM(CASE WHEN provider NOT IN ('paygate', 'manual') THEN 1 ELSE 0 END), 0) AS historical_count,
+		        COALESCE(SUM(CASE WHEN provider NOT IN ('paygate', 'manual') AND collected_paise > 0 THEN 1 ELSE 0 END), 0) AS historical_count,
 		        COALESCE(SUM(CASE WHEN provider NOT IN ('paygate', 'manual') AND collected_paise > 0 THEN collected_paise ELSE 0 END), 0) AS historical_collected_paise,
-		        COALESCE(SUM(CASE WHEN manual_review = 1 OR status = 'partially_refunded' THEN 1 ELSE 0 END), 0) AS attention_count
+		        COALESCE(SUM(CASE WHEN manual_review = 1 OR status = 'partially_refunded' THEN 1 ELSE 0 END), 0) AS attention_count,
+		        (SELECT COALESCE(SUM(amount_paise), 0) FROM payment_refunds
+		          WHERE status IN ('queued', 'submitted', 'failed')) AS outstanding_refund_paise
 		   FROM payments`,
 	);
 
@@ -568,7 +576,8 @@ export async function paymentsSummary(actor: Actor) {
 			paymentCount: num(row?.payment_count),
 			grossCollectedAmount: gross,
 			refundedAmount: refunded,
-			netCollectedAmount: Math.max(0, gross - refunded),
+			netCollectedAmount: (num(row?.gross_collected_paise) - num(row?.refunded_paise)) / 100,
+			outstandingRefundAmount: rupees(row?.outstanding_refund_paise),
 			paygateCount: num(row?.paygate_count),
 			paygateCollectedAmount: rupees(row?.paygate_collected_paise),
 			manualCount: num(row?.manual_count),
@@ -672,6 +681,7 @@ export async function dataHealth(actor: Actor) {
 		lastTickMs: () => 0,
 		lastError: () => "",
 		expectJobs: false,
+		paymentIssue: paymentHealth,
 		latestBackupMs,
 	});
 	for (const check of readiness.checks) {
@@ -692,7 +702,9 @@ export async function dataHealth(actor: Actor) {
 						? "The database schema is behind this build"
 						: check.name === "jobs"
 							? "The job runner has stopped"
-							: check.name === "backups"
+							: check.name === "payments"
+								? "Payment reconciliation needs attention"
+								: check.name === "backups"
 								? "Backups are past their cadence"
 								: "This build cannot be matched to a release",
 			detail: deploymentCritical
@@ -929,38 +941,63 @@ export async function archiveEvent(actor: Actor, eventId: string, note: string) 
 }
 
 export async function cancelEvent(actor: Actor, eventId: string, note: string) {
-	const event = await query<{ id: string; society_id: string | null; status: string | null }>(
-		`SELECT id, society_id, status FROM events WHERE id = ?`,
-		[eventId],
-	);
-	const row = event.rows[0];
-	if (!row) fail(404, "EVENT_NOT_FOUND", "Event not found");
-
-	const assignments = await loadAssignments(actor.id);
-	if (!hasEventCapability(actor, "events.cancel", { id: row.id, societyId: row.society_id }, assignments)) {
-		fail(403, "FORBIDDEN", "You cannot cancel this event");
-	}
-	if (row.status === "cancelled") fail(409, "ALREADY_CANCELLED", "This event is already cancelled");
-	if (row.status === "completed") fail(409, "EVENT_COMPLETED", "A completed event cannot be cancelled");
-
-	await withTransaction(async () => {
-		await query(
-			`UPDATE events SET status = 'cancelled', registration_open = 0, updated_at = ? WHERE id = ?`,
-			[new Date().toISOString(), eventId],
+	return withTransaction(async () => {
+		const event = await query<{ id: string; society_id: string | null; status: string | null }>(
+			`SELECT id, society_id, status FROM events WHERE id = ?`, [eventId],
 		);
-		await audit({
-			actorId: actor.id,
-			action: "event.cancel",
-			eventId,
-			entityType: "event",
-			entityId: eventId,
-			note,
-			before: { status: row.status },
-			after: { status: "cancelled" },
-		});
-	});
+		const row = event.rows[0];
+		if (!row) fail(404, "EVENT_NOT_FOUND", "Event not found");
+		const assignments = await loadAssignments(actor.id);
+		if (!hasEventCapability(actor, "events.cancel", { id: row.id, societyId: row.society_id }, assignments)) {
+			fail(403, "FORBIDDEN", "You cannot cancel this event");
+		}
+		if (row.status === "completed") fail(409, "EVENT_COMPLETED", "A completed event cannot be cancelled");
+		const cancelledEvent = { id: eventId, status: "cancelled" };
+		if (row.status === "cancelled") {
+			return { event: cancelledEvent, alreadyCancelled: true, cancelled: 0, refundReview: 0, manualRefundRequired: 0, releasedPending: 0 };
+		}
 
-	return { event: { id: eventId, status: "cancelled" } };
+		const now = new Date().toISOString();
+		const noticesQueued = await enqueueEventCancellation(eventId, now);
+		await query("UPDATE events SET status = 'cancelled', registration_open = 0 WHERE id = ?", [eventId]);
+		const pending = await query(`SELECT COUNT(*) AS n FROM registrations WHERE event_id = ?
+			AND registration_status = 'pending' AND payment_status = 'pending'`, [eventId]);
+		const settled = await query(
+			`UPDATE payments SET manual_review = 1, review_reason = 'Event cancelled: refund amount requires finance review'
+			  WHERE event_id = ? AND collected_paise > refunded_paise RETURNING registration_id`,
+			[eventId],
+		);
+		const affected = await query(
+			`UPDATE registrations AS r SET registration_status = 'cancelled',
+			        payment_status = CASE WHEN payment_status = 'pending' THEN 'failed' ELSE payment_status END,
+			        payment_data = json_set(CASE WHEN json_valid(payment_data) THEN payment_data ELSE '{}' END,
+			          '$.eventCancelledAt', ?)
+			  WHERE event_id = ? AND registration_status IS NOT 'cancelled' RETURNING id`,
+			[now, eventId],
+		);
+		await query(
+			`UPDATE registrations SET payment_data = json_set(
+			        CASE WHEN json_valid(payment_data) THEN payment_data ELSE '{}' END,
+			        '$.manualReview', json('true'), '$.reviewReason', 'Event cancelled: refund amount requires finance review')
+			  WHERE event_id = ? AND EXISTS (
+			    SELECT 1 FROM payments p WHERE p.registration_id = registrations.id AND p.collected_paise > p.refunded_paise
+			  )`,
+			[eventId],
+		);
+		await query("UPDATE coupons SET used_count = 0 WHERE event_id = ?", [eventId]);
+		await reconcileEventWaitlist(eventId, now);
+		await recomputeEventCounters(eventId);
+
+		const refundReview = new Set(settled.rows.map((payment) => payment.registration_id)).size;
+		const releasedPending = num(pending.rows[0]?.n);
+		await audit({
+			actorId: actor.id, action: "event.cancel", eventId, entityType: "event", entityId: eventId, note,
+			before: { status: row.status },
+			after: { status: "cancelled", cancelled: affected.rows.length, refundReview, releasedPending, noticesQueued },
+		});
+		return { event: cancelledEvent, alreadyCancelled: false, cancelled: affected.rows.length,
+			refundReview, manualRefundRequired: refundReview, releasedPending };
+	});
 }
 
 export async function recomputeEvent(actor: Actor, eventId: string) {

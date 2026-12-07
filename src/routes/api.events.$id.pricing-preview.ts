@@ -11,6 +11,7 @@ import { requireApiUser } from "@/server/auth/session.server";
 import { json, methodNotAllowed, readJsonBody, toErrorResponse } from "@/server/http/api";
 import { RATE_LIMITS, allow } from "@/server/http/rate-limit";
 import { couponLookup } from "@/server/registration/coupons";
+import { verifiedMembership } from "@/server/registration/membership";
 import { calculate, normalizedCouponCode } from "@/server/registration/pricing";
 import { registrationMode, registrationWindowOpen, type EventRow } from "@/server/registration/waitlist";
 
@@ -48,6 +49,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 		}
 	}
 
+	const membershipId = await verifiedMembership(user.id);
 	const result = await calculate(
 		{
 			id: event.id,
@@ -56,8 +58,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
 			ieee_member_discount_percent: event.ieee_member_discount_percent,
 		},
 		{
-			isIeeeMember: body.isIeeeMember === true,
-			ieeeMembershipId: body.ieeeMembershipId,
+			isIeeeMember: Boolean(membershipId),
+			ieeeMembershipId: membershipId,
 			couponCode: body.couponCode,
 		},
 		couponLookup,

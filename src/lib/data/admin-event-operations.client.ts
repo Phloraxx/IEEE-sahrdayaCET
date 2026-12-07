@@ -173,6 +173,7 @@ export interface PaymentDeskSummary {
   grossCollectedAmount: number;
   refundedAmount: number;
   netCollectedAmount: number;
+  outstandingRefundAmount: number;
   paygateCount: number;
   paygateCollectedAmount: number;
   manualCount: number;
@@ -239,6 +240,7 @@ export async function runAdminRegistrationCommand(
     action: RegistrationAdminAction;
     note?: string;
     reference?: string;
+    amountPaise?: number;
     capacityOverride?: boolean;
   },
 ) {
@@ -256,7 +258,7 @@ export async function recomputeEventOperations(eventId: string) {
 }
 export async function decideCancellationRequest(
   requestId: string,
-  input: { action: "accept" | "decline"; note: string },
+  input: { action: "accept" | "decline"; note: string; amountPaise?: number },
 ) {
   return getRecordsClient().send(
     `/api/admin/cancellation-requests/${encodeURIComponent(requestId)}/decision`,

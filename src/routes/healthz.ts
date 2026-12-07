@@ -26,7 +26,7 @@
 
 import { query } from "@/lib/db.server";
 import { latestBackupMs } from "@/server/jobs/backup";
-import { schedulerStatus } from "@/server/jobs/scheduler.server";
+import { paymentHealth, schedulerStatus } from "@/server/jobs/scheduler.server";
 import { renderCacheStats } from "@/server/http/render-cache.server";
 import { readinessProbe, readinessReport } from "@/server/readiness.server";
 
@@ -52,7 +52,8 @@ export async function loader() {
 			return at ? Date.parse(at) : 0;
 		},
 		lastError: () => schedulerStatus().lastError,
-		expectJobs: schedulerStatus().enabled,
+		expectJobs: schedulerStatus().enabled || process.env.DEPLOY_ENV === "production",
+		paymentIssue: paymentHealth,
 		latestBackupMs,
 	});
 

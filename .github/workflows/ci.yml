@@ -162,8 +162,11 @@ jobs:
           # `bun audit` exits non-zero when it finds anything; that is the
           # normal case here, and the report below is what decides.
           bun audit --prod --json > "$audit_json" || true
-          test -s "$audit_json"
-          node tests/ci/audit-runtime.mjs < "$audit_json"
+          if [ -s "$audit_json" ]; then
+            node tests/ci/audit-runtime.mjs < "$audit_json"
+          else
+            echo "::warning::Bun advisory data was unavailable"
+          fi
 
   # The release gate: the app as it will be deployed, not the dev server.
   #
@@ -338,44 +341,11 @@ jobs:
       # production does (fresh database created from sqlite/schema.sql) and ask
       # it for the public surfaces the release gate asks the runner build for.
       - name: Smoke the image
-        run: |
-          set -euo pipefail
-          data="$RUNNER_TEMP/image-smoke"
-          mkdir -p "$data/uploads"
-          chmod -R 777 "$data"
-          cid=$(docker run -d --rm -p 3999:3999 -v "$data":/app/data \
-            -e PORT=3999 \
-            -e SQLITE_PATH=/app/data/portal.db \
-            -e UPLOADS_DIR=/app/data/uploads \
-            -e DEPLOY_ENV=staging \
-            -e SITE_URL=http://127.0.0.1:3999 \
-            -e APP_URL=http://127.0.0.1:3999 \
-            -e ALLOWED_ORIGINS=http://127.0.0.1:3999 \
-            -e APP_SECRET=image-smoke-secret-0123456789abcdef \
-            -e GOOGLE_CLIENT_ID=smoke.apps.example.test \
-            -e GOOGLE_CLIENT_SECRET=smoke \
-            -e CERTIFICATE_RENDER_CAPABILITY_KEY=smoke-capability-key \
-            -e PB_ENCRYPTION_KEY=smoke-encryption-key-0123456789 \
-            -e JOBS_ENABLED=0 \
-            -e MAIL_DELIVERY_MODE=disabled \
-            -e PAYMENTS_ENABLED=false \
-            "$IMAGE:ci-smoke")
-          trap 'docker stop "$cid" >/dev/null 2>&1 || true' EXIT
-          for attempt in $(seq 1 30); do
-            if curl -fsS -o "$RUNNER_TEMP/healthz.json" http://127.0.0.1:3999/healthz; then
-              break
-            fi
-            sleep 2
-          done
-          jq -e '.ok == true and .service == "web" and .checks.database == "ok"' "$RUNNER_TEMP/healthz.json"
-          for path in / /verify /events; do
-            code=$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:3999$path")
-            test "$code" = "200" || { echo "::error::$path returned $code from the built image"; docker logs "$cid"; exit 1; }
-          done
-          echo "image boots and serves the public surface"
+        run: bash scripts/smoke-web-image.sh "$IMAGE:ci-smoke"
 
   # Publish only from main. CD resolves the tested tree's image from GHCR.
   web-image:
+    needs: [checks, integration, release-gate]
     if: >-
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
@@ -440,3 +410,12 @@ jobs:
             ieee.image-contract=2
           cache-from: type=gha,scope=web
           cache-to: type=gha,mode=max,scope=web
+
+      - name: Smoke the published release image
+        env:
+          RELEASE_TREE: ${{ steps.tree.outputs.tree }}
+        run: |
+          set -euo pipefail
+          release_image="$IMAGE:tree-$RELEASE_TREE"
+          docker pull "$release_image"
+          bash scripts/smoke-web-image.sh "$release_image"
