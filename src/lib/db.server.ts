@@ -213,9 +213,19 @@ function getDatabase(): BetterSqliteDatabase {
 	}
 }
 
-/** Close and forget the connection. Tests only — the app never calls this. */
+/**
+ * Checkpoint WAL (best-effort) and close the connection.
+ *
+ * Used by tests between files and by graceful SIGTERM shutdown so a stop-first
+ * container replacement leaves a checkpointed `portal.db` with no stray WAL frames.
+ */
 export function closeDatabase(): void {
 	if (globalForDb.__ieeeSqlite) {
+		try {
+			globalForDb.__ieeeSqlite.pragma("wal_checkpoint(TRUNCATE)");
+		} catch {
+			// Connection may be read-only or already closing; still close below.
+		}
 		globalForDb.__ieeeSqlite.close();
 		globalForDb.__ieeeSqlite = undefined;
 	}
