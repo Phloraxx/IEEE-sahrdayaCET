@@ -35,6 +35,7 @@ import {
 	jsonObject,
 	replayCompatible,
 } from "./helpers";
+import { verifiedMembership } from "@/server/registration/membership";
 import { calculate } from "./pricing";
 import {
 	finalizeAcceptedOffer,
@@ -247,6 +248,7 @@ export async function createRegistration(input: CreateInput): Promise<CreateResu
 			const currentEvent = refreshed.rows[0] ?? event;
 
 			// Pricing.
+			const membershipId = await verifiedMembership(input.userId);
 			const pricing = await calculate(
 				{
 					id: currentEvent.id,
@@ -255,8 +257,8 @@ export async function createRegistration(input: CreateInput): Promise<CreateResu
 					ieee_member_discount_percent: currentEvent.ieee_member_discount_percent,
 				},
 				{
-					isIeeeMember: responses.isIeeeMember === true,
-					ieeeMembershipId: String(responses.ieeeMembershipId ?? ""),
+					isIeeeMember: Boolean(membershipId),
+					ieeeMembershipId: membershipId,
 					couponCode,
 				},
 				couponLookup,
@@ -281,8 +283,8 @@ export async function createRegistration(input: CreateInput): Promise<CreateResu
 				formResponses: responses,
 				programmeCode: eligibility.programmeCode || null,
 				semester: eligibility.semester || null,
-				ieeeMember: responses.isIeeeMember === true,
-				ieeeMembershipId: String(responses.ieeeMembershipId ?? "").trim().slice(0, 80) || null,
+				ieeeMember: Boolean(membershipId),
+				ieeeMembershipId: membershipId || null,
 				discountSource: pricing.discountSource,
 				couponCode: pricing.appliedCouponCode || null,
 				baseFeePaise: pricing.baseFeePaise,

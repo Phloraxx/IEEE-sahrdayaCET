@@ -132,6 +132,17 @@ Security-sensitive invariants include:
 - ticket/check-in validation rejects invalid state and duplicate check-ins
   (the second scan is a 409, not a second attendance row).
 
+IEEE discounts require an unexpired verification on the attendee’s account.
+A branch administrator records the membership evidence and expiry in Users.
+Attendee profile claims are retained separately for registration forms.
+Revocation of membership verification affects new quotes and registrations.
+Existing payments continue to use the booked amount.
+
+Public verification still reports revoked certificates. Every rendered
+download checks credential status before reading the render cache. The public
+token permits download while the credential is active, and the internal
+render capability protects the raw rendering endpoints.
+
 Never trust a disabled button as the enforcement layer.
 
 ## Browser response hardening

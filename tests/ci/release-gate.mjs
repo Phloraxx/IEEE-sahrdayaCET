@@ -235,6 +235,8 @@ try {
 		SQLITE_PATH: dbPath,
 		UPLOADS_DIR: join(dataDir, "uploads"),
 		APP_SECRET: "release-gate-app-secret-0123456789abcdef",
+		CERTIFICATE_RENDER_CAPABILITY_KEY: "release-gate-render-test-key-0123456789",
+		CERTIFICATE_FONT_DIR: resolve(root, "tests/fixtures/fonts"),
 		GOOGLE_CLIENT_ID: "release-gate.apps.example.test",
 		GOOGLE_CLIENT_SECRET: "release-gate-not-a-real-secret",
 		RELEASE_GATE_PROVIDER_ORIGIN: providerOrigin,
