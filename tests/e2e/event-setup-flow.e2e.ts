@@ -1,23 +1,14 @@
-import { existsSync, readFileSync } from "node:fs";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { fixtures, requireFixture } from "./support/fixtures";
 import { signInAs } from "./support/session";
 
-type Persona = { token: string; record: Record<string, unknown> };
-type Fixtures = { PERSONAS: { branch: Persona }; SOCIETY_ID: string };
-const fixturePath = process.env.E2E_WORKSPACE_FIXTURE || "/tmp/community-workspace-e2e.json";
-const fixtures: Fixtures | null = existsSync(fixturePath)
-  ? JSON.parse(readFileSync(fixturePath, "utf8")) as Fixtures
-  : null;
-
-async function signIn(page: Page, persona: Persona) {
-  await signInAs(page.context(), String(persona.record?.email ?? ""));
-}
-
 test.describe("event setup UX", () => {
-  test.skip(!fixtures, "Workspace persona fixtures are not configured");
-  test("creates a draft and configures registration and fees", async ({ page }) => {
-    await signIn(page, fixtures!.PERSONAS.branch);
-    await page.goto(`/admin/events/new?society=${fixtures!.SOCIETY_ID}`);
+  test("creates a draft and configures registration and fees", async ({ page }, testInfo) => {
+    const f = fixtures();
+    const branchEmail = requireFixture(f.personas.branch, "the branch organizer persona");
+    const societyId = requireFixture(f.societies["ieee-sb"]?.id, "the IEEE SB society");
+    await signInAs(page.context(), branchEmail);
+    await page.goto(`/admin/events/new?society=${societyId}`);
     await expect(page.getByText("Give the event its essentials.")).toBeVisible();
     await page.locator("#draft-title").fill("Event Setup UX Test");
     const futureIst = new Date(Date.now() + 24 * 60 * 60 * 1000 + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 16);
@@ -30,7 +21,7 @@ test.describe("event setup UX", () => {
     const match = page.url().match(/\/admin\/events\/([^/]+)\/edit/);
     expect(match?.[1]).toBeTruthy();
     const eventId = match![1];
-    await page.screenshot({ path: "/tmp/event-setup-details-desktop.png", fullPage: true });
+    await page.screenshot({ path: testInfo.outputPath("event-setup-details-desktop.png"), fullPage: true });
 
     await page.goto(`/admin/events/${eventId}/edit?section=registration`);
     await expect(page.getByRole("heading", { name: "How will people join?" })).toBeVisible();
@@ -48,7 +39,7 @@ test.describe("event setup UX", () => {
     await page.getByPlaceholder("e.g. Dietary preference").fill("Laptop operating system");
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByText("All changes saved")).toBeVisible();
-    await page.screenshot({ path: "/tmp/event-setup-registration-desktop.png", fullPage: true });
+    await page.screenshot({ path: testInfo.outputPath("event-setup-registration-desktop.png"), fullPage: true });
     await page.goto(`/admin/events/${eventId}/edit?section=fees`);
     await page.getByRole("button", { name: "Paid event" }).click();
     await page.locator("#price").fill("150");
@@ -74,7 +65,7 @@ test.describe("event setup UX", () => {
     await expect(page.getByLabel("Coupon code")).toHaveCount(1);
     await expect(page.getByLabel("Coupon code")).toHaveValue("TEST20");
     await expect(page.getByLabel("Discount percent")).toHaveValue("30");
-    await page.screenshot({ path: "/tmp/event-setup-fees-desktop.png", fullPage: true });
+    await page.screenshot({ path: testInfo.outputPath("event-setup-fees-desktop.png"), fullPage: true });
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/admin/events/${eventId}/edit?section=details`);
@@ -85,6 +76,6 @@ test.describe("event setup UX", () => {
     await expect(page.getByText("Semesters: S3, S4, S5, S6")).toBeVisible();
     await expect(page.getByText("2 requirements")).toBeVisible();
     await expect(page.getByText("Included")).toBeVisible();
-    await page.screenshot({ path: "/tmp/event-setup-review-mobile.png", fullPage: true });
+    await page.screenshot({ path: testInfo.outputPath("event-setup-review-mobile.png"), fullPage: true });
   });
 });

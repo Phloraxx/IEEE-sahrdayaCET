@@ -3,8 +3,19 @@ export const MAX_EVENT_REQUIREMENT_LENGTH = 200;
 export const MAX_ATTENDEE_NOTE_LENGTH = 4000;
 
 export function normalizeEventRequirements(value: unknown): string[] {
-  if (!Array.isArray(value)) return [];
-  return value
+  // The SQLite column stores JSON text; API payloads carry an array. Both are
+  // legitimate, and passing the raw column here used to yield [] — the ticket
+  // page then told every attendee "No special items have been listed".
+  let source = value;
+  if (typeof source === "string") {
+    try {
+      source = JSON.parse(source);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(source)) return [];
+  return (source as unknown[])
     .filter((item): item is string => typeof item === "string")
     .map((item) => item.trim())
     .filter(Boolean)

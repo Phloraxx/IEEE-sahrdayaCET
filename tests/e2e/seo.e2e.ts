@@ -116,12 +116,17 @@ test.describe('SSR and SEO', () => {
     expect(verifyHeaders['permissions-policy']).toContain('camera=(self)')
     expect(verifyHeaders['cache-control']).toContain('no-store')
     expect(verifyHeaders['x-robots-tag']).toBe('noindex, nofollow')
+    // HSTS is sent unconditionally by `src/lib/security-headers.ts` (see the
+    // rationale there and in `tests/unit/lib/security-headers.test.ts`): over
+    // plain HTTP a browser ignores it (RFC 6797 §8.1), so always sending it
+    // removes the "DEPLOY_ENV unset silently unpins TLS" failure mode. The
+    // previous assertion here expected `undefined` outside production and was
+    // stale, not the header policy.
+    expect(headers['strict-transport-security']).toBe('max-age=31536000')
     if (process.env.DEPLOY_ENV === 'production') {
-      expect(headers['strict-transport-security']).toBe('max-age=31536000')
       expect(headers['x-robots-tag']).toBeUndefined()
     } else {
       expect(headers['x-robots-tag']).toBe('noindex, nofollow')
-      expect(headers['strict-transport-security']).toBeUndefined()
     }
   })
 })

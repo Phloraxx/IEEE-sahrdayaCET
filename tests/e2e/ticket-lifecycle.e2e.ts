@@ -1,10 +1,13 @@
 import { expect, test } from "@playwright/test";
+import { fixtures, requireFixture } from "./support/fixtures";
 
-const cancelledTicketId = process.env.E2E_CANCELLED_TICKET_ID || "";
+const f = fixtures();
+const cancelledTicketId = requireFixture(
+  f.registrations.cancelled?.ticketId,
+  "the cancelled registration ticket",
+);
 
 test.describe("ticket lifecycle", () => {
-  test.skip(!cancelledTicketId, "Cancelled ticket fixture is not configured");
-
   test("cancelled ticket remains historical but cannot present a check-in QR", async ({ page, request }) => {
     await page.goto(`/ticket/${encodeURIComponent(cancelledTicketId)}`);
 

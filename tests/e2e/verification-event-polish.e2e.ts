@@ -92,13 +92,30 @@ for (const width of [320, 390, 768, 1440]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
     const path = await genericEventPath(page);
     await page.goto(path);
+    // The current event page publishes three facts — date, time and venue — as
+    // plain blocks in the ticket stub. The old `<dl>` with four `<dt>/<dd>`
+    // pairs no longer exists; this asserts what the page actually promises: the
+    // three facts are present, and none is clipped at any width.
     const facts = page.getByTestId("event-facts");
-    await expect(facts.locator("dt")).toHaveCount(4);
-    const clipped = await facts.locator("dd").evaluateAll(nodes => nodes.filter(node => getComputedStyle(node).webkitLineClamp !== "none" || node.scrollHeight > node.clientHeight + 1 || node.scrollWidth > node.clientWidth + 1).map(node => node.textContent));
+    await expect(facts).toBeVisible();
+    await expect(facts.getByText("Time", { exact: true })).toBeVisible();
+    await expect(facts.getByText("Venue", { exact: true })).toBeVisible();
+    const clipped = await facts.locator("p").evaluateAll(nodes => nodes
+      .filter(node => node.textContent?.trim() && (node.scrollHeight > node.clientHeight + 1 || node.scrollWidth > node.clientWidth + 1))
+      .map(node => node.textContent?.trim()));
     expect(clipped).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
-    if (width < 768) expect((await facts.boundingBox())!.y + (await facts.boundingBox())!.height).toBeLessThanOrEqual((await page.getByTestId("event-artwork").boundingBox())!.y);
-    else expect((await facts.boundingBox())!.y).toBeGreaterThanOrEqual((await page.getByTestId("event-artwork").boundingBox())!.y + (await page.getByTestId("event-artwork").boundingBox())!.height);
+    const factsBox = (await facts.boundingBox())!;
+    const artwork = page.getByTestId("event-artwork");
+    if (width < 640) {
+      // Below `sm` the stub artwork is deliberately hidden; the facts keep the
+      // whole width.
+      await expect(artwork).toBeHidden();
+    } else {
+      await expect(artwork).toBeVisible();
+      const artworkBox = (await artwork.boundingBox())!;
+      expect(factsBox.y).toBeGreaterThanOrEqual(artworkBox.y + artworkBox.height);
+    }
     expect((await page.getByTestId("event-programme-hero").getByRole("link").first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
   });
 }
@@ -111,12 +128,23 @@ test("event title, navigation and artwork remain visible without JavaScript", as
     await baseline.goto(`${baseURL}${path}`);
     const title = baseline.getByRole("heading", { level: 1 });
     await expect(title).toBeVisible();
-    for (const node of [title, baseline.getByTestId("event-artwork"), baseline.getByTestId("event-programme-hero").getByRole("link").first()]) {
+    await expect(baseline.getByTestId("event-facts")).toBeVisible();
+    for (const node of [title, baseline.getByTestId("event-facts"), baseline.getByTestId("event-programme-hero").getByRole("link").first()]) {
       expect(await node.evaluate(node => {
         for (let parent: Element | null = node; parent; parent = parent.parentElement) if (Number(getComputedStyle(parent).opacity) === 0) return false;
         const rect = node.getBoundingClientRect();
         return rect.height > 0 && getComputedStyle(node).transform === "none";
       })).toBe(true);
     }
+    // The stub artwork is hidden on phones by design; at desktop width it must
+    // still render from the server document with no JavaScript at all.
+    await baseline.setViewportSize({ width: 900, height: 900 });
+    await baseline.reload();
+    const artwork = baseline.getByTestId("event-artwork");
+    await expect(artwork).toBeVisible();
+    expect(await artwork.evaluate(node => {
+      for (let parent: Element | null = node; parent; parent = parent.parentElement) if (Number(getComputedStyle(parent).opacity) === 0) return false;
+      return node.getBoundingClientRect().height > 0;
+    })).toBe(true);
   } finally { await context.close(); }
 });

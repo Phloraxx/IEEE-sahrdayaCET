@@ -14,9 +14,8 @@ import { expect, test } from "@playwright/test";
 import Database from "better-sqlite3";
 import { createHash, randomBytes } from "node:crypto";
 
-const DB_PATH = process.env.E2E_SQLITE_PATH || "";
-const COOKIE = process.env.E2E_SESSION_COOKIE || "__Host-ieee_session";
-const BASE = process.env.PLAYWRIGHT_BASE_URL || "http://127.0.0.1:3100";
+import { BASE_URL, COOKIE, DB_PATH } from "./support/session";
+const BASE = BASE_URL;
 
 /** A 1x1 PNG — enough for the type/size checks and for sharp not to be involved. */
 const PNG = Buffer.from(

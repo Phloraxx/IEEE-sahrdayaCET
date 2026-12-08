@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { fixtures, requireFixture } from "./support/fixtures";
 
 test.describe("event detail programme", () => {
   test("event detail inherits the programme visual system", async ({ page }) => {
@@ -24,9 +25,10 @@ test.describe("event detail programme", () => {
     expect(overflow).toBeLessThanOrEqual(1);
   });
   test("shows public audience, member pricing and preparation guidance", async ({ page }) => {
-    const slug = process.env.E2E_EVENT_GUIDANCE_SLUG;
-    test.skip(!slug, "Public guidance fixture is not configured");
-    await page.goto(`/events/${slug}`);
+    // The slug is a seeded fixture now, not an environment variable: the page
+    // cannot be checked against a machine that happened to export one.
+    const { guidanceSlug } = fixtures();
+    await page.goto(`/events/${requireFixture(guidanceSlug, "the guidance event slug")}`);
     const guidance = page.getByTestId("event-attendee-guidance");
     await expect(guidance).toBeVisible();
     await expect(guidance.getByText("Semesters: S7")).toBeVisible();
