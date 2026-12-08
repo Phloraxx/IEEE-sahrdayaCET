@@ -508,6 +508,158 @@ test.describe("release gate — domain workflows", () => {
 		expect(await (await preview()).json()).toMatchObject({ finalFeePaise: 20_000 });
 	});
 
+	test("an admin event edit round-trips the stored configuration without resetting it", async ({ request }) => {
+		const db = new Database(releaseGateDbPath(), { timeout: 10_000 });
+		const eventId = `rg-rt-${randomUUID().slice(0, 8)}`;
+		const questions = [
+			{ id: "q-year", label: "Which year are you in?", type: "select", options: ["S5", "S6"], required: true },
+		];
+		const now = new Date().toISOString();
+		const start = new Date(Date.now() + 10 * 86400_000).toISOString();
+		const deadline = new Date(Date.now() + 5 * 86400_000).toISOString();
+		try {
+			db.prepare(
+				`INSERT INTO events
+				   (id, title, slug, description, date, venue, location_address, status, max_capacity,
+				    registration_open, registration_deadline, registration_mode, check_in_enabled,
+				    society_id, base_fee_paise, price, attendance_mode, collect_ieee_member,
+				    ieee_member_discount_percent, waitlist_enabled, waitlist_offer_minutes,
+				    form_template, eligible_semesters, eligible_programmes, requirements,
+				    created_at, updated_at)
+				 VALUES (?, 'Round Trip Workshop', ?, 'Stored description', ?, 'CI Hall', 'CI Campus',
+				         'published', 71, 0, ?, 'internal', 1, 'ci-society', 30000, 300, 'onsite', 1,
+				         20, 1, 120, ?, ?, ?, ?, ?, ?)`,
+			).run(
+				eventId,
+				`rg-round-trip-${eventId}`,
+				start,
+				deadline,
+				JSON.stringify(questions),
+				JSON.stringify(["S5", "S6"]),
+				JSON.stringify(["S5", "S6"]),
+				JSON.stringify(["Laptop"]),
+				now,
+				now,
+			);
+		} finally {
+			db.close();
+		}
+
+		const admin = await mintSession(ADMIN_EMAIL);
+		const headers = { cookie: cookieHeader(admin), origin: appUrl() };
+
+		// The exact read the event editor performs.
+		const loaded = await request.get(`/api/records/events/${eventId}?expand=society`, { headers });
+		expect(loaded.status()).toBe(200);
+		const event = (await loaded.json()) as Record<string, unknown>;
+
+		// Every field the editor hydrates from must arrive under the name it reads,
+		// and carry the stored value rather than a missing key.
+		expect(event).toMatchObject({
+			id: eventId,
+			title: "Round Trip Workshop",
+			maxCapacity: 71,
+			registrationOpen: 0,
+			registrationDeadline: deadline,
+			registrationMode: "internal",
+			checkInEnabled: 1,
+			societyId: "ci-society",
+			collectIeeeMember: 1,
+			ieeeMemberDiscountPercent: 20,
+			waitlistEnabled: 1,
+			waitlistOfferMinutes: 120,
+			eligibleSemesters: ["S5", "S6"],
+			eligibleProgrammes: ["S5", "S6"],
+			requirements: ["Laptop"],
+		});
+		expect(event.formTemplate).toEqual(questions);
+		expect(event).not.toHaveProperty("max_capacity");
+		expect(event).not.toHaveProperty("registration_open");
+		// The single-record read carries the foreign key; `expand` is a list-only option.
+
+		// The editor's own filter grammar resolves the same names.
+		const filtered = await request.get(
+			`/api/records/events?filter=${encodeURIComponent(`id = '${eventId}' && maxCapacity = 71`)}`,
+			{ headers },
+		);
+		expect(((await filtered.json()) as { totalItems: number }).totalItems).toBe(1);
+
+		// Save the form's full payload built from that read — the path that used to
+		// replace capacity, registration state and the custom questions with defaults.
+		const payload = {
+			title: event.title,
+			description: event.description,
+			venue: event.venue,
+			timezone: event.timezone,
+			attendanceMode: event.attendanceMode,
+			locationAddress: event.locationAddress,
+			price: event.price,
+			baseFeePaise: Math.round(Number(event.price) * 100),
+			ieeeMemberDiscountPercent: event.ieeeMemberDiscountPercent,
+			society: event.societyId,
+			registrationMode: event.registrationMode,
+			registrationOpen: event.registrationOpen,
+			checkInEnabled: event.checkInEnabled,
+			collectIeeeMember: event.collectIeeeMember,
+			eligibleSemesters: event.eligibleSemesters,
+			eligibleProgrammes: event.eligibleProgrammes,
+			requirements: event.requirements,
+			attendeeNote: event.attendeeNote,
+			timeTbc: event.timeTbc,
+			date: event.date,
+			endDate: event.endDate,
+			registrationStart: event.registrationStart,
+			registrationDeadline: event.registrationDeadline,
+			allowSelfCancellation: event.allowSelfCancellation,
+			selfCancellationUntil: event.selfCancellationUntil,
+			refundRequestUntil: event.refundRequestUntil,
+			refundPolicy: event.refundPolicy,
+			waitlistEnabled: event.waitlistEnabled,
+			waitlistOfferMinutes: event.waitlistOfferMinutes,
+			contactEmail: event.contactEmail,
+			contactPhone: event.contactPhone,
+			externalLink: event.externalLink,
+			tags: event.tags,
+			externalFormUrl: event.externalFormUrl,
+			formTemplate: event.formTemplate,
+			maxCapacity: event.maxCapacity,
+		};
+		const saved = await request.patch(`/api/admin/events/${eventId}`, { headers, data: payload });
+		expect(saved.status()).toBe(200);
+
+		const after = new Database(releaseGateDbPath(), { timeout: 10_000, readonly: true });
+		try {
+			const row = after
+				.prepare(
+					`SELECT max_capacity, registration_open, registration_deadline, registration_mode,
+					        check_in_enabled, society_id, collect_ieee_member, ieee_member_discount_percent,
+					        waitlist_enabled, waitlist_offer_minutes, form_template, eligible_semesters,
+					        eligible_programmes, requirements, base_fee_paise
+					   FROM events WHERE id = ?`,
+				)
+				.get(eventId) as Record<string, unknown>;
+			expect(row).toMatchObject({
+				max_capacity: 71,
+				registration_open: 0,
+				registration_deadline: deadline,
+				registration_mode: "internal",
+				check_in_enabled: 1,
+				society_id: "ci-society",
+				collect_ieee_member: 1,
+				ieee_member_discount_percent: 20,
+				waitlist_enabled: 1,
+				waitlist_offer_minutes: 120,
+				base_fee_paise: 30000,
+			});
+			expect(JSON.parse(String(row.form_template))).toEqual(questions);
+			expect(JSON.parse(String(row.eligible_semesters))).toEqual(["S5", "S6"]);
+			expect(JSON.parse(String(row.eligible_programmes))).toEqual(["S5", "S6"]);
+			expect(JSON.parse(String(row.requirements))).toEqual(["Laptop"]);
+		} finally {
+			after.close();
+		}
+	});
+
 	test("enforces upload path containment and read-only /api/records boundary", async ({ request }) => {
 		const admin = await mintSession(ADMIN_EMAIL);
 

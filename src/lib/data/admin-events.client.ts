@@ -76,7 +76,7 @@ export async function listAdminEvents(input: {
       checkedInCount: Number(record.checkedInCount) || 0,
       isPaid: Number(record.price) > 0,
       societyName: String(society?.name || ""),
-      societyId: String(society?.id || record.society || ""),
+      societyId: String(society?.id || record.societyId || ""),
     } satisfies AdminEventListItem;
   });
 
@@ -89,9 +89,40 @@ export async function listAdminEvents(input: {
   };
 }
 
+/**
+ * Fields the event editor hydrates from, and therefore writes back on save.
+ *
+ * The response is camelCase (see `wireKey` in `src/server/records/policy.ts`).
+ * If a load ever returns a row without one of these, the editor would fill that
+ * field from its own default and write the default back — the read-contract
+ * defect that reset capacity, registration state and custom questions. A load
+ * that cannot hydrate the form must fail loudly instead.
+ */
+const REQUIRED_EVENT_FIELDS = [
+  "id",
+  "title",
+  "status",
+  "date",
+  "maxCapacity",
+  "registrationMode",
+  "registrationOpen",
+  "formTemplate",
+  "eligibleSemesters",
+  "eligibleProgrammes",
+  "ieeeMemberDiscountPercent",
+  "waitlistEnabled",
+  "societyId",
+] as const;
+
 export async function getAdminEvent(id: string) {
   const client = getRecordsClient();
   const event = await client.records("events").getOne(id, { expand: "society" });
+  const missing = REQUIRED_EVENT_FIELDS.filter((field) => !(field in event));
+  if (missing.length) {
+    throw new Error(
+      `The event could not be loaded completely (missing ${missing.join(", ")}). Reload before saving; saving now would overwrite stored values with defaults.`,
+    );
+  }
   return {
     event: {
       ...event,
@@ -138,8 +169,8 @@ export async function listEventCoupons(eventId: string): Promise<{ coupons: Coup
       usedCount: Number(record.usedCount) || 0,
       expiresAt: record.expiresAt ? String(record.expiresAt) : undefined,
       isActive: Boolean(record.isActive),
-      createdAt: record.created ? String(record.created) : undefined,
-      updatedAt: record.updated ? String(record.updated) : undefined,
+      createdAt: record.createdAt ? String(record.createdAt) : undefined,
+      updatedAt: record.updatedAt ? String(record.updatedAt) : undefined,
     } satisfies Coupon)),
   };
 }
