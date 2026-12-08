@@ -1334,6 +1334,294 @@ try {
 
 
 	// -----------------------------------------------------------------------
+	// phase 4b — workspace assignment target derivation and grant policy
+	// -----------------------------------------------------------------------
+	section("workspace — assignment scope derivation");
+	{
+		const workspace = await import("../src/server/workspace/service.ts");
+
+		const S1 = "a1111111-1111-4111-8111-111111111111";
+		const S2 = "a2222222-2222-4222-8222-222222222222";
+		const E1 = "b1111111-1111-4111-8111-111111111111";
+		const E2 = "b2222222-2222-4222-8222-222222222222";
+
+		await query("INSERT INTO societies (id, name, slug) VALUES (?, ?, ?)", [S1, "Authz Society One", "authz-society-one"]);
+		await query("INSERT INTO societies (id, name, slug) VALUES (?, ?, ?)", [S2, "Authz Society Two", "authz-society-two"]);
+		await query("INSERT INTO events (id, title, slug, date, society_id) VALUES (?, ?, ?, ?, ?)", [
+			E1, "Authz Event One", "authz-event-one", "2026-03-01T09:00:00.000Z", S1,
+		]);
+		await query("INSERT INTO events (id, title, slug, date, society_id) VALUES (?, ?, ?, ?, ?)", [
+			E2, "Authz Event Two", "authz-event-two", "2026-03-02T09:00:00.000Z", S2,
+		]);
+		for (const [id, role] of [
+			["authz-admin", "admin"],
+			["authz-chair-s1", "user"],
+			["authz-chair-s2", "user"],
+			["authz-lead-e2", "user"],
+			["authz-lead-e1", "user"],
+			["authz-grantee", "user"],
+			["authz-race", "user"],
+			["authz-stale", "user"],
+		]) {
+			await query("INSERT INTO users (id, email, role) VALUES (?, ?, ?)", [id, `${id}@example.test`, role]);
+		}
+
+		const admin = { id: "authz-admin", role: "admin" };
+		const chairS1 = { id: "authz-chair-s1", role: "user" };
+		const chairS2 = { id: "authz-chair-s2", role: "user" };
+		// Holds authority over E2 (event lead) and over the *unrelated* S1.
+		const leadE2 = { id: "authz-lead-e2", role: "user" };
+		const raceActor = { id: "authz-race", role: "user" };
+		const staleActor = { id: "authz-stale", role: "user" };
+
+		const seedAssignment = async (id, userId, roleCode, scopeType, societyId, eventId) => {
+			await query(
+				`INSERT INTO organization_assignments
+				   (id, user_id, role_code, scope_type, society_id, event_id, active, source)
+				 VALUES (?, ?, ?, ?, ?, ?, 1, 'manual')`,
+				[id, userId, roleCode, scopeType, societyId ?? null, eventId ?? null],
+			);
+		};
+		const assignmentRow = async (id) =>
+			(await query("SELECT * FROM organization_assignments WHERE id = ?", [id])).rows[0];
+		const countRows = async (sql, params) => (await query(sql, params)).rows[0].n;
+
+		await seedAssignment("authz-asg-chair-s1", chairS1.id, "society_chair", "society", S1, null);
+		await seedAssignment("authz-asg-chair-s2", chairS2.id, "society_chair", "society", S2, null);
+		await seedAssignment("authz-asg-lead-e2", leadE2.id, "event_lead", "event", null, E2);
+		await seedAssignment("authz-asg-lead-e2-s1", leadE2.id, "society_chair", "society", S1, null);
+		await seedAssignment("authz-asg-lead-e1", "authz-lead-e1", "event_lead", "event", null, E1);
+		await seedAssignment("authz-asg-archived", "authz-grantee", "event_registration", "event", null, E1);
+		await seedAssignment("authz-asg-race", raceActor.id, "society_chair", "society", S1, null);
+		await seedAssignment("authz-asg-stale", staleActor.id, "society_chair", "society", S1, null);
+
+		// --- the target's society comes from the event row ---------------------
+		let derived = null;
+		let derivedError = null;
+		try {
+			derived = await workspace.createAssignment(chairS1, {
+				userId: "authz-grantee",
+				roleCode: "event_finance",
+				scopeType: "event",
+				eventId: E1,
+				// Deliberately the *wrong* society: an event scope grant ignores it.
+				societyId: S2,
+			});
+		} catch (err) {
+			derivedError = err;
+		}
+		const derivedRow = derived ? await assignmentRow(derived.assignment.id) : null;
+		check(derived?.assignment.societyId === "" && derived?.assignment.eventId === E1,
+			"an event grant reports the event's scope and no society",
+			derived ? derived.assignment : derivedError?.code);
+		check(derivedRow?.scope_type === "event" && derivedRow?.society_id === null && derivedRow?.event_id === E1,
+			"an event grant stores event_id and never the request's society id",
+			derivedRow ?? derivedError?.code);
+
+		// --- an injected society id cannot widen an event grant ---------------
+		const financeBefore = await countRows(
+			"SELECT COUNT(*) AS n FROM organization_assignments WHERE user_id = 'authz-grantee' AND event_id = ? AND role_code = 'event_finance'",
+			[E2],
+		);
+		let widened = null;
+		try {
+			await workspace.createAssignment(leadE2, {
+				userId: "authz-grantee",
+				roleCode: "event_finance",
+				scopeType: "event",
+				eventId: E2,
+				societyId: S1,
+			});
+		} catch (err) {
+			widened = err;
+		}
+		const financeAfter = await countRows(
+			"SELECT COUNT(*) AS n FROM organization_assignments WHERE user_id = 'authz-grantee' AND event_id = ? AND role_code = 'event_finance'",
+			[E2],
+		);
+		check(widened?.status === 403 && widened?.code === "FORBIDDEN" && financeAfter === financeBefore,
+			"an injected society id cannot widen an event grant", { code: widened?.code, financeBefore, financeAfter });
+
+		// --- irrelevant scope fields are rejected, not silently dropped -------
+		for (const [label, input] of [
+			["branch", { roleCode: "branch_chair", scopeType: "branch", societyId: S1 }],
+			["society", { roleCode: "society_chair", scopeType: "society", societyId: S1, eventId: E1 }],
+		]) {
+			let irrelevant = null;
+			try {
+				await workspace.createAssignment(admin, { userId: "authz-grantee", ...input });
+			} catch (err) {
+				irrelevant = err;
+			}
+			check(irrelevant?.status === 400 && irrelevant?.code === "INVALID_ASSIGNMENT_SCOPE",
+				`a ${label} grant rejects an irrelevant scope field`, irrelevant?.code);
+		}
+
+		// --- unknown scope ids are 404, not a silent 403 ---------------------
+		for (const [label, input, code] of [
+			["event", { roleCode: "event_lead", scopeType: "event", eventId: "authz-missing-event" }, "EVENT_NOT_FOUND"],
+			["society", { roleCode: "society_chair", scopeType: "society", societyId: "authz-missing-society" }, "SOCIETY_NOT_FOUND"],
+		]) {
+			let missing = null;
+			try {
+				await workspace.createAssignment(admin, { userId: "authz-grantee", ...input });
+			} catch (err) {
+				missing = err;
+			}
+			check(missing?.status === 404 && missing?.code === code,
+				`a grant at an unknown ${label} id is a 404`, missing?.code);
+		}
+
+		// --- revocation derives the same target ------------------------------
+		let foreignRevoke = null;
+		try {
+			await workspace.deactivateAssignment(chairS1, "authz-asg-lead-e2");
+		} catch (err) {
+			foreignRevoke = err;
+		}
+		check(foreignRevoke?.status === 403,
+			"a society chair cannot revoke an event lead on another society's event", foreignRevoke?.code);
+
+		const ownRevoke = await workspace
+			.deactivateAssignment(chairS1, "authz-asg-lead-e1")
+			.then((result) => result.assignment.active === false, (error) => error.code);
+		const ownRow = await assignmentRow("authz-asg-lead-e1");
+		check(ownRevoke === true && ownRow.active === 0,
+			"a society chair can revoke an event lead on its own society's event",
+			{ ownRevoke, active: ownRow.active });
+
+		// --- self-grant ------------------------------------------------------
+		let selfGrant = null;
+		try {
+			await workspace.createAssignment(chairS2, {
+				userId: chairS2.id,
+				roleCode: "event_finance",
+				scopeType: "event",
+				eventId: E2,
+			});
+		} catch (err) {
+			selfGrant = err;
+		}
+		check(selfGrant?.status === 403 && selfGrant?.code === "SELF_GRANT_FORBIDDEN",
+			"a non-admin cannot grant themselves an assignment", selfGrant?.code);
+
+		// --- a valid admin grant is stored and audited ------------------------
+		let adminGrant = null;
+		let adminGrantError = null;
+		try {
+			adminGrant = await workspace.createAssignment(admin, {
+				userId: "authz-grantee",
+				roleCode: "event_lead",
+				scopeType: "event",
+				eventId: E2,
+			});
+		} catch (err) {
+			adminGrantError = err;
+		}
+		const adminRow = adminGrant ? await assignmentRow(adminGrant.assignment.id) : null;
+		const auditRow = adminGrant
+			? (await query(
+				"SELECT after FROM admin_audit_log WHERE action = 'access.assignment-create' AND entity_id = ?",
+				[adminGrant.assignment.id],
+			)).rows[0]
+			: null;
+		const auditAfter = auditRow ? JSON.parse(auditRow.after) : null;
+		check(
+			adminRow?.scope_type === "event" && adminRow?.society_id === null && adminRow?.event_id === E2 &&
+			auditAfter?.scopeType === "event" && auditAfter?.societyId === null && auditAfter?.eventId === E2,
+			"a valid admin grant is stored without a society and audited with the derived target",
+			adminGrantError ? adminGrantError.code : { adminRow, auditAfter },
+		);
+
+		// --- an archived event takes no grant but stays revocable -------------
+		await query("UPDATE events SET is_deleted = 1 WHERE id = ?", [E1]);
+		let archived = null;
+		try {
+			await workspace.createAssignment(admin, {
+				userId: "authz-grantee",
+				roleCode: "event_checkin",
+				scopeType: "event",
+				eventId: E1,
+			});
+		} catch (err) {
+			archived = err;
+		}
+		check(archived?.status === 409 && archived?.code === "EVENT_ARCHIVED",
+			"an archived event takes no new assignment", archived?.code);
+		const archivedRevoke = await workspace
+			.deactivateAssignment(chairS1, "authz-asg-archived")
+			.then((result) => result.assignment.active === false, (error) => error.code);
+		check(archivedRevoke === true, "an assignment on an archived event stays revocable", archivedRevoke);
+		await query("UPDATE events SET is_deleted = 0 WHERE id = ?", [E1]);
+
+		// --- authority revoked before the grant is not honoured --------------
+		await workspace.deactivateAssignment(admin, "authz-asg-stale");
+		let stale = null;
+		try {
+			await workspace.createAssignment(staleActor, {
+				userId: "authz-grantee",
+				roleCode: "event_finance",
+				scopeType: "event",
+				eventId: E1,
+			});
+		} catch (err) {
+			stale = err;
+		}
+		check(stale?.status === 403, "authority revoked before the grant is not honoured", stale?.code);
+
+		// --- concurrency: one row from two identical grants -------------------
+		const [firstGrant, secondGrant] = await Promise.allSettled([
+			workspace.createAssignment(admin, { userId: "authz-grantee", roleCode: "event_checkin", scopeType: "event", eventId: E2 }),
+			workspace.createAssignment(admin, { userId: "authz-grantee", roleCode: "event_checkin", scopeType: "event", eventId: E2 }),
+		]);
+		const checkinRows = await countRows(
+			"SELECT COUNT(*) AS n FROM organization_assignments WHERE user_id = 'authz-grantee' AND role_code = 'event_checkin' AND event_id = ? AND active = 1",
+			[E2],
+		);
+		const grantCodes = [firstGrant, secondGrant].map((result) =>
+			result.status === "fulfilled" ? "created" : result.reason?.code,
+		);
+		check(grantCodes.includes("created") && grantCodes.includes("ASSIGNMENT_EXISTS") && checkinRows === 1,
+			"two concurrent identical grants serialize to one row", { grantCodes, checkinRows });
+
+		// --- concurrency: a grant never uses authority a queued revoke removed
+		const [raceGrant, raceRevoke] = await Promise.allSettled([
+			workspace.createAssignment(raceActor, { userId: "authz-grantee", roleCode: "event_content", scopeType: "event", eventId: E1 }),
+			workspace.deactivateAssignment(admin, "authz-asg-race"),
+		]);
+		const raceRow = await assignmentRow("authz-asg-race");
+		const raceGranted = await countRows(
+			"SELECT COUNT(*) AS n FROM organization_assignments WHERE user_id = 'authz-grantee' AND role_code = 'event_content' AND event_id = ? AND active = 1",
+			[E1],
+		);
+		const raceOutcome = raceGrant.status === "fulfilled" ? "created" : raceGrant.reason?.code;
+		check(raceRevoke.status === "fulfilled" && raceRow.active === 0,
+			"a revocation queued with a grant always commits",
+			raceRevoke.status === "rejected" ? raceRevoke.reason?.code : "committed");
+		check(
+			(raceOutcome === "created" && raceGranted === 1) || (raceOutcome === "FORBIDDEN" && raceGranted === 0),
+			"a grant either precedes the revocation or is refused, never half-applied",
+			{ raceOutcome, raceGranted },
+		);
+
+		// --- reading a team uses the same derived target ---------------------
+		const ownTeam = await workspace
+			.listAssignments(chairS1, "event", E1)
+			.then((result) => result.assignments.length, (error) => error.code);
+		check(typeof ownTeam === "number" && ownTeam > 0,
+			"a society chair can list its own event's team", ownTeam);
+		let foreignTeam = null;
+		try {
+			await workspace.listAssignments(chairS1, "event", E2);
+		} catch (err) {
+			foreignTeam = err;
+		}
+		check(foreignTeam?.status === 403,
+			"a society chair cannot list another society's event team", foreignTeam?.code);
+	}
+
+
+	// -----------------------------------------------------------------------
 	// phase 5 — attendance V2 (staging has zero rows; fixtures are built here)
 	// -----------------------------------------------------------------------
 	{
