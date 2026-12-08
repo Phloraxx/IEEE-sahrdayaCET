@@ -24,6 +24,22 @@ active workspace assignments to capabilities, and
 `requireApiUser` or `getSessionUser` themselves; there is no ambient "logged in
 for the whole app" assumption.
 
+Workspace assignment authority is decided against a target that is derived from
+the database, never from the request: `resolveAssignmentTarget` reads the
+society row or the event row and takes `events.society_id` as the event's
+society. The client's `societyId` is read only for a `society` scope grant, and
+`branch`/`society` grants reject a stray scope id instead of silently dropping
+it. The grant policy that follows is: an actor may delegate a role only in the
+scope their own authority covers, so a branch assignment covers every target, a
+society assignment covers that society's events, and assignments held in one
+society never compose into authority over another society's event. A
+non-admin may not create an assignment for themselves; administrators are
+exempt because they already hold every capability. Revocation derives its
+target from the stored row and does not use the self-grant rule, so a manager
+can still resign. The decision is made inside the write transaction, after
+re-reading the actor's assignments, so a revocation that commits first cannot
+authorize the grant.
+
 ### 2. Read-only collection policy & typed admin catalog
 
 `src/server/records/policy.ts` is the read-only allow-list behind `GET /api/records/:name` (mutations return 405 Method Not Allowed):
