@@ -104,18 +104,19 @@ describe("read projection is deny-by-default", () => {
 			is_deleted: 0,
 		};
 
+		// The wire names are camelCase; the projection is still the allow-list.
 		expect(projectRow(row, projection)).toEqual({
 			id: "evt-1",
 			title: "Workshop",
 			status: "published",
-			registered_count: 12,
+			registeredCount: 12,
 		});
 	});
 
 	it("serves the whole row only with the full-visibility capability", () => {
 		const projection = resolveProjection(COLLECTION_POLICIES.events as CollectionPolicy, true);
 		expect(projection.columns).toBeNull();
-		expect(projectRow({ id: "evt-1", approval_note: "x" }, projection)).toEqual({ id: "evt-1", approval_note: "x" });
+		expect(projectRow({ id: "evt-1", approval_note: "x" }, projection)).toEqual({ id: "evt-1", approvalNote: "x" });
 	});
 
 	it("keeps the approval-trail columns out of every collection's allow-list", () => {
