@@ -286,8 +286,8 @@ fingerprint that both deploy lanes compare against the release they shipped.
 Keep its body free of paths, hosts, error strings and commit SHAs; reasons belong
 on the admin data-health page.
 
-Production `ieee-prod` is limited to `1Gi` memory (`1Gi` swap) and `2` CPUs,
-with `NODE_OPTIONS=--max-old-space-size=768`. The limits live on the Levelrail
+Production `ieee-prod` is limited to `2Gi` memory (`2Gi` swap) and `2` CPUs,
+with `NODE_OPTIONS=--max-old-space-size=1536`. The limits live on the Levelrail
 app spec so a rollout keeps them; `docker update` is only a live stop-gap.
 `scripts/levelrail-restore-drill.sh` runs weekly from the host crontab and its
 marker freshness is part of the watchdog. See `docs/deployment.md`.
