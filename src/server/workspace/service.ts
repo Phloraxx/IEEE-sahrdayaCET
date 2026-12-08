@@ -160,9 +160,17 @@ export async function getWorkspaceMe(actor: Actor) {
 	const rows = await queryEnrichedAssignments("a.user_id = ? AND a.active = 1", [actor.id]);
 	const assignments = rows.map(toAssignment);
 	const capabilities = effectiveCapabilities(actor, assignments);
-	const effective = new Set(capabilities);
+	// Branch-wide capabilities are what the legacy role grants plus assignments
+	// explicitly granted at branch scope. Scoped roles (event finance, event
+	// check-in) must not leak into the branch surfaces — `/admin/payments` is
+	// gated on this list, and treating every effective capability as branch-wide
+	// let an event finance manager open the branch payment desk.
+	const branchEffective = new Set<Capability>([
+		...effectiveCapabilities(actor, []),
+		...effectiveCapabilities(actor, assignments.filter((row) => row.scopeType === "branch")),
+	]);
 	const branchCapabilities: Capability[] = ALL_CAPABILITIES.filter((capability) =>
-		effective.has(capability),
+		branchEffective.has(capability),
 	);
 
 	return {

@@ -32,6 +32,10 @@ test('sign-in contains focus and restores it without starting OAuth', async ({ p
 
 test('archive search survives a reload and leaves show-more state in the URL', async ({ page }) => {
   await page.goto('/events?q=workshop&limit=20');
+  // The search box is a controlled React input. `fill()` before hydration sets
+  // the DOM value with nothing listening, so the URL never changes. The app
+  // marks the document from a `useEffect` once React owns the page.
+  await page.waitForSelector('html[data-hydrated="true"]');
   const search = page.getByRole('searchbox', { name: 'Search past events' });
   await expect(search).toHaveValue('workshop');
   await search.fill('security');
@@ -47,7 +51,10 @@ test('archive slides continuously without a pause button and keeps unique team c
   const gallery = page.getByRole('region', { name: 'Past events gallery' });
   await expect(gallery.getByRole('button', { name: /archive motion/i })).toHaveCount(0);
   const strip = page.getByTestId('curated-event-strip');
-  await gallery.locator('[aria-label="Selected past event photographs"]').focus();
+  // The marquee only cruises while its IntersectionObserver reports the rail
+  // visible. This used to `.focus()` a div with no tabindex — focus did nothing,
+  // the rail stayed below the fold, and the transform never moved.
+  await strip.scrollIntoViewIfNeeded();
   await expect(strip.locator('img')).toHaveCount(21);
   // Decorative clones stay mounted on focus; the container must never expose a scrollbar.
   const tickerViewport = gallery.locator('[data-testid="curated-format-marquee"]').locator('..');

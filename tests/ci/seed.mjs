@@ -24,147 +24,133 @@
  * kept honest.
  *
  * Usage: `bun tests/ci/seed.mjs` — prints `RELEASE_GATE_SQLITE_PATH=<path>`.
+ *
+ * The row-level content is frozen: `assert-seeded.mjs` and the gate specs read
+ * these exact ids, and `tests/ci/seed-browser.mjs` (the browser suite) is a
+ * separate, larger dataset rather than a superset of this one.
  */
 
-import Database from "better-sqlite3";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { mkdirSync } from "node:fs";
+import { dirname, join } from "node:path";
 
-/** The `PRAGMA user_version` this build expects (src/lib/db.server.ts). */
-const SCHEMA_VERSION = 3;
+import {
+  applySchema,
+  assertSeedHealthy,
+  isoFrom,
+  openSeededDatabase,
+  prepareDatabasePath,
+  resolveDataDir,
+  schemaPath,
+} from "./seed-core.mjs";
 
-const root = process.cwd();
-const schemaFile = resolve(root, "sqlite", "schema.sql");
+const dataDir = resolveDataDir(
+  "RELEASE_GATE_DATA_DIR",
+  "release-gate-",
+  process.env.RELEASE_GATE_TMPDIR,
+);
+const dbPath = prepareDatabasePath(
+  dataDir,
+  "release-gate.sqlite",
+  /^release-gate[^/\\]*\.sqlite$/,
+  "release-gate",
+);
 
-const dataDir =
-	process.env.RELEASE_GATE_DATA_DIR?.trim() ||
-	mkdtempSync(join(process.env.RELEASE_GATE_TMPDIR || tmpdir(), "release-gate-"));
-const dbPath = join(dataDir, "release-gate.sqlite");
+mkdirSync(dirname(join(dataDir, "uploads")), { recursive: true });
 
-// Only the gate database is replaced. Refuse anything that is not named for it,
-// so a mistyped override cannot delete an application database.
-if (!/release-gate[^/\\]*\.sqlite$/.test(dbPath)) {
-	throw new Error(
-		`refusing to write ${dbPath}: the release-gate database must be named release-gate*.sqlite`,
-	);
-}
-
-mkdirSync(dataDir, { recursive: true });
-for (const suffix of ["", "-wal", "-shm"]) rmSync(`${dbPath}${suffix}`, { force: true });
-mkdirSync(dirname(resolve(dataDir, "uploads")), { recursive: true });
-
-const db = new Database(dbPath);
+const db = openSeededDatabase(dbPath);
 try {
-	db.pragma("journal_mode = WAL");
-	db.pragma("foreign_keys = ON");
-	db.pragma("busy_timeout = 5000");
+  applySchema(db, schemaPath());
 
-	const schema = readFileSync(schemaFile, "utf8");
-	db.exec("BEGIN IMMEDIATE");
-	try {
-		db.exec(schema);
-		db.pragma(`user_version = ${SCHEMA_VERSION}`);
-		db.exec("COMMIT");
-	} catch (error) {
-		db.exec("ROLLBACK");
-		throw error;
-	}
+  const now = new Date();
+  const iso = (offsetDays = 0) => isoFrom(now, offsetDays);
 
-	const now = new Date();
-	const iso = (offsetDays = 0) =>
-		new Date(now.getTime() + offsetDays * 24 * 60 * 60 * 1000).toISOString();
-
-	const user = db.prepare(
-		`INSERT INTO users (id, email, email_verified, name, display_name, google_sub, role, created_at, updated_at)
+  const user = db.prepare(
+    `INSERT INTO users (id, email, email_verified, name, display_name, google_sub, role, created_at, updated_at)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-	);
-	user.run(
-		"ci-user-admin",
-		"ci-admin@example.test",
-		1,
-		"CI Admin",
-		"CI Admin",
-		"release-gate-google-sub-admin",
-		"admin",
-		iso(),
-		iso(),
-	);
-	user.run("ci-user-member", "ci-member@example.test", 1, "CI Member", "CI Member", null, "user", iso(), iso());
+  );
+  user.run(
+    "ci-user-admin",
+    "ci-admin@example.test",
+    1,
+    "CI Admin",
+    "CI Admin",
+    "release-gate-google-sub-admin",
+    "admin",
+    iso(),
+    iso(),
+  );
+  user.run("ci-user-member", "ci-member@example.test", 1, "CI Member", "CI Member", null, "user", iso(), iso());
 
-	db.prepare(
-		`INSERT INTO societies (id, name, slug, bio, is_hidden, created_at, updated_at)
+  db.prepare(
+    `INSERT INTO societies (id, name, slug, bio, is_hidden, created_at, updated_at)
 		 VALUES (?, ?, ?, ?, 0, ?, ?)`,
-	).run(
-		"ci-society",
-		"CI Test Society",
-		"ci-test-society",
-		"Synthetic society seeded for the release gate.",
-		iso(),
-		iso(),
-	);
+  ).run(
+    "ci-society",
+    "CI Test Society",
+    "ci-test-society",
+    "Synthetic society seeded for the release gate.",
+    iso(),
+    iso(),
+  );
 
-	db.prepare(
-		`INSERT INTO events
+  db.prepare(
+    `INSERT INTO events
 		   (id, title, slug, description, date, end_date, venue, location_address, status,
 		    max_capacity, registered_count, check_in_enabled, registration_open, registration_mode,
 		    registration_start, registration_deadline, society_id, base_fee_paise, price,
 		    attendance_mode, allow_self_cancellation, created_at, updated_at)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'published', ?, 1, 0, 1, 'internal', ?, ?, ?, 0, 0, 'onsite', 0, ?, ?)`,
-	).run(
-		"ci-event-published",
-		"CI Release Gate Demo Event",
-		"ci-release-gate-demo",
-		"<p>Synthetic published event used by the release gate.</p>",
-		iso(14),
-		iso(14),
-		"CI Hall",
-		"CI Campus",
-		60,
-		iso(-7),
-		iso(7),
-		"ci-society",
-		iso(),
-		iso(),
-	);
+  ).run(
+    "ci-event-published",
+    "CI Release Gate Demo Event",
+    "ci-release-gate-demo",
+    "<p>Synthetic published event used by the release gate.</p>",
+    iso(14),
+    iso(14),
+    "CI Hall",
+    "CI Campus",
+    60,
+    iso(-7),
+    iso(7),
+    "ci-society",
+    iso(),
+    iso(),
+  );
 
-	db.prepare(
-		`INSERT INTO events
+  db.prepare(
+    `INSERT INTO events
 		   (id, title, slug, description, date, status, registration_open, registration_mode,
 		    check_in_enabled, created_at, updated_at)
 		 VALUES (?, ?, ?, ?, ?, 'draft', 0, 'closed', 0, ?, ?)`,
-	).run(
-		"ci-event-draft",
-		"CI Draft Event",
-		"ci-draft-should-not-list",
-		"<p>Must never be reachable publicly.</p>",
-		iso(-30),
-		iso(),
-		iso(),
-	);
+  ).run(
+    "ci-event-draft",
+    "CI Draft Event",
+    "ci-draft-should-not-list",
+    "<p>Must never be reachable publicly.</p>",
+    iso(-30),
+    iso(),
+    iso(),
+  );
 
-	db.prepare(
-		`INSERT INTO registrations
+  db.prepare(
+    `INSERT INTO registrations
 		   (id, user_id, event_id, user_name, user_email, payment_status, registration_status,
 		    registration_source, base_fee_paise, discount_paise, final_fee_paise,
 		    discount_source, created_at, updated_at)
 		 VALUES (?, ?, ?, ?, ?, 'not_required', 'confirmed', 'self_service', 0, 0, 0, 'none', ?, ?)`,
-	).run(
-		"ci-registration",
-		"ci-user-member",
-		"ci-event-published",
-		"CI Member",
-		"ci-member@example.test",
-		iso(),
-		iso(),
-	);
+  ).run(
+    "ci-registration",
+    "ci-user-member",
+    "ci-event-published",
+    "CI Member",
+    "ci-member@example.test",
+    iso(),
+    iso(),
+  );
 
-	const integrity = db.pragma("integrity_check", { simple: true });
-	if (integrity !== "ok") throw new Error(`seeded database fails integrity_check: ${String(integrity)}`);
-	const violations = db.pragma("foreign_key_check");
-	if (violations.length) throw new Error(`seeded database has ${violations.length} foreign-key violations`);
+  assertSeedHealthy(db);
 } finally {
-	db.close();
+  db.close();
 }
 
 // The path is the only output the caller needs; everything else is a log line.

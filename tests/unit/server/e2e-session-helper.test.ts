@@ -1,63 +1,77 @@
 /**
- * The browser specs sign in by minting a session row and setting the cookie.
- * That only works if the helper hashes the token exactly as the server does and
- * writes a row the server's lookup will find, so both halves are asserted here
- * against a real SQLite file built from `sqlite/schema.sql`.
+ * The browser specs sign in with a seeded session. Two details decide whether
+ * the browser can use it, and both are easy to get silently wrong:
+ *
+ *   1. the cookie name is always `__Host-ieee_session` (the app does not switch
+ *      it for loopback http);
+ *   2. the value is `createCookie(...).serialize(token)` — base64(JSON(token)),
+ *      not the raw token.
+ *
+ * This asserts the helper against the app's own parser, so a helper that sets
+ * an anonymous cookie can never pass.
  */
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import Database from "better-sqlite3";
+import { createCookie } from "react-router";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const work = mkdtempSync(join(tmpdir(), "e2e-session-"));
-const dbPath = join(work, "portal.db");
+const fixturesPath = join(work, "fixtures.json");
+const token = "e2e-admin-test-token";
+const email = "e2e-admin@example.test";
 
 beforeAll(() => {
-	const db = new Database(dbPath);
-	db.exec(readFileSync("sqlite/schema.sql", "utf8"));
-	db.prepare(`INSERT INTO users (id, email, name, role) VALUES (?,?,?,?)`).run(
-		"user_admin",
-		"admin@example.test",
-		"Admin",
-		"admin",
+	writeFileSync(
+		fixturesPath,
+		JSON.stringify({
+			dataset: "unit",
+			baseURL: "http://127.0.0.1:3400",
+			sessions: { [email]: token },
+			users: { admin: { id: "user_admin", email, role: "admin" } },
+			personas: { admin: email },
+			adminEmails: [email],
+		}),
 	);
-	db.close();
-	process.env.E2E_SQLITE_PATH = dbPath;
+	process.env.E2E_FIXTURES = fixturesPath;
+	process.env.E2E_DATA_DIR = work;
 });
 
 afterAll(() => {
 	rmSync(work, { recursive: true, force: true });
-	delete process.env.E2E_SQLITE_PATH;
+	delete process.env.E2E_FIXTURES;
+	delete process.env.E2E_DATA_DIR;
 });
 
 describe("e2e session helper", () => {
-	it("mints a row the server's own lookup accepts", async () => {
-		const { mintSession, clearPlaywrightSessions } = await import("../../e2e/support/session");
-		const { hashToken } = await import("@/server/auth/session.server");
+	it("installs the app's own cookie encoding and the seeded token", async () => {
+		const { mintSession, encodedCookieValue, SESSION_COOKIE_NAME, signIn } = await import(
+			"../../e2e/support/session"
+		);
 
-		const { token, userId } = mintSession();
-		expect(userId).toBe("user_admin");
+		const session = mintSession();
+		expect(session.userId).toBe("user_admin");
+		expect(session.token).toBe(token);
 
-		const db = new Database(dbPath, { readonly: true });
-		try {
-			const row = db
-				.prepare("SELECT token_hash, user_id, expires_at, user_agent FROM sessions WHERE user_id = ?")
-				.get("user_admin") as { token_hash: string; user_id: string; expires_at: string; user_agent: string };
-			expect(row.token_hash).toBe(hashToken(token));
-			expect(row.user_agent).toBe("playwright");
-			expect(new Date(row.expires_at).getTime()).toBeGreaterThan(Date.now());
-		} finally {
-			db.close();
-		}
+		const value = await encodedCookieValue(token);
+		const parsed = await createCookie(SESSION_COOKIE_NAME, { path: "/" }).parse(
+			`${SESSION_COOKIE_NAME}=${value}`,
+		);
+		expect(parsed).toBe(token);
+		// A raw token parses to something else entirely; that was the old helper.
+		expect(await createCookie(SESSION_COOKIE_NAME, { path: "/" }).parse(`${SESSION_COOKIE_NAME}=${token}`)).not.toBe(token);
 
-		clearPlaywrightSessions();
-		const after = new Database(dbPath, { readonly: true });
-		try {
-			const left = after.prepare("SELECT COUNT(*) AS c FROM sessions").get() as { c: number };
-			expect(left.c).toBe(0);
-		} finally {
-			after.close();
-		}
+		const installed: Array<{ name: string; value: string; domain?: string; secure?: boolean }> = [];
+		await signIn(
+			{ addCookies: async (cookies: unknown[]) => void installed.push(...(cookies as never[])) } as never,
+			{ email },
+		);
+		expect(installed).toHaveLength(1);
+		expect(installed[0]).toMatchObject({
+			name: SESSION_COOKIE_NAME,
+			value,
+			domain: "127.0.0.1",
+			secure: true,
+		});
 	});
 });

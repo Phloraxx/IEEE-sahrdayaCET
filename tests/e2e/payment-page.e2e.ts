@@ -1,21 +1,19 @@
-import { hasSessionFixture, signIn } from "./support/session";
+import { fixtures, requireFixture } from "./support/fixtures";
+import { signInAs } from "./support/session";
 import { expect, test } from "@playwright/test";
 
+const f = fixtures();
+const registration = requireFixture(f.registrations.pendingPayment, "the pending payment registration");
 const fixture = {
-  registrationId: process.env.E2E_PAYMENT_REGISTRATION_ID || "",
-  eventTitle: process.env.E2E_PAYMENT_EVENT_TITLE || "",
-  payable: process.env.E2E_PAYMENT_PAYABLE || "",
+  registrationId: registration.id,
+  eventTitle: requireFixture(f.events.guidance?.title, "the guidance event"),
+  payable: "160.37",
 };
 
 
 test.describe("pending PayGate checkout", () => {
-  test.skip(
-    !hasSessionFixture() || !fixture.registrationId || !fixture.eventTitle || !fixture.payable,
-    "Payment page fixture is not configured",
-  );
-
   test("renders the stored exact PayGate v4 UPI session", async ({ page }) => {
-    await signIn(page.context());
+    await signInAs(page.context(), registration.email);
     await page.goto(`/payment/${fixture.registrationId}`);
 
     await expect(page.getByText("Registration / Payment")).toBeVisible();

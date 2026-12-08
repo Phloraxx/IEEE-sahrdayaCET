@@ -87,15 +87,26 @@ function snapshot(row: Record<string, unknown> | undefined, keys: Iterable<strin
 export function collectionAuditInput(input: CollectionWriteAuditInput): AuditInput {
 	const entity = entityType(input.collection);
 	const id = String(input.row.id ?? "");
+	// A delete audit row must not point at the row it just removed. Only an
+	// event/registration delete has that self-reference: `DELETE FROM events`
+	// followed by `INSERT ... event_id = <id>` failed the foreign key and turned
+	// every event delete into a 409. A certificate delete still links its live
+	// event and registration, because those rows remain.
+	const selfReferenceGone = (collection: string) =>
+		input.kind === "delete" && input.collection === collection;
 	const eventId =
 		input.collection === "events"
-			? id
+			? selfReferenceGone("events")
+				? null
+				: id
 			: typeof input.row.event_id === "string"
 				? input.row.event_id
 				: null;
 	const registrationId =
 		input.collection === "registrations"
-			? id
+			? selfReferenceGone("registrations")
+				? null
+				: id
 			: typeof input.row.registration_id === "string"
 				? input.row.registration_id
 				: null;
