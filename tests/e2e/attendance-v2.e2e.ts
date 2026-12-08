@@ -1,18 +1,17 @@
-import { hasSessionFixture, signIn } from "./support/session";
+import { signIn } from "./support/session";
+import { fixtures, requireFixture } from "./support/fixtures";
 import { expect, test } from "@playwright/test";
 
+const f = fixtures();
+const registration = requireFixture(f.registrations.attendance, "the attendance registration");
 const fixture = {
-  eventId: process.env.E2E_ATTENDANCE_EVENT_ID || "",
-  ticketId: process.env.E2E_ATTENDANCE_TICKET_ID || "",
-  attendeeName: process.env.E2E_ATTENDANCE_ATTENDEE_NAME || "",
+  eventId: requireFixture(f.events.attendance?.id, "the attendance event"),
+  ticketId: requireFixture(registration.ticketId, "the attendance ticket"),
+  attendeeName: requireFixture(registration.email ? "E2E Attendee" : "", "the attendance attendee"),
 };
 
 
 test.describe("Attendance V2 browser lifecycle", () => {
-  test.skip(
-    !hasSessionFixture() || !fixture.eventId || !fixture.ticketId || !fixture.attendeeName,
-    "Attendance browser fixtures are not configured",
-  );
   test.describe.configure({ mode: "serial" });
 
   let scannerHref = "";
@@ -75,7 +74,9 @@ test.describe("Attendance V2 browser lifecycle", () => {
 
     await ticketInput.fill(fixture.ticketId);
     await page.getByRole("button", { name: "Record", exact: true }).click();
-    await expect(page.getByRole("status")).toContainText("Already recorded");
+    // A duplicate is an alert (not the success `status` region), and the current
+    // wording is explicit about the session.
+    await expect(page.getByRole("alert")).toContainText("Attendee is already present for this session");
   });
 
   test("session scanner remains usable without horizontal overflow on mobile", async ({ page }) => {

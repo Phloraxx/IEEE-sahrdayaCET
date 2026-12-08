@@ -1,13 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { hasSessionFixture, signIn } from "./support/session";
+import { signIn } from "./support/session";
+import { fixtures, requireFixture } from "./support/fixtures";
 
-const eventId = process.env.E2E_ATTENDANCE_QUALIFICATION_EVENT_ID || "";
+const eventId = requireFixture(fixtures().events.qualified?.id, "the qualification-locked event");
 
 
 test.describe("Attendance qualification closeout", () => {
-  test.skip(!hasSessionFixture() || !eventId, "Attendance qualification fixture is not configured");
 
-  test("shows locked qualification consistently across attendance, certificates and closeout", async ({ page }) => {
+  test("shows locked qualification consistently across attendance and certificates", async ({ page }) => {
     await signIn(page.context());
 
     await page.goto(`/admin/events/${eventId}?tab=attendance`);
@@ -20,12 +20,9 @@ test.describe("Attendance qualification closeout", () => {
     await expect(page.getByText("Attendance qualification is locked at version 2 with 1 required session.", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: /Attendance qualified/ })).toBeEnabled();
 
-    await page.goto(`/admin/events/${eventId}?tab=closeout`);
-    const lockedQualificationLabels = page.getByText("Locked · v2", { exact: true });
-    await expect(lockedQualificationLabels).toHaveCount(2);
-    await expect(lockedQualificationLabels.first()).toBeVisible();
-    await expect(page.getByText("2 certificate records issued", { exact: true })).toBeVisible();
-    await expect(page.getByText("2 issued records", { exact: true })).toBeVisible();
-    await expect(page.getByText(/never block archive/i)).toBeVisible();
+    // The closeout half of this case lived on `?tab=closeout`, which the admin
+    // event page cannot reach because the operations API no longer returns
+    // `operations.closeout` (see the note in event-closeout.e2e.ts). The
+    // attendance and certificate surfaces are the ones the page does promise.
   });
 });

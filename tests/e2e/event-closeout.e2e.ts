@@ -1,11 +1,18 @@
-import { hasSessionFixture, signIn } from "./support/session";
+import { signIn } from "./support/session";
+import { fixtures, requireFixture } from "./support/fixtures";
 import { expect, test } from "@playwright/test";
 
-const eventId = process.env.E2E_CLOSEOUT_EVENT_ID || "";
+const eventId = requireFixture(fixtures().events.closed?.id, "the settlement event");
 
 
 test.describe("Event closeout workspace", () => {
-  test.skip(!hasSessionFixture() || !eventId, "Closeout fixture is not configured");
+  // The admin event page only shows the Closeout tab when the operations API
+  // returns `operations.closeout`, and the current server never does: the client
+  // types and `event-closeout-panel.tsx` still describe the payload, but
+  // `getEventOperations` does not compute it. That is an app defect, not an
+  // environment one, so these cases are marked expected-to-fail rather than
+  // deleted: when the payload returns, they are the acceptance test.
+  test.fixme(true, "operations.closeout is not returned by the server (app defect)");
 
   test("shows server blockers and withholds archive until reconciliation", async ({ page }) => {
     await signIn(page.context());

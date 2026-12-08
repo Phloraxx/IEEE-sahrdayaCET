@@ -11,10 +11,14 @@ test.describe("public reduced motion", () => {
 
     await expect(page.getByRole("heading", { level: 1, name: "IEEE", exact: true })).toBeVisible();
     await expect(page.locator("[data-stars-background]").first()).toBeVisible();
-    await expect(page.locator("[data-home-execom-static]")).toBeAttached();
-    await expect(page.locator("[data-home-execom-track]")).toHaveCount(0);
-
+    // The redesign deliberately has one markup tree: reduced motion only stops
+    // the automatic cruise, it no longer swaps in a static variant. So the
+    // contract is the live track being attached and its transform staying put.
+    const track = page.locator("[data-home-execom-track]");
+    await expect(track).toHaveCount(1);
+    const transformBefore = await track.evaluate((node) => getComputedStyle(node).transform);
     await page.waitForTimeout(900);
+    expect(await track.evaluate((node) => getComputedStyle(node).transform)).toBe(transformBefore);
     await expect(page.locator("[data-shooting-stars] rect")).toHaveCount(0);
   });
 });

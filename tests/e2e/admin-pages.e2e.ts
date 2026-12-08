@@ -15,7 +15,7 @@
 import { expect, test } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { BASE_URL, COOKIE, DB_PATH, mintSession } from "./support/session";
+import { BASE_URL, DB_PATH, signIn } from "./support/session";
 const OUT_DIR = process.env.E2E_NETWORK_LOG_DIR || "runs/playwright-admin";
 
 const PAGES: Array<[string, RegExp]> = [
@@ -50,17 +50,9 @@ test.describe("Admin pages on the ported app", () => {
 	});
 
 	test.beforeEach(async ({ context }) => {
-		const { token } = mintSession();
-		await context.addCookies([
-			{
-				name: COOKIE,
-				value: token,
-				url: BASE_URL,
-				httpOnly: true,
-				secure: BASE_URL.startsWith("https://"),
-				sameSite: "Lax",
-			},
-		]);
+		// The seeded admin session; the helper installs the app's own cookie
+		// encoding, which a raw token would fail to satisfy.
+		await signIn(context);
 	});
 
 	test.afterAll(() => {
@@ -82,7 +74,7 @@ test.describe("Admin pages on the ported app", () => {
 				const entry: NetworkEntry = {
 					page: path,
 					method: request.method(),
-					url: url.replace("http://127.0.0.1:3100", ""),
+					url: url.replace(BASE_URL, ""),
 					status: response.status(),
 					resourceType: request.resourceType(),
 				};

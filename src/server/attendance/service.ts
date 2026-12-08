@@ -225,6 +225,8 @@ interface EventRow {
 	status: string | null;
 	check_in_enabled: number;
 	attendance_qualification_locked: number;
+	attendance_qualification_version: number;
+	attendance_qualification_locked_at: string | null;
 }
 
 async function loadEvent(eventId: string): Promise<EventRow> {
@@ -260,11 +262,22 @@ export async function listSessions(actor: Actor, eventId: string) {
 	await requireEventCapability(actor, "events.view", event);
 
 	const sessions = await sessionsForEvent(eventId);
+	// The panel renders the locked version, the lock timestamp and the required
+	// session count. Returning only `locked` made it print "locked · vundefined"
+	// and left the required-session copy empty.
+	const required = await query<{ n: number }>(
+		"SELECT COUNT(*) AS n FROM event_sessions WHERE event_id = ? AND required_for_certificate = 1",
+		[eventId],
+	);
 	return {
 		mode: sessions.length ? "sessions" : "legacy",
 		sessions: await Promise.all(sessions.map(sessionPayload)),
 		qualification: {
 			locked: event.attendance_qualification_locked === 1,
+			version: event.attendance_qualification_version,
+			lockedAt: event.attendance_qualification_locked_at ?? "",
+			requiredSessionCount: Number(required.rows[0]?.n ?? 0),
+			sessionCount: sessions.length,
 		},
 	};
 }

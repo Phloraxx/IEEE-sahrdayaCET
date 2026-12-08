@@ -270,7 +270,11 @@ export async function deliveryPayload(batchId: string) {
 			byStatus,
 			readiness: mailReadiness(),
 		},
-		recipients: recipients.rows.map((row) => {
+		// The client's `CertificateDeliverySnapshot` calls this list `certificates`.
+		// Returning `recipients` made `delivery.certificates` undefined and the
+		// delivery panel threw `Cannot read properties of undefined (reading filter)`
+		// on any event that already had a batch.
+		certificates: recipients.rows.map((row) => {
 			const outbox = outboxByCertificate.get(row.id);
 			return {
 				certificateId: row.id,

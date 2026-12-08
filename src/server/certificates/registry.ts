@@ -13,6 +13,7 @@ import { query } from "@/lib/db.server";
 import { hasCapability, hasEventCapability, type Actor } from "@/server/authz/capabilities";
 import { loadAssignments } from "@/server/workspace/service";
 import { accessibleEventIds } from "@/server/admin/service";
+import { certificateVerificationUrl } from "@/server/certificates/render.server";
 
 function clampInt(value: unknown, fallback: number, min: number, max: number): number {
 	const parsed = Number(value);
@@ -81,11 +82,14 @@ export async function registry(actor: Actor, input: RegistryQuery) {
 		params.push(...allowed);
 	}
 
-	if (input.status) {
+	// The page sends its "no filter" sentinel as the literal string `all`; an
+	// equality filter on that value matched nothing, so the registry showed zero
+	// credentials until every dropdown was touched.
+	if (input.status && input.status !== "all") {
 		where.push("c.status = ?");
 		params.push(input.status);
 	}
-	if (input.certificateType) {
+	if (input.certificateType && input.certificateType !== "all") {
 		where.push("c.certificate_type = ?");
 		params.push(input.certificateType);
 	}
@@ -115,8 +119,8 @@ export async function registry(actor: Actor, input: RegistryQuery) {
 
 	const rows = await query<Record<string, unknown>>(
 		`SELECT c.id, c.event_id, c.registration_id, c.volunteer_id, c.batch_id, c.template_id,
-		        c.certificate_type, c.credential_id, c.recipient_name_snapshot,
-		        c.recipient_email_snapshot, c.event_title_snapshot, c.issued_at,
+		        c.certificate_type, c.credential_id, c.verification_token, c.issuer_name_snapshot,
+		        c.recipient_name_snapshot, c.recipient_email_snapshot, c.event_title_snapshot, c.issued_at,
 		        c.status, c.revoked_at, c.revocation_reason, c.supersedes, c.superseded_by,
 		        e.title AS event_title,
 		        o.status AS delivery_status, o.attempts AS delivery_attempts,
@@ -168,6 +172,15 @@ export async function registry(actor: Actor, input: RegistryQuery) {
 			deliveryStatus: row.delivery_status ?? "not_queued",
 			deliveryAttempts: row.delivery_attempts ?? 0,
 			deliveryError: row.delivery_error ?? "",
+			// The client renders a "Verify" action for every row. Without this the
+			// anchor had no href and the registry offered no way to open a credential.
+			verificationUrl: String(row.verification_token ?? "").length
+				? certificateVerificationUrl(String(row.verification_token))
+				: "",
+			issuerName: row.issuer_name_snapshot ?? "",
+			attempts: row.delivery_attempts ?? 0,
+			sentAt: "",
+			lastError: row.delivery_error ?? "",
 		})),
 		total: totalCount,
 		page,

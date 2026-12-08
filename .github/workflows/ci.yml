@@ -4,6 +4,11 @@ on:
   push:
     branches: [main, dev]
   pull_request:
+  # Nightly extended browser lane. It is deliberately not a PR gate: motion and
+  # visual storytelling are deterministic, but they are not worth a PR's
+  # critical path.
+  schedule:
+    - cron: "17 2 * * *"
   workflow_dispatch:
 
 permissions:
@@ -310,6 +315,24 @@ jobs:
           # reuses build/), then runs Playwright. The same command runs locally:
           # `bun run test:release-gate`.
           RELEASE_GATE_SKIP_BUILD=1 bun tests/ci/release-gate.mjs
+      # The same build and Chromium cache, now driving the public, auth and
+      # seeded-content contract against its own database. Required: a failure
+      # here is a product failure, not a missing staging fixture.
+      - name: Browser contract lane (hermetic, seeded)
+        run: |
+          set -euo pipefail
+          E2E_DATA_DIR="$RUNNER_TEMP/browser-contract" E2E_SKIP_BUILD=1 E2E_KEEP=1 \
+            node tests/ci/browser-lane.mjs --lane=contract
+      - name: Browser contract artifacts on failure
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: browser-contract-artifacts
+          path: |
+            test-results/
+            playwright-report/
+            tests/e2e/tmp/run-current/fixtures.json
+          retention-days: 7
       - name: Gate logs on failure
         if: failure()
         run: |
@@ -322,6 +345,56 @@ jobs:
           path: |
             test-results/
             playwright-report/
+          retention-days: 7
+
+  # Extended browser lane: motion, visual storytelling, viewport sweeps and the
+  # expected-failure acceptance specs. Runs on a schedule and on `main`, never as
+  # a PR blocker. Same build and browser cache as the release gate.
+  browser-extended:
+    if: >-
+      github.event_name == 'schedule' ||
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: "22"
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Resolve the installed Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright browsers
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ env.PLAYWRIGHT_CACHE_VERSION }}-${{ env.PLAYWRIGHT_RUNNER }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
+      - name: Install Playwright Chromium
+        run: bunx playwright install --with-deps --only-shell chromium
+      - name: Build the app
+        run: bun run build
+      - name: Extended browser lane
+        run: |
+          set -euo pipefail
+          E2E_DATA_DIR="$RUNNER_TEMP/browser-extended" E2E_SKIP_BUILD=1 E2E_KEEP=1 \
+            node tests/ci/browser-lane.mjs --lane=extended
+      - name: Extended lane artifacts on failure
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: browser-extended-artifacts
+          path: |
+            test-results/
+            playwright-report/
+            tests/e2e/tmp/run-current/fixtures.json
           retention-days: 7
 
   # Validate the proposed merge on the production architecture. PRs, including

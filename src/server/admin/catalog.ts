@@ -515,6 +515,35 @@ async function validateEventSociety(entries: Array<[string, unknown]>): Promise<
 	}
 }
 
+/**
+ * Derive the immutable public slug for a new event.
+ *
+ * The create form asks for the title and date, not a slug, and the slug becomes
+ * the crawlable leaf URL (`/events/:slug`). Creating without one used to fail
+ * with `MISSING_FIELD slug`, so an organiser could not create an event at all.
+ * The derivation happens exactly once, at creation; the column is never rewritten
+ * afterwards, matching the "slugs are immutable" rule.
+ */
+function slugifyEventTitle(title: string): string {
+	const base = title
+		.normalize("NFKD")
+		.toLowerCase()
+		.replace(/[^a-z0-9]+/g, "-")
+		.replace(/^-+|-+$/g, "")
+		.slice(0, 72);
+	return base || "event";
+}
+
+async function uniqueEventSlug(title: string): Promise<string> {
+	const base = slugifyEventTitle(title);
+	for (let attempt = 1; attempt < 1000; attempt += 1) {
+		const candidate = attempt === 1 ? base : `${base}-${attempt}`;
+		const existing = await query<{ id: string }>("SELECT id FROM events WHERE slug = ? LIMIT 1", [candidate]);
+		if (!existing.rows[0]) return candidate;
+	}
+	return `${base}-${crypto.randomUUID().slice(0, 8)}`;
+}
+
 export async function createCatalogRecord(
 	actor: Actor,
 	entity: AdminCatalogEntity,
@@ -538,6 +567,9 @@ export async function createCatalogRecord(
 
 	const columns = await tableColumns(spec.table);
 	const entries = prepareCatalogPayload(spec, "create", body, columns, branchWide);
+	if (entity === "events" && !entries.some(([key]) => key === "slug")) {
+		entries.push(["slug", await uniqueEventSlug(String(body.title ?? ""))]);
+	}
 	if (!entries.length) {
 		throw new WorkspaceError(400, "NO_WRITABLE_FIELDS", "None of the supplied fields can be set");
 	}

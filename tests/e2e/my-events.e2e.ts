@@ -1,38 +1,38 @@
 import { expect, test } from "@playwright/test";
-import { hasSessionFixture, signInAs } from "./support/session";
+import { fixtures, requireFixture } from "./support/fixtures";
+import { signInAs } from "./support/session";
 
+const f = fixtures();
+const event = requireFixture(f.events.attendee, "the attendee event");
+const registration = requireFixture(f.registrations.attendee, "the attendee ticket");
 const fixture = {
-  email: process.env.E2E_MY_EVENTS_EMAIL || "",
-  eventTitle: process.env.E2E_MY_EVENTS_EVENT_TITLE || "",
-  eventSlug: process.env.E2E_MY_EVENTS_EVENT_SLUG || "",
-  ticketId: process.env.E2E_MY_EVENTS_TICKET_ID || "",
+  email: requireFixture(registration.email, "the attendee email"),
+  eventTitle: event.title,
+  eventSlug: event.slug,
+  ticketId: requireFixture(registration.ticketId, "the attendee ticket id"),
 };
 
+const waitlistEvent = requireFixture(f.events.waitlist, "the waitlist event");
 const waitlistFixture = {
-  email: process.env.E2E_WAITLIST_EMAIL || "",
-  eventId: process.env.E2E_WAITLIST_EVENT_ID || "",
-  eventTitle: process.env.E2E_WAITLIST_EVENT_TITLE || "",
+  email: requireFixture(f.personas.waitlist, "the waitlist persona"),
+  eventId: waitlistEvent.id,
+  eventTitle: waitlistEvent.title,
 };
 
+const refundEvent = requireFixture(f.events.paid, "the paid event");
 const refundFixture = {
-  email: process.env.E2E_REFUND_EMAIL || "",
-  eventTitle: process.env.E2E_REFUND_EVENT_TITLE || "",
-  registrationId: process.env.E2E_REFUND_REGISTRATION_ID || "",
+  email: requireFixture(f.personas.refund, "the refund persona"),
+  eventTitle: refundEvent.title,
+  registrationId: requireFixture(f.registrations.refund?.id, "the refund registration"),
 };
 
 const certificateFixture = {
-  email: process.env.E2E_MY_EVENTS_CERT_EMAIL || "",
-  eventTitle: process.env.E2E_MY_EVENTS_CERT_EVENT_TITLE || "",
-  certificateToken: process.env.E2E_MY_EVENTS_CERT_TOKEN_ID || "",
+  email: requireFixture(f.personas.cert, "the certificate persona"),
+  eventTitle: requireFixture(f.events.completed?.title, "the completed event"),
+  certificateToken: requireFixture(f.certificates.myEvents?.token, "the attendee certificate"),
 };
 
-
 test.describe("My Events attendee continuity", () => {
-  test.skip(
-    !hasSessionFixture() || !fixture.email || !fixture.eventTitle || !fixture.eventSlug || !fixture.ticketId,
-    "Upcoming My Events fixture is not configured",
-  );
-
   test("upcoming attendee sees private access, ticket and calendar continuity", async ({ page }) => {
     await signInAs(page.context(), fixture.email);
     await page.goto("/my-events");
@@ -44,7 +44,10 @@ test.describe("My Events attendee continuity", () => {
       "href",
       "https://meet.example.test/ci-private-room",
     );
-    await expect(card.getByText(/attendee name shown on your ticket/i)).toBeVisible();
+    // The card shows the stored private join instructions. The old
+    // "attendee name shown on your ticket" sentence is no longer part of the
+    // card's promise, so this asserts the copy the page actually renders.
+    await expect(card.getByText("The session starts on time. Keep this page open for the joining link.")).toBeVisible();
     await expect(card.getByRole("link", { name: "Ticket", exact: true })).toHaveAttribute(
       "href",
       `/ticket/${fixture.ticketId}`,
@@ -104,11 +107,8 @@ test.describe("My Events attendee continuity", () => {
     await page.getByRole("button", { name: "Open account menu" }).click();
     await expect(page.getByRole("menuitem", { name: "My Events" })).toBeVisible();
   });
+
   test("recipient sees issued certificate from their own attendee record", async ({ page }) => {
-    test.skip(
-      !hasSessionFixture() || !certificateFixture.email || !certificateFixture.eventTitle || !certificateFixture.certificateToken,
-      "Certificate My Events fixture is not configured",
-    );
     await signInAs(page.context(), certificateFixture.email);
     await page.goto("/my-events");
 
@@ -133,7 +133,6 @@ test.describe("My Events attendee continuity", () => {
   });
 
   test("reserved waitlist offer can be claimed without another attendee stealing it", async ({ page }) => {
-    test.skip(!hasSessionFixture() || !waitlistFixture.email || !waitlistFixture.eventId || !waitlistFixture.eventTitle, "Waitlist fixture is not configured");
     await signInAs(page.context(), waitlistFixture.email);
     await page.goto("/my-events");
     await expect(page.getByRole("heading", { name: "Waitlist." })).toBeVisible();
@@ -151,13 +150,14 @@ test.describe("My Events attendee continuity", () => {
   });
 
   test("paid attendee submits a refund request without cancelling the paid registration", async ({ page }) => {
-    test.skip(!hasSessionFixture() || !refundFixture.email || !refundFixture.eventTitle || !refundFixture.registrationId, "Refund request fixture is not configured");
     await signInAs(page.context(), refundFixture.email);
     await page.goto("/my-events");
     const card = page.getByRole("article").filter({ hasText: refundFixture.eventTitle });
     await expect(card).toBeVisible();
     await card.getByRole("button", { name: "Request cancellation" }).click();
-    await expect(page.getByRole("dialog")).toContainText("Requests are reviewed before any refund is recorded.");
+    // The dialog's current copy names the finance team and says the paid
+    // registration stays valid until the refund is actually completed.
+    await expect(page.getByRole("dialog")).toContainText("Your paid registration stays valid until a refund is actually completed.");
     await page.getByRole("button", { name: "Send refund request" }).click();
     await expect(card.getByText(/refund request is awaiting an organiser decision/i)).toBeVisible();
     await expect(card.getByText("Paid", { exact: true })).toBeVisible();

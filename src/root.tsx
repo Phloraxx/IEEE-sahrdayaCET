@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   isRouteErrorResponse,
   Link,
@@ -245,6 +245,15 @@ export function headers() {
 }
 
 export default function App() {
+  // A hydration signal for browser tests. The suite needs to know when React
+  // owns an SSR-rendered controlled input before typing into it; `fill()` on a
+  // page whose bundle has not run sets the DOM value with no listener, and the
+  // interaction silently disappears. The attribute is inert in production and
+  // is set only from the client, so SSR output never carries it.
+  useEffect(() => {
+    document.documentElement.dataset.hydrated = "true";
+  }, []);
+
   const [queryClient] = useState(
     () =>
       new QueryClient({
