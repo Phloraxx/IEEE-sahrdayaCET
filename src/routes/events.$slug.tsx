@@ -28,7 +28,8 @@ import { downloadRegistrationReceipt } from "@/lib/data/receipt.client";
 import type { MyEventRegistration } from "@/lib/registration-state";
 import Footer from "@/components/Footer";
 import { APP_URL } from "@/lib/constants";
-import { htmlToPlainText, sanitizeRichHtml } from "@/lib/rich-text";
+import { htmlToPlainText } from "@/lib/rich-text";
+import { sanitizeRichHtml } from "@/lib/rich-text.server";
 import { formatAppDateISO, formatDate, formatDay, formatEventTime, formatMonth, formatWeekdayShort, formatYear } from "@/lib/dates";
 import { eventTitleSize, MOTION_DURATION, MOTION_EASE } from "@/lib/motion";
 import type { EventAvailabilityKind } from "@/lib/event-availability";
@@ -57,7 +58,9 @@ export async function loader({
   if (!params.slug) throw new Response("Event not found", { status: 404 });
   const event = await fetchEventBySlug(params.slug);
   if (!event) throw new Response("Event not found", { status: 404 });
-  return { event };
+  // Sanitise once, on the server. The component renders this string as HTML, so
+  // the parser that produces it must not ship to every visitor.
+  return { event: { ...event, description: sanitizeRichHtml(event.description) } };
 }
 
 function resolveEventImage(event: SerializableEvent): string {
@@ -419,7 +422,7 @@ export default function EventDetailPage() {
           <div className="min-w-0">
             <h2 className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#00629B]">About the event</h2>
             {event.description ? (
-              <section className="prose prose-slate mt-6 max-w-3xl prose-headings:font-semibold prose-headings:tracking-[-0.035em] prose-p:text-[1.05rem] prose-p:leading-8 prose-p:text-black/68 prose-a:text-[#00629B]" dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(event.description) }} />
+              <section className="prose prose-slate mt-6 max-w-3xl prose-headings:font-semibold prose-headings:tracking-[-0.035em] prose-p:text-[1.05rem] prose-p:leading-8 prose-p:text-black/68 prose-a:text-[#00629B]" dangerouslySetInnerHTML={{ __html: event.description }} />
             ) : (
               <p className="mt-6 max-w-2xl text-lg leading-8 text-black/55">Full event details will be added here by the organising society.</p>
             )}
