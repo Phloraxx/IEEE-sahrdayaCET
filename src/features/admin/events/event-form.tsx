@@ -116,7 +116,7 @@ export function EventForm({ mode, eventId, initialSocietyId, allowSocietyTransfe
   const [submitError, setSubmitError] = useState<string | null>(null); const [dirty, setDirty] = useState(false);
   const [availabilityChoice, setAvailabilityChoice] = useState<Availability | null>(null); const [feeChoice, setFeeChoice] = useState<"free" | "paid" | null>(null);
   const { data: societies } = useQuery<{ societies: SocietyOption[] }>({ queryKey: ["admin-societies-options"], queryFn: () => listAdminSocieties({ perPage: 200 }), staleTime: 60_000 });
-  const { data: existing, isLoading: existingLoading } = useQuery<{ event: Record<string, unknown> }>({ queryKey: ["admin-event", eventId], queryFn: () => getAdminEvent(eventId!), enabled: isEdit && Boolean(eventId) });
+  const { data: existing, isLoading: existingLoading, error: existingError, refetch: refetchExisting } = useQuery<{ event: Record<string, unknown> }>({ queryKey: ["admin-event", eventId], queryFn: () => getAdminEvent(eventId!), enabled: isEdit && Boolean(eventId) });
   const { data: existingCoupons } = useQuery<{ coupons: Coupon[] }>({ queryKey: ["admin-event-coupons", eventId], queryFn: () => listEventCoupons(eventId!), enabled: isEdit && Boolean(eventId) });
   const { data: existingPrivateDetails } = useQuery<AdminEventPrivateDetails>({ queryKey: ["admin-event-private-details", eventId], queryFn: () => getAdminEventPrivateDetails(eventId!), enabled: isEdit && Boolean(eventId), staleTime: 30_000 });
   useEffect(() => {
@@ -124,8 +124,8 @@ export function EventForm({ mode, eventId, initialSocietyId, allowSocietyTransfe
     const timeTbc = Boolean(e.timeTbc);
     const hydrated: EventFormState = {
       title: String(e.title ?? ""), description: String(e.description ?? ""), date: timeTbc ? toAppDateOnly(e.date as string | undefined) : toAppDateTimeLocal(e.date as string | undefined), endDate: timeTbc ? "" : toAppDateTimeLocal(e.endDate as string | undefined), timeTbc, venue: String(e.venue ?? ""), timezone: String(e.timezone ?? "") || "Asia/Kolkata", attendanceMode: getEventAttendanceMode({ attendanceMode: String(e.attendanceMode ?? ""), venue: String(e.venue ?? "") }), locationAddress: String(e.locationAddress ?? ""),
-      price: String(e.price ?? "0"), ieeeMemberDiscountPercent: String(Number(e.ieeeMemberDiscountPercent) || 0), maxCapacity: e.maxCapacity != null && Number(e.maxCapacity) > 0 ? String(e.maxCapacity) : "", status: String(e.status ?? "draft"), society: String(e.society ?? ""),
-      registrationMode: safeMode(e.registrationMode, e.registrationOpen, e.externalFormUrl), registrationOpen: e.registrationOpen !== false, checkInEnabled: e.checkInEnabled !== false, collectIeeeMember: Boolean(e.collectIeeeMember),
+      price: String(e.price ?? "0"), ieeeMemberDiscountPercent: String(Number(e.ieeeMemberDiscountPercent) || 0), maxCapacity: e.maxCapacity != null && Number(e.maxCapacity) > 0 ? String(e.maxCapacity) : "", status: String(e.status ?? "draft"), society: String(e.societyId ?? e.society ?? ""),
+      registrationMode: safeMode(e.registrationMode, e.registrationOpen, e.externalFormUrl), registrationOpen: Boolean(e.registrationOpen), checkInEnabled: Boolean(e.checkInEnabled), collectIeeeMember: Boolean(e.collectIeeeMember),
       eligibleSemesters: normalizeEligibleSemesters(Array.isArray(e.eligibleSemesters) ? e.eligibleSemesters as string[] : []), eligibleProgrammes: normalizeEligibleProgrammes(Array.isArray(e.eligibleProgrammes) ? e.eligibleProgrammes as string[] : []), requirements: normalizeEventRequirements(e.requirements), attendeeNote: String(e.attendeeNote ?? ""),
       registrationStart: toAppDateTimeLocal(e.registrationStart as string | undefined), registrationDeadline: toAppDateTimeLocal(e.registrationDeadline as string | undefined),
       allowSelfCancellation: Boolean(e.allowSelfCancellation), selfCancellationUntil: toAppDateTimeLocal(e.selfCancellationUntil as string | undefined),
@@ -141,6 +141,17 @@ export function EventForm({ mode, eventId, initialSocietyId, allowSocietyTransfe
   useEffect(() => { if (!dirty) return; const handler = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; }; window.addEventListener("beforeunload", handler); return () => window.removeEventListener("beforeunload", handler); }, [dirty]);
   const setSection = (next: SetupSection) => { const params = new URLSearchParams(searchParams); params.set("section", next); setSearchParams(params, { replace: true }); };
   const patch = <K extends keyof EventFormState>(key: K, value: EventFormState[K]) => { setDirty(true); setForm((current) => ({ ...current, [key]: value })); };
+  /**
+   * The host society is required in this editor (validation refuses a blank
+   * one) and fixed after creation unless an admin transfers it. Radix reports an
+   * empty selection while the asynchronous society list has not registered an
+   * item for the stored value; accepting that report would silently blank the
+   * host and block every save, so an "empty" change is not a user intent here.
+   */
+  const keepHostSociety = (value: string) => {
+    if (!value || value === "__none__") return;
+    patch("society", value);
+  };
   const setTimeTbc = (checked: boolean) => {
     setDirty(true);
     setForm((current) => ({
@@ -150,6 +161,15 @@ export function EventForm({ mode, eventId, initialSocietyId, allowSocietyTransfe
       endDate: checked ? "" : current.endDate,
     }));
   };
+  // A Select whose `value` matches no item in its list does not display the
+  // stored selection, and the option list arrives asynchronously. Keeping the
+  // current host in the list means the field never renders blank and never
+  // reports an empty selection while the list is loading.
+  const societyChoices = useMemo(() => {
+    const list = societies?.societies ?? [];
+    if (!form.society || list.some((society) => society.id === form.society)) return list;
+    return [{ id: form.society, name: form.society }, ...list];
+  }, [societies, form.society]);
   const availability: Availability = useMemo(() => availabilityChoice ?? (!form.registrationOpen ? "paused" : form.registrationStart && timestamp(form.registrationStart) > Date.now() ? "scheduled" : "open"), [availabilityChoice, form.registrationOpen, form.registrationStart]);
   const feeMode: "free" | "paid" = feeChoice ?? (Number(form.price) > 0 ? "paid" : "free");
   const existingRecord = existing?.event ?? null;
@@ -204,7 +224,9 @@ export function EventForm({ mode, eventId, initialSocietyId, allowSocietyTransfe
     contactEmail: form.contactEmail.trim(), contactPhone: form.contactPhone.trim(), externalLink: form.externalLink.trim(), tags: form.tags.trim(), externalFormUrl: form.externalFormUrl.trim(),
     formTemplate: customFields, maxCapacity: form.maxCapacity ? Number(form.maxCapacity) : 0, coupons }); };
   const handleSubmit = async (event: React.FormEvent) => {
-    event.preventDefault(); setSubmitError(null); const validation = validate();
+    event.preventDefault(); setSubmitError(null);
+    if (isEdit && !baseline) { setSubmitError("This event has not finished loading. Reload before saving; nothing was changed."); return; }
+    const validation = validate();
     if (validation) { setSubmitError(validation[1]); if (isEdit) setSection(validation[0]); return; }
     setSubmitting(true);
     try {
@@ -227,6 +249,11 @@ export function EventForm({ mode, eventId, initialSocietyId, allowSocietyTransfe
   };
   const leaveEditor = () => { if (dirty && !window.confirm("Discard your unsaved changes?")) return; navigate(eventId ? `/admin/events/${eventId}` : "/admin/events"); };
   if (isEdit && existingLoading) return <div className="space-y-4"><Skeleton className="h-20" /><Skeleton className="h-[520px]" /></div>;
+  if (isEdit && (existingError || !existing)) return <div role="alert" className="mx-auto max-w-2xl rounded-2xl border border-destructive/25 bg-destructive/5 p-6">
+    <p className="font-semibold text-destructive">This event could not be loaded.</p>
+    <p className="mt-2 text-sm leading-6 text-muted-foreground">{requestErrorMessage(existingError, "The stored configuration did not arrive, so the editor cannot show it.")} Saving an unloaded form would replace stored settings with defaults, so the editor is closed until it loads.</p>
+    <div className="mt-4 flex gap-2"><Button type="button" variant="outline" onClick={() => refetchExisting()}>Try again</Button><Button type="button" variant="ghost" onClick={leaveEditor}>Back to events</Button></div>
+  </div>;
   if (!isEdit) return <form onSubmit={handleSubmit} className="mx-auto max-w-4xl"><div className="overflow-hidden rounded-2xl border border-border bg-card">
     <div className="border-b border-border bg-muted/20 px-6 py-5 sm:px-8"><div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.14em] text-primary"><span className="grid h-7 w-7 place-items-center rounded-full bg-primary text-primary-foreground">1</span>Start a draft</div><h2 className="mt-4 text-3xl font-semibold tracking-tight">Give the event its essentials.</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Create the draft first. Registration, fees, attendee questions and communication come next inside the event.</p></div>
     <div className="grid gap-6 p-6 sm:p-8"><div className="grid gap-2"><Label htmlFor="draft-title">Event name *</Label><Input id="draft-title" value={form.title} onChange={(e) => patch("title", e.target.value)} placeholder="e.g. Introduction to Hardware Security" maxLength={200} /></div>
@@ -251,7 +278,7 @@ export function EventForm({ mode, eventId, initialSocietyId, allowSocietyTransfe
           <div className="space-y-3"><div className="grid gap-4 sm:grid-cols-2"><div className="grid gap-2"><Label htmlFor="evt-date">{form.timeTbc ? "Event date *" : "Start *"}</Label><Input id="evt-date" type={form.timeTbc ? "date" : "datetime-local"} value={form.date} onChange={(e) => patch("date", e.target.value)} /></div>{!form.timeTbc && <div className="grid gap-2"><Label htmlFor="evt-end">End</Label><Input id="evt-end" type="datetime-local" min={form.date || undefined} value={form.endDate} onChange={(e) => patch("endDate", e.target.value)} /></div>}</div><label htmlFor="evt-time-tbc" className="flex items-start gap-3 rounded-xl border border-border px-4 py-3"><input id="evt-time-tbc" type="checkbox" checked={form.timeTbc} onChange={(e) => setTimeTbc(e.target.checked)} className="mt-1" /><span><span className="block text-sm font-medium">Time to be confirmed</span><span className="mt-0.5 block text-xs leading-5 text-muted-foreground">Treat this as a date-only event until organisers publish the exact time. Public pages will never show a placeholder 12:00 am.</span></span></label></div>
           <div className="space-y-3"><Label>Attendance</Label><div className="grid gap-2 sm:grid-cols-3">{(["onsite", "online", "hybrid"] as EventAttendanceMode[]).map((value) => <button key={value} type="button" onClick={() => patch("attendanceMode", value)} className={`rounded-lg border px-3 py-3 text-left text-sm ${form.attendanceMode === value ? "border-primary bg-primary/5 font-semibold" : "border-border"}`}>{value === "onsite" ? "On site" : value === "online" ? "Online" : "Hybrid"}</button>)}</div><p className="text-xs text-muted-foreground">Schedule is stored in Asia/Kolkata (IST). Online access for attendees is kept private below, never in the public event record.</p></div>
           {form.attendanceMode !== "online" && <><div className="grid gap-2"><Label htmlFor="evt-venue">Venue *</Label><div className="relative"><MapPin className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input id="evt-venue" className="pl-9" value={form.venue} onChange={(e) => patch("venue", e.target.value)} placeholder="AI Lab / Main Auditorium" /></div></div><div className="grid gap-2"><Label htmlFor="evt-address">Public address</Label><Input id="evt-address" value={form.locationAddress} onChange={(e) => patch("locationAddress", e.target.value)} placeholder="Optional full address for directions and search" maxLength={500} /><p className="text-xs text-muted-foreground">Keep this public. Do not place meeting credentials or attendee-only instructions here.</p></div></>}
-          <div className="grid gap-2"><Label>Host society *</Label><Select value={form.society || "__none__"} disabled={!allowSocietyTransfer} onValueChange={(value) => patch("society", value === "__none__" ? "" : value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{(societies?.societies ?? []).map((society) => <SelectItem key={society.id} value={society.id}>{society.name}</SelectItem>)}</SelectContent></Select>{!allowSocietyTransfer && <p className="text-xs text-muted-foreground">The host society is fixed after creation. A platform administrator can transfer it when necessary.</p>}</div>
+          <div className="grid gap-2"><Label>Host society *</Label><Select value={form.society || "__none__"} disabled={!allowSocietyTransfer || !societies} onValueChange={(value) => keepHostSociety(value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{societyChoices.map((society) => <SelectItem key={society.id} value={society.id}>{society.name}</SelectItem>)}</SelectContent></Select>{!allowSocietyTransfer && <p className="text-xs text-muted-foreground">The host society is fixed after creation. A platform administrator can transfer it when necessary.</p>}</div>
         </div><div className="space-y-3"><Label>Event banner</Label><ImageUpload label="" currentUrl={bannerUrl} onChange={(file) => { setDirty(true); setBannerFile(file); if (file) setRemoveBanner(false); }} onRemove={() => { setDirty(true); setRemoveBanner(true); }} previewClassName="aspect-[16/7] h-auto w-full object-cover" /><div className="rounded-xl bg-muted/35 p-4 text-xs leading-5 text-muted-foreground"><strong className="text-foreground">Recommended:</strong> 1600 × 700 px or a similar wide 16:7 crop. Keep important text and faces away from the edges.</div></div></div>
       </div>}
       {section === "registration" && <div className="space-y-7"><SectionTitle eyebrow="02 · Registration" title="How will people join?" description="Method and availability are separate. Pausing registration never deletes its setup." />

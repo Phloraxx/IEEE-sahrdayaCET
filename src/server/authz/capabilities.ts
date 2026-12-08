@@ -195,6 +195,19 @@ export interface ScopeContext {
 	eventId?: string;
 }
 
+/**
+ * The normalised target of an assignment decision.
+ *
+ * Built only from the database (see `resolveAssignmentTarget` in the workspace
+ * service), never from the request body, so no client string can reach the
+ * scope comparison below. For event targets `societyId` is `events.society_id`
+ * and is `""` when the event has no society.
+ */
+export type AssignmentTarget =
+	| { scopeType: "branch" }
+	| { scopeType: "society"; societyId: string }
+	| { scopeType: "event"; eventId: string; societyId: string };
+
 // ---------------------------------------------------------------------------
 // Role helpers
 // ---------------------------------------------------------------------------
@@ -444,23 +457,34 @@ export function effectiveCapabilities(
  *
  * Used to stop a society manager from granting roles at branch scope, or an
  * event manager from granting society-scope roles.
+ *
+ * Policy — an actor may only delegate a role when their own authority covers
+ * the *same* scope the role is granted at:
+ *
+ *   - a `branch` assignment covers every target (single-branch deployment);
+ *   - a `society` assignment covers the events *of that society*, compared
+ *     against `events.society_id` and never against a caller-supplied id;
+ *   - authority in one society therefore never composes into authority over
+ *     another society's event, even when the actor holds several assignments;
+ *   - an event with no society (`societyId === ""`) matches no society
+ *     assignment at all: `""` is not a wildcard, it is "no society", so the
+ *     organizer/finance roles fall back to branch managers only.
  */
 export function hasHigherScopeAssignmentManager(
 	actor: Actor | null | undefined,
 	assignments: readonly Assignment[],
-	scopeType: string,
-	societyId?: string | null,
-	eventSocietyId?: string | null,
+	target: AssignmentTarget,
 	nowMs?: number,
 ): boolean {
-	const targetSociety = String(societyId ?? eventSocietyId ?? "");
+	if (target.scopeType === "branch") return false;
 	for (const row of activeAssignments(assignments, nowMs)) {
 		if (!capabilitiesForRole(row.roleCode).includes("assignments.manage")) continue;
 		if (row.scopeType === "branch") return true;
 		if (
-			scopeType === "event" &&
+			target.scopeType === "event" &&
+			target.societyId !== "" &&
 			row.scopeType === "society" &&
-			row.societyId === targetSociety
+			row.societyId === target.societyId
 		) {
 			return true;
 		}
@@ -468,43 +492,37 @@ export function hasHigherScopeAssignmentManager(
 	return false;
 }
 
-/** May the actor manage assignments at this scope? */
+/** May the actor manage assignments at this resolved target? */
 export function mayManageAssignments(
 	actor: Actor | null | undefined,
 	assignments: readonly Assignment[],
-	scopeType: string,
-	societyId?: string | null,
-	event?: { id?: string; societyId?: string | null } | null,
+	target: AssignmentTarget,
 	nowMs?: number,
 ): boolean {
 	if (authRole(actor) === "admin") return true;
-	if (scopeType === "branch") {
+	if (target.scopeType === "branch") {
 		return hasCapability(actor, "assignments.manage", {}, assignments, nowMs);
 	}
-	if (scopeType === "society") {
+	if (target.scopeType === "society") {
 		return hasCapability(
 			actor,
 			"assignments.manage",
-			{ societyId: societyId ?? "" },
+			{ societyId: target.societyId },
 			assignments,
 			nowMs,
 		);
 	}
-	if (scopeType === "event") {
-		if (!event) return false;
-		return hasEventCapability(
-			actor,
-			"assignments.manage",
-			event,
-			assignments,
-			nowMs,
-		);
-	}
-	return false;
+	return hasEventCapability(
+		actor,
+		"assignments.manage",
+		{ id: target.eventId, societyId: target.societyId },
+		assignments,
+		nowMs,
+	);
 }
 
 /**
- * May the actor grant `roleCode` at this scope?
+ * May the actor grant `roleCode` at this resolved target?
  *
  * Branch scope is admin-only. Society scope: organizer/finance need a
  * higher-scope manager; content_editor does not. Event scope: organizer/finance
@@ -514,27 +532,19 @@ export function mayGrantRole(
 	actor: Actor | null | undefined,
 	assignments: readonly Assignment[],
 	roleCode: string,
-	scopeType: string,
-	societyId?: string | null,
-	event?: { id?: string; societyId?: string | null } | null,
+	target: AssignmentTarget,
 	nowMs?: number,
 ): boolean {
 	if (authRole(actor) === "admin") return true;
 
+	const scopeType = target.scopeType;
 	const accessRole = canonicalRoleCode(roleCode);
 	if (!validRoleCode(roleCode, scopeType)) return false;
 	if (roleScopeType(roleCode, scopeType) !== scopeType) return false;
-	if (!mayManageAssignments(actor, assignments, scopeType, societyId, event, nowMs)) return false;
+	if (!mayManageAssignments(actor, assignments, target, nowMs)) return false;
 	if (scopeType === "branch") return false;
 
-	const higherScopeManager = hasHigherScopeAssignmentManager(
-		actor,
-		assignments,
-		scopeType,
-		societyId,
-		event?.societyId ?? null,
-		nowMs,
-	);
+	const higherScopeManager = hasHigherScopeAssignmentManager(actor, assignments, target, nowMs);
 
 	if (scopeType === "society") {
 		if (accessRole === "organizer" || accessRole === "finance") return higherScopeManager;
@@ -549,4 +559,25 @@ export function mayGrantRole(
 		);
 	}
 	return false;
+}
+
+/**
+ * May `actor` create an assignment for `granteeUserId`?
+ *
+ * Policy: a non-admin may delegate authority to another person but never to
+ * themselves. A self-grant is the only case where the granter and the
+ * beneficiary of the new capability are the same principal, so it turns "I may
+ * grant this" into "I may take this", and the resulting row outlives the
+ * assignment that justified it. Admins are exempt because they already hold
+ * every capability, so the rule costs them nothing. Revocation deliberately
+ * does not use this: resigning from a role is the same right as being granted
+ * it, and a manager must be able to step down.
+ */
+export function mayGrantAssignmentTo(
+	actor: Actor | null | undefined,
+	granteeUserId: string,
+): boolean {
+	if (authRole(actor) === "admin") return true;
+	if (!actor?.id) return false;
+	return granteeUserId !== "" && granteeUserId !== actor.id;
 }
