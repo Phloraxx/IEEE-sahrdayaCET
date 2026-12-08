@@ -15,8 +15,7 @@ import { expect, test } from "@playwright/test";
 import Database from "better-sqlite3";
 import { createHash, randomBytes } from "node:crypto";
 
-const DB_PATH = process.env.E2E_SQLITE_PATH || "";
-const COOKIE = process.env.E2E_SESSION_COOKIE || "__Host-ieee_session";
+import { BASE_URL, COOKIE, DB_PATH } from "./support/session";
 
 function mintSession(userId: string): string {
 	const db = new Database(DB_PATH);
@@ -71,7 +70,7 @@ test.describe("collection endpoint authorization", () => {
 	});
 
 	async function get(path: string, cookie: string) {
-		return (await fetch(`${process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:3100"}${path}`, {
+		return (await fetch(`${BASE_URL}${path}`, {
 			headers: { Cookie: `${COOKIE}=${cookie}` },
 		})).status;
 	}
@@ -110,7 +109,7 @@ test.describe("collection endpoint authorization", () => {
 
 	test("a plain user cannot list users", async () => {
 		const response = await fetch(
-			`${process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:3100"}/api/records/users?perPage=5`,
+			`${BASE_URL}/api/records/users?perPage=5`,
 			{ headers: { Cookie: `${COOKIE}=${plainCookie}` } },
 		);
 		expect(response.status).toBe(200);
@@ -244,4 +243,4 @@ async function remove(path: string, cookie: string): Promise<number> {
 	return (await fetch(`${BASE}${path}`, { method: "DELETE", headers: { Cookie: `${COOKIE}=${cookie}` } })).status;
 }
 
-const BASE = process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:3100";
+const BASE = BASE_URL;

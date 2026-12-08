@@ -370,7 +370,7 @@ export default function EventDetailPage() {
                   </h1>
                 </div>
 
-                <div className="hidden shrink-0 rounded-[10px] bg-white p-1 shadow-[0_8px_20px_-10px_rgba(6,17,29,0.45)] ring-1 ring-black/[0.06] sm:block">
+                <div data-testid="event-artwork" className="hidden shrink-0 rounded-[10px] bg-white p-1 shadow-[0_8px_20px_-10px_rgba(6,17,29,0.45)] ring-1 ring-black/[0.06] sm:block">
                   <div className="relative grid h-20 w-16 place-items-center overflow-hidden rounded-[6px] bg-[#0b2239]">
                     {eventArtwork ? (
                       <EventArtworkPreview src={eventArtwork.src} alt="" />
@@ -381,7 +381,7 @@ export default function EventDetailPage() {
                 </div>
               </div>
 
-              <div className="mt-8 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-[auto_12rem_minmax(0,1fr)] sm:items-end">
+              <div data-testid="event-facts" className="mt-8 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-[auto_12rem_minmax(0,1fr)] sm:items-end">
                 <div>
                   <span className="block font-mono text-5xl font-semibold leading-none tracking-[-0.08em] tabular-nums text-[#111315]">{formatDay(event.date)}</span>
                   <span className="mt-1.5 block font-mono text-[9px] font-bold uppercase tracking-[0.16em] text-black/58">{formatMonth(event.date)} · {formatWeekdayShort(event.date)}</span>

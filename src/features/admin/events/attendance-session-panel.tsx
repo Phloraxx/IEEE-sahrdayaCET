@@ -42,10 +42,23 @@ interface SessionFormState {
   requiredForCertificate: boolean;
 }
 
+/**
+ * A session defaults to the event's own window. When the event has no end time
+ * (or an end at/before its start) the session needs a usable duration, otherwise
+ * the dialog opens with start === end and Save is rejected by the server with
+ * "Session end must be after its start".
+ */
+function defaultSessionEnd(start: string, end: string) {
+  const startMs = Date.parse(start);
+  const endMs = Date.parse(end);
+  if (Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs) return end;
+  return Number.isFinite(startMs) ? new Date(startMs + 60 * 60_000).toISOString() : end;
+}
+
 const emptyForm = (start = "", end = "", venue = ""): SessionFormState => ({
   title: "",
   startsAt: toAppDateTimeLocal(start),
-  endsAt: toAppDateTimeLocal(end),
+  endsAt: toAppDateTimeLocal(defaultSessionEnd(start, end)),
   venue,
   attendanceWeight: "1",
   attendanceEnabled: true,

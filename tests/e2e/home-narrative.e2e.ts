@@ -23,7 +23,7 @@ test.describe("Home narrative", () => {
     await page.goto("/");
     const section = page.locator("section#execom");
     await expect(section.getByRole("link", { name: "View full Execom" })).toBeVisible();
-    if (await section.getByRole("list", { name: "Core executive committee" }).count()) {
+    if (await section.getByRole("list", { name: "Executive committee members" }).count()) {
       await expect(section.getByRole("listitem").first()).toBeVisible();
     } else {
       await expect(section.getByText(/The core team roster is not available here yet/)).toBeVisible();

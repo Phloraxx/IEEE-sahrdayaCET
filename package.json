@@ -13,13 +13,14 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:ui": "vitest --ui",
-    "test:e2e": "playwright test",
-    "test:e2e:headed": "playwright test --headed",
+    "test:e2e": "node tests/e2e/prepare.mjs && playwright test",
+    "test:e2e:headed": "node tests/e2e/prepare.mjs && playwright test --headed",
     "test:e2e:release-gate": "playwright test --config playwright.release-gate.config.ts",
     "typecheck": "react-router typegen && tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc/tsconfig.tsbuildinfo",
     "test:unit": "vitest run",
     "test:integration": "tsx tests/integration-db.mjs && tsx tests/integration-migrate-schema.mjs && tsx tests/integration-storage-guard.mjs && tsx tests/integration-remediation.mjs",
-    "test:release-gate": "node tests/ci/release-gate.mjs"
+    "test:release-gate": "node tests/ci/release-gate.mjs",
+    "test:e2e:browser": "node tests/ci/browser-lane.mjs"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.2.9",
