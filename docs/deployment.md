@@ -238,6 +238,21 @@ app (dashboard → Resources, stored in the app spec) and applied by a rollout;
 `docker update` can apply the same cgroup values live, but that does not change
 the desired state and will be reconciled away on the next deploy.
 
+The supported way to set them so a deploy keeps them is the CLI, which applies the values
+to the running container live and records them in the app spec:
+
+```bash
+lrail apps scale ieee-prod --memory 1Gi --cpu 2 --swap-memory 2Gi
+lrail apps get ieee-prod --json | jq .resources   # memory_bytes, nano_cpus, swap_memory_bytes
+docker inspect "$(docker ps --format '{{.Names}}' | grep '^ieee-prod-')" \
+  --format 'Memory={{.HostConfig.Memory}} Swap={{.HostConfig.MemorySwap}} NanoCpus={{.HostConfig.NanoCpus}}'
+```
+
+`swap-memory` is the memory **plus** swap limit, so `2Gi` with `1Gi` memory means 1 GiB of swap.
+A container recreated by a deploy inherits the spec; a container that was only ever adjusted with
+`docker update` comes back unbounded. That is what happened between 2026-12-07 and 2026-12-08, so
+verify `HostConfig.Memory` after any deploy that did not go through `apps scale`.
+
 Measured basis (2026-12-07, same image): steady request load ~70–75 MiB; a full
 certificate pipeline peaked at ~190 MB; a certificate render plus a large image
 resize peaked at ~264 MB. The certificate render cache is byte-capped at
