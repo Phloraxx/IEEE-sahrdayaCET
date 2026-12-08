@@ -1,19 +1,31 @@
-import { Link } from "react-router";
-import { useQuery } from "@tanstack/react-query";
+import { Link, useLoaderData } from "react-router";
+import type { LoaderFunctionArgs } from "react-router";
 import { AlertTriangle, ArrowRight, BellRing, CalendarDays, CircleDollarSign, ClipboardList, ScanLine } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
+
 import { Skeleton } from "@/components/ui/skeleton";
-import { getAdminStats, type AdminStats } from "@/lib/data/admin-stats.client";
+import { getSessionUser } from "@/server/auth/session.server";
+import { redirect } from "react-router";
+import { dashboardStats, type DashboardStats } from "@/server/admin/dashboard";
 import { formatDateTime } from "@/lib/dates";
 import { adminMeta } from "@/lib/admin-meta";
 
 function DashboardSkeleton() { return <div className="space-y-6"><Skeleton className="h-20 w-full" /><Skeleton className="h-52 w-full" /><div className="grid gap-4 lg:grid-cols-2"><Skeleton className="h-80" /><Skeleton className="h-80" /></div></div>; }
 function humanAction(value: string) { return value.replace(/[._-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()); }
 
+/**
+ * The dashboard is assembled on the server now: one loader, one set of scoped
+ * SQL reads. It used to be ~26 browser requests, each authorized separately.
+ */
+export async function loader({ request }: LoaderFunctionArgs) {
+  const context = await getSessionUser(request);
+  if (!context) throw redirect("/", 302);
+  const stats: DashboardStats = await dashboardStats({ id: context.user.id, role: context.user.role });
+  return { stats };
+}
+
 export default function AdminDashboard() {
-  const { data: stats, isLoading, isError, error } = useQuery<AdminStats>({ queryKey: ["admin-stats"], queryFn: getAdminStats, retry: 1, staleTime: 20_000 });
-  if (isLoading) return <DashboardSkeleton />;
-  if (isError || !stats) return <Card className="border-destructive/40"><CardContent className="p-6"><h2 className="font-semibold">Operations data unavailable</h2><p className="mt-1 text-sm text-muted-foreground">{(error as Error)?.message ?? "Could not load admin data."}</p></CardContent></Card>;
+  const { stats } = useLoaderData<typeof loader>();
+  if (!stats) return <DashboardSkeleton />;
 
   const attention = [
     ...(stats.financeAuthorized ? [
