@@ -64,3 +64,84 @@ export function normalizeDeclaredImageType(value: string | null | undefined): st
 	if (raw === "image/jpg" || raw === "image/pjpeg") return "image/jpeg";
 	return raw;
 }
+
+/**
+ * Intrinsic pixel size, read from the container header.
+ *
+ * The certificate template records the canvas size at the moment its artwork is
+ * saved, and publish refuses a template without one. Reading it from the header
+ * keeps that honest: the browser never gets to declare a size that disagrees
+ * with the bytes it uploaded.
+ */
+export function imageDimensions(bytes: Uint8Array): { width: number; height: number } | null {
+	const mime = sniffImageMime(bytes);
+	if (!mime) return null;
+	const at = (index: number): number => bytes[index] ?? 0;
+	const read = (offset: number, size: number, littleEndian: boolean): number => {
+		if (offset + size > bytes.length) return 0;
+		let value = 0;
+		for (let i = 0; i < size; i += 1) {
+			const index = littleEndian ? offset + size - 1 - i : offset + i;
+			value = value * 256 + at(index);
+		}
+		return value;
+	};
+
+	if (mime === "image/png") {
+		// IHDR is the first chunk: 8 signature + 4 length + 4 type, then width/height.
+		const width = read(16, 4, false);
+		const height = read(20, 4, false);
+		return width > 0 && height > 0 ? { width, height } : null;
+	}
+
+	if (mime === "image/gif") {
+		const width = read(6, 2, true);
+		const height = read(8, 2, true);
+		return width > 0 && height > 0 ? { width, height } : null;
+	}
+
+	if (mime === "image/webp") {
+		const tag = String.fromCharCode(at(12), at(13), at(14), at(15));
+		if (tag === "VP8X") {
+			const width = read(24, 3, true) + 1;
+			const height = read(27, 3, true) + 1;
+			return width > 0 && height > 0 ? { width, height } : null;
+		}
+		if (tag === "VP8 ") {
+			const width = read(26, 2, true) & 0x3fff;
+			const height = read(28, 2, true) & 0x3fff;
+			return width > 0 && height > 0 ? { width, height } : null;
+		}
+		if (tag === "VP8L") {
+			const bits = read(21, 4, true);
+			const width = (bits & 0x3fff) + 1;
+			const height = ((bits >> 14) & 0x3fff) + 1;
+			return width > 0 && height > 0 ? { width, height } : null;
+		}
+		return null;
+	}
+
+	// JPEG: walk the marker segments to the first start-of-frame.
+	let offset = 2;
+	while (offset + 9 < bytes.length) {
+		if (at(offset) !== 0xff) {
+			offset += 1;
+			continue;
+		}
+		const marker = at(offset + 1);
+		if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+			offset += 2;
+			continue;
+		}
+		const length = read(offset + 2, 2, false);
+		if (length < 2) return null;
+		const isFrame = marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc;
+		if (isFrame) {
+			const height = read(offset + 5, 2, false);
+			const width = read(offset + 7, 2, false);
+			return width > 0 && height > 0 ? { width, height } : null;
+		}
+		offset += 2 + length;
+	}
+	return null;
+}

@@ -30,11 +30,6 @@ async function dragPlacement(page: Page, testId: string, inputId: string, dx: nu
 }
 
 test.describe("Certificate editor real interactions", () => {
-  // Same app defect as certificate-template-studio: the editor's Save is a
-  // multipart request and the template PATCH route only parses JSON, so no
-  // interaction can be persisted.
-  test.fixme(true, "certificate template artwork save is not implemented server-side (app defect)");
-
   test("persists real editor controls, drag changes, email copy, and a new version", async ({ page }) => {
     await signIn(page.context());
     const browserErrors: string[] = [];
@@ -106,8 +101,10 @@ test.describe("Certificate editor real interactions", () => {
     await expect(page.locator("#cert-email-body")).toHaveValue("Hi {{firstName}},\n\nYour {{certificateType}} certificate is ready: {{verificationUrl}}\nID {{credentialId}}");
     await expect(page.getByAltText("Certificate render base preview")).toBeVisible();
 
+    // The suite runs with MAIL_DELIVERY_MODE=disabled, so the sample message
+    // must be refused by the shared safety policy rather than sent.
     await page.getByRole("button", { name: "Send test email", exact: true }).click();
-    await expect(page.getByText(/TEST \/ NOT VALID email sent to/)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/blocked by the safety policy/i)).toBeVisible({ timeout: 15_000 });
 
     await page.getByRole("button", { name: "Publish", exact: true }).click();
     await expect(page.getByText(/published · v1/i).first()).toBeVisible({ timeout: 15_000 });
@@ -126,6 +123,8 @@ test.describe("Certificate editor real interactions", () => {
     await expect(page.getByText(/draft · v2/i).first()).toBeVisible();
     await expect(page.locator("#cert-name-size")).toHaveValue("144");
     await expect(page.locator("#cert-email-subject")).toHaveValue("Updated {{eventTitle}} certificate");
-    expect(browserErrors, browserErrors.join("\n")).toEqual([]);
+    // The blocked test email is a deliberate 409; everything else is a defect.
+    const unexpected = browserErrors.filter((message) => !message.includes("409 (Conflict)"));
+    expect(unexpected, unexpected.join("\n")).toEqual([]);
   });
 });
