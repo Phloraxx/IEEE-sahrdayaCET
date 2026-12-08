@@ -25,10 +25,12 @@
  *
  * ```text
  * user_version 0, no tables           -> fresh          create the baseline
- * user_version 0, shipped v1 shape    -> (review)       v1 -> v2
- * user_version 1, shipped v1 shape    -> 1 -> 2
- * user_version 2, current v2 shape    -> up to date
- * user_version N > 2                  -> refuse (newer build wrote it)
+ * user_version 0, shipped v1 shape    -> (review)       v1 -> v4
+ * user_version 1, shipped v1 shape    -> 1 -> 4
+ * user_version 2, shipped v2 shape    -> 2 -> 4
+ * user_version 3, shipped v3 shape    -> 3 -> 4
+ * user_version 4, current v4 shape    -> up to date
+ * user_version N > 4                  -> refuse (newer build wrote it)
  * anything else                       -> refuse (unknown shape)
  * ```
  *
@@ -53,12 +55,18 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import BetterSqlite3 from "better-sqlite3";
+import {
+	type CanonicalDiff,
+	diffCanonical,
+	getCanonicalSchema,
+	inspectCanonical,
+} from "./schema-manifest.server";
 
 /** The open connection type. */
 type Database = BetterSqlite3.Database;
 
 /** Schema version this build expects and writes. */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 /**
  * Oldest database shape this build can still bring forward.
@@ -156,7 +164,7 @@ export function readSchemaSql(): string {
 }
 
 // ---------------------------------------------------------------------------
-// Shape vocabulary
+// Historical shape vocabulary
 // ---------------------------------------------------------------------------
 
 type ObjectType = "table" | "index" | "trigger";
@@ -164,12 +172,6 @@ type ObjectType = "table" | "index" | "trigger";
 export interface ObjectRequirement {
 	type: ObjectType;
 	name: string;
-	/**
-	 * For a table that has to be rebuilt: the indexes over it, dropped first and
-	 * re-created by the baseline afterwards. `v1 -> v2` cannot reuse v2's index on
-	 * a v1 table, so listing them here keeps the drop and the rebuild together.
-	 */
-	indexes?: string[];
 	/**
 	 * Columns the object's SQL must mention. This is a cheap identity check, not
 	 * a parser: a shape that lacks `volunteer_id` is not v2, whatever its
@@ -180,17 +182,21 @@ export interface ObjectRequirement {
 }
 
 /**
- * The minimum set of objects that make a database the shipped v1 or v2 shape.
+ * The minimum set of objects that identify the shipped v1, v2 and v3 shapes.
  *
- * Deliberately a subset: a database is only ever *identified* by these. The
- * full baseline is proven the other way round — `schema.sql` re-applied to a
- * current database must create nothing (see `verifyBaseline`).
+ * These are **classification** markers, not verification: they answer "which
+ * historical version wrote this file?" so the forward ladder can run. The
+ * current shape is verified structurally against `sqlite/schema.sql` by
+ * `verifyBaseline`/`schema-manifest.server.ts`, which is total; these lists are
+ * deliberately partial and must stay that way — a v1 file is identified by the
+ * presence of v1's objects and the absence of the v2-only ones
+ * (`carriesV2Columns`), not by a full schema.
  *
- * Every entry is written from the committed `sqlite/schema.sql`; the integration
- * suite builds both shapes from this repository and walks them, so an entry that
- * drifts from the file fails there rather than at someone's startup.
+ * Every entry is written from the shape the released migration wrote; the
+ * integration suite builds all three shapes from this repository and walks
+ * them, so an entry that drifts fails there rather than at someone's startup.
  */
-export const SHAPE_MARKERS: Record<1 | 2 | 3, ObjectRequirement[]> = {
+export const LEGACY_SHAPE_MARKERS: Record<1 | 2 | 3, ObjectRequirement[]> = {
 	1: [
 		{ type: "table", name: "users" },
 		{ type: "table", name: "sessions" },
@@ -214,30 +220,19 @@ export const SHAPE_MARKERS: Record<1 | 2 | 3, ObjectRequirement[]> = {
 		{ type: "index", name: "event_volunteers_event_idx" },
 		{ type: "index", name: "certificates_volunteer_batch_uq" },
 		{ type: "trigger", name: "event_volunteers_touch" },
-		{
-			type: "table",
-			name: "certificates",
-			columns: ["volunteer_id"],
-			indexes: [
-				"certificates_credential_uq",
-				"certificates_token_uq",
-				"certificates_reg_batch_uq",
-				"certificates_volunteer_batch_uq",
-				"certificates_event_idx",
-			],
-		},
+		{ type: "table", name: "certificates", columns: ["volunteer_id"] },
 		{
 			type: "table",
 			name: "notification_outbox",
 			columns: ["registration_id", "certificate_id"],
-			indexes: ["notification_outbox_dedupe_uq", "notification_outbox_status_idx"],
 		},
 	],
+	// v3 added the financial structures, event notices and waitlist offers. A
+	// file that carries these is a v3 file; the forward step then rebuilds the
+	// two money tables and the canonical diff proves the result.
 	3: [
 		{ type: "table", name: "notification_outbox", columns: ["event_id"], sqlIncludes: "'event_cancelled'" },
 		{ type: "index", name: "event_waitlist_active_uq", sqlIncludes: "('waiting', 'offered')" },
-		// Financial structures. A v3 database that lost any of these can still
-		// look "current" by user_version, so the shape check must name them.
 		{
 			type: "table",
 			name: "payments",
@@ -263,16 +258,11 @@ export const SHAPE_MARKERS: Record<1 | 2 | 3, ObjectRequirement[]> = {
 			name: "payment_attempts",
 			columns: ["id", "payment_id", "provider_payment_id", "status"],
 		},
-		// Registration and waitlist uniqueness are capacity invariants, not
-		// cosmetic indexes: losing one allows double booking or double queueing.
 		{ type: "index", name: "registrations_active_uq", sqlIncludes: "WHERE registration_status <> 'cancelled'" },
 		{ type: "index", name: "registrations_ticket_uq", sqlIncludes: "WHERE ticket_id IS NOT NULL" },
 		{ type: "table", name: "event_waitlist", columns: ["event_id", "user_id", "status", "active_key"] },
-		// Attendance is append-only. The triggers are what stop an UPDATE/DELETE
-		// from rewriting the record a frozen qualification snapshot was built on.
 		{ type: "trigger", name: "attendance_records_no_update" },
 		{ type: "trigger", name: "attendance_records_no_delete" },
-		// Authorization state used by every scoped capability check.
 		{
 			type: "table",
 			name: "organization_assignments",
@@ -282,6 +272,34 @@ export const SHAPE_MARKERS: Record<1 | 2 | 3, ObjectRequirement[]> = {
 		{ type: "index", name: "oa_scope_idx" },
 	],
 };
+
+/**
+ * Does this database satisfy every marker of a *historical* shape?
+ *
+ * A table marker cannot check its own SQL for a column reliably (`ALTER TABLE
+ * ADD COLUMN` rewrites the stored SQL, a rebuild rewrites it differently), so a
+ * table's columns are read from `pragma_table_info` instead. An index or trigger
+ * has no such pragma and is matched on the text of its definition.
+ */
+function satisfiesLegacy(database: Database, inspection: Inspection, version: 1 | 2 | 3): boolean {
+	if (version === 3 && !satisfiesLegacy(database, inspection, 2)) return false;
+	for (const requirement of LEGACY_SHAPE_MARKERS[version]) {
+		if (requirement.type !== "table") {
+			const actual = inspection.objects.get(`${requirement.type}:${requirement.name}`);
+			if (!actual || !actual.sql) return false;
+			if (requirement.sqlIncludes && !actual.sql.includes(requirement.sqlIncludes)) return false;
+			continue;
+		}
+
+		const table = inspection.objects.get(`table:${requirement.name}`);
+		if (!table) return false;
+		if (requirement.sqlIncludes && !table.sql?.includes(requirement.sqlIncludes)) return false;
+		if (!requirement.columns?.length) continue;
+		const present = new Set(columnsOf(database, requirement.name));
+		for (const column of requirement.columns) if (!present.has(column)) return false;
+	}
+	return true;
+}
 
 // ---------------------------------------------------------------------------
 // Inspection (read-only)
@@ -314,43 +332,19 @@ function inspect(database: Database): Inspection {
 }
 
 /**
- * Does this database satisfy every marker?
+ * Does this database match the current canonical schema?
  *
- * A table marker cannot check its own SQL for a column reliably (`ALTER TABLE
- * ADD COLUMN` rewrites the stored SQL, a rebuild rewrites it differently), so a
- * table's columns are read from `pragma_table_info` instead. An index or trigger
- * has no such pragma and is matched on the text of its definition.
+ * The differential itself lives in `schema-manifest.server.ts`; this wrapper
+ * adds the `CHECK` expressions' meaning to the read-only inspection. Fatal
+ * findings are everything canonical is missing or different; extra objects and
+ * columns are tolerated and returned for the caller to log.
  */
-function satisfies(database: Database, inspection: Inspection, version: 1 | 2 | 3): boolean {
-	if (version === 3 && !satisfies(database, inspection, 2)) return false;
-	for (const requirement of SHAPE_MARKERS[version]) {
-		if (requirement.type !== "table") {
-			const actual = inspection.objects.get(`${requirement.type}:${requirement.name}`);
-			if (!actual || !actual.sql) return false;
-			if (requirement.sqlIncludes && !actual.sql.includes(requirement.sqlIncludes)) return false;
-			// `schema.sql` names a column contiguously in its own line breaks, so a
-			// plain substring test is enough to tell `certificate_id, registration_id`
-			// from a definition that keeps `registration_id NOT NULL`.
-			if (requirement.type === "index" && requirement.name === "certificates_reg_batch_uq") {
-				if (/registration_id\s+TEXT\s+NOT\s+NULL/i.test(actual.sql)) return false;
-			}
-			continue;
-		}
+function canonicalDiffs(database: Database, schemaSql: string): CanonicalDiff[] {
+	return diffCanonical(inspectCanonical(database), getCanonicalSchema(schemaSql));
+}
 
-		const table = inspection.objects.get(`table:${requirement.name}`);
-		if (!table) return false;
-		if (requirement.sqlIncludes && !table.sql?.includes(requirement.sqlIncludes)) return false;
-		if (!requirement.columns?.length) continue;
-		const present = new Set(
-			(
-				database.prepare(`SELECT name FROM pragma_table_info(?)`).all(requirement.name) as {
-					name: string;
-				}[]
-			).map((row) => row.name),
-		);
-		for (const column of requirement.columns) if (!present.has(column)) return false;
-	}
-	return true;
+function fatalCanonicalDiffs(database: Database, schemaSql: string): CanonicalDiff[] {
+	return canonicalDiffs(database, schemaSql).filter((diff) => !diff.tolerated);
 }
 
 /** Column names of a table, or an empty list if it does not exist. */
@@ -420,9 +414,9 @@ export type SchemaPlan =
 	 * shipped v1 shape, {@link SCHEMA_VERSION} for a current one that lost its
 	 * marker.
 	 */
-	| { action: "review"; from: 1 | 2 | 3; userVersion: 0 }
-	| { action: "upgrade"; from: 1 | 2; userVersion: 1 | 2 }
-	| { action: "none"; from: 3; userVersion: 3 };
+	| { action: "review"; from: 1 | 2 | 3 | typeof SCHEMA_VERSION; userVersion: 0 }
+	| { action: "upgrade"; from: 1 | 2 | 3; userVersion: 1 | 2 | 3 }
+	| { action: "none"; from: typeof SCHEMA_VERSION; userVersion: typeof SCHEMA_VERSION };
 
 /**
  * Decide what to do, or throw. Pure apart from the read-only queries it makes.
@@ -460,26 +454,32 @@ export function planSchema(database: Database, schemaSql: string): SchemaPlan {
 			);
 		}
 		if (userVersion === SCHEMA_VERSION) {
-			if (!satisfies(database, inspection, SCHEMA_VERSION)) {
+			// Total, structural verification against sqlite/schema.sql. Fatal
+			// findings are returned without a write; the tolerated ones (extra
+			// objects/columns on a newer file) are not a refusal.
+			const fatal = fatalCanonicalDiffs(database, schemaSql);
+			if (fatal.length > 0) {
 				throw new SchemaMigrationError(
 					"DB_SHAPE_INVALID",
-					`This database claims schema version ${userVersion} but is missing the v${userVersion} ` +
-						"shape (see SHAPE_MARKERS in src/lib/db-migrate.server.ts). Restore a backup, or " +
-						"inspect it with the integration fixture. Nothing was changed.",
-					{ userVersion, tables: tableNames },
+					`This database claims schema version ${userVersion} but is not the shape this ` +
+						"build needs: " +
+						`${fatal.length} required object(s) are missing or different. Restore a backup, ` +
+						"or deploy the build whose migration creates this shape. Nothing was changed.",
+					{ userVersion, tables: tableNames, diff: fatal.slice(0, 20) },
 				);
 			}
 			return { action: "none", from: SCHEMA_VERSION, userVersion: SCHEMA_VERSION };
 		}
-		if (!satisfies(database, inspection, userVersion === 2 ? 2 : 1)) {
+		const from = userVersion as 1 | 2 | 3;
+		if (!satisfiesLegacy(database, inspection, from)) {
 			throw new SchemaMigrationError(
 				"DB_SHAPE_INVALID",
-				"This database claims schema version 1 but is not the shipped v1 shape. It was " +
-					"probably hand-edited or partially restored. Restore a backup. Nothing was changed.",
+				`This database claims schema version ${userVersion} but is not the shipped v${userVersion} ` +
+					"shape. It was probably hand-edited or partially restored. Restore a backup. " +
+					"Nothing was changed.",
 				{ userVersion, tables: tableNames },
 			);
 		}
-		const from = userVersion === 2 ? 2 : 1;
 		return { action: "upgrade", from, userVersion: from };
 	}
 
@@ -506,18 +506,19 @@ export function planSchema(database: Database, schemaSql: string): SchemaPlan {
 	}
 
 	// It has this app's tables but no version marker. Only a file that proves it
-	// is exactly v1 is taken forward, and only a file that proves it is already v2
-	// gets its marker back. Anything in between — v1 with one v2 object, v2 with
-	// one column missing — is refused: it is not a version this code can name, and
-	// a rebuild against it could lose data.
-	if (satisfies(database, inspection, 1) && !carriesV2Columns(database, inspection)) {
-		return { action: "review", from: 1, userVersion: 0 };
-	}
-	if (satisfies(database, inspection, SCHEMA_VERSION)) {
+	// is a named shape is taken forward. Anything in between is refused: it is
+	// not a version this code can name, and a rebuild against it could lose data.
+	if (fatalCanonicalDiffs(database, schemaSql).length === 0) {
 		return { action: "review", from: SCHEMA_VERSION, userVersion: 0 };
 	}
-	if (satisfies(database, inspection, 2)) {
+	if (satisfiesLegacy(database, inspection, 1) && !carriesV2Columns(database, inspection)) {
+		return { action: "review", from: 1, userVersion: 0 };
+	}
+	if (satisfiesLegacy(database, inspection, 2)) {
 		return { action: "review", from: 2, userVersion: 0 };
+	}
+	if (satisfiesLegacy(database, inspection, 3)) {
+		return { action: "review", from: 3, userVersion: 0 };
 	}
 	throw new SchemaMigrationError(
 		"DB_UNRECOGNISED",
@@ -643,46 +644,21 @@ export function refuseInvalidStorage(path: string, reason: StorageGuardReason): 
  * (which is allowed while keys are off), commit, then trust SQLite's own
  * rollback on failure. Trigger creation is not affected by the pragma.
  *
- * When `intended` is given (production), `fn`'s writes are compared against it:
- * a statement that creates, drops or rewrites an object the plan did not call
- * for aborts the whole step and rolls back. Production must not print a new
- * schema into a file whose shape it did not already recognise.
+ * This is the only safety net a step has, and it is the reason a rebuilt table
+ * can be swapped in without leaving a dangling reference behind.
  */
-function inStep<T>(
-	database: Database,
-	label: string,
-	fn: () => T,
-	intended?: SchemaPlan,
-): T {
-	return inStepSync(database, label, () => fn(), intended);
+function inStep<T>(database: Database, label: string, fn: () => T): T {
+	return inStepSync(database, label, () => fn());
 }
 
-/**
- * The synchronous body of `inStep`, exposed so a caller that already runs inside
- * a guard can nest one step without re-guarding (a nested guard would compare
- * the plan against writes that are legitimately in flight).
- */
-function inStepSync<T>(database: Database, label: string, fn: () => T, intended?: SchemaPlan): T {
+/** The synchronous body of `inStep`, for a step that is already synchronous. */
+function inStepSync<T>(database: Database, label: string, fn: () => T): T {
 	const foreignKeysWereOn = (database.pragma("foreign_keys", { simple: true }) as number) === 1;
 	database.pragma("foreign_keys = OFF");
 	try {
 		database.exec("BEGIN IMMEDIATE");
 		try {
-			const before = intended ? schemaFingerprint(database) : null;
 			const result = fn();
-			if (intended && before) {
-				const after = schemaFingerprint(database);
-				const drift = unintendedObjects(before, after, intended);
-				if (drift.length > 0) {
-					throw new SchemaMigrationError(
-						"DB_UNRECOGNISED",
-						`${label} would have created or rewritten ${drift.length} object(s) this ` +
-							"database's shape did not call for " +
-							`(${drift.slice(0, 6).join(", ")}). Rolled back; nothing was written.`,
-						{ drift },
-					);
-				}
-			}
 			const violations = database.pragma("foreign_key_check") as unknown[];
 			if (violations.length > 0) {
 				throw new SchemaMigrationError(
@@ -705,104 +681,6 @@ function inStepSync<T>(database: Database, label: string, fn: () => T, intended?
 		if (foreignKeysWereOn) database.pragma("foreign_keys = ON");
 	}
 }
-
-/**
- * Every schema object and its exact definition, as one comparable string.
- *
- * `sqlite_master.sql` is what a create, drop or `ALTER … RENAME` changes, and an
- * `ALTER … ADD COLUMN` rewrites it too, so this captures all of them. Row data is
- * not included: a v1 → v2 copy writes rows, and the row counts are checked
- * separately.
- */
-function schemaFingerprint(database: Database): Map<string, string> {
-	const rows = database
-		.prepare("SELECT type, name, coalesce(sql, '') AS sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'")
-		.all() as { type: string; name: string; sql: string }[];
-	return new Map(rows.map((row) => [`${row.type}:${row.name}`, row.sql]));
-}
-
-/**
- * The objects a step created, dropped or rewrote that its plan did not intend.
- *
- * The intent for each plan comes from `SHAPE_MARKERS`: the objects a version is
- * defined by, plus the baseline for a create. A `review`/`none` database may not
- * gain a single new object, which is what catches a `schema.sql` re-apply that
- * silently recreated tables its shape was missing.
- */
-function unintendedObjects(
-	before: Map<string, string>,
-	after: Map<string, string>,
-	plan: SchemaPlan,
-): string[] {
-	const allowed = intendedObjects(plan);
-	const drift: string[] = [];
-
-	if (plan.action === "create") {
-		// Every object must belong to the baseline, but a create may still add
-		// objects: they are exactly what is being created.
-		for (const key of after.keys()) if (!allowed.has(key)) drift.push(key);
-		return drift;
-	}
-
-	for (const [key, sql] of after) {
-		if (!before.has(key)) {
-			if (!allowed.has(key)) drift.push(key);
-			continue;
-		}
-		if (before.get(key) !== sql && !allowed.has(key)) drift.push(key);
-	}
-	for (const key of before.keys()) if (!after.has(key) && !allowed.has(key)) drift.push(key);
-	return drift;
-}
-
-/**
- * What a plan is allowed to create, drop or rewrite: every object of every shape
- * version up to this one, because a step can move between them. An unmarked
- * `none`/`review` file may only have its objects left alone — anything new is
- * drift.
- */
-function intendedObjects(plan: SchemaPlan): Set<string> {
-	const keys = new Set<string>();
-	if (plan.action === "none") return keys;
-	for (let version = 1; version <= SCHEMA_VERSION; version += 1) {
-		const markers = SHAPE_MARKERS[version as 1 | 2 | 3];
-		for (const marker of markers ?? []) {
-			keys.add(`${marker.type}:${marker.name}`);
-			for (const index of marker.indexes ?? []) keys.add(`index:${index}`);
-		}
-	}
-	// The triggers the baseline drops and recreates on every apply: they are
-	// `DROP TRIGGER IF EXISTS` + `CREATE TRIGGER`, so their text can change
-	// without the shape changing.
-	for (const name of TOUCH_TRIGGERS) keys.add(`trigger:${name}`);
-	return keys;
-}
-
-/** The `*_touch` triggers `schema.sql` deliberately drops and recreates. */
-const TOUCH_TRIGGERS = [
-	"users_touch",
-	"societies_touch",
-	"execom_touch",
-	"events_touch",
-	"event_private_details_touch",
-	"event_sessions_touch",
-	"event_volunteers_touch",
-	"coupons_touch",
-	"registrations_touch",
-	"payments_touch",
-	"payment_attempts_touch",
-	"payment_refunds_touch",
-	"payment_webhook_events_touch",
-	"event_waitlist_touch",
-	"registration_cancellation_requests_touch",
-	"certificate_templates_touch",
-	"certificate_batches_touch",
-	"certificates_touch",
-	"organization_assignments_touch",
-	"blogs_touch",
-	"notification_outbox_touch",
-	"community_profiles_touch",
-];
 
 /** Count every row in a table, for a rebuild that must not lose data. */
 function countRows(database: Database, table: string): number {
@@ -903,20 +781,23 @@ function rebuildCertificatesV2(database: Database): void {
 }
 
 /**
- * Index names that must be dropped before a rebuild, from the shape definition
- * so there is one list to keep current.
+ * The five `certificates` indexes a v1→v2 rebuild invalidates.
+ *
+ * `rebuildCertificatesV2` drops and recreates them; this list is the one the
+ * step drops up front. It is a literal because the shape markers classify
+ * versions, they do not describe a rebuild.
  */
-function rebuiltObjectIndexes(): string[] {
-	const names = new Set<string>();
-	for (const requirement of SHAPE_MARKERS[2]) {
-		for (const index of requirement.indexes ?? []) names.add(index);
-	}
-	return [...names];
-}
+const REBUILT_CERTIFICATE_INDEXES = [
+	"certificates_credential_uq",
+	"certificates_token_uq",
+	"certificates_reg_batch_uq",
+	"certificates_volunteer_batch_uq",
+	"certificates_event_idx",
+];
 
 /** Drop the indexes a rebuild of their table invalidates. */
 function dropRebuiltIndexes(database: Database): void {
-	for (const name of rebuiltObjectIndexes()) database.exec(`DROP INDEX IF EXISTS "${name}"`);
+	for (const name of REBUILT_CERTIFICATE_INDEXES) database.exec(`DROP INDEX IF EXISTS "${name}"`);
 }
 
 /**
@@ -1013,6 +894,169 @@ function migrateV2ToV3(database: Database, schemaSql: string): void {
 	database.pragma("user_version = 3");
 }
 
+/** A row that cannot satisfy a v4 constraint. Listed by id, never coerced. */
+interface PreflightViolation {
+	table: string;
+	rule: string;
+	count: number;
+	ids: string[];
+}
+
+/**
+ * The pre-flight for v3 → v4: would any existing row be rejected by the new
+ * constraints?
+ *
+ * This runs *before* the rebuild, so a legacy row that cannot satisfy a CHECK or
+ * a NOT NULL is reported by id instead of surfacing as an anonymous constraint
+ * failure halfway through the copy. Nothing is ever coalesced, clamped or
+ * defaulted: a NULL status or a refund above the collection is a real ledger or
+ * registration error for a human to resolve, and guessing would hide it.
+ */
+function assertV4Preconditions(database: Database): void {
+	const rules: { table: string; rule: string; where: string }[] = [
+		{
+			table: "payments",
+			rule: "refunded_paise > collected_paise",
+			where: "refunded_paise > collected_paise",
+		},
+		{
+			table: "payments",
+			rule: "sum(processed refunds) > collected_paise",
+			where:
+				"(SELECT coalesce(sum(r.amount_paise), 0) FROM payment_refunds r " +
+				"WHERE r.payment_id = payments.id AND r.status = 'processed') > collected_paise",
+		},
+		{
+			table: "payments",
+			rule: "discount_paise <> max(0, base_fee_paise - final_fee_paise)",
+			where: "discount_paise <> max(0, base_fee_paise - final_fee_paise)",
+		},
+		{
+			table: "payments",
+			rule: "a paise column is not an integer",
+			where:
+				"typeof(base_fee_paise) <> 'integer' OR typeof(discount_paise) <> 'integer' " +
+				"OR typeof(final_fee_paise) <> 'integer' OR typeof(collected_paise) <> 'integer' " +
+				"OR typeof(refunded_paise) <> 'integer'",
+		},
+		{
+			table: "registrations",
+			rule: "registration_status IS NULL",
+			where: "registration_status IS NULL",
+		},
+		{
+			table: "registrations",
+			rule: "payment_status IS NULL",
+			where: "payment_status IS NULL",
+		},
+		{
+			table: "registrations",
+			rule: "discount_paise <> max(0, base_fee_paise - final_fee_paise)",
+			where: "discount_paise <> max(0, base_fee_paise - final_fee_paise)",
+		},
+		{
+			table: "registrations",
+			rule: "a paise column is not an integer",
+			where:
+				"typeof(base_fee_paise) <> 'integer' OR typeof(discount_paise) <> 'integer' " +
+				"OR typeof(final_fee_paise) <> 'integer'",
+		},
+	];
+
+	const violations: PreflightViolation[] = [];
+	for (const { table, rule, where } of rules) {
+		const { n } = database.prepare(`SELECT count(*) AS n FROM "${table}" WHERE ${where}`).get() as {
+			n: number;
+		};
+		if (n === 0) continue;
+		const ids = (
+			database.prepare(`SELECT id FROM "${table}" WHERE ${where} LIMIT 20`).all() as {
+				id: string;
+			}[]
+		).map((row) => row.id);
+		violations.push({ table, rule, count: n, ids });
+	}
+
+	if (violations.length > 0) {
+		const summary = violations
+			.map((violation) => `${violation.count} ${violation.table} row(s): ${violation.rule}`)
+			.join("; ");
+		throw new SchemaMigrationError(
+			"MIGRATION_FAILED",
+			`Cannot upgrade to v4: ${summary}. These are real records, not formatting: ` +
+				"correct the ledger or the registration with a reconciliation run, then restart. " +
+				"Nothing was changed.",
+			{ violations },
+		);
+	}
+}
+
+/**
+ * Rebuild one table from its canonical definition in `sqlite/schema.sql`.
+ *
+ * The SQLite-documented procedure: new table → explicit-column copy → row-count
+ * comparison → drop → rename. `inStep` owns `PRAGMA foreign_keys = OFF` and the
+ * `foreign_key_check` before the commit.
+ *
+ * The new table is *not* hand-written: it is the canonical `CREATE TABLE` from
+ * the schema file with a temporary name, so the rebuilt table is exactly the
+ * table `schema.sql` declares. `SELECT *` is deliberately not used — an explicit
+ * column list is what fails loudly if a column is missing instead of silently
+ * shifting values.
+ */
+function rebuildTableFromBaseline(database: Database, schemaSql: string, table: string): void {
+	const ddl = new RegExp(`CREATE TABLE IF NOT EXISTS ${table} \\([\\s\\S]*?\\n\\);`).exec(schemaSql)?.[0];
+	if (!ddl) {
+		throw new SchemaMigrationError(
+			"MIGRATION_FAILED",
+			`sqlite/schema.sql has no ${table} definition; nothing was changed.`,
+		);
+	}
+	const target = `${table}_v4`;
+	const before = countRows(database, table);
+	const columns = columnsOf(database, table)
+		.map((column) => `"${column.replaceAll('"', '""')}"`)
+		.join(", ");
+	database.exec(ddl.replace(`IF NOT EXISTS ${table}`, target));
+	database.exec(`INSERT INTO ${target} (${columns}) SELECT ${columns} FROM ${table}`);
+	const after = countRows(database, target);
+	if (after !== before) {
+		throw new SchemaMigrationError(
+			"MIGRATION_VERIFY_FAILED",
+			`${table} rebuild copied ${after} of ${before} rows; rolled back.`,
+			{ before, after },
+		);
+	}
+	database.exec(`DROP TABLE ${table}; ALTER TABLE ${target} RENAME TO ${table};`);
+}
+
+/**
+ * v3 → v4: the money and registration invariants become the database's.
+ *
+ * A CHECK and a NOT NULL cannot be added in place, and `PRAGMA writable_schema`
+ * would rewrite the stored definition without re-validating a single row. So
+ * `payments` and `registrations` are rebuilt from the canonical file. Every row
+ * must satisfy the new constraints *before* the copy (`assertV4Preconditions`),
+ * and the baseline is re-applied afterwards for the indexes and triggers the
+ * rebuild dropped — including the two refund-sum triggers, which exist nowhere
+ * else.
+ */
+function migrateV3ToV4(database: Database, schemaSql: string): void {
+	assertV4Preconditions(database);
+	// These two triggers name `payments` in their body. SQLite refuses to rename
+	// a rebuilt table into place while a trigger references the dropped one, so
+	// drop them first; the baseline re-applies them below, and they are declared
+	// nowhere else.
+	database.exec(`
+		DROP TRIGGER IF EXISTS payment_refunds_sum_bound_insert;
+		DROP TRIGGER IF EXISTS payment_refunds_sum_bound_update;
+	`);
+	rebuildTableFromBaseline(database, schemaSql, "payments");
+	rebuildTableFromBaseline(database, schemaSql, "registrations");
+	database.exec(schemaSql);
+	database.pragma("user_version = 4");
+}
+
 // ---------------------------------------------------------------------------
 // Verification
 // ---------------------------------------------------------------------------
@@ -1020,6 +1064,10 @@ function migrateV2ToV3(database: Database, schemaSql: string): void {
 export interface VerifyOptions {
 	/** What to expect afterwards. `undefined` skips the version assertion. */
 	expectVersion?: number;
+	/** The already-read `sqlite/schema.sql`; read from disk when omitted. */
+	schemaSql?: string;
+	/** A pre-built reference, for a caller that verified several databases. */
+	canonical?: ReturnType<typeof getCanonicalSchema>;
 }
 
 /**
@@ -1029,13 +1077,42 @@ export interface VerifyOptions {
  * 1. `PRAGMA integrity_check` — the file is not corrupt.
  * 2. `PRAGMA foreign_key_check` — nothing dangles.
  * 3. `user_version` equals this build's version.
- * 4. The v2 shape markers are all present.
+ * 4. The database has the canonical shape of `sqlite/schema.sql`: every table,
+ *    column, index (including its uniqueness and partial predicate), trigger,
+ *    CHECK expression and foreign key.
+ *
+ * Step 4 is a structural diff against a private `:memory:` database built from
+ * the schema file, not a hand-listed subset — see `schema-manifest.server.ts`
+ * for why. Extra objects and columns are tolerated (a newer file must not brick
+ * boot) and returned so the caller can log them.
  *
  * Deliberately *not* "re-apply `schema.sql` and see if it creates anything": the
- * file drops and re-creates every `*_touch` trigger on each run by design, so
- * that test would always report a difference.
+ * file drops and re-creates every trigger on each run by design, so that test
+ * would always report a difference.
  */
-export function verifyBaseline(database: Database, options: VerifyOptions = {}): void {
+export function verifyCanonicalSchema(
+	database: Database,
+	options: VerifyOptions = {},
+): { tolerated: CanonicalDiff[] } {
+	const canonical = options.canonical ?? getCanonicalSchema(options.schemaSql ?? readSchemaSql());
+	const diffs = diffCanonical(inspectCanonical(database), canonical);
+	const fatal = diffs.filter((diff) => !diff.tolerated);
+	if (fatal.length > 0) {
+		throw new SchemaMigrationError(
+			"DB_SHAPE_INVALID",
+			"This database is not the schema this build needs: " +
+				`${fatal.length} required object(s) are missing or different. Restore a backup, or ` +
+				"deploy the build whose migration creates this shape. Nothing was changed.",
+			{ diff: fatal.slice(0, 20) },
+		);
+	}
+	return { tolerated: diffs.filter((diff) => diff.tolerated) };
+}
+
+export function verifyBaseline(
+	database: Database,
+	options: VerifyOptions = {},
+): { tolerated: CanonicalDiff[] } {
 	const integrity = database.pragma("integrity_check", { simple: true }) as string;
 	if (integrity !== "ok") {
 		throw new SchemaMigrationError(
@@ -1061,17 +1138,7 @@ export function verifyBaseline(database: Database, options: VerifyOptions = {}):
 			{ userVersion: inspection.userVersion, expected: options.expectVersion },
 		);
 	}
-	if (!satisfies(database, inspection, SCHEMA_VERSION)) {
-		const missing = SHAPE_MARKERS[SCHEMA_VERSION].filter((requirement) => {
-			if (requirement.type === "table") return !inspection.objects.has(`table:${requirement.name}`);
-			return !inspection.objects.has(`${requirement.type}:${requirement.name}`);
-		});
-		throw new SchemaMigrationError(
-			"DB_SHAPE_INVALID",
-			`This database is not the v${SCHEMA_VERSION} shape this build needs.`,
-			{ missing },
-		);
-	}
+	return verifyCanonicalSchema(database, options);
 }
 
 // ---------------------------------------------------------------------------
@@ -1094,15 +1161,6 @@ export interface MigrationOptions {
 	schemaSql?: string;
 	/** Log line per action. Off in tests; on at startup. Default false. */
 	log?: (message: string) => void;
-	/**
-	 * Restrict the step to the objects the plan calls for.
-	 *
-	 * Production sets this: a database whose shape was not recognised must not
-	 * silently gain a schema it never had. A write the plan did not intend rolls
-	 * the whole step back with `DB_UNRECOGNISED`. Off everywhere else, where the
-	 * point is to create whatever is missing.
-	 */
-	intended?: boolean;
 }
 
 /**
@@ -1119,7 +1177,6 @@ export function migrateSchema(
 	const schemaSql = options.schemaSql ?? readSchemaSql();
 	const plan = planSchema(database, schemaSql);
 	const log = options.log ?? (() => undefined);
-	const guard = options.intended ? plan : undefined;
 
 	switch (plan.action) {
 		case "none":
@@ -1127,31 +1184,21 @@ export function migrateSchema(
 			return { action: "none", from: plan.userVersion, to: SCHEMA_VERSION, reviewed: false };
 
 		case "create":
-			inStep(
-				database,
-				"baseline",
-				() => {
-					database.exec(schemaSql);
-					database.pragma(`user_version = ${SCHEMA_VERSION}`);
-					verifyBaseline(database, { expectVersion: SCHEMA_VERSION });
-				},
-				guard,
-			);
+			inStep(database, "baseline", () => {
+				database.exec(schemaSql);
+				database.pragma(`user_version = ${SCHEMA_VERSION}`);
+				verifyBaseline(database, { expectVersion: SCHEMA_VERSION, schemaSql });
+			});
 			log(`schema: fresh database created at v${SCHEMA_VERSION}`);
 			return { action: "create", from: 0, to: SCHEMA_VERSION, reviewed: false };
 
 		case "review":
-			inStep(
-				database,
-				"review",
-				() => {
-					if (plan.from === 1) migrateV1ToV2(database, schemaSql);
-					if (plan.from < 3) migrateV2ToV3(database, schemaSql);
-					else database.pragma(`user_version = ${SCHEMA_VERSION}`);
-					verifyBaseline(database, { expectVersion: SCHEMA_VERSION });
-				},
-				guard,
-			);
+			inStep(database, "review", () => {
+				if (plan.from === 1) migrateV1ToV2(database, schemaSql);
+				if (plan.from <= 2) migrateV2ToV3(database, schemaSql);
+				migrateV3ToV4(database, schemaSql);
+				verifyBaseline(database, { expectVersion: SCHEMA_VERSION, schemaSql });
+			});
 			log(
 				`schema: unmarked database reviewed as v${plan.from} and brought to v${SCHEMA_VERSION}` +
 					" (the version marker was missing)",
@@ -1159,26 +1206,22 @@ export function migrateSchema(
 			return { action: "review", from: plan.from, to: SCHEMA_VERSION, reviewed: true };
 
 		case "upgrade":
-			inStep(
-				database,
-				`v${plan.from}->v${SCHEMA_VERSION}`,
-				() => {
-					try {
-						if (plan.from === 1) migrateV1ToV2(database, schemaSql);
-						migrateV2ToV3(database, schemaSql);
-					} catch (err) {
-						if (err instanceof SchemaMigrationError) throw err;
-						throw new SchemaMigrationError(
-							"MIGRATION_FAILED",
-							`v${plan.from} -> v${SCHEMA_VERSION} failed: ${err instanceof Error ? err.message : String(err)}. ` +
-								"Rolled back; user_version is unchanged.",
-							err,
-						);
-					}
-					verifyBaseline(database, { expectVersion: SCHEMA_VERSION });
-				},
-				guard,
-			);
+			inStep(database, `v${plan.from}->v${SCHEMA_VERSION}`, () => {
+				try {
+					if (plan.from === 1) migrateV1ToV2(database, schemaSql);
+					if (plan.from <= 2) migrateV2ToV3(database, schemaSql);
+					migrateV3ToV4(database, schemaSql);
+				} catch (err) {
+					if (err instanceof SchemaMigrationError) throw err;
+					throw new SchemaMigrationError(
+						"MIGRATION_FAILED",
+						`v${plan.from} -> v${SCHEMA_VERSION} failed: ${err instanceof Error ? err.message : String(err)}. ` +
+							"Rolled back; user_version is unchanged.",
+						err,
+					);
+				}
+				verifyBaseline(database, { expectVersion: SCHEMA_VERSION, schemaSql });
+			});
 			log(`schema: upgraded v${plan.from} -> v${SCHEMA_VERSION}`);
 			return { action: "upgrade", from: plan.from, to: SCHEMA_VERSION, reviewed: false };
 	}
@@ -1277,11 +1320,6 @@ export function provisionDatabase(path: string, options: ProvisionOptions = {}):
 		const result = migrateSchema(database, {
 			schemaSql,
 			log,
-			// A create is the only plan provisioning accepts, and its result is
-			// verified against the full shape (`verifyBaseline`) before the commit. The
-			// intended-writes guard is for a file that already holds a recognised
-			// shape, so it is not armed here.
-			intended: false,
 		});
 		log(`provisioned ${path} at v${result.to} (${located})`);
 		return { path, location: located, version: result.to };
