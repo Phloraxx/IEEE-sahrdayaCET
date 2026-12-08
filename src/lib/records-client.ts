@@ -60,12 +60,16 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+	const isTextBody = typeof init.body === "string";
 	const response = await fetch(path, {
 		...init,
 		credentials: "same-origin",
 		headers: {
 			Accept: "application/json",
-			...(init.body ? { "Content-Type": "application/json" } : {}),
+			// A FormData/Blob body must set its own Content-Type: the browser adds
+			// the multipart boundary, and a claimed `application/json` makes the
+			// server read an envelope it cannot parse.
+			...(isTextBody ? { "Content-Type": "application/json" } : {}),
 			...(init.headers ?? {}),
 		},
 	});
