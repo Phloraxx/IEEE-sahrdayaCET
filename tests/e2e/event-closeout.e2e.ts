@@ -6,14 +6,9 @@ const eventId = requireFixture(fixtures().events.closed?.id, "the settlement eve
 
 
 test.describe("Event closeout workspace", () => {
-  // The admin event page only shows the Closeout tab when the operations API
-  // returns `operations.closeout`, and the current server never does: the client
-  // types and `event-closeout-panel.tsx` still describe the payload, but
-  // `getEventOperations` does not compute it. That is an app defect, not an
-  // environment one, so these cases are marked expected-to-fail rather than
-  // deleted: when the payload returns, they are the acceptance test.
-  test.fixme(true, "operations.closeout is not returned by the server (app defect)");
-
+  // The server derives closeout readiness in `src/server/admin/closeout.ts` and
+  // `getEventOperations` returns it as `operations.closeout`; the archive
+  // command refuses an unsettled event even when this page is bypassed.
   test("shows server blockers and withholds archive until reconciliation", async ({ page }) => {
     await signIn(page.context());
     await page.goto(`/admin/events/${eventId}?tab=closeout`);

@@ -35,6 +35,7 @@ import { fail } from "@/server/http/errors";
 import { registrationSettlementColumns, collectedAmount, parsePaymentData, paymentMethodOf, refundedAmount } from "@/server/registration/projection";
 import { discountPaise } from "@/server/registration/helpers";
 import { recomputeEventCounters, reconcileEventWaitlist } from "@/server/registration/waitlist";
+import { buildEventCloseout } from "@/server/admin/closeout";
 
 function num(value: unknown, fallback = 0): number {
 	const parsed = Number(value);
@@ -927,6 +928,17 @@ export async function archiveEvent(actor: Actor, eventId: string, note: string) 
 	if (row.is_deleted === 1) fail(409, "ALREADY_ARCHIVED", "This event is already archived");
 
 	await withTransaction(async () => {
+		// Archive hides history from active operations, so it must not hide an
+		// unresolved obligation. The page hides the button; this refuses a caller
+		// that bypasses it, inside the same transaction that flips the row.
+		const closeout = await buildEventCloseout(eventId);
+		if (!closeout.readyToArchive) {
+			fail(
+				409,
+				"EVENT_NOT_SETTLED",
+				`Resolve closeout blockers before archive: ${closeout.blockers.map((item) => item.label).join("; ")}`,
+			);
+		}
 		await query(`UPDATE events SET is_deleted = 1, updated_at = ? WHERE id = ?`, [
 			new Date().toISOString(),
 			eventId,
