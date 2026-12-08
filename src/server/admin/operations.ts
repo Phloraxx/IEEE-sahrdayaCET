@@ -58,6 +58,7 @@ import { couponLookup } from "@/server/registration/coupons";
 import { approveRefund, amendRefundAmount, recordExternalRefund, refundAmountPaise, updateRefundAttempt, withdrawRefund } from "@/server/payments/refunds";
 import { findLedgerForRegistration } from "@/server/payments/ledger";
 import { eventHasSessions } from "@/server/attendance/service";
+import { buildEventCloseout } from "@/server/admin/closeout";
 import { enqueueForRegistration } from "@/server/notifications/outbox";
 
 function str(value: unknown): string {
@@ -520,6 +521,12 @@ export async function getEventOperations(actor: Actor, eventId: string) {
 			mode: hasSessions ? "sessions" : "legacy",
 			sessionCount: num(count.rows[0]?.n),
 		};
+	}
+
+	// Closeout readiness is derived from the rows above and below it, not from
+	// the caller's paged view, so the tab and the archive command agree.
+	if (flags.edit || flags.reports || flags.registrations || flags.finance) {
+		response.closeout = await buildEventCloseout(eventId);
 	}
 
 	return response;

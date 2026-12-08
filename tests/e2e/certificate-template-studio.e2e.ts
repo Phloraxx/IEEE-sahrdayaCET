@@ -7,30 +7,25 @@ const eventId = requireFixture(fixtures().events.qualified?.id, "the certificate
 
 
 test.describe("Certificate Template Studio", () => {
-  // The studio's Save sends multipart (`layout` + `renderBase`), but
-  // `/api/certificate-templates/:id` reads JSON only and `updateTemplate` has no
-  // artwork path, so it answers 400 INVALID_BODY. The feature cannot be saved
-  // until the app accepts and stores the uploaded artwork; that is an app
-  // defect, not an environment one.
-  test.fixme(true, "certificate template artwork save is not implemented server-side (app defect)");
-
-  test("creates, saves, publishes, and versions an event certificate template", async ({ page }, testInfo) => {
+  // Save posts multipart to `/api/certificate-templates/:id`; the route accepts
+  // JSON and multipart, and the artwork bytes decide the stored canvas size.
+  test("creates, saves, publishes, and versions an event certificate template", async ({ page }) => {
     await signIn(page.context());
     const errors: string[] = [];
     page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
 
-    const retryTypes = ["Participation", "Completion", "Achievement"] as const;
-    const certificateType = retryTypes[Math.min(testInfo.retry, retryTypes.length - 1)];
+    // One published template per (event, certificate type) is a database
+    // invariant, and the seeded event already publishes a Participation
+    // template; a new one of any other type can be published.
+    const certificateType = "Achievement" as const;
     const templateName = `CI ${certificateType} ${Date.now()}`;
     await page.goto(`/admin/events/${eventId}?tab=certificates`);
     await expect(page.getByRole("heading", { name: "Template Studio" })).toBeVisible();
 
     await page.getByRole("button", { name: /New template|Create first template/i }).first().click();
     await page.getByLabel("Template name").fill(templateName);
-    if (certificateType !== "Participation") {
-      await page.getByRole("dialog").getByRole("combobox").click();
-      await page.getByRole("option", { name: certificateType, exact: true }).click();
-    }
+    await page.getByRole("dialog").getByRole("combobox").click();
+    await page.getByRole("option", { name: certificateType, exact: true }).click();
     await page.getByRole("button", { name: /Create draft/i }).click();
     await expect(page.getByRole("heading", { name: templateName })).toBeVisible();
     await expect(page.getByText(/draft · v1/i).first()).toBeVisible();
@@ -75,18 +70,18 @@ test.describe("Certificate Template Studio", () => {
     await page.getByRole("button", { name: /^Confirmed\b/ }).click();
     await page.getByRole("button", { name: "Review recipients", exact: true }).click();
     await expect(page.getByText("Review the exact audience")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByRole("button", { name: /Issue 1 certificate/ })).toBeDisabled();
-    await expect(page.getByText("Member", { exact: true }).first()).toBeVisible();
+    // Both confirmed attendees already hold a Participation credential, so an
+    // Achievement template is the one audience that is not excluded.
+    await expect(page.getByRole("button", { name: /Issue 2 certificates/ })).toBeDisabled();
+    await expect(page.getByRole("cell", { name: "E2E Member", exact: true })).toBeVisible();
     await page.getByRole("checkbox", { name: /I confirm these are the/i }).check();
-    await page.getByRole("button", { name: /Issue 1 certificate/ }).click();
+    await page.getByRole("button", { name: /Issue 2 certificates/ }).click();
     await expect(page.getByText("No email has been sent yet.")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("heading", { name: "Send & delivery", exact: true })).toBeVisible();
-    await expect(page.getByText("Mail transport ready", { exact: true })).toBeVisible();
-    await expect(page.getByText("SMTP is ready. Gmail can confirm handoff, but not final inbox delivery.", { exact: true })).toBeVisible();
-    await expect(page.getByText("accepted only", { exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: /Queue 1 email/ })).toBeVisible({ timeout: 15_000 });
-    await page.getByRole("button", { name: /Queue 1 email/ }).click();
-    await expect(page.getByText(/Delivery in progress|Dispatch complete/)).toBeVisible({ timeout: 15_000 });
+    // The hermetic app runs with mail delivery disabled: issuing creates the
+    // credential, and the delivery step must report that nothing can be sent.
+    await expect(page.getByText("Mail not ready", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Queue 1 email/ })).toHaveCount(0);
 
     await page.getByRole("button", { name: "Edit as new version", exact: true }).click();
     await expect(page.getByText(/draft · v2/i).first()).toBeVisible({ timeout: 15_000 });

@@ -37,32 +37,29 @@ Every precondition is a named row in `tests/ci/seed-browser.mjs` and appears in
 |---|---|
 | Mandatory release gate | `release-gate-browser`, `release-gate-first-paint`, `release-gate-http`, `release-gate-workflows` (unchanged, run by `playwright.release-gate.config.ts`) |
 | Extended deterministic regression | `admin-gate`, `admin-pages`, `admin-writes`, `collection-policy`, `registration-body`, `upload-validation`, `workspace-scope`, `attendance-v2`, `attendance-qualification`, `certificate-registry`, `certificate-verification`, `coupon-redemption`, `event-audience`, `event-detail-programme`, `event-setup-flow`, `member-pricing`, `my-events`, `payment-page`, `societies-directory`, `society-detail-profile`, `ticket-lifecycle`, `verification-event-polish`, `workspace-personas`, `auth-session`, `seo`, `smoke` |
-| Browser-specific acceptance | `certificate-editor-real-interactions`, `certificate-template-studio`, `event-closeout` — every test in these files is `test.fixme` while the app defect named in the file is open |
+| Browser-specific acceptance | `certificate-editor-real-interactions`, `certificate-template-studio`, `event-closeout` — deterministic now that the closeout payload, the archive guard and the template artwork save exist |
 | Performance / motion | `flagship-stories`, `home-first-paint`, `home-narrative`, `public-audit-polish`, `public-reduced-motion` |
 | Optional env-dependent | none. The four `/tmp` fixture specs were moved onto the manifest; no spec needs an environment variable to decide whether it can run |
 | Obsolete | none left. The stale assertions in `seo` (HSTS), `verification-event-polish` (`event-facts`/`event-artwork`) and `public-reduced-motion` (`data-home-execom-static`) were corrected against the current UI instead of deleted |
 | Redundant | the viewport loops in `public-discovery`, `society-discovery-polish`, `support-navigation-polish` and `public-audit-polish` overlap, and `smoke`'s three "page loads" cases duplicate `release-gate-browser`. They are kept as cheap smoke coverage and are not in the required lane's critical set |
 
 Lanes: `contract` is the extended regression set minus motion/visual specs;
-`extended` is motion, visual storytelling, viewport sweeps and the
-expected-failure acceptance specs. Mandatory release gate stays in its own job.
+`extended` is motion, visual storytelling and viewport sweeps. Mandatory release
+gate stays in its own job.
 
-## Expected failures (app defects, not environment)
+## Expected failures
 
-These are `test.fixme(..., reason)` so they stay visible and runnable when the
-app is fixed. They are not counted as passed and not silently skipped.
+None. The suite has no `test.fixme`. The two app defects that used to hold
+acceptance specs out of the run are fixed:
 
-1. **Event closeout payload absent** — `admin.events.$id.tsx` renders the
-   Closeout tab only when the operations API returns `operations.closeout`, but
-   `getEventOperations` (`src/server/admin/operations.ts`) never returns it. The
-   client types and `event-closeout-panel.tsx` still describe it.
-   `event-closeout.e2e.ts`.
-2. **Certificate template artwork save** — `updateCertificateTemplate` posts
-   multipart (`layout` + `renderBase`) while
-   `src/routes/api.certificate-templates.$id.ts` reads JSON only, and
-   `updateTemplate` has no artwork path. The Save always answers
-   `400 INVALID_BODY`. `certificate-template-studio.e2e.ts` and
-   `certificate-editor-real-interactions.e2e.ts`.
+1. **Event closeout payload** — `src/server/admin/closeout.ts` derives blockers,
+   warnings, attendance qualification and certificate progress; `getEventOperations`
+   returns it as `operations.closeout`, and `archiveEvent` refuses an unsettled
+   event inside the same transaction (`EVENT_NOT_SETTLED`).
+2. **Certificate template artwork save** — `/api/certificate-templates/:id`
+   accepts JSON and `multipart/form-data`; the artwork bytes decide the stored
+   `render_base`, `canvas_width` and `canvas_height`; a new template version owns
+   a copy of the artwork it inherits.
 
 ## Defects found and fixed while making the suite honest
 

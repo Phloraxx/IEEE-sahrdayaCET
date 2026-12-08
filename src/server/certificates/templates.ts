@@ -12,13 +12,15 @@
  * cannot learn whether a template exists.
  */
 
-import { resolve } from "node:path";
-import { readFile } from "node:fs/promises";
+import { dirname, resolve } from "node:path";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
 import { query, withTransaction } from "@/lib/db.server";
 import { getEnv } from "@/lib/env.server";
 import { audit } from "@/server/audit";
 import { hasEventCapability, type Actor, type Capability } from "@/server/authz/capabilities";
-import { resolveContainedUploadPath } from "@/server/uploads/paths";
+import { resolveContainedUploadPath, safeUnlinkUpload } from "@/server/uploads/paths";
+import { imageDimensions, sniffImageMime, type SniffedImageMime } from "@/server/uploads/sniff";
 import { loadAssignments } from "@/server/workspace/service";
 import { AppError as WorkspaceError, fail } from "@/server/http/errors";
 import {
@@ -272,6 +274,24 @@ const DEFAULT_EMAIL_SUBJECT = "Your certificate | {{eventTitle}}";
 const DEFAULT_EMAIL_TEXT =
 	"Hi {{firstName}},\n\nThank you for being part of {{eventTitle}}.\n\nView and verify your certificate: {{verificationUrl}}\nCredential ID: {{credentialId}}\n\nIEEE Sahrdaya Student Branch";
 
+/** The artwork envelope a studio save may carry. */
+export interface TemplateArtworkInput {
+	/** Raw upload bytes; the type is decided by sniffing, never by the client. */
+	renderBase?: Buffer | null;
+	/** Clear the stored artwork (a draft may be reset before new artwork arrives). */
+	removeRenderBase?: boolean;
+}
+
+const ARTWORK_MAX_BYTES = 8 * 1024 * 1024;
+const ARTWORK_MAX_DIMENSION = 10_000;
+
+const ARTWORK_EXTENSIONS: Record<SniffedImageMime, string> = {
+	"image/png": ".png",
+	"image/jpeg": ".jpg",
+	"image/webp": ".webp",
+	"image/gif": ".gif",
+};
+
 async function nextVersion(eventId: string, name: string): Promise<number> {
 	const result = await query<{ version: number }>(
 		`SELECT version FROM certificate_templates WHERE event_id = ? AND name = ?
@@ -341,6 +361,7 @@ export async function updateTemplate(
 	actor: Actor,
 	templateId: string,
 	input: Record<string, unknown>,
+	artwork: TemplateArtworkInput = {},
 ) {
 	const template = await loadTemplate(templateId);
 	if (!template) fail(404, "TEMPLATE_NOT_FOUND", "Certificate template not found");
@@ -359,23 +380,81 @@ export async function updateTemplate(
 	const emailText =
 		input.emailText === undefined ? (template.email_text ?? "") : String(input.emailText ?? "").slice(0, 50_000);
 
-	await withTransaction(async () => {
-		await query(
-			`UPDATE certificate_templates
-			    SET layout = ?, email_subject = ?, email_text = ?, email_html = '', updated_at = ?
-			  WHERE id = ?`,
-			[JSON.stringify(nextLayout), emailSubject, emailText, new Date().toISOString(), templateId],
-		);
-		await audit({
-			actorId: actor.id,
-			action: "certificate.template-update",
-			eventId: event.id,
-			entityType: "certificate_template",
-			entityId: templateId,
-			before: { emailSubject: template.email_subject },
-			after: { emailSubject },
+	// Artwork is written to the volume first, then the row points at it: a crash
+	// between the two leaves an unreferenced file, never a row that names bytes
+	// which do not exist.
+	let renderBase: string | null = template.render_base;
+	let canvasWidth: number | null = template.canvas_width;
+	let canvasHeight: number | null = template.canvas_height;
+	let writtenPath: string | null = null;
+	let previousRenderBase: string | null = null;
+
+	if (artwork.removeRenderBase) {
+		previousRenderBase = template.render_base;
+		renderBase = null;
+		canvasWidth = null;
+		canvasHeight = null;
+	} else if (artwork.renderBase) {
+		const bytes = artwork.renderBase;
+		if (bytes.length === 0) fail(400, "ARTWORK_EMPTY", "The artwork file is empty");
+		if (bytes.length > ARTWORK_MAX_BYTES) fail(413, "ARTWORK_TOO_LARGE", "The artwork is larger than 8 MB");
+		const sniffed = sniffImageMime(bytes);
+		if (!sniffed) fail(415, "ARTWORK_TYPE", "The artwork is not a PNG, JPEG, WebP or GIF image");
+		const dimensions = imageDimensions(bytes);
+		if (!dimensions) fail(415, "ARTWORK_TYPE", "The artwork's pixel size could not be read");
+		if (dimensions.width > ARTWORK_MAX_DIMENSION || dimensions.height > ARTWORK_MAX_DIMENSION) {
+			fail(413, "ARTWORK_TOO_LARGE", `The artwork is larger than ${ARTWORK_MAX_DIMENSION}px on a side`);
+		}
+		const filename = `${randomUUID()}${ARTWORK_EXTENSIONS[sniffed]}`;
+		const uploadsDir = resolve(getEnv().UPLOADS_DIR);
+		const targetPath = resolveContainedUploadPath(uploadsDir, ["certificate_templates", template.id, filename]);
+		if (!targetPath) fail(400, "ARTWORK_PATH", "The artwork could not be stored");
+		await mkdir(dirname(targetPath), { recursive: true });
+		await writeFile(targetPath, bytes);
+		writtenPath = targetPath;
+		previousRenderBase = template.render_base;
+		renderBase = filename;
+		canvasWidth = dimensions.width;
+		canvasHeight = dimensions.height;
+	}
+
+	try {
+		await withTransaction(async () => {
+			await query(
+				`UPDATE certificate_templates
+				    SET layout = ?, email_subject = ?, email_text = ?, email_html = '',
+				        render_base = ?, canvas_width = ?, canvas_height = ?, updated_at = ?
+				  WHERE id = ?`,
+				[
+					JSON.stringify(nextLayout),
+					emailSubject,
+					emailText,
+					renderBase,
+					canvasWidth,
+					canvasHeight,
+					new Date().toISOString(),
+					templateId,
+				],
+			);
+			await audit({
+				actorId: actor.id,
+				action: "certificate.template-update",
+				eventId: event.id,
+				entityType: "certificate_template",
+				entityId: templateId,
+				before: { emailSubject: template.email_subject, renderBase: template.render_base },
+				after: { emailSubject, renderBase },
+			});
 		});
-	});
+	} catch (error) {
+		// The row did not move, so the new file has no owner.
+		if (writtenPath) await safeUnlinkUpload(resolve(getEnv().UPLOADS_DIR), ["certificate_templates", template.id], writtenPath.split("/").pop() ?? "");
+		throw error;
+	}
+
+	if (previousRenderBase && previousRenderBase !== renderBase) {
+		await safeUnlinkUpload(resolve(getEnv().UPLOADS_DIR), ["certificate_templates", template.id], previousRenderBase);
+	}
 
 	const updated = await loadTemplate(templateId);
 	return { template: templatePayload(updated as TemplateRow) };
@@ -485,6 +564,32 @@ export async function archiveTemplate(actor: Actor, templateId: string) {
 	return { template: templatePayload(updated as TemplateRow) };
 }
 
+/**
+ * Copy the artwork a new version inherits into its own directory.
+ *
+ * Asset reads resolve `certificate_templates/<template id>/<filename>`, so a
+ * version that reuses the previous filenames must own the bytes; otherwise the
+ * new draft's preview and its issued render both 404.
+ */
+async function copyTemplateArtwork(source: TemplateRow, targetId: string): Promise<void> {
+	const uploadsDir = resolve(getEnv().UPLOADS_DIR);
+	const files = [source.render_base, source.source_background, ...signatureNames(source.source_signatures)].filter(
+		(value): value is string => Boolean(value),
+	);
+	for (const filename of files) {
+		const from = resolveContainedUploadPath(uploadsDir, ["certificate_templates", source.id, filename]);
+		const to = resolveContainedUploadPath(uploadsDir, ["certificate_templates", targetId, filename]);
+		if (!from || !to) continue;
+		try {
+			await mkdir(dirname(to), { recursive: true });
+			await writeFile(to, await readFile(from));
+		} catch {
+			// Already-lost artwork leaves the version without that asset; the studio
+			// re-uploads it, and publish still refuses a template with no render base.
+		}
+	}
+}
+
 export async function newTemplateVersion(actor: Actor, templateId: string) {
 	const template = await loadTemplate(templateId);
 	if (!template) fail(404, "TEMPLATE_NOT_FOUND", "Certificate template not found");
@@ -527,6 +632,10 @@ export async function newTemplateVersion(actor: Actor, templateId: string) {
 				now,
 			],
 		);
+		// Artwork is addressed by template id (`certificate_templates/<id>/<file>`),
+		// so a version that reuses the previous filenames must own a copy of the
+		// bytes. Without this the new draft points at a 404.
+		await copyTemplateArtwork(template, id);
 		await audit({
 			actorId: actor.id,
 			action: "certificate.template-version-create",

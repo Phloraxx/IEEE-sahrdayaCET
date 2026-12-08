@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+	imageDimensions,
 	normalizeDeclaredImageType,
 	sniffImageMime,
 } from "../../../src/server/uploads/sniff";
@@ -43,5 +44,53 @@ describe("upload image sniffing", () => {
 		expect(normalizeDeclaredImageType("image/jpg")).toBe("image/jpeg");
 		expect(normalizeDeclaredImageType("IMAGE/PNG")).toBe("image/png");
 		expect(normalizeDeclaredImageType("")).toBe("");
+	});
+});
+
+function pngOf(width: number, height: number): Buffer {
+	const header = Buffer.alloc(24);
+	Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(header, 0);
+	header.writeUInt32BE(13, 8);
+	header.write("IHDR", 12, "ascii");
+	header.writeUInt32BE(width, 16);
+	header.writeUInt32BE(height, 20);
+	return header;
+}
+
+function jpegOf(width: number, height: number): Buffer {
+	const app0 = Buffer.from([0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0x01, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00]);
+	const sof0 = Buffer.alloc(19);
+	sof0.writeUInt16BE(0xffc0, 0);
+	sof0.writeUInt16BE(17, 2);
+	sof0.writeUInt8(8, 4);
+	sof0.writeUInt16BE(height, 5);
+	sof0.writeUInt16BE(width, 7);
+	sof0.writeUInt8(3, 9);
+	return Buffer.concat([Buffer.from([0xff, 0xd8]), app0, sof0, Buffer.from([0xff, 0xd9])]);
+}
+
+function webpVp8xOf(width: number, height: number): Buffer {
+	const chunk = Buffer.alloc(30);
+	chunk.write("RIFF", 0, "ascii");
+	chunk.writeUInt32LE(22, 4);
+	chunk.write("WEBP", 8, "ascii");
+	chunk.write("VP8X", 12, "ascii");
+	chunk.writeUInt32LE(10, 16);
+	chunk.writeUIntLE(width - 1, 24, 3);
+	chunk.writeUIntLE(height - 1, 27, 3);
+	return chunk;
+}
+
+describe("image dimensions", () => {
+	it("reads the intrinsic size from PNG, JPEG and WebP headers", () => {
+		expect(imageDimensions(PNG)).toEqual({ width: 1, height: 1 });
+		expect(imageDimensions(pngOf(2000, 1400))).toEqual({ width: 2000, height: 1400 });
+		expect(imageDimensions(jpegOf(1800, 1200))).toEqual({ width: 1800, height: 1200 });
+		expect(imageDimensions(webpVp8xOf(2400, 1350))).toEqual({ width: 2400, height: 1350 });
+	});
+
+	it("returns null for bytes that are not a supported image", () => {
+		expect(imageDimensions(Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'/>"))).toBeNull();
+		expect(imageDimensions(Buffer.alloc(0))).toBeNull();
 	});
 });
