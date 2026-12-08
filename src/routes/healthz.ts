@@ -24,7 +24,7 @@
  * keeps an intermediary from pinning either answer.
  */
 
-import { query } from "@/lib/db.server";
+import { probeSchemaIdentity, query } from "@/lib/db.server";
 import { latestBackupMs } from "@/server/jobs/backup";
 import { paymentHealth, schedulerStatus } from "@/server/jobs/scheduler.server";
 import { renderCacheStats } from "@/server/http/render-cache.server";
@@ -33,12 +33,17 @@ import { readinessProbe, readinessReport } from "@/server/readiness.server";
 /**
  * Minimum viable database: the connection answers.
  *
- * This is the whole readiness gate on the data path. Schema compatibility is
- * already enforced at boot and at first use by `ensureSchema()` in
- * `src/lib/db.server.ts`, which throws — and therefore stops the process serving
- * — when the file cannot be brought to this build's version or lacks a required
- * column. Re-asking `PRAGMA user_version` here would duplicate that rule in a
- * second place and make the health endpoint a schema authority it should not be.
+ * This is the whole liveness gate on the data path. Schema compatibility is
+ * enforced at boot by `ensureSchema()` in `src/lib/db.server.ts`, which throws —
+ * and therefore stops the process serving — when the file cannot be brought to
+ * this build's version or lacks a required object.
+ *
+ * `probeSchema` does not re-run that verification. It reads `user_version`
+ * (~0.05 ms) and compares it with the value this process booted on, so a version
+ * that changes under a running process fails the check. A file swapped at the
+ * path is a next-boot question: SQLite keeps the old inode's handle, and the
+ * deploy path is stop-first. The structural diff and `integrity_check` stay at
+ * boot; the admin data-health page runs them on demand.
  */
 async function probeDatabase(): Promise<void> {
 	await query("SELECT 1 AS ok");
@@ -47,6 +52,7 @@ async function probeDatabase(): Promise<void> {
 export async function loader() {
 	const report = await readinessReport({
 		probeDatabase,
+		probeSchema: probeSchemaIdentity,
 		lastTickMs: () => {
 			const at = schedulerStatus().lastTickAt;
 			return at ? Date.parse(at) : 0;

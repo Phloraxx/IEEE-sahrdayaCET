@@ -63,9 +63,11 @@ export interface ReadinessDependencies {
 	 * Returns the applied `PRAGMA user_version` and the required one, or throws
 	 * when the database cannot answer. A schema *newer* than this build is not a
 	 * failure (a rollback of the image against a migrated database is a separate,
-	 * documented decision); older than required is.
+	 * documented decision); older than required is. `unchanged: false` means the
+	 * file was replaced under this process — the version that is live is not the
+	 * one that booted, so the process is serving a database it did not verify.
 	 */
-	probeSchema?: () => Promise<{ applied: number; required: number }>;
+	probeSchema?: () => Promise<{ applied: number; required: number; unchanged?: boolean }>;
 	/** Newest scheduler tick, in ms since epoch; 0 when it never ran. */
 	lastTickMs: () => number;
 	/** The job runner's last recorded error, verbatim. `""` when none. */
@@ -123,8 +125,15 @@ export async function readinessReport(deps: ReadinessDependencies): Promise<Read
 
 	if (deps.probeSchema) {
 		try {
-			const { applied, required } = await deps.probeSchema();
-			if (Number.isFinite(required) && applied < required) {
+			const { applied, required, unchanged } = await deps.probeSchema();
+			if (unchanged === false) {
+				checks.push({
+					name: "schema",
+					status: "fail",
+					detail: "the database was replaced or altered under this process: its schema version changed after boot",
+					role: "readiness",
+				});
+			} else if (Number.isFinite(required) && applied < required) {
 				checks.push({
 					name: "schema",
 					status: "fail",
