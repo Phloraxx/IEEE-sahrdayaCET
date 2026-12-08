@@ -326,8 +326,13 @@ CREATE TABLE IF NOT EXISTS registrations (
 	user_email          TEXT,
 	user_phone          TEXT,
 	form_responses      TEXT CHECK (form_responses IS NULL OR json_valid(form_responses)),
-	payment_status      TEXT CHECK (payment_status IN ('pending', 'paid', 'failed', 'not_required', 'refunded')),
-	registration_status TEXT CHECK (registration_status IN ('pending', 'confirmed', 'cancelled')),
+	-- Both state columns are required. A NULL status is invisible to the partial
+	-- unique index below (its predicate is NULL for a NULL status), so a row with
+	-- no status can occupy a seat twice and escape every capacity query.
+	payment_status      TEXT NOT NULL
+	                    CHECK (payment_status IN ('pending', 'paid', 'failed', 'not_required', 'refunded')),
+	registration_status TEXT NOT NULL
+	                    CHECK (registration_status IN ('pending', 'confirmed', 'cancelled')),
 	ticket_id           TEXT,
 	checked_in          INTEGER NOT NULL DEFAULT 0 CHECK (checked_in IN (0, 1)),
 	checked_in_at       TEXT,
@@ -350,7 +355,16 @@ CREATE TABLE IF NOT EXISTS registrations (
 	ieee_member_id      TEXT,
 	discount_source     TEXT CHECK (discount_source IN ('none', 'ieee_member', 'coupon')),
 	created_at          TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ')),
-	updated_at          TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ'))
+	updated_at          TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ')),
+	-- The quote must add up: the discount is exactly the shortfall against the
+	-- list price, or 0 when an admin override put the payable above the list price
+	-- (src/server/admin/operations.ts). Written as max(0, …) rather than a plain
+	-- identity on purpose: that override path can legitimately exceed the base.
+	CHECK (discount_paise = max(0, base_fee_paise - final_fee_paise)),
+	-- Paise is integer money. INTEGER is only an affinity: 149.5 would store as REAL.
+	CHECK (typeof(base_fee_paise) = 'integer'
+	   AND typeof(discount_paise) = 'integer'
+	   AND typeof(final_fee_paise) = 'integer')
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS registrations_ticket_uq
@@ -361,10 +375,11 @@ CREATE INDEX IF NOT EXISTS registrations_status_idx ON registrations (event_id, 
 
 -- One active seat per user per event. PocketBase enforced this in hook code
 -- inside a transaction; here it is a database invariant, so no code path can
--- bypass it.
+-- bypass it. The allow-list is deliberate: a future status (e.g. `waitlisted`)
+-- must not silently occupy a seat.
 CREATE UNIQUE INDEX IF NOT EXISTS registrations_active_uq
 	ON registrations (user_id, event_id)
-	WHERE registration_status <> 'cancelled' AND user_id IS NOT NULL;
+	WHERE registration_status IN ('pending', 'confirmed') AND user_id IS NOT NULL;
 
 -- ---------------------------------------------------------------------------
 -- Payments
@@ -397,7 +412,19 @@ CREATE TABLE IF NOT EXISTS payments (
 	manual_review       INTEGER NOT NULL DEFAULT 0 CHECK (manual_review IN (0, 1)),
 	review_reason       TEXT,
 	created_at          TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ')),
-	updated_at          TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ'))
+	updated_at          TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ')),
+	-- A payment can never have refunded more than it collected. Cashiering and the
+	-- admin expectedRefundedPaise guard are optimistic; this is the ledger's own
+	-- rule, and it also protects the refactored read-modify-write in
+	-- src/server/payments/refunds.ts.
+	CHECK (refunded_paise <= collected_paise),
+	-- The quote must add up (see the same rule on registrations).
+	CHECK (discount_paise = max(0, base_fee_paise - final_fee_paise)),
+	CHECK (typeof(base_fee_paise) = 'integer'
+	   AND typeof(discount_paise) = 'integer'
+	   AND typeof(final_fee_paise) = 'integer'
+	   AND typeof(collected_paise) = 'integer'
+	   AND typeof(refunded_paise) = 'integer')
 );
 
 CREATE INDEX IF NOT EXISTS payments_registration_idx ON payments (registration_id);
@@ -868,6 +895,32 @@ BEGIN UPDATE payment_attempts SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ') WH
 DROP TRIGGER IF EXISTS payment_refunds_touch;
 CREATE TRIGGER payment_refunds_touch AFTER UPDATE ON payment_refunds
 BEGIN UPDATE payment_refunds SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ') WHERE id = NEW.id; END;
+
+-- Cross-row invariant the CHECK above cannot express: the *sum* of processed
+-- refunds may not exceed what was collected. `payments.refunded_paise` is a
+-- cache maintained by the application (src/server/payments/refunds.ts); this is
+-- the authority. `queued` and `submitted` refunds are intentionally not counted.
+DROP TRIGGER IF EXISTS payment_refunds_sum_bound_insert;
+CREATE TRIGGER payment_refunds_sum_bound_insert
+BEFORE INSERT ON payment_refunds
+WHEN NEW.status = 'processed'
+BEGIN
+	SELECT RAISE(ABORT, 'payment_refunds: processed total would exceed payments.collected_paise')
+	WHERE NEW.amount_paise + coalesce((SELECT sum(amount_paise) FROM payment_refunds
+	      WHERE payment_id = NEW.payment_id AND status = 'processed'), 0)
+	    > (SELECT collected_paise FROM payments WHERE id = NEW.payment_id);
+END;
+
+DROP TRIGGER IF EXISTS payment_refunds_sum_bound_update;
+CREATE TRIGGER payment_refunds_sum_bound_update
+BEFORE UPDATE OF status, amount_paise ON payment_refunds
+BEGIN
+	SELECT RAISE(ABORT, 'payment_refunds: processed total would exceed payments.collected_paise')
+	WHERE NEW.status = 'processed'
+	  AND NEW.amount_paise + coalesce((SELECT sum(amount_paise) FROM payment_refunds
+	        WHERE payment_id = NEW.payment_id AND status = 'processed' AND id <> NEW.id), 0)
+	    > (SELECT collected_paise FROM payments WHERE id = NEW.payment_id);
+END;
 
 DROP TRIGGER IF EXISTS payment_webhook_events_touch;
 CREATE TRIGGER payment_webhook_events_touch AFTER UPDATE ON payment_webhook_events

@@ -89,11 +89,14 @@ Choose the enforcement layer by intent:
 - Multi-record all-or-nothing operation → `withTransaction` in `src/lib/db.server.ts`.
 - New field/table/index/constraint → `sqlite/schema.sql`. A change to an existing table is a forward step in `src/lib/db-migrate.server.ts` plus a `SCHEMA_VERSION` bump there; a version bump alone does not alter a table. See `docs/sqlite-migrations.md`.
 
-Boot verifies more than `user_version`: a current database must also carry the
-v3 markers in `SHAPE_MARKERS[3]` (payment, refund and webhook tables, their
-unique indexes, registration/waitlist uniqueness, the append-only attendance
-triggers and organization assignments). A database stamped v3 without them is
-refused as `DB_SHAPE_INVALID` rather than operated on.
+Boot verifies more than `user_version`: a current database must match
+`sqlite/schema.sql` structurally. `verifyBaseline` diffs the live database
+against a reference built from the schema file — every table, column, index
+(including partial/unique predicates), trigger, foreign key and `CHECK`
+expression — and refuses a mismatch as `DB_SHAPE_INVALID`. Extra objects and
+columns are tolerated, not fatal. `LEGACY_SHAPE_MARKERS` only classifies which
+historical version (v1–v3) wrote a file so the forward ladder can run; do not
+extend it to describe the current shape.
 
 Current transactional/privileged command areas include event registration, coupon sync, user role changes, payment confirmation, ticket/check-in operations, attendance, certificates, and payment reconciliation.
 
@@ -134,7 +137,10 @@ A valid registration flow must keep capacity, coupon consumption, registration s
 Paid-event webhook handling must fail closed when its required secret is absent or invalid.
 Apply authenticated provider updates through the shared payment transaction.
 Finance approval can queue a refund. A collected balance changes only when
-verified external refund evidence is recorded.
+verified external refund evidence is recorded. The schema enforces
+`refunded_paise <= collected_paise` and the sum of `processed` refunds, so any
+command that zeroes a collected amount must first refuse or reverse a payment
+that has refunds on record; it cannot zero it underneath an in-flight refund.
 
 A payment create retry reuses the stored idempotency identity. A provider
 session that is authoritatively `expired` or `cancelled` is recorded as

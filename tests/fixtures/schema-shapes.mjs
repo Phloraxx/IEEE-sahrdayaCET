@@ -136,18 +136,22 @@ CREATE TABLE IF NOT EXISTS events (
 	refund_request_until            TEXT,
 	refund_policy                   TEXT,
 	waitlist_enabled                INTEGER NOT NULL DEFAULT 0 CHECK (waitlist_enabled IN (0, 1)),
-	waitlist_offer_minutes          INTEGER NOT NULL DEFAULT 60,
+	waitlist_offer_minutes          INTEGER NOT NULL DEFAULT 60
+	                                CHECK (waitlist_offer_minutes BETWEEN 15 AND 10080),
 	waitlist_reserved_count         INTEGER NOT NULL DEFAULT 0 CHECK (waitlist_reserved_count >= 0),
 	eligible_semesters              TEXT CHECK (eligible_semesters IS NULL OR json_valid(eligible_semesters)),
 	eligible_programmes             TEXT CHECK (eligible_programmes IS NULL OR json_valid(eligible_programmes)),
-	ieee_member_discount_percent    INTEGER NOT NULL DEFAULT 0,
+	ieee_member_discount_percent    INTEGER NOT NULL DEFAULT 0
+	                                CHECK (ieee_member_discount_percent BETWEEN 0 AND 100),
 	requirements                    TEXT CHECK (requirements IS NULL OR json_valid(requirements)),
 	attendee_note                   TEXT,
-	attendance_qualification_locked INTEGER NOT NULL DEFAULT 0,
+	attendance_qualification_locked INTEGER NOT NULL DEFAULT 0
+	                                CHECK (attendance_qualification_locked IN (0, 1)),
 	attendance_qualification_version INTEGER NOT NULL DEFAULT 0,
 	attendance_qualification_locked_at TEXT,
 	attendance_qualification_locked_by TEXT REFERENCES users (id) ON DELETE SET NULL,
-	attendance_qualification_snapshot TEXT,
+	attendance_qualification_snapshot TEXT
+	                                CHECK (attendance_qualification_snapshot IS NULL OR json_valid(attendance_qualification_snapshot)),
 	created_at                      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ')),
 	updated_at                      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ'))
 );
@@ -219,8 +223,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS registrations_active_uq
 
 CREATE TABLE IF NOT EXISTS attendance_records (
 	id              TEXT PRIMARY KEY,
-	event_id        TEXT NOT NULL REFERENCES events (id) ON DELETE CASCADE,
-	session_id      TEXT NOT NULL REFERENCES event_sessions (id) ON DELETE CASCADE,
+	event_id        TEXT NOT NULL REFERENCES events (id) ON DELETE RESTRICT,
+	session_id      TEXT NOT NULL REFERENCES event_sessions (id) ON DELETE RESTRICT,
 	registration_id TEXT NOT NULL REFERENCES registrations (id) ON DELETE RESTRICT,
 	type            TEXT NOT NULL
 	                CHECK (type IN ('present', 'entry', 'exit', 'manual_add', 'manual_remove')),
@@ -265,7 +269,12 @@ CREATE TABLE IF NOT EXISTS certificate_templates (
 	published_at      TEXT,
 	content_hash      TEXT,
 	created_at        TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ')),
-	updated_at        TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ'))
+	updated_at        TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ')),
+	CHECK (
+		(scope_type = 'branch'  AND society_id IS NULL AND event_id IS NULL) OR
+		(scope_type = 'society' AND society_id IS NOT NULL AND event_id IS NULL) OR
+		(scope_type = 'event'   AND event_id IS NOT NULL)
+	)
 );
 CREATE INDEX IF NOT EXISTS certificate_templates_scope_idx
 	ON certificate_templates (scope_type, society_id, event_id);
@@ -682,8 +691,8 @@ INSERT INTO events (id, title, slug, date, society_id, status) VALUES
 	('e-1', 'Fixture Event', 'fixture-event', '2026-01-01T00:00:00.000Z', 's-1', 'completed');
 INSERT INTO event_sessions (id, event_id, title, starts_at) VALUES
 	('sess-1', 'e-1', 'Session 1', '2026-01-01T10:00:00.000Z');
-INSERT INTO registrations (id, user_id, event_id, registration_status) VALUES
-	('r-1', 'u-2', 'e-1', 'confirmed');
+INSERT INTO registrations (id, user_id, event_id, registration_status, payment_status) VALUES
+	('r-1', 'u-2', 'e-1', 'confirmed', 'not_required');
 INSERT INTO attendance_records (id, event_id, session_id, registration_id, type, occurred_at, source) VALUES
 	('a-1', 'e-1', 'sess-1', 'r-1', 'present', '2026-01-01T10:05:00.000Z', 'manual');
 
@@ -722,8 +731,8 @@ INSERT INTO events (id, title, slug, date, society_id, status) VALUES
 	('e-1', 'Fixture Event', 'fixture-event', '2026-01-01T00:00:00.000Z', 's-1', 'completed');
 INSERT INTO event_sessions (id, event_id, title, starts_at) VALUES
 	('sess-1', 'e-1', 'Session 1', '2026-01-01T10:00:00.000Z');
-INSERT INTO registrations (id, user_id, event_id, registration_status) VALUES
-	('r-1', 'u-2', 'e-1', 'confirmed');
+INSERT INTO registrations (id, user_id, event_id, registration_status, payment_status) VALUES
+	('r-1', 'u-2', 'e-1', 'confirmed', 'not_required');
 INSERT INTO attendance_records (id, event_id, session_id, registration_id, type, occurred_at, source) VALUES
 	('a-1', 'e-1', 'sess-1', 'r-1', 'present', '2026-01-01T10:05:00.000Z', 'manual');
 

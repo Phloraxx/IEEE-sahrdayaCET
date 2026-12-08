@@ -60,6 +60,11 @@ import { getEnv } from "./env.server";
  * 2 — volunteer certificates: `event_volunteers`, nullable
  *     `certificates.registration_id` + `volunteer_id`, one-of CHECK, nullable
  *     `notification_outbox.registration_id`.
+ * 3 — payments, refunds, attempts and webhook events; event cancellation
+ *     notices; waitlist offers.
+ * 4 — financial and registration invariants in the schema: `refunded_paise <=
+ *     collected_paise`, integer paise, fee arithmetic, non-null statuses, and
+ *     the refund-sum triggers.
  *
  * The number and its forward migrations live in `./db-migrate.server.ts`. This
  * re-export keeps `SCHEMA_VERSION` (and therefore existing tests and docs that
@@ -82,6 +87,12 @@ interface DbGlobal {
 	 * second "none" from a file that was already current by the time it looks.
 	 */
 	__ieeeSqliteOutcome?: MigrationResult;
+	/**
+	 * `user_version` when this process opened the file. `/healthz` compares the
+	 * live value with it so a version change under a running process fails the
+	 * schema check.
+	 */
+	__ieeeSqliteUserVersion?: number;
 }
 
 const globalForDb = globalThis as typeof globalThis & DbGlobal;
@@ -90,7 +101,7 @@ const globalForDb = globalThis as typeof globalThis & DbGlobal;
  * Bring the connection to this build's schema, and prove it.
  *
  * Delegates to `./db-migrate.server.ts`, which classifies the database before
- * writing (fresh / reviewable v1 / v1 / v2 / newer / unknown), runs each upgrade
+ * writing (fresh / reviewable v1-v3 / v1-v3 / newer / unknown), runs each upgrade
  * as one transaction, and rolls back on any failure. The old code bumped
  * `user_version` before validating and replayed `schema.sql` at a newer database;
  * both of those are now refusals with a named error code.
@@ -233,6 +244,7 @@ export function closeDatabase(): void {
 	// from the previous file must not follow them.
 	globalForDb.__ieeeSqliteError = undefined;
 	globalForDb.__ieeeSqliteOutcome = undefined;
+	globalForDb.__ieeeSqliteUserVersion = undefined;
 	statementCache.clear();
 }
 
@@ -558,7 +570,19 @@ export async function checkDatabase(): Promise<DatabaseReadiness> {
 	const release = await acquireConnection();
 	try {
 		const database = getDatabase();
-		verifyBaseline(database, { expectVersion: SCHEMA_VERSION });
+		const { tolerated } = verifyBaseline(database, { expectVersion: SCHEMA_VERSION });
+		if (tolerated.length > 0) {
+			// Extra objects/columns are a rollback image on a newer database, not a
+			// refusal. Log once at boot so the operator can see it; the canonical
+			// shape itself was proven above.
+			console.warn(
+				`[db] tolerated schema drift (${tolerated.length}): ${tolerated
+					.map((diff) => diff.object)
+					.join(", ")}`,
+			);
+		}
+		const userVersion = database.pragma("user_version", { simple: true }) as number;
+		globalForDb.__ieeeSqliteUserVersion = userVersion;
 		const tables = (
 			database
 				.prepare("SELECT count(*) AS n FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
@@ -572,6 +596,41 @@ export async function checkDatabase(): Promise<DatabaseReadiness> {
 			to: SCHEMA_VERSION,
 			reviewed: outcome?.reviewed ?? false,
 			tables,
+		};
+	} finally {
+		release();
+	}
+}
+
+/**
+ * The cheap schema probe `/healthz` runs: the version this build needs, the
+ * applied version, and whether it is still the one this process booted on.
+ *
+ * `user_version` is the only value read — ~0.05 ms. It catches a version that
+ * changed under a running process (a migration or a hand edit). It does not
+ * catch a file replaced at the path while this connection still holds the old
+ * inode: SQLite keeps its handle, so that is a next-boot question, and the
+ * deploy path is stop-first. The structural diff and `integrity_check` stay at
+ * boot; the admin data-health page runs them on demand.
+ */
+export async function probeSchemaIdentity(): Promise<{
+	applied: number;
+	required: number;
+	unchanged: boolean;
+}> {
+	const release = await acquireConnection();
+	try {
+		const database = getDatabase();
+		const applied = database.pragma("user_version", { simple: true }) as number;
+		const booted = globalForDb.__ieeeSqliteUserVersion;
+		if (booted === undefined) {
+			// The lazy path: the first probe *is* the boot observation.
+			globalForDb.__ieeeSqliteUserVersion = applied;
+		}
+		return {
+			applied,
+			required: SCHEMA_VERSION,
+			unchanged: booted === undefined || booted === applied,
 		};
 	} finally {
 		release();

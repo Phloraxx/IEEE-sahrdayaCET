@@ -127,7 +127,7 @@ const db = await import("../src/lib/db.server.ts");
 // `checkDatabase()` is the startup contract the server entry calls: it opens the
 // file once. Doing it up front keeps this suite's timing out of the boot path.
 const booted = await db.checkDatabase();
-check(booted.to === 3, "the boot path brought the v1 fixture to version 3", booted.to);
+check(booted.to === db.SCHEMA_VERSION, "the boot path brought the v1 fixture to the current version", booted.to);
 const {
 	users,
 	sessions,
@@ -432,7 +432,8 @@ try {
 			.prepare("INSERT INTO users (id, email) VALUES (?, ?)")
 			.run("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "reg@example.com");
 		const insertReg = raw.prepare(
-			"INSERT INTO registrations (id, user_id, event_id, registration_status) VALUES (?, ?, ?, ?)",
+			"INSERT INTO registrations (id, user_id, event_id, registration_status, payment_status) " +
+				"VALUES (?, ?, ?, ?, 'not_required')",
 		);
 		insertReg.run(
 			"cccccccc-cccc-4ccc-8ccc-cccccccccccc",
@@ -470,6 +471,200 @@ try {
 			allowed = false;
 		}
 		check(allowed, "a cancelled registration frees the seat", allowed);
+		raw.close();
+	}
+
+	section("database-enforced money and registration invariants");
+	{
+		const raw = new Database(dbPath);
+		raw.pragma("foreign_keys = ON");
+		raw.prepare("INSERT INTO users (id, email) VALUES (?, ?)").run("u-money", "money@example.com");
+		raw
+			.prepare("INSERT INTO events (id, title, slug, date, status) VALUES (?, ?, ?, ?, ?)")
+			.run("ev-money", "Money Event", "money-event", "2026-03-01T00:00:00.000Z", "published");
+
+		// 1. A NULL registration status is the hole the partial index cannot see.
+		let nullStatus = null;
+		try {
+			raw
+				.prepare("INSERT INTO registrations (id, user_id, event_id, registration_status, payment_status) VALUES (?,?,?,?,?)")
+				.run("reg-null-status", "u-money", "ev-money", null, "pending");
+		} catch (err) {
+			nullStatus = err;
+		}
+		check(
+			String(nullStatus?.code).includes("SQLITE_CONSTRAINT_NOTNULL"),
+			"a NULL registration_status is rejected by the database",
+			nullStatus?.code,
+		);
+
+		raw
+			.prepare("INSERT INTO registrations (id, user_id, event_id, registration_status, payment_status) VALUES (?,?,?,?,?)")
+			.run("reg-money", "u-money", "ev-money", "confirmed", "paid");
+
+		// 2. payment_status is required too; every reader silently treated NULL as "".
+		let nullPayment = null;
+		try {
+			raw.prepare("UPDATE registrations SET payment_status = NULL WHERE id = 'reg-money'").run();
+		} catch (err) {
+			nullPayment = err;
+		}
+		check(
+			String(nullPayment?.code).includes("SQLITE_CONSTRAINT_NOTNULL"),
+			"a NULL payment_status is rejected by the database",
+			nullPayment?.code,
+		);
+
+		// 5/13. An invented discount is refused on both tables.
+		const insertReg = raw.prepare(
+			`INSERT INTO registrations (id, user_id, event_id, registration_status, payment_status,
+			                            base_fee_paise, discount_paise, final_fee_paise)
+			 VALUES (?, 'u-money', 'ev-money', 'cancelled', 'pending', ?, ?, ?)`,
+		);
+		let inventedDiscount = null;
+		try {
+			insertReg.run("reg-bad-quote", 10000, 0, 9999);
+		} catch (err) {
+			inventedDiscount = err;
+		}
+		check(
+			String(inventedDiscount?.code).includes("SQLITE_CONSTRAINT_CHECK"),
+			"a registration whose discount does not add up is rejected",
+			inventedDiscount?.code,
+		);
+
+		// 5b. An admin override ABOVE list price is a legitimate quote.
+		let overrideAccepted = true;
+		try {
+			insertReg.run("reg-override", 10000, 0, 10500);
+		} catch {
+			overrideAccepted = false;
+		}
+		check(overrideAccepted, "an admin override above the list price is still accepted", overrideAccepted);
+
+		const insertPayment = raw.prepare(
+			`INSERT INTO payments (id, registration_id, event_id, provider, status, base_fee_paise,
+			                       discount_paise, final_fee_paise, collected_paise, refunded_paise,
+			                       confirmation_source, captured_at)
+			 VALUES (?, 'reg-money', 'ev-money', 'manual', 'captured', ?, ?, ?, ?, ?, 'admin',
+			         '2026-03-01T10:00:00.000Z')`,
+		);
+		insertPayment.run("pay-money", 10000, 0, 10000, 10000, 0);
+
+		// 6. INTEGER is only an affinity; the schema now says paise is an integer.
+		let fractional = null;
+		try {
+			raw.prepare("UPDATE payments SET collected_paise = 1.5 WHERE id = 'pay-money'").run();
+		} catch (err) {
+			fractional = err;
+		}
+		check(
+			String(fractional?.code).includes("SQLITE_CONSTRAINT_CHECK"),
+			"fractional paise is rejected",
+			fractional?.code,
+		);
+
+		// 7. A payment cannot refund more than it collected.
+		let overRefund = null;
+		try {
+			raw.prepare("UPDATE payments SET refunded_paise = collected_paise + 1 WHERE id = 'pay-money'").run();
+		} catch (err) {
+			overRefund = err;
+		}
+		check(String(overRefund?.code).includes("SQLITE_CONSTRAINT_CHECK"), "refunded > collected is rejected", overRefund?.code);
+
+		// 8. The admin cancel write zeroes collected while a refund exists. The
+		// order of the ledger fix now matters, and the database says so.
+		raw.prepare("UPDATE payments SET refunded_paise = 100 WHERE id = 'pay-money'").run();
+		let zeroWithRefund = null;
+		try {
+			raw.prepare("UPDATE payments SET collected_paise = 0 WHERE id = 'pay-money'").run();
+		} catch (err) {
+			zeroWithRefund = err;
+		}
+		check(
+			String(zeroWithRefund?.code).includes("SQLITE_CONSTRAINT_CHECK"),
+			"zeroing collected with a refund on record is rejected",
+			zeroWithRefund?.code,
+		);
+		raw.prepare("UPDATE payments SET refunded_paise = 0 WHERE id = 'pay-money'").run();
+
+		// 13. The same invented-discount rule on the ledger.
+		let paymentQuote = null;
+		try {
+			raw.prepare("UPDATE payments SET final_fee_paise = base_fee_paise - 1 WHERE id = 'pay-money'").run();
+		} catch (err) {
+			paymentQuote = err;
+		}
+		check(
+			String(paymentQuote?.code).includes("SQLITE_CONSTRAINT_CHECK"),
+			"a payment whose discount does not add up is rejected",
+			paymentQuote?.code,
+		);
+
+		// 9-12. The sum of processed refunds is the ledger's own ceiling.
+		const refund = raw.prepare(
+			`INSERT INTO payment_refunds (id, payment_id, idempotency_key, amount_paise, status, source)
+			 VALUES (?, 'pay-money', ?, ?, ?, 'admin')`,
+		);
+		let refundOver = null;
+		try {
+			refund.run("rf-over", "rf-over", 10001, "processed");
+		} catch (err) {
+			refundOver = err;
+		}
+		check(
+			String(refundOver?.code).includes("SQLITE_CONSTRAINT_TRIGGER"),
+			"a processed refund above the collected total is rejected",
+			refundOver?.code,
+		);
+
+		let refundExact = true;
+		try {
+			refund.run("rf-exact", "rf-exact", 10000, "processed");
+		} catch {
+			refundExact = false;
+		}
+		check(refundExact, "a processed refund equal to the collected total is accepted", refundExact);
+
+		let refundSecond = null;
+		try {
+			refund.run("rf-second", "rf-second", 1, "processed");
+		} catch (err) {
+			refundSecond = err;
+		}
+		check(
+			String(refundSecond?.code).includes("SQLITE_CONSTRAINT_TRIGGER"),
+			"a second processed refund that would exceed the total is rejected",
+			refundSecond?.code,
+		);
+
+		let queuedAccepted = true;
+		try {
+			refund.run("rf-queued", "rf-queued", 999999, "queued");
+		} catch {
+			queuedAccepted = false;
+		}
+		check(queuedAccepted, "a queued refund is not counted against the ceiling", queuedAccepted);
+		let queuedPromoted = null;
+		try {
+			raw.prepare("UPDATE payment_refunds SET status = 'processed' WHERE id = 'rf-queued'").run();
+		} catch (err) {
+			queuedPromoted = err;
+		}
+		check(
+			String(queuedPromoted?.code).includes("SQLITE_CONSTRAINT_TRIGGER"),
+			"promoting that queued refund to processed is rejected",
+			queuedPromoted?.code,
+		);
+
+		// 14. Both trigger halves exist: the insert and the update path.
+		const moneyTriggers = raw
+			.prepare(
+				"SELECT count(*) AS n FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'payment_refunds_sum_bound%'",
+			)
+			.get().n;
+		check(moneyTriggers === 2, "both refund-sum triggers exist", moneyTriggers);
 		raw.close();
 	}
 
@@ -1647,15 +1842,18 @@ try {
 		check(ev.rows[0]?.id === "ev-att-1", "attendance fixture event created");
 
 		await db.query(
-			"INSERT INTO registrations (id, event_id, registration_status, ticket_id, user_name) VALUES (?,?,?,?,?)",
+			"INSERT INTO registrations (id, event_id, registration_status, payment_status, ticket_id, user_name) " +
+				"VALUES (?,?,?,'not_required',?,?)",
 			["reg-att-1", "ev-att-1", "confirmed", "TKT-ATT-1", "Test Attendee"],
 		);
 		await db.query(
-			"INSERT INTO registrations (id, event_id, registration_status, ticket_id, user_name) VALUES (?,?,?,?,?)",
+			"INSERT INTO registrations (id, event_id, registration_status, payment_status, ticket_id, user_name) " +
+				"VALUES (?,?,?,'not_required',?,?)",
 			["reg-att-cancelled", "ev-att-1", "cancelled", "TKT-ATT-2", "Cancelled Attendee"],
 		);
 		await db.query(
-			"INSERT INTO registrations (id, event_id, registration_status, ticket_id, user_name) VALUES (?,?,?,?,?)",
+			"INSERT INTO registrations (id, event_id, registration_status, payment_status, ticket_id, user_name) " +
+				"VALUES (?,?,?,'not_required',?,?)",
 			["reg-att-2", "ev-att-1", "confirmed", "TKT-ATT-3", "Second Attendee"],
 		);
 
