@@ -141,6 +141,20 @@ describe("readiness is gated only on minimum viable service", () => {
 		});
 	});
 
+	it("fails when the database was swapped under the running process", async () => {
+		await withEnv({ GIT_COMMIT: sha("a"), GIT_TREE: sha("b") }, async () => {
+			const report = await readinessReport(
+				deps({ probeSchema: async () => ({ applied: 4, required: 4, unchanged: false }) }),
+			);
+			expect(report.ready).toBe(false);
+			const schema = report.checks.find((check) => check.name === "schema");
+			expect(schema?.status).toBe("fail");
+			expect(schema?.role).toBe("readiness");
+			// Still no path or error text in the public projection.
+			expect(JSON.stringify(readinessProbe(report))).not.toContain("SQLITE_PATH");
+		});
+	});
+
 	it("stays ready for a source build but reports it as degraded", async () => {
 		await withEnv({ GIT_COMMIT: "", GIT_TREE: "" }, async () => {
 			const report = await readinessReport(deps());

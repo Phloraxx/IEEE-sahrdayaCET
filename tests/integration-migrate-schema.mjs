@@ -16,8 +16,8 @@
  *
  * What each test proves
  * ---------------------
- * - fresh        an empty file becomes v2 with all 27 tables and no data
- * - upgrade      a v1 file with real rows becomes v2 without losing a row
+ * - fresh        an empty file becomes v4 with all 27 tables and no data
+ * - upgrade      a v1 file with real rows becomes v4 without losing a row
  * - review       a v1 file whose marker was lost is detected and upgraded
  * - newer/unknown/edited shapes are refused, and refused *without a write*
  * - a failing step rolls back and leaves `user_version` alone
@@ -64,6 +64,7 @@ const { V1_SCHEMA, V1_SEED, V2_SEED } = await import("./fixtures/schema-shapes.m
 
 const { default: Database } = await import("better-sqlite3");
 const { readFileSync } = await import("node:fs");
+const { createHash } = await import("node:crypto");
 const { resolve } = await import("node:path");
 const migrate = await import("../src/lib/db-migrate.server.ts");
 
@@ -105,19 +106,58 @@ function buildV1File(name, { marker = 1 } = {}) {
 }
 
 /**
- * Build what a **shipped v2** database looks like on disk: the real baseline,
- * created while the old boot stamped the marker, then the rows.
+ * The v3 shape: the current baseline with the v4 constraints removed.
+ *
+ * Derived from the committed file, with a throw if an anchor moved, rather than
+ * pasting a second 900-line schema into the test — a duplicated baseline is how
+ * the fixture and the real schema drift apart. This is the inverse of the v4
+ * migration, so the migration test proves the change it actually ships.
+ */
+function v3Sql() {
+	let sql = SCHEMA_SQL;
+	for (const [from, to] of [
+		["payment_status      TEXT NOT NULL", "payment_status      TEXT"],
+		["registration_status TEXT NOT NULL", "registration_status TEXT"],
+		[
+			"WHERE registration_status IN ('pending', 'confirmed') AND user_id IS NOT NULL",
+			"WHERE registration_status <> 'cancelled' AND user_id IS NOT NULL",
+		],
+	]) {
+		if (!sql.includes(from)) throw new Error(`v3 fixture anchor is missing: ${from}`);
+		sql = sql.replace(from, to);
+	}
+	for (const [block, replacement] of [
+		[/,\n\t-- The quote must add up:[\s\S]*?\n\);/, "\n);"],
+		[/,\n\t-- A payment can never have refunded[\s\S]*?\n\);/, "\n);"],
+		[
+			/-- Cross-row invariant the CHECK above cannot express:[\s\S]*?END;\n\n/,
+			"",
+		],
+	]) {
+		if (!block.test(sql)) throw new Error(`v3 fixture block anchor is missing: ${block}`);
+		sql = sql.replace(block, replacement);
+	}
+	return sql;
+}
+
+/**
+ * Build what a **shipped v2 or v3** database looks like on disk: the real
+ * baseline as that release created it, then the rows.
  */
 function buildCurrentFile(name, { version = SCHEMA_VERSION } = {}) {
 	const path = pathFor(name);
 	const db = open(path);
 	db.pragma("journal_mode = WAL");
 	db.exec("BEGIN IMMEDIATE");
-	const schema = version === 2
-		? SCHEMA_SQL.replace(", 'event_cancelled'", "")
+	let schema;
+	if (version >= 3) {
+		schema = version === 3 ? v3Sql() : SCHEMA_SQL;
+	} else {
+		schema = v3Sql()
+			.replace(", 'event_cancelled'", "")
 			.replace("event_id           TEXT REFERENCES events (id) ON DELETE CASCADE,\n\tkind", "kind")
-			.replace("('waiting', 'offered');", "('waiting', 'offered', 'accepted');")
-		: SCHEMA_SQL;
+			.replace("('waiting', 'offered');", "('waiting', 'offered', 'accepted');");
+	}
 	db.exec(schema);
 	db.exec(V2_SEED);
 	db.pragma(`user_version = ${version}`);
@@ -151,6 +191,43 @@ function snapshot(path) {
 	} finally {
 		db.close();
 	}
+}
+
+/**
+ * The money and registration rows, value for value, as one sha256.
+ *
+ * A rebuild that silently coerces, defaults or drops a financial value changes
+ * this string even when the row count still matches.
+ */
+function moneyFingerprint(db) {
+	const payments = db
+		.prepare(
+			"SELECT id, registration_id, event_id, status, base_fee_paise, discount_paise, " +
+				"final_fee_paise, collected_paise, refunded_paise, captured_at " +
+				"FROM payments ORDER BY id",
+		)
+		.all();
+	const registrations = db
+		.prepare(
+			"SELECT id, user_id, event_id, registration_status, payment_status, ticket_id, " +
+				"base_fee_paise, discount_paise, final_fee_paise, amount, discount_amount " +
+				"FROM registrations ORDER BY id",
+		)
+		.all();
+	const sums = db
+		.prepare(
+			"SELECT (SELECT sum(collected_paise) FROM payments) AS collected, " +
+				"(SELECT sum(refunded_paise) FROM payments) AS refunded, " +
+				"(SELECT sum(final_fee_paise) FROM payments) AS payment_final, " +
+				"(SELECT sum(final_fee_paise) FROM registrations) AS registration_final",
+		)
+		.get();
+	return {
+		digest: createHash("sha256").update(JSON.stringify({ payments, registrations })).digest("hex"),
+		payments: payments.length,
+		registrations: registrations.length,
+		sums,
+	};
 }
 
 // ---------------------------------------------------------------------------
@@ -203,7 +280,7 @@ try {
 		again.close();
 	}
 
-	section("shipped v1 -> v2 upgrade");
+	section("shipped v1 -> current upgrade");
 	{
 		const path = buildV1File("v1");
 		const before = snapshot(path);
@@ -213,7 +290,7 @@ try {
 		const db = open(path);
 		const result = migrateSchema(db, { schemaSql: SCHEMA_SQL });
 		check(result.action === "upgrade", "v1 takes the upgrade path", result.action);
-		check(result.from === 1 && result.to === SCHEMA_VERSION, "v1 -> v2", result);
+		check(result.from === 1 && result.to === SCHEMA_VERSION, "v1 -> v4", result);
 		check(db.pragma("user_version", { simple: true }) === SCHEMA_VERSION, "current marker after upgrade");
 		verifyBaseline(db, { expectVersion: SCHEMA_VERSION });
 
@@ -323,9 +400,11 @@ try {
 		check(rerun.action === "none", "the upgraded database is current on the next boot", rerun.action);
 		second.close();
 
-		// No v2 table's CREATE text was rewritten except the three rebuilt ones.
+		// No v2 table's CREATE text was rewritten except the rebuilt ones
+		// (`certificates`, `notification_outbox` in v2, `payments` and
+		// `registrations` in v4).
 		const after = snapshot(path);
-		const untouched = ["users", "events", "registrations", "attendance_records", "community_profiles"];
+		const untouched = ["users", "events", "attendance_records", "community_profiles"];
 		const rewritten = untouched.filter((table) => {
 			const a = before.objects.find((o) => o.type === "table" && o.name === table)?.sql;
 			const b = after.objects.find((o) => o.type === "table" && o.name === table)?.sql;
@@ -380,6 +459,199 @@ try {
 		check(JSON.stringify(before.counts) === JSON.stringify(snapshot(path).counts), "all v2 data rows are preserved");
 	}
 
+	section("shipped v3 -> v4: money and registration invariants become the schema");
+	{
+		const path = buildCurrentFile("actual-v3", { version: 3 });
+		{
+			const db = open(path);
+			// A representative money surface: a discounted paid registration, a
+			// partially refunded payment, a failed attempt, a free registration and a
+			// cancelled one. Written raw because a v3 database allows each state.
+			db.exec(`
+				INSERT INTO events (id, title, slug, date, society_id, status) VALUES
+					('e-paid', 'Paid Event', 'paid-event', '2026-02-01T00:00:00.000Z', 's-1', 'completed'),
+					('e-free', 'Free Event', 'free-event', '2026-02-02T00:00:00.000Z', 's-1', 'completed');
+				INSERT INTO registrations
+					(id, user_id, event_id, registration_status, payment_status, base_fee_paise,
+					 discount_paise, final_fee_paise, amount, discount_amount)
+				VALUES
+					('r-paid', 'u-2', 'e-paid', 'confirmed', 'paid', 10000, 2000, 8000, 80, 20),
+					('r-free', 'u-2', 'e-free', 'confirmed', 'not_required', 0, 0, 0, 0, 0),
+					('r-cancelled', NULL, 'e-free', 'cancelled', 'failed', 5000, 0, 5000, 50, 0);
+				INSERT INTO payments
+					(id, registration_id, event_id, provider, status, base_fee_paise, discount_paise,
+					 final_fee_paise, collected_paise, refunded_paise, confirmation_source, captured_at)
+				VALUES
+					('p-paid', 'r-paid', 'e-paid', 'paygate', 'captured', 10000, 2000, 8000, 8098, 0,
+					 'paygate', '2026-02-01T10:00:00.000Z'),
+					('p-refunded', 'r-paid', 'e-paid', 'manual', 'partially_refunded', 5000, 0, 5000, 5000, 2000,
+					 'admin', '2026-02-01T11:00:00.000Z'),
+					('p-failed', 'r-cancelled', 'e-free', 'paygate', 'failed', 5000, 0, 5000, 0, 0,
+					 'paygate', NULL);
+			`);
+			db.close();
+		}
+
+		const beforeSnapshot = snapshot(path);
+		const beforeMoney = (() => {
+			const db = open(path, { readonly: true });
+			try {
+				return moneyFingerprint(db);
+			} finally {
+				db.close();
+			}
+		})();
+		check(beforeSnapshot.userVersion === 3, "fixture starts at v3", beforeSnapshot.userVersion);
+		check(beforeMoney.payments === 3 && beforeMoney.registrations === 4, "the fixture has money rows", beforeMoney);
+
+		const db = open(path);
+		const plan = planSchema(db, SCHEMA_SQL);
+		check(plan.action === "upgrade" && plan.from === 3, "v3 is planned as an upgrade", plan);
+		const result = migrateSchema(db, { schemaSql: SCHEMA_SQL });
+		check(result.from === 3 && result.to === SCHEMA_VERSION, "v3 migrates in place", result);
+		check(db.pragma("user_version", { simple: true }) === 4, "user_version is 4");
+		check(db.pragma("integrity_check", { simple: true }) === "ok", "integrity_check after the rebuild");
+		check(db.pragma("foreign_key_check").length === 0, "foreign_key_check after the rebuild");
+		const verified = verifyBaseline(db, { expectVersion: 4, schemaSql: SCHEMA_SQL });
+		check(verified.tolerated.length === 0, "no tolerated drift after the rebuild", verified.tolerated);
+
+		// No value moved. A rebuild that coerced money changes one of these sums.
+		const afterMoney = moneyFingerprint(db);
+		check(afterMoney.digest === beforeMoney.digest, "every id and money value is unchanged", {
+			before: beforeMoney.digest,
+			after: afterMoney.digest,
+		});
+		check(afterMoney.sums.collected === beforeMoney.sums.collected, "collected total preserved", afterMoney.sums);
+		check(afterMoney.sums.refunded === beforeMoney.sums.refunded, "refunded total preserved", afterMoney.sums);
+		check(
+			afterMoney.sums.registration_final === beforeMoney.sums.registration_final,
+			"registration fee total preserved",
+			afterMoney.sums,
+		);
+
+		// The constraints are live, not just declared.
+		const reject = (sql, params, code) => {
+			let error = null;
+			try {
+				db.prepare(sql).run(...params);
+			} catch (err) {
+				error = err;
+			}
+			check(error !== null && String(error.code).includes(code), `rejected: ${sql.slice(0, 70)}`, error?.code);
+		};
+		reject("UPDATE payments SET refunded_paise = collected_paise + 1 WHERE id = 'p-paid'", [], "SQLITE_CONSTRAINT_CHECK");
+		reject("UPDATE payments SET collected_paise = 1.5 WHERE id = 'p-paid'", [], "SQLITE_CONSTRAINT_CHECK");
+		reject("UPDATE registrations SET final_fee_paise = base_fee_paise - 1 WHERE id = 'r-paid'", [], "SQLITE_CONSTRAINT_CHECK");
+
+		// The admin override above the list price must still be legal.
+		db.prepare(
+			"UPDATE registrations SET final_fee_paise = base_fee_paise + 500, discount_paise = 0 WHERE id = 'r-paid'",
+		).run();
+		check(
+			db.prepare("SELECT final_fee_paise FROM registrations WHERE id = 'r-paid'").get().final_fee_paise === 10500,
+			"an admin override above the list price is accepted",
+		);
+
+		const triggers = db
+			.prepare(
+				"SELECT count(*) AS n FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'payment_refunds_sum_bound%'",
+			)
+			.get().n;
+		check(triggers === 2, "both refund-sum triggers exist after the upgrade", triggers);
+		db.close();
+
+		check(
+			JSON.stringify(beforeSnapshot.counts) === JSON.stringify(snapshot(path).counts),
+			"every row still exists after the rebuild",
+		);
+		const onDisk = open(path, { readonly: true });
+		try {
+			check(verifyBaseline(onDisk, { expectVersion: 4 }).tolerated.length === 0, "the migrated file re-verifies");
+		} finally {
+			onDisk.close();
+		}
+	}
+
+	section("v3 -> v4 refuses to coerce a violating legacy row");
+	{
+		// A refund above the collection. v3 accepted it; v4 must refuse the file
+		// and leave it exactly as it was, naming the row.
+		const path = buildCurrentFile("v3-bad-refund", { version: 3 });
+		{
+			const db = open(path);
+			db.exec(`
+				INSERT INTO events (id, title, slug, date, society_id, status)
+					VALUES ('e-bad', 'Bad Event', 'bad-event', '2026-02-01T00:00:00.000Z', 's-1', 'completed');
+				INSERT INTO registrations (id, user_id, event_id, registration_status, payment_status)
+					VALUES ('r-bad', 'u-2', 'e-bad', 'confirmed', 'paid');
+				INSERT INTO payments
+					(id, registration_id, event_id, provider, status, base_fee_paise, discount_paise,
+					 final_fee_paise, collected_paise, refunded_paise, confirmation_source)
+					VALUES ('p-bad', 'r-bad', 'e-bad', 'manual', 'captured', 10000, 0, 10000, 10000, 10001,
+					        'admin');
+			`);
+			db.close();
+		}
+		const before = snapshot(path);
+		const beforeMoney = (() => {
+			const db = open(path, { readonly: true });
+			try {
+				return moneyFingerprint(db);
+			} finally {
+				db.close();
+			}
+		})();
+
+		const db = open(path);
+		let error = null;
+		try {
+			migrateSchema(db, { schemaSql: SCHEMA_SQL });
+		} catch (err) {
+			error = err;
+		}
+		check(error instanceof SchemaMigrationError, "a violating payment refuses the migration");
+		check(error?.code === "MIGRATION_FAILED", "the refusal is MIGRATION_FAILED", error?.code);
+		check(error?.detail?.violations?.[0]?.ids?.includes("p-bad"), "the row is named by id", error?.detail);
+		check(db.pragma("user_version", { simple: true }) === 3, "user_version is still 3");
+		const after = snapshot(path);
+		check(JSON.stringify(after.objects) === JSON.stringify(before.objects), "no object was created or rewritten");
+		check(
+			moneyFingerprint(db).digest === beforeMoney.digest,
+			"the refused file keeps its money values",
+		);
+		db.close();
+
+		// A NULL registration status: the hole this closes. v3 accepted it, v4
+		// refuses the file instead of guessing a status.
+		const nullPath = buildCurrentFile("v3-null-status", { version: 3 });
+		{
+			const nullDb = open(nullPath);
+			nullDb.exec(`
+				INSERT INTO events (id, title, slug, date, society_id, status)
+					VALUES ('e-null', 'Null Event', 'null-event', '2026-02-01T00:00:00.000Z', 's-1', 'completed');
+				INSERT INTO registrations (id, user_id, event_id, registration_status, payment_status)
+					VALUES ('r-null', 'u-2', 'e-null', NULL, 'pending');
+			`);
+			nullDb.close();
+		}
+		const nullBefore = snapshot(nullPath);
+		const nullDb = open(nullPath);
+		let nullError = null;
+		try {
+			migrateSchema(nullDb, { schemaSql: SCHEMA_SQL });
+		} catch (err) {
+			nullError = err;
+		}
+		check(nullError?.code === "MIGRATION_FAILED", "a NULL registration status refuses the migration", nullError?.code);
+		check(nullError?.detail?.violations?.[0]?.ids?.includes("r-null"), "the NULL row is named", nullError?.detail);
+		check(nullDb.pragma("user_version", { simple: true }) === 3, "the NULL file is still v3");
+		nullDb.close();
+		check(
+			JSON.stringify(snapshot(nullPath).objects) === JSON.stringify(nullBefore.objects),
+			"the refused NULL file is structurally unchanged",
+		);
+	}
+
 	section("unmarked v1 (marker lost) is reviewed, not trusted blindly");
 	{
 		const path = buildV1File("unmarked", { marker: 0 });
@@ -402,7 +674,7 @@ try {
 			// What a newer build leaves behind: a schema this build cannot know,
 			// stamped above it. A marker-only test would let a re-apply run here.
 			db.exec("ALTER TABLE users ADD COLUMN future_only TEXT");
-			db.pragma("user_version = 4");
+			db.pragma("user_version = 5");
 			db.close();
 		}
 		const before = snapshot(newerPath);
@@ -446,6 +718,32 @@ try {
 		check(
 			JSON.stringify(lyingAfter.objects) === JSON.stringify(lyingBefore.objects),
 			"the refused file is byte-identical in structure",
+		);
+
+		// Claimed v3, but it is still the v1 shape. A marker-only check would
+		// hand it to the v3 -> v4 rebuild, which would copy columns that do not
+		// exist (or, worse, create the missing tables empty).
+		const lyingV3Path = buildV1File("lying-v3");
+		{
+			const lying = open(lyingV3Path);
+			lying.pragma("user_version = 3");
+			lying.close();
+		}
+		const lyingV3Before = snapshot(lyingV3Path);
+		const lyingV3Db = open(lyingV3Path);
+		const lyingV3Error = (() => {
+			try {
+				migrateSchema(lyingV3Db, { schemaSql: SCHEMA_SQL });
+				return null;
+			} catch (err) {
+				return err;
+			}
+		})();
+		check(lyingV3Error?.code === "DB_SHAPE_INVALID", "a v3 marker on a v1 shape is refused", lyingV3Error?.code);
+		lyingV3Db.close();
+		check(
+			JSON.stringify(snapshot(lyingV3Path).objects) === JSON.stringify(lyingV3Before.objects),
+			"the refused v3 file is structurally unchanged",
 		);
 
 		// A file from before the port: the retired backend's tables, not this app's.
@@ -526,8 +824,8 @@ try {
 			"and no object was created by the refusal",
 		);
 
-		// The same column on a database that really is v2: reviewed and stamped.
-		// The marker was lost, the shape was not — that is what review is for.
+		// The current shape with the marker lost: reviewed and stamped, never
+		// re-created. That is what review is for.
 		const markerlessPath = buildCurrentFile("markerless");
 		{
 			const markerless = open(markerlessPath);
@@ -537,9 +835,9 @@ try {
 		const markerlessDb = open(markerlessPath);
 		const markerlessPlan = planSchema(markerlessDb, SCHEMA_SQL);
 		check(
-			markerlessPlan.action === "review",
-			"a v2 database that lost its marker is reviewed, not refused",
-			markerlessPlan.action,
+			markerlessPlan.action === "review" && markerlessPlan.from === SCHEMA_VERSION,
+			"a current database that lost its marker is reviewed, not refused",
+			markerlessPlan,
 		);
 		const markerlessResult = migrateSchema(markerlessDb, { schemaSql: SCHEMA_SQL });
 		check(markerlessResult.action === "review", "and the boot reports the review", markerlessResult.action);
@@ -750,7 +1048,7 @@ try {
 		// The boot path migrated the file on disk; a second open agrees.
 		closeDatabase();
 		const onDisk = open(process.env.SQLITE_PATH, { readonly: true });
-		check(onDisk.pragma("user_version", { simple: true }) === SCHEMA_VERSION, "the app file is v2");
+		check(onDisk.pragma("user_version", { simple: true }) === SCHEMA_VERSION, "the app file is v4");
 		check(onDisk.pragma("integrity_check", { simple: true }) === "ok", "the app file is intact");
 		onDisk.close();
 	}
