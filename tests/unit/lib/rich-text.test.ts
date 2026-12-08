@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { htmlToPlainText, sanitizeRichHtml } from "../../../src/lib/rich-text";
+import { htmlToPlainText } from "../../../src/lib/rich-text";
+import { sanitizeRichHtml } from "../../../src/lib/rich-text.server";
 
 describe("rich text helpers", () => {
   it("preserves editor formatting while stripping executable HTML", () => {
