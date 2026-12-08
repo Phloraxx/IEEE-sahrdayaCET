@@ -78,7 +78,9 @@ test.describe("society-scoped assignment management", () => {
 			`${BASE}/api/workspace/assignments?scopeType=event&scopeId=00000000-0000-4000-8000-000000000000`,
 			{ headers: { Cookie: `${COOKIE}=${cookie}` } },
 		);
-		expect(otherEvent.status, "unknown event").toBe(403);
+		// Scope ids are derived from the database now: an id that names no event
+		// is "not found", not "forbidden" (see the assignment-scope change).
+		expect(otherEvent.status, "unknown event").toBe(404);
 	});
 });
 
