@@ -11,7 +11,10 @@
  * the loopback origin. No client-side token, no localStorage, no proxy.
  */
 
+import { randomUUID } from "node:crypto";
+
 import AxeBuilder from "@axe-core/playwright";
+import Database from "better-sqlite3";
 import { expect, test, type Page } from "@playwright/test";
 import { mintSession, releaseGateDbPath, requireReleaseGate, SESSION_COOKIE_NAME } from "./release-gate-support";
 
@@ -170,5 +173,110 @@ test.describe("release gate — browser", () => {
 		expect(registerResp?.status()).toBe(200);
 		await expect(page.locator("h1").first()).toBeVisible();
 		await assertNoSevereAxe(page, "/register/ci-event-published (mobile)");
+	});
+
+	/**
+	 * The browser-side half of the read-contract regression: the editor must
+	 * hydrate stored configuration from the API, not from its defaults, and a save
+	 * of one changed field must leave everything else exactly as stored.
+	 */
+	test("the event editor hydrates stored configuration and preserves it on save", async ({ page }) => {
+		const questions = [
+			{ id: "q-year", label: "Which year are you in?", type: "select", options: ["S5", "S6"], required: true },
+		];
+		const dbPath = releaseGateDbPath();
+		const eventId = `rg-ui-${randomUUID().slice(0, 8)}`;
+		const now = new Date().toISOString();
+		const minute = 60_000;
+		const start = new Date(Math.ceil(Date.now() / minute) * minute + 10 * 86400_000).toISOString();
+		const deadline = new Date(Math.ceil(Date.now() / minute) * minute + 5 * 86400_000).toISOString();
+		const seed = new Database(dbPath, { timeout: 10_000 });
+		try {
+			seed.prepare(
+				`INSERT INTO events
+				   (id, title, slug, description, date, venue, location_address, status, max_capacity,
+				    registration_open, registration_deadline, registration_mode, check_in_enabled,
+				    society_id, base_fee_paise, price, attendance_mode, collect_ieee_member,
+				    ieee_member_discount_percent, waitlist_enabled, waitlist_offer_minutes,
+				    form_template, eligible_semesters, eligible_programmes, requirements,
+				    created_at, updated_at)
+				 VALUES (?, 'Editor Hydration Workshop', ?, 'Stored description', ?, 'CI Hall', 'CI Campus',
+				         'published', 71, 0, ?, 'internal', 1, 'ci-society', 30000, 300, 'onsite', 1,
+				         20, 1, 120, ?, ?, ?, ?, ?, ?)`,
+			).run(
+				eventId,
+				`rg-editor-${eventId}`,
+				start,
+				deadline,
+				JSON.stringify(questions),
+				JSON.stringify(["S5", "S6"]),
+				JSON.stringify(["S5", "S6"]),
+				JSON.stringify(["Laptop"]),
+				now,
+				now,
+			);
+		} finally {
+			seed.close();
+		}
+
+		await signInAsAdmin(page);
+
+		// These values come only from the API response; the editor's defaults are
+		// `""`, `false` and `[]`.
+		await page.goto(`/admin/events/${eventId}/edit?section=registration`);
+		await expect(page.locator("#capacity")).toHaveValue("71");
+		await expect(page.locator("#evt-waitlist")).toBeChecked();
+		// Custom questions and preparation items are editable inputs, so assert on
+		// their DOM values rather than text.
+		const values = await page
+			.locator("input")
+			.evaluateAll((nodes) => nodes.map((node) => (node as HTMLInputElement).value));
+		expect(values).toContain("Which year are you in?");
+		expect(values).toContain("Laptop");
+
+		await page.goto(`/admin/events/${eventId}/edit?section=fees`);
+		await expect(page.locator("#price")).toHaveValue("300");
+		await expect(page.locator("#ieee-member-discount")).toHaveValue("20");
+
+		// Change one field and save. Everything else must survive the round trip.
+		await page.goto(`/admin/events/${eventId}/edit?section=details`);
+		const description = page.locator("#evt-description");
+		await expect(description).toHaveValue("Stored description");
+		await description.fill("Edited by the release gate");
+		await page.getByRole("button", { name: "Save changes" }).click();
+
+		const readRow = () => {
+			const db = new Database(dbPath, { timeout: 10_000, readonly: true });
+			try {
+				return db
+					.prepare(
+						`SELECT description, max_capacity, registration_open, registration_deadline,
+						        registration_mode, society_id, ieee_member_discount_percent,
+						        waitlist_enabled, form_template, eligible_semesters, requirements
+						   FROM events WHERE id = ?`,
+					)
+					.get(eventId) as Record<string, unknown>;
+			} finally {
+				db.close();
+			}
+		};
+		await expect.poll(() => readRow().description, { timeout: 15_000 }).toBe("Edited by the release gate");
+		const row = readRow();
+		expect(row).toMatchObject({
+			max_capacity: 71,
+			registration_open: 0,
+			registration_deadline: deadline,
+			registration_mode: "internal",
+			society_id: "ci-society",
+			ieee_member_discount_percent: 20,
+			waitlist_enabled: 1,
+		});
+		expect(JSON.parse(String(row.form_template))).toEqual(questions);
+		expect(JSON.parse(String(row.eligible_semesters))).toEqual(["S5", "S6"]);
+		expect(JSON.parse(String(row.requirements))).toEqual(["Laptop"]);
+
+		// The reload proves the same path: the saved state is what the form shows.
+		await page.goto(`/admin/events/${eventId}/edit?section=registration`);
+		await expect(page.locator("#capacity")).toHaveValue("71");
 	});
 });

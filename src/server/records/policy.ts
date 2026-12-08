@@ -50,6 +50,12 @@ export interface CollectionPolicy {
 	 * Legacy field names this collection answers to, mapped to the real column.
 	 */
 	aliases?: Readonly<Record<string, string>>;
+	/**
+	 * Columns stored as JSON text (`json_valid()` in the schema) that a client
+	 * reads as structured values. Only these are parsed on the way out; the
+	 * contents of every other value stay exactly as stored.
+	 */
+	jsonColumns?: readonly string[];
 	/** Column that ties a row to its owner, for `read: "self"`. */
 	ownerColumn?: string;
 	/**
@@ -144,6 +150,13 @@ export const COLLECTION_POLICIES: Record<string, CollectionPolicy> = {
 			"attendee_note",
 			"created_at",
 			"updated_at",
+		],
+		jsonColumns: [
+			"form_template",
+			"eligible_semesters",
+			"eligible_programmes",
+			"requirements",
+			"coupons",
 		],
 	},
 	societies: {
@@ -683,6 +696,8 @@ export async function actorAllows(
 export interface Projection {
 	/** Columns returned to the caller, or `null` for every column. */
 	columns: ReadonlySet<string> | null;
+	/** Columns whose stored text is JSON a client reads as a value. */
+	jsonColumns: ReadonlySet<string>;
 }
 
 /**
@@ -692,9 +707,39 @@ export interface Projection {
  * non-staff reader.
  */
 export function resolveProjection(policy: CollectionPolicy, staff: boolean): Projection {
-	if (staff) return { columns: null };
-	if (policy.publicFields?.length) return { columns: new Set(policy.publicFields) };
-	return { columns: new Set() };
+	const jsonColumns = new Set(policy.jsonColumns ?? []);
+	if (staff) return { columns: null, jsonColumns };
+	if (policy.publicFields?.length) return { columns: new Set(policy.publicFields), jsonColumns };
+	return { columns: new Set(), jsonColumns };
+}
+
+/**
+ * The wire name of a column: `max_capacity` is `maxCapacity` to the browser.
+ *
+ * The browser mappers read camelCase (`record.maxCapacity`), and `resolveColumn`
+ * already accepts camelCase on the way in (filter, sort, write bodies). Returning
+ * raw column names made that contract one-way: the admin event editor hydrated
+ * every multi-word field from `undefined`, fell back to its defaults, and wrote
+ * those defaults back. The conversion is applied per projected column name, never
+ * to values, so a JSON column (`form_template`, `payment_data`, `metadata`) keeps
+ * whatever keys its own payload has.
+ */
+export function wireKey(column: string): string {
+	return column.replace(/_+([a-z0-9])/g, (_, char: string) => char.toUpperCase());
+}
+
+/**
+ * The structured value of a JSON column. The schema's `json_valid()` CHECK
+ * means stored text parses; a legacy row that does not is returned as stored
+ * rather than dropped.
+ */
+function jsonValue(value: unknown): unknown {
+	if (typeof value !== "string") return value;
+	try {
+		return JSON.parse(value);
+	} catch {
+		return value;
+	}
 }
 
 /** One projected row. `expand` is rebuilt from the related, allow-listed rows. */
@@ -707,7 +752,7 @@ export function projectRow(
 	for (const [key, value] of Object.entries(row)) {
 		if (key === "expand") continue;
 		if (projection.columns && !projection.columns.has(key)) continue;
-		projected[key] = value;
+		projected[wireKey(key)] = projection.jsonColumns.has(key) ? jsonValue(value) : value;
 	}
 	if (expanded && Object.keys(expanded).length) projected.expand = expanded;
 	return projected;
@@ -786,7 +831,7 @@ export function projectRelated(
 	const projected: Record<string, unknown> = {};
 	for (const [key, value] of Object.entries(row)) {
 		if (key === "expand" || !fields.includes(key) || redacted.has(key)) continue;
-		projected[key] = value;
+		projected[wireKey(key)] = value;
 	}
 	return Object.keys(projected).length ? projected : null;
 }

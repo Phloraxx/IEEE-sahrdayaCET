@@ -65,6 +65,16 @@ the cutover once already.
 
 `/api/records/:name` is strictly read-only (`GET` only) via `src/server/records/policy.ts` and `src/server/records/expands.ts`. Societies, execom, and events admin writes go through typed endpoints (`/api/admin/{societies,execom,events}(/:id)`) backed by `src/server/admin/catalog.ts`.
 
+The response is **camelCase**: `projectRow()` renames each projected column with `wireKey()`
+(`max_capacity` → `maxCapacity`), which is the same naming the filter grammar, sort and write
+bodies already accept (`resolveColumn()`). Only column *names* are renamed. Columns a client
+reads as structured values must be declared in the collection's `jsonColumns` (`events`:
+`form_template`, `eligible_semesters`, `eligible_programmes`, `requirements`, `coupons`) and are
+parsed once at that boundary; nothing inside any other value is rewritten. Columns the reader may
+not see are removed *before* renaming, so a projection is never widened by the response mapping.
+An admin editor that cannot hydrate every field it writes must refuse to save rather than fall
+back to defaults — see `getAdminEvent()` and the event form's load-error state.
+
 Use a dedicated command route when an operation must enforce cross-table state invariants inside `withTransaction`:
 
 | Command | Why it is not ordinary CRUD |

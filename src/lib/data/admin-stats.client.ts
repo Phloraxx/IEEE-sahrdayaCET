@@ -153,7 +153,7 @@ export async function getAdminStats(): Promise<AdminStats> {
     recentActivity: auditResult.items.map((record) => {
       const actor = record.expand?.actor as Record<string, unknown> | undefined;
       const event = record.expand?.event as Record<string, unknown> | undefined;
-      return { id: record.id, action: String(getField(record, "action", "")), note: String(getField(record, "note", "")), created: String(getField(record, "created", "")), actorName: String(getField(actor, "name", "") || getField(actor, "email", "") || "Admin"), eventTitle: String(getField(event, "title", "")) };
+      return { id: record.id, action: String(getField(record, "action", "")), note: String(getField(record, "note", "")), created: String(getField(record, "createdAt", "")), actorName: String(getField(actor, "name", "") || getField(actor, "email", "") || "Admin"), eventTitle: String(getField(event, "title", "")) };
     }),
   };
 }
