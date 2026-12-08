@@ -238,6 +238,21 @@ app (dashboard → Resources, stored in the app spec) and applied by a rollout;
 `docker update` can apply the same cgroup values live, but that does not change
 the desired state and will be reconciled away on the next deploy.
 
+The supported way to set them so a deploy keeps them is the CLI, which applies the values
+to the running container live and records them in the app spec:
+
+```bash
+lrail apps scale ieee-prod --memory 2Gi --cpu 2 --swap-memory 4Gi
+lrail apps get ieee-prod --json | jq .resources   # memory_bytes, nano_cpus, swap_memory_bytes
+docker inspect "$(docker ps --format '{{.Names}}' | grep '^ieee-prod-')" \
+  --format 'Memory={{.HostConfig.Memory}} Swap={{.HostConfig.MemorySwap}} NanoCpus={{.HostConfig.NanoCpus}}'
+```
+
+`swap-memory` is the memory **plus** swap limit, so `4Gi` with `2Gi` memory means 2 GiB of swap.
+A container recreated by a deploy inherits the spec; a container that was only ever adjusted with
+`docker update` comes back unbounded. That is what happened between 2026-12-07 and 2026-12-08, so
+verify `HostConfig.Memory` after any deploy that did not go through `apps scale`.
+
 Measured basis (2026-12-07, same image): steady request load ~70–75 MiB; a full
 certificate pipeline peaked at ~190 MB; a certificate render plus a large image
 resize peaked at ~264 MB. The certificate render cache is byte-capped at
@@ -245,13 +260,15 @@ resize peaked at ~264 MB. The certificate render cache is byte-capped at
 
 | Setting | Value | Why |
 |---|---|---|
-| memory | `1Gi` | ~5× the measured render peak, ~14× steady RSS |
-| swap | `1Gi` (total `2Gi`) | a burst degrades instead of being OOM-killed |
+| memory | `2Gi` | ~7.5× the measured render peak, ~28× steady RSS; a ceiling, not a reservation |
+| swap | `2Gi` (total `4Gi`) | a certificate batch degrades instead of being OOM-killed |
 | CPU | `2` of 4 vCPU | leaves SSR and the job runner room while `sharp` works |
-| `NODE_OPTIONS` | `--max-old-space-size=768` | V8 otherwise sizes its heap from host RAM, not the cgroup |
+| `NODE_OPTIONS` | `--max-old-space-size=1536` | V8 otherwise sizes its heap from host RAM, not the cgroup |
 
-Staging uses `512Mi` and may add `cpu: 1` for parity. Do not tighten below 1 GiB
-without a measured certificate run and a lower render-cache budget.
+Staging uses `512Mi` and may add `cpu: 1` for parity. Keep memory at least `2Gi` while the heap
+ceiling is 1536 MiB: the V8 heap and `sharp`'s native buffers share the same cgroup, so a tighter
+limit turns a render burst into an OOM kill instead of a slow render. The heap flag and the cgroup
+limit are one setting — changing either alone leaves the app sizing itself from the wrong number.
 
 ## Offsite restore verification
 

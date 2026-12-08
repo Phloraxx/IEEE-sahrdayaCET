@@ -353,22 +353,171 @@ try {
 		check(waited >= 150, "the app waited for the external lock rather than failing immediately", waited);
 	}
 
-	section("DB-07: a v3 database missing financial tables is refused");
+	section("DB-07: a current database missing a canonical object is refused, with no write");
 	{
 		const { verifyBaseline } = await import("../src/lib/db-migrate.server.ts");
-		const brokenPath = join(workDir, "broken.db");
-		const raw = new BetterSqlite(brokenPath);
-		raw.exec("BEGIN IMMEDIATE");
-		raw.exec(readFileSync(resolve("sqlite/schema.sql"), "utf8"));
-		raw.pragma("user_version = 3");
-		raw.exec("COMMIT");
-		raw.exec("DROP TABLE payment_refunds");
-		await expectThrow(
-			() => verifyBaseline(raw, { expectVersion: 3 }),
-			/DB_SHAPE_INVALID/,
-			"verifyBaseline names the missing v3 shape",
+		const SCHEMA_SQL = readFileSync(resolve("sqlite/schema.sql"), "utf8");
+
+		const tableDdl = (table) => {
+			const ddl = new RegExp(`CREATE TABLE IF NOT EXISTS ${table} \\([\\s\\S]*?\\n\\);`).exec(SCHEMA_SQL)?.[0];
+			if (!ddl) throw new Error(`no ${table} DDL in sqlite/schema.sql`);
+			return ddl;
+		};
+
+		/** A current database, then one deliberate mutation. */
+		let seq = 0;
+		const currentDatabase = (mutate) => {
+			seq += 1;
+			const path = join(workDir, `shape-${seq}.db`);
+			const raw = new BetterSqlite(path);
+			raw.pragma("foreign_keys = ON");
+			raw.exec(SCHEMA_SQL);
+			raw.pragma("user_version = 4");
+			if (mutate) {
+				raw.pragma("foreign_keys = OFF");
+				mutate(raw);
+				raw.pragma("foreign_keys = ON");
+			}
+			return raw;
+		};
+
+		/**
+		 * `verifyBaseline` refuses, names the reason, and changes nothing.
+		 * `fragment` pins *which* finding fired, so a refusal for the wrong reason
+		 * does not count.
+		 */
+		const refused = (label, mutate, fragment, expected = "DB_SHAPE_INVALID") => {
+			const raw = currentDatabase(mutate);
+			const before = raw
+				.prepare("SELECT type, name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name")
+				.all();
+			let error = null;
+			try {
+				verifyBaseline(raw, { expectVersion: 4, schemaSql: SCHEMA_SQL });
+			} catch (err) {
+				error = err;
+			}
+			const after = raw
+				.prepare("SELECT type, name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name")
+				.all();
+			check(error?.code === expected, `${label}: refused as ${expected}`, error?.code);
+			if (fragment) {
+				check(
+					JSON.stringify(error?.detail ?? {}).includes(fragment),
+					`${label}: the finding is ${fragment}`,
+					error?.detail,
+				);
+			}
+			check(
+				JSON.stringify(before) === JSON.stringify(after),
+				`${label}: the refused file is structurally unchanged`,
+			);
+			raw.close();
+		};
+
+		// A table inside the old 13-of-27 marker subset.
+		refused("missing payment_refunds", (raw) => raw.exec("DROP TABLE payment_refunds"), "missing-table");
+		// Two tables the old markers never named. This is the regression the
+		// canonical diff exists for: they used to boot.
+		refused("missing blogs", (raw) => raw.exec("DROP TABLE blogs"), "missing-table");
+		refused("missing community_profiles", (raw) => raw.exec("DROP TABLE community_profiles"), "missing-table");
+		// A column no current test inserts into, so the loss is silent at runtime.
+		refused("missing column", (raw) => raw.exec("ALTER TABLE blogs DROP COLUMN topic_label"), "missing-column");
+		// Partial uniqueness is a capacity invariant, not a cosmetic index.
+		refused("missing index", (raw) => raw.exec("DROP INDEX registrations_active_uq"), "missing-index");
+		refused(
+			"index predicate dropped",
+			(raw) => {
+				raw.exec("DROP INDEX registrations_active_uq");
+				raw.exec("CREATE UNIQUE INDEX registrations_active_uq ON registrations (user_id, event_id)");
+			},
+			"definition-changed",
 		);
-		raw.close();
+		refused(
+			"missing append-only trigger",
+			(raw) => raw.exec("DROP TRIGGER attendance_records_no_delete"),
+			"missing-trigger",
+		);
+		refused(
+			"missing refund-sum trigger",
+			(raw) => raw.exec("DROP TRIGGER payment_refunds_sum_bound_insert"),
+			"missing-trigger",
+		);
+		// The money rule itself. A CHECK cannot be dropped in place, so rebuild the
+		// (empty) table without it, exactly the shape a bad hand-edit leaves behind.
+		refused(
+			"dropped refund ceiling",
+			(raw) => {
+				raw.exec("DROP TRIGGER IF EXISTS payment_refunds_sum_bound_insert; DROP TRIGGER IF EXISTS payment_refunds_sum_bound_update");
+				raw.exec("DROP TABLE payments");
+				raw.exec(
+					tableDdl("payments").replace(/,\n\t-- A payment can never have refunded[\s\S]*?\n\);/, "\n);"),
+				);
+			},
+			"missing-check",
+		);
+		// Nullability is enforcement: the partial index cannot see a NULL status.
+		refused(
+			"nullable registration_status",
+			(raw) => {
+				raw.exec(
+					"DROP TRIGGER IF EXISTS payment_refunds_sum_bound_insert; DROP TRIGGER IF EXISTS payment_refunds_sum_bound_update",
+				);
+				raw.exec("DROP TABLE payments");
+				raw.exec("DROP TABLE registrations");
+				raw.exec(
+					tableDdl("registrations")
+						.replace("payment_status      TEXT NOT NULL", "payment_status      TEXT")
+						.replace("registration_status TEXT NOT NULL", "registration_status TEXT"),
+				);
+			},
+			"column-changed",
+		);
+		// A RESTRICT weakened to CASCADE loses rows silently.
+		refused(
+			"attendance FK weakened to CASCADE",
+			(raw) => {
+				raw.exec("DROP TRIGGER IF EXISTS attendance_records_no_update; DROP TRIGGER IF EXISTS attendance_records_no_delete");
+				raw.exec("DROP TABLE attendance_records");
+				raw.exec(
+					tableDdl("attendance_records").replace(
+						"event_id        TEXT NOT NULL REFERENCES events (id) ON DELETE RESTRICT",
+						"event_id        TEXT NOT NULL REFERENCES events (id) ON DELETE CASCADE",
+					),
+				);
+			},
+			"foreign-key-changed",
+		);
+
+		// An equivalent definition must still boot: the check is structural, not
+		// textual. Whitespace, quoted identifiers and `!=` are all the same index.
+		const equivalent = currentDatabase((raw) => {
+			raw.exec("DROP INDEX registrations_active_uq");
+			raw.exec(
+				`CREATE UNIQUE INDEX registrations_active_uq
+				   ON "registrations" ( "user_id" , "event_id" )
+				   WHERE "registration_status" IN ('pending','confirmed') AND "user_id" IS NOT NULL`,
+			);
+		});
+		let equivalentError = null;
+		try {
+			verifyBaseline(equivalent, { expectVersion: 4, schemaSql: SCHEMA_SQL });
+		} catch (err) {
+			equivalentError = err;
+		}
+		check(equivalentError === null, "an equivalently written index predicate still boots", equivalentError?.message);
+		equivalent.close();
+
+		// An extra object is reported, not a refusal: a rollback image on a newer
+		// database must not brick boot.
+		const extra = currentDatabase((raw) => raw.exec("CREATE INDEX extra_user_email_idx ON users (email)"));
+		const extraResult = verifyBaseline(extra, { expectVersion: 4, schemaSql: SCHEMA_SQL });
+		check(
+			extraResult.tolerated.some((diff) => diff.object === "index:extra_user_email_idx"),
+			"an extra index is tolerated and reported",
+			extraResult.tolerated,
+		);
+		extra.close();
 	}
 } finally {
 	closeDatabase();

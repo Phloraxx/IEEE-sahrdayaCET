@@ -18,6 +18,7 @@ import {
 	canonicalRoleCode,
 	effectiveCapabilities,
 	hasEventCapability,
+	mayGrantAssignmentTo,
 	mayGrantRole,
 	mayManageAssignments,
 	roleScopeType,
@@ -25,6 +26,7 @@ import {
 	validRoleCode,
 	type Actor,
 	type Assignment,
+	type AssignmentTarget,
 	type Capability,
 } from "@/server/authz/capabilities";
 import { getEventEndTimestamp } from "@/lib/event-lifecycle";
@@ -74,19 +76,69 @@ function toAssignment(row: AssignmentRow): Assignment {
 }
 
 /**
- * The scope context for an event.
+ * Derive an assignment target from the database.
  *
- * `hasEventCapability` matches a society-scoped assignment by comparing the
- * assignment's society with the *event's* society, so the event row has to be
- * resolved. Passing `{ id }` alone silently denied every society-scoped manager.
+ * This is the only place a scope is turned into an authorization target, so no
+ * handler can authorize against a client-supplied society. For event scope the
+ * event row is the authority: its `society_id` is the target's society and the
+ * request's `societyId` is never read.
+ *
+ * `requireLive` is set only by the *grant* path: an archived event must not take
+ * new assignments, but an existing assignment on it must still be listable and
+ * revocable, otherwise archiving an event locks its team in permanently.
  */
-async function eventScope(eventId: string): Promise<{ id: string; societyId: string | null } | null> {
-	const found = await query<{ id: string; society_id: string | null }>(
-		"SELECT id, society_id FROM events WHERE id = ?",
-		[eventId],
-	);
-	const row = found.rows[0];
-	return row ? { id: row.id, societyId: row.society_id } : null;
+async function resolveAssignmentTarget(
+	scopeType: string,
+	societyId: string,
+	eventId: string,
+	options: { requireLive?: boolean } = {},
+): Promise<AssignmentTarget> {
+	if (scopeType === "branch") {
+		if (societyId || eventId) {
+			fail(400, "INVALID_ASSIGNMENT_SCOPE", "A branch assignment has no society or event");
+		}
+		return { scopeType: "branch" };
+	}
+	if (scopeType === "society") {
+		if (!societyId) fail(400, "SOCIETY_REQUIRED", "Select a society");
+		if (eventId) {
+			fail(400, "INVALID_ASSIGNMENT_SCOPE", "A society assignment has no event");
+		}
+		const found = await query<{ id: string }>(`SELECT id FROM societies WHERE id = ?`, [
+			societyId,
+		]);
+		if (!found.rows[0]) fail(404, "SOCIETY_NOT_FOUND", "Society not found");
+		return { scopeType: "society", societyId };
+	}
+	if (scopeType === "event") {
+		if (!eventId) fail(400, "EVENT_REQUIRED", "Select an event");
+		const found = await query<{ id: string; society_id: string | null; is_deleted: number }>(
+			`SELECT id, society_id, is_deleted FROM events WHERE id = ?`,
+			[eventId],
+		);
+		const row = found.rows[0];
+		if (!row) fail(404, "EVENT_NOT_FOUND", "Event not found");
+		if (options.requireLive === true && row.is_deleted === 1) {
+			fail(409, "EVENT_ARCHIVED", "This event is archived");
+		}
+		return { scopeType: "event", eventId: row.id, societyId: row.society_id ?? "" };
+	}
+	fail(400, "INVALID_SCOPE", "Unknown assignment scope");
+}
+
+/** Resolve a stored row's own target (revocation). Never requires a live event. */
+async function resolveRowTarget(row: {
+	scope_type: string;
+	society_id: string | null;
+	event_id: string | null;
+}): Promise<AssignmentTarget> {
+	if (row.scope_type === "event") {
+		if (!row.event_id) {
+			fail(500, "INVALID_ASSIGNMENT_ROW", "Event-scoped assignment has no event");
+		}
+		return resolveAssignmentTarget("event", "", row.event_id);
+	}
+	return resolveAssignmentTarget(row.scope_type, row.society_id ?? "", "");
 }
 
 export async function loadAssignments(userId: string): Promise<Assignment[]> {
@@ -192,23 +244,24 @@ export async function listAssignments(
 	scopeId: string,
 ) {
 	const assignments = await loadAssignments(actor.id);
-	const societyId = scopeType === "society" ? scopeId : "";
-	const eventId = scopeType === "event" ? scopeId : "";
-
-	const eventContext = eventId ? await eventScope(eventId) : null;
-	if (!mayManageAssignments(actor, assignments, scopeType, societyId, eventContext)) {
+	const target = await resolveAssignmentTarget(
+		scopeType,
+		scopeType === "society" ? scopeId : "",
+		scopeType === "event" ? scopeId : "",
+	);
+	if (!mayManageAssignments(actor, assignments, target)) {
 		fail(403, "FORBIDDEN", "You cannot manage assignments in this scope");
 	}
 
 	const where = ["a.scope_type = ?"];
-	const params: unknown[] = [scopeType];
-	if (scopeType === "society") {
+	const params: unknown[] = [target.scopeType];
+	if (target.scopeType === "society") {
 		where.push("a.society_id = ?");
-		params.push(scopeId);
+		params.push(target.societyId);
 	}
-	if (scopeType === "event") {
+	if (target.scopeType === "event") {
 		where.push("a.event_id = ?");
-		params.push(scopeId);
+		params.push(target.eventId);
 	}
 
 	const rows = await queryEnrichedAssignments(
@@ -227,6 +280,7 @@ export interface CreateAssignmentInput {
 	userId?: unknown;
 	roleCode?: unknown;
 	scopeType?: unknown;
+	/** Read only for `society` scope; ignored for `branch` and `event`. */
 	societyId?: unknown;
 	eventId?: unknown;
 	title?: unknown;
@@ -253,8 +307,8 @@ export async function createAssignment(actor: Actor, input: CreateAssignmentInpu
 	const userId = clip(input.userId, 80);
 	const roleCode = clip(input.roleCode, 80);
 	const scopeType = clip(input.scopeType, 20);
-	let societyId = clip(input.societyId, 80);
-	let eventId = clip(input.eventId, 80);
+	const societyId = clip(input.societyId, 80);
+	const eventId = clip(input.eventId, 80);
 
 	if (!userId || !roleCode || !scopeType) {
 		fail(400, "INVALID_ASSIGNMENT", "User, role and scope are required");
@@ -265,58 +319,6 @@ export async function createAssignment(actor: Actor, input: CreateAssignmentInpu
 		fail(400, "ROLE_SCOPE_MISMATCH", "This role does not belong to the selected scope");
 	}
 
-	if (scopeType === "branch") {
-		societyId = "";
-		eventId = "";
-	}
-	if (scopeType === "society" && !societyId) {
-		fail(400, "SOCIETY_REQUIRED", "Select a society");
-	}
-	if (scopeType === "event" && !eventId) {
-		fail(400, "EVENT_REQUIRED", "Select an event");
-	}
-
-	const assignments = await loadAssignments(actor.id);
-	const grantContext = eventId ? await eventScope(eventId) : null;
-	if (!mayGrantRole(actor, assignments, roleCode, scopeType, societyId, grantContext)) {
-		fail(403, "FORBIDDEN", "You cannot grant this role");
-	}
-
-	const user = await query<{ id: string }>(`SELECT id FROM users WHERE id = ?`, [userId]);
-	if (!user.rows[0]) fail(404, "USER_NOT_FOUND", "User not found");
-	if (societyId) {
-		const society = await query<{ id: string }>(`SELECT id FROM societies WHERE id = ?`, [societyId]);
-		if (!society.rows[0]) fail(404, "SOCIETY_NOT_FOUND", "Society not found");
-	}
-	if (eventId) {
-		const event = await query<{ id: string }>(`SELECT id FROM events WHERE id = ?`, [eventId]);
-		if (!event.rows[0]) fail(404, "EVENT_NOT_FOUND", "Event not found");
-	}
-
-	// Duplicate check: same user, role, scope and (where relevant) target.
-	const duplicateWhere = [
-		"user_id = ?",
-		"role_code = ?",
-		"scope_type = ?",
-		"active = 1",
-	];
-	const duplicateParams: unknown[] = [userId, storedRoleCode, scopeType];
-	if (scopeType === "society") {
-		duplicateWhere.push("society_id = ?");
-		duplicateParams.push(societyId);
-	}
-	if (scopeType === "event") {
-		duplicateWhere.push("event_id = ?");
-		duplicateParams.push(eventId);
-	}
-	const duplicate = await query<{ id: string }>(
-		`SELECT id FROM organization_assignments WHERE ${duplicateWhere.join(" AND ")}`,
-		duplicateParams,
-	);
-	if (duplicate.rows[0]) {
-		fail(409, "ASSIGNMENT_EXISTS", "This active assignment already exists");
-	}
-
 	const startsAt = assignmentDate(input.startsAt);
 	const endsAt = assignmentDate(input.endsAt);
 	if (startsAt && endsAt && Date.parse(endsAt) < Date.parse(startsAt)) {
@@ -325,8 +327,48 @@ export async function createAssignment(actor: Actor, input: CreateAssignmentInpu
 
 	const id = crypto.randomUUID();
 	const now = new Date().toISOString();
+	const title = clip(input.title, 180);
+	const term = clip(input.term, 80);
+	const notes = clip(input.notes, 2000);
 
 	await withTransaction(async () => {
+		// BEGIN IMMEDIATE is held: no other request can write, and no revocation
+		// can commit, between these reads and the INSERT. Everything the decision
+		// depends on — the event's society, the actor's assignments, the grantee —
+		// is read here, not before the lock was taken.
+		const target = await resolveAssignmentTarget(scopeType, societyId, eventId, {
+			requireLive: true,
+		});
+		const liveAssignments = await loadAssignments(actor.id);
+
+		if (!mayGrantRole(actor, liveAssignments, roleCode, target)) {
+			fail(403, "FORBIDDEN", "You cannot grant this role");
+		}
+		if (!mayGrantAssignmentTo(actor, userId)) {
+			fail(403, "SELF_GRANT_FORBIDDEN", "You cannot grant yourself an assignment");
+		}
+
+		const user = await query<{ id: string }>(`SELECT id FROM users WHERE id = ?`, [userId]);
+		if (!user.rows[0]) fail(404, "USER_NOT_FOUND", "User not found");
+
+		// Duplicate check: same user, role, scope and target. `IS` so an absent
+		// society/event (NULL) compares equal instead of yielding NULL.
+		const duplicate = await query<{ id: string }>(
+			`SELECT id FROM organization_assignments
+			  WHERE user_id = ? AND role_code = ? AND scope_type = ? AND active = 1
+			    AND society_id IS ? AND event_id IS ?`,
+			[
+				userId,
+				storedRoleCode,
+				target.scopeType,
+				target.scopeType === "society" ? target.societyId : null,
+				target.scopeType === "event" ? target.eventId : null,
+			],
+		);
+		if (duplicate.rows[0]) {
+			fail(409, "ASSIGNMENT_EXISTS", "This active assignment already exists");
+		}
+
 		await query(
 			`INSERT INTO organization_assignments
 			   (id, user_id, role_code, title, scope_type, society_id, event_id, term,
@@ -336,15 +378,15 @@ export async function createAssignment(actor: Actor, input: CreateAssignmentInpu
 				id,
 				userId,
 				storedRoleCode,
-				clip(input.title, 180),
-				scopeType,
-				societyId || null,
-				eventId || null,
-				clip(input.term, 80),
+				title,
+				target.scopeType,
+				target.scopeType === "society" ? target.societyId : null,
+				target.scopeType === "event" ? target.eventId : null,
+				term,
 				startsAt,
 				endsAt,
 				actor.id,
-				clip(input.notes, 2000),
+				notes,
 				now,
 				now,
 			],
@@ -352,11 +394,19 @@ export async function createAssignment(actor: Actor, input: CreateAssignmentInpu
 		await audit({
 			actorId: actor.id,
 			action: "access.assignment-create",
-			eventId: eventId || null,
+			eventId: target.scopeType === "event" ? target.eventId : null,
 			entityType: "organization_assignment",
 			entityId: id,
 			note: `${canonicalRoleCode(roleCode)} → ${userId}`,
-			after: { userId, roleCode: storedRoleCode, scopeType, societyId, eventId, startsAt, endsAt },
+			after: {
+				userId,
+				roleCode: storedRoleCode,
+				scopeType: target.scopeType,
+				societyId: target.scopeType === "society" ? target.societyId : null,
+				eventId: target.scopeType === "event" ? target.eventId : null,
+				startsAt,
+				endsAt,
+			},
 		});
 	});
 
@@ -369,30 +419,27 @@ export async function createAssignment(actor: Actor, input: CreateAssignmentInpu
 // ---------------------------------------------------------------------------
 
 export async function deactivateAssignment(actor: Actor, id: string) {
-	const found = await query<AssignmentRow>(
-		`SELECT id, user_id, role_code, title, scope_type, society_id, event_id, term,
-		        starts_at, ends_at, active, source, created_by, notes
-		   FROM organization_assignments WHERE id = ?`,
-		[id],
-	);
-	const row = found.rows[0];
-	if (!row) fail(404, "ASSIGNMENT_NOT_FOUND", "Assignment not found");
-
-	const assignments = await loadAssignments(actor.id);
-	if (
-		!mayGrantRole(
-			actor,
-			assignments,
-			row.role_code,
-			row.scope_type,
-			row.society_id ?? "",
-			row.event_id ? await eventScope(row.event_id) : null,
-		)
-	) {
-		fail(403, "FORBIDDEN", "You cannot remove this assignment");
-	}
-
 	await withTransaction(async () => {
+		// The row's target is re-derived from the database inside the write lock,
+		// so a concurrent relink or revocation cannot slip between the decision
+		// and the UPDATE.
+		const found = await query<AssignmentRow>(
+			`SELECT id, user_id, role_code, title, scope_type, society_id, event_id, term,
+			        starts_at, ends_at, active, source, created_by, notes
+			   FROM organization_assignments WHERE id = ?`,
+			[id],
+		);
+		const row = found.rows[0];
+		if (!row) fail(404, "ASSIGNMENT_NOT_FOUND", "Assignment not found");
+
+		const target = await resolveRowTarget(row);
+		const assignments = await loadAssignments(actor.id);
+		// Revocation keeps `mayGrantRole` (not `mayGrantAssignmentTo`): stepping
+		// down from a role is the same right as granting it.
+		if (!mayGrantRole(actor, assignments, row.role_code, target)) {
+			fail(403, "FORBIDDEN", "You cannot remove this assignment");
+		}
+
 		await query(
 			`UPDATE organization_assignments SET active = 0, updated_at = ? WHERE id = ?`,
 			[new Date().toISOString(), id],
@@ -423,12 +470,14 @@ export async function searchUsers(
 	scopeType: string,
 	scopeId: string,
 ) {
-	const societyId = scopeType === "society" ? scopeId : "";
-	const eventId = scopeType === "event" ? scopeId : "";
+	const target = await resolveAssignmentTarget(
+		scopeType,
+		scopeType === "society" ? scopeId : "",
+		scopeType === "event" ? scopeId : "",
+	);
 	const assignments = await loadAssignments(actor.id);
 
-	const searchContext = eventId ? await eventScope(eventId) : null;
-	if (!mayManageAssignments(actor, assignments, scopeType, societyId, searchContext)) {
+	if (!mayManageAssignments(actor, assignments, target)) {
 		fail(403, "FORBIDDEN", "You cannot search users for this scope");
 	}
 	if (q.length < 2) return { users: [] };

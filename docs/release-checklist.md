@@ -232,7 +232,7 @@ After Levelrail reports a healthy release, verify:
 - the boot log line `[boot] integrations: …` names the integrations you expect
   for this environment.
 
-Before choosing a rollback image, check whether it supports the live SQLite schema. A version-2 image refuses version 3. Prefer a verified image that supports the live schema. Restoring a pre-migration backup requires a separate operator action and reconciliation of subsequent writes.
+Before choosing a rollback image, check whether it supports the live SQLite schema. A version-2 or version-3 image refuses a version-4 database. Prefer a verified image that supports the live schema. Restoring a pre-migration backup requires a separate operator action and reconciliation of subsequent writes.
 
 ## 10. Operator steps this repository cannot perform
 
