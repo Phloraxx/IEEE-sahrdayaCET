@@ -124,7 +124,7 @@ test.describe("admin writes", () => {
 		expect(societyRow(createdId)?.logo, "row carries the generated filename").toBe(filename);
 	});
 
-	test("generic collections stay read-only and artwork cannot be a path", async () => {
+	test("the generic collection surface is gone and artwork cannot be a path", async () => {
 		const form = new FormData();
 		form.append("name", "Multipart Probe");
 		form.append("slug", `multipart-${Date.now()}`);
@@ -133,7 +133,7 @@ test.describe("admin writes", () => {
 			headers: { Cookie: `${COOKIE}=${cookie}` },
 			body: form,
 		});
-		expect(genericResp.status).toBe(405);
+		expect(genericResp.status).toBe(404);
 
 		// A file column takes bytes; a text value naming a path is a 400.
 		const response = await fetch(`${BASE}/admin/website`, {

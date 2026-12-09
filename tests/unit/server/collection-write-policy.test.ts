@@ -5,28 +5,22 @@ import { describe, expect, it } from "vitest";
 import {
 	COLLECTION_POLICIES,
 	auditPreimage,
-	projectRelated,
 	projectRow,
 	resolveProjection,
 	type CollectionPolicy,
-	type ExpandSpec,
-} from "@/server/records/policy";
+} from "@/server/admin/catalog-policy";
 import { ADMIN_CATALOG_SPECS, prepareCatalogPayload } from "@/server/admin/catalog";
-import { action as recordCollectionAction } from "@/routes/api.records.$name";
-import { action as recordItemAction } from "@/routes/api.records.$name.$id";
-import { collectionAuditInput } from "@/server/records/audit";
+import { collectionAuditInput } from "@/server/admin/audit-collection";
 import { parseRegistrationBody } from "@/server/registration/create";
 
 /**
- * The access policy of `/api/records/:name`.
+ * The catalog write policy.
  *
- * Every assertion is a documented allow/deny decision, written from the
- * outside: what an anonymous visitor, a member, a scoped organiser and a
- * full-visibility admin each get. The routes are thin wrappers over
- * `resolveProjection`, `validateWriteBody`, `createEntries`, `updateEntries`
- * and `projectRelated`, so a policy regression fails here without a database, a
- * server or a network. The registration body parser is the one route import,
- * because the shape check *is* the boundary; it is pure.
+ * The generic `/api/records/:name` surface is retired. What remains — and what
+ * these assertions pin — is the typed catalog's field allow-lists, the row
+ * projection a returned row is reduced to, the audit pre-image redaction, and
+ * the registration body shape. Everything is exercised without a database,
+ * a server or a network, because the policy functions are pure.
  */
 
 /** The columns `pragma_table_info` would report, read from the schema file. */
@@ -135,59 +129,13 @@ describe("read projection is deny-by-default", () => {
 		expect(projectRow(row, projection)).toEqual({ id: "m1", name: "A Member", position: "Chair" });
 	});
 
-	it("lets a member read their own address but not their role or OAuth link", () => {
-		const projection = resolveProjection(COLLECTION_POLICIES.users as CollectionPolicy, false);
-		const row = { id: "member-1", email: "member@example.com", name: "Member", role: "admin", google_sub: "123", email_verified: 1 };
-		expect(projectRow(row, projection)).toEqual({ id: "member-1", email: "member@example.com", name: "Member" });
-	});
-});
-
-describe("relation expansion needs its own scoped visibility and summary", () => {
-	const societySpec: ExpandSpec = {
-		column: "society_id",
-		table: "societies",
-		policy: COLLECTION_POLICIES.societies,
-		visibility: { sql: "is_hidden = 0", capability: "societies.edit" },
-		fields: ["id", "name"],
-	};
-
-	it("returns only the display fields the UI renders", () => {
-		const related = projectRelated(
-			{ id: "soc-1", name: "Computer Society", bio: "…", default_whatsapp_link: "https://chat", is_hidden: 1 },
-			societySpec,
-			false,
-		);
-		expect(related).toEqual({ id: "soc-1", name: "Computer Society" });
-	});
-
-	it("omits a relation with no visibility predicate instead of serving it raw", () => {
-		const unguarded: ExpandSpec = { column: "society_id", table: "societies", fields: ["id", "name"] };
-		expect(projectRelated({ id: "soc-1", name: "Computer Society" }, unguarded, true)).toBeNull();
-	});
-
-	it("omits a relation with no positive field list", () => {
-		const noFields: CollectionPolicy = {
-			table: "registrations",
-			read: "capability",
-		};
-		const spec: ExpandSpec = {
-			column: "registration_id",
-			table: "registrations",
-			policy: noFields,
-			visibility: { sql: "1 = 1", capability: "reports.view" },
-		};
-		expect(projectRelated({ id: "reg-1", user_email: "person@example.com", payment_data: "{}" }, spec, false)).toBeNull();
-	});
-
-	it("does not widen the summary for a staff reader, only the redacted columns", () => {
-		const spec: ExpandSpec = { ...societySpec, fields: ["id", "name", "bio"], redact: ["bio"] };
-		expect(projectRelated({ id: "s", name: "S", bio: "b" }, spec, false)).toEqual({ id: "s", name: "S" });
-		expect(projectRelated({ id: "s", name: "S", bio: "b" }, spec, true)).toEqual({ id: "s", name: "S", bio: "b" });
-	});
-
-	it("returns nothing when every field of the summary is redacted", () => {
-		const spec: ExpandSpec = { ...societySpec, fields: ["id"], redact: ["id"] };
-		expect(projectRelated({ id: "s" }, spec, false)).toBeNull();
+	it("has no users, registrations, audit-log or outbox collections to project", () => {
+		// Those reads used to travel through the generic endpoint. They are
+		// scoped server queries now (session, attendee surfaces, admin pages),
+		// so there is no policy entry left to get wrong.
+		for (const gone of ["users", "registrations", "admin_audit_log", "notification_outbox"]) {
+			expect(COLLECTION_POLICIES[gone], gone).toBeUndefined();
+		}
 	});
 });
 
@@ -349,30 +297,13 @@ describe("typed admin catalog policy is a positive field list", () => {
 	});
 });
 
-describe("generic /api/records surface is strictly read-only", () => {
-	it("returns 405 on collection and item write actions", () => {
-		expect(recordCollectionAction().status).toBe(405);
-		expect(recordItemAction().status).toBe(405);
-	});
-
+describe("typed catalog payloads refuse path-shaped file references", () => {
 	it("rejects arbitrary file-reference writes on typed admin payloads", () => {
 		const spec = ADMIN_CATALOG_SPECS.events;
 		const columns = schemaColumns(spec.table);
 		expect(() => prepareCatalogPayload(spec, "update", { banner: "../../../portal.db" }, columns, true)).toThrow(/upload endpoint/);
 		expect(entries(prepareCatalogPayload(spec, "update", { banner: "" }, columns, true))).toEqual({ banner: "" });
 		expect(entries(prepareCatalogPayload(spec, "update", { banner: null }, columns, true))).toEqual({ banner: null });
-	});
-
-	it("does not expose an audit snapshot in the feed", () => {
-		const projection = resolveProjection(COLLECTION_POLICIES.admin_audit_log as CollectionPolicy, false);
-		const row = { id: "a1", action: "event.update", note: "Updated title", before: '{"email":"x@y"}', after: '{"email":"x@y"}' };
-		expect(projectRow(row, projection)).toEqual({ id: "a1", action: "event.update", note: "Updated title" });
-	});
-
-	it("does not send a recipient address with the failed-notification counter", () => {
-		const projection = resolveProjection(COLLECTION_POLICIES.notification_outbox as CollectionPolicy, false);
-		const row = { id: "o1", status: "failed", attempts: 9, recipient: "person@example.com", last_error: "boom", dedupe_key: "k" };
-		expect(projectRow(row, projection)).toEqual({ id: "o1", status: "failed", attempts: 9 });
 	});
 });
 

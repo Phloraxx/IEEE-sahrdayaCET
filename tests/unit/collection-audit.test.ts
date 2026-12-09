@@ -2,12 +2,12 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/server/audit", () => ({ audit: vi.fn() }));
 
-import { collectionAuditInput } from "@/server/records/audit";
+import { collectionAuditInput } from "@/server/admin/audit-collection";
 
 /**
- * The generic collection surface is how the admin UI saves societies, execom
- * members, events and coupons. Each write must leave one audit row with a
- * readable action and only the useful part of the row.
+ * Catalog writes are how the admin UI saves societies, execom members, events
+ * and coupons. Each write must leave one audit row with a readable action and
+ * only the useful part of the row.
  */
 describe("collection audit rows", () => {
 	it("records a create with the row as its after image", () => {

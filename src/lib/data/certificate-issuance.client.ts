@@ -1,4 +1,4 @@
-import { getRecordsClient } from "@/lib/records-client";
+import { apiFetch } from "@/lib/api-fetch";
 
 export type CertificateAudienceType = "selected" | "checked_in" | "confirmed" | "attendance_qualified";
 
@@ -107,7 +107,7 @@ export interface CertificateIssueResult {
 }
 
 export async function listCertificateCandidates(eventId: string) {
-  return getRecordsClient().send(
+  return apiFetch(
     `/api/events/${encodeURIComponent(eventId)}/certificates/candidates`,
     {},
   ) as Promise<{ candidates: CertificateCandidate[]; volunteers: CertificateVolunteer[] }>;
@@ -117,7 +117,7 @@ export async function previewCertificateAudience(
   eventId: string,
   input: { templateId: string; audienceType: CertificateAudienceType; audienceConfig?: { registrationIds?: string[] } },
 ) {
-  return getRecordsClient().send(
+  return apiFetch(
     `/api/events/${encodeURIComponent(eventId)}/certificates/audience/preview`,
     { method: "POST", body: input },
   ) as Promise<CertificateAudiencePreview>;
@@ -133,7 +133,7 @@ export async function issueCertificates(
     note?: string;
   },
 ) {
-  return getRecordsClient().send(
+  return apiFetch(
     `/api/events/${encodeURIComponent(eventId)}/certificates/issue`,
     { method: "POST", body: input },
   ) as Promise<CertificateIssueResult>;

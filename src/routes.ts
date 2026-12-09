@@ -22,8 +22,6 @@ export default [
 
   // Generic collection surface (phase 4). Replaces the browser's direct
   // Record collection access; policy-gated and filter-allow-listed.
-  route("api/records/:name", "routes/api.records.$name.ts"),
-  route("api/records/:name/:id", "routes/api.records.$name.$id.ts"),
 
   // Workspace surface (phase 4). Same authorization calls the legacy hooks
   // made, so the rules did not drift.
