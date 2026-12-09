@@ -336,3 +336,64 @@ export async function createRegistration(input: CreateInput): Promise<CreateResu
 }
 
 export type { EventLifecycleInput };
+
+// ---------------------------------------------------------------------------
+// request body validation
+// ---------------------------------------------------------------------------
+
+/** How many questions a form answer set may carry. */
+export const MAX_FORM_RESPONSES = 100;
+/** Bytes of UTF-8 allowed for one answer value. */
+export const MAX_FORM_RESPONSE_BYTES = 4 * 1024;
+
+export type RegistrationBody =
+	| { ok: true; formResponses: Record<string, unknown>; couponCode?: string }
+	| { ok: false; code: string; error: string };
+
+/**
+ * Validate the answer shape `createRegistration` expects.
+ *
+ * Answers are scalars (a string, number, boolean) or an array of booleans for a
+ * checkbox question. An object or a nested array is refused rather than stored:
+ * nothing reads one, and it is how a 4 MB document became a registration row.
+ */
+export function parseRegistrationBody(body: Record<string, unknown>): RegistrationBody {
+	const raw = body.formResponses;
+	if (raw !== undefined && raw !== null && (typeof raw !== "object" || Array.isArray(raw))) {
+		return { ok: false, code: "INVALID_BODY", error: "formResponses must be an object" };
+	}
+
+	const entries = Object.entries((raw ?? {}) as Record<string, unknown>);
+	if (entries.length > MAX_FORM_RESPONSES) {
+		return { ok: false, code: "BODY_TOO_LARGE", error: "Too many form answers" };
+	}
+
+	const formResponses: Record<string, unknown> = {};
+	for (const [key, value] of entries) {
+		if (value === null || value === undefined) continue;
+		if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+			if (typeof value === "string" && Buffer.byteLength(value, "utf8") > MAX_FORM_RESPONSE_BYTES) {
+				return { ok: false, code: "BODY_TOO_LARGE", error: `The answer to ${key} is too long` };
+			}
+			formResponses[key] = value;
+			continue;
+		}
+		if (Array.isArray(value) && value.every((item) => typeof item === "boolean")) {
+			if (value.length > MAX_FORM_RESPONSES) {
+				return { ok: false, code: "BODY_TOO_LARGE", error: `The answer to ${key} has too many entries` };
+			}
+			formResponses[key] = value;
+			continue;
+		}
+		return { ok: false, code: "INVALID_BODY", error: `The answer to ${key} must be a plain value` };
+	}
+
+	const coupon = body.couponCode;
+	if (coupon !== undefined && coupon !== null && typeof coupon !== "string") {
+		return { ok: false, code: "INVALID_BODY", error: "couponCode must be a string" };
+	}
+	const couponCode = typeof coupon === "string" ? coupon.slice(0, 64) : undefined;
+
+	return { ok: true, formResponses, couponCode };
+}
+

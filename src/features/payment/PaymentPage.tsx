@@ -28,7 +28,6 @@ import {
   type RegistrationPaymentSession,
 } from "@/lib/data/payment.client";
 import { ApiError } from "@/lib/records-client";
-import { getEventJoinDetails } from "@/lib/data/public-client";
 import { MOTION_DURATION, MOTION_EASE } from "@/lib/motion";
 import {
   LOCAL_PAYMENT_STATUS_POLL_MS,
@@ -48,6 +47,9 @@ const REFUND_STATUS: Record<string, string> = {
 
 interface PageProps {
   registrationId: string;
+  /** The session the route loader already resolved, when signed in. */
+  initialSession: RegistrationPaymentSession | null;
+  whatsappUrl: string;
 }
 
 function paymentErrorMessage(error: unknown): string {
@@ -66,13 +68,13 @@ function paymentErrorMessage(error: unknown): string {
     : "We couldn't check the payment right now.";
 }
 
-export default function PaymentPage({ registrationId }: PageProps) {
+export default function PaymentPage({ registrationId, initialSession, whatsappUrl }: PageProps) {
   const navigate = useNavigate();
   const { status: authStatus, signIn } = useAuth();
   const [session, setSession] = useState<RegistrationPaymentSession | null>(
-    null,
+    initialSession,
   );
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialSession);
   const [error, setError] = useState<string | null>(null);
   const [preparationRun, setPreparationRun] = useState(0);
   const [willRetry, setWillRetry] = useState(false);
@@ -83,7 +85,7 @@ export default function PaymentPage({ registrationId }: PageProps) {
   const [qrGenerationFailed, setQrGenerationFailed] = useState(false);
   const [reconciling, setReconciling] = useState(false);
   const [providerCheckDelayed, setProviderCheckDelayed] = useState(false);
-  const [successWhatsappUrl, setSuccessWhatsappUrl] = useState("");
+  const successWhatsappUrl = whatsappUrl;
   const confirmedHeadingRef = useRef<HTMLHeadingElement>(null);
   const reduceMotion = useReducedMotion();
 
@@ -126,7 +128,8 @@ export default function PaymentPage({ registrationId }: PageProps) {
 
   useEffect(() => {
     if (authStatus === "loading") return;
-    setSession(null);
+    // Keep the loader's session on screen while preparation resumes in the
+    // background; resetting here would blank a confirmed payment to a spinner.
     if (!registrationId || authStatus !== "authenticated") {
       setLoading(false);
       return;
@@ -290,26 +293,6 @@ export default function PaymentPage({ registrationId }: PageProps) {
   useEffect(() => {
     if (confirmed) confirmedHeadingRef.current?.focus();
   }, [confirmed]);
-  useEffect(() => {
-    if (!confirmed || !session?.event?.id) {
-      setSuccessWhatsappUrl("");
-      return;
-    }
-    let active = true;
-    void getEventJoinDetails(session.event.id)
-      .then((details) => {
-        if (active) setSuccessWhatsappUrl(details.whatsappGroupUrl || "");
-      })
-      .catch(() => {
-        if (active) setSuccessWhatsappUrl("");
-      });
-    return () => {
-      active = false;
-    };
-  }, [confirmed, session?.event?.id]);
-
-
-
   const expiresMs = session?.expiresAt
     ? Date.parse(session.expiresAt)
     : Number.NaN;

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router";
 import { motion, useReducedMotion } from "framer-motion";
 import {
@@ -16,20 +16,20 @@ import {
   ReceiptText,
   Video,
 } from "lucide-react";
-import { toast } from "sonner";
 
-import { getEventJoinDetails, getTicket, type EventJoinDetails, type PublicTicketData } from "@/lib/data/public-client";
-import { downloadRegistrationReceipt } from "@/lib/data/receipt.client";
+import type { TicketPageData as PublicTicketData } from "@/server/registration/attendee-surfaces";
+import type { getJoinDetails } from "@/server/registration/attendee-surfaces";
 import { formatDateShort } from "@/lib/dates";
 import { MOTION_DURATION, MOTION_EASE } from "@/lib/motion";
 import { getTicketCheckInState, type TicketCheckInState } from "@/lib/event-lifecycle";
-import { logError } from "@/lib/logger";
-import { downloadQR as downloadQRFile, generateQRDataUrl } from "@/lib/qr-utils";
 import { getTicketStatusInfo } from "@/lib/ticketStatus";
 import { BRANCH_SOCIAL_LINKS } from "@/lib/social-links";
 
 interface PageProps {
-  ticketId: string;
+  /** Server-resolved ticket, join links and whether loading them failed. */
+  ticketData: PublicTicketData;
+  joinDetails: Awaited<ReturnType<typeof getJoinDetails>> | null;
+  joinError: boolean;
 }
 
 const INACTIVE_CHECK_IN_COPY: Record<Exclude<TicketCheckInState, "eligible">, { title: string; description: string }> = {
@@ -55,103 +55,35 @@ const INACTIVE_CHECK_IN_COPY: Record<Exclude<TicketCheckInState, "eligible">, { 
   },
 };
 
-export default function TicketPage({ ticketId }: PageProps) {
-  const [ticketData, setTicketData] = useState<PublicTicketData | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+export default function TicketPage({ ticketData, joinDetails, joinError }: PageProps) {
   const [qrError, setQrError] = useState(false);
   const [qrAttempt, setQrAttempt] = useState(0);
   const [qrSaved, setQrSaved] = useState(false);
-  const [joinDetails, setJoinDetails] = useState<EventJoinDetails | null>(null);
-  const [privateAccessLoading, setPrivateAccessLoading] = useState(false);
-  const [privateAccessError, setPrivateAccessError] = useState(false);
   const reduceMotion = Boolean(useReducedMotion());
-
-  useEffect(() => {
-    let active = true;
-    setTicketData(null);
-    setQrDataUrl(null);
-    setQrSaved(false);
-    setError(null);
-    setLoading(true);
-    void getTicket(ticketId)
-      .then((data) => {
-        if (!data.found || !data.ticket) throw new Error("Ticket not found");
-        if (active) setTicketData(data);
-      })
-      .catch((err: unknown) => {
-        logError("ticket-page", err);
-        if (active) setError(err instanceof Error ? err.message : "Failed to load ticket");
-      })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [ticketId]);
 
   const checkInState = getTicketCheckInState(ticketData?.ticket?.registrationStatus, ticketData?.event);
   const isPast = checkInState === "past";
   const ticketStateLabel: Record<TicketCheckInState, string> = { eligible: "Ready", cancelled: "Cancelled", past: "History", unpublished: "Unavailable", unconfirmed: "Pending", disabled: "Paused" };
-
-  useEffect(() => {
-    let active = true;
-    setQrDataUrl(null);
-    setQrSaved(false);
-    if (!ticketData?.ticket || checkInState !== "eligible") {
-      return () => { active = false; };
-    }
-    setQrError(false);
-    void generateQRDataUrl(`${window.location.origin}/ticket/${ticketData.ticket.id || ticketId}`)
-      .then((qr) => { if (active) setQrDataUrl(qr); })
-      .catch((err: unknown) => { logError("ticket-qr", err); if (active) setQrError(true); });
-    return () => { active = false; };
-  }, [checkInState, ticketData?.ticket, ticketId, qrAttempt]);
-
-  useEffect(() => {
-    const eventId = ticketData?.event?.id || "";
-    const mayLoad = Boolean(ticketData?.isOwner && eventId && ticketData?.ticket?.registrationStatus === "confirmed");
-    if (!mayLoad) {
-      setJoinDetails(null);
-      setPrivateAccessLoading(false);
-      setPrivateAccessError(false);
-      return;
-    }
-    let active = true;
-    setPrivateAccessLoading(true);
-    setPrivateAccessError(false);
-    void getEventJoinDetails(eventId)
-      .then((details) => { if (active) setJoinDetails(details); })
-      .catch((err: unknown) => {
-        logError("ticket-private-access", err);
-        if (active) setPrivateAccessError(true);
-      })
-      .finally(() => { if (active) setPrivateAccessLoading(false); });
-    return () => { active = false; };
-  }, [ticketData?.event?.id, ticketData?.isOwner, ticketData?.ticket?.registrationStatus]);
+  const privateAccessLoading = false;
+  const privateAccessError = joinError;
 
   const handleDownloadQR = () => {
-    if (checkInState !== "eligible" || !qrDataUrl) return;
+    if (checkInState !== "eligible" || !ticketData.ticket) return;
     const name = ticketData?.registration?.name || "guest";
-    downloadQRFile(qrDataUrl, `ticket-${name.replace(/\s+/g, "-").toLowerCase()}.png`);
+    const anchor = document.createElement("a");
+    anchor.href = `/ticket/${ticketData.ticket.id}/qr.png`;
+    anchor.download = `ticket-${name.replace(/\s+/g, "-").toLowerCase()}.png`;
+    anchor.click();
     setQrSaved(true);
     window.setTimeout(() => setQrSaved(false), 1800);
   };
 
-  const handleReceipt = async () => {
-    if (!ticketData?.registration?.id) return;
-    try { await downloadRegistrationReceipt(ticketData.registration.id); }
-    catch (err) { toast.error(err instanceof Error ? err.message : "Receipt could not be downloaded"); }
-  };
-
-  if (loading) {
-    return <div className="grid min-h-dvh place-items-center bg-[#f4f2ed]"><Loader2 className="h-8 w-8 animate-spin text-[#00629B]" /></div>;
-  }
-
-  if (error || !ticketData?.found || !ticketData.ticket) {
+  if (!ticketData?.found || !ticketData.ticket) {
     return (
       <div className="grid min-h-dvh place-items-center bg-[#f4f2ed] px-5 text-[#111315]">
         <div className="w-full max-w-lg border-y border-black/15 py-10 text-center">
           <AlertCircle className="mx-auto h-9 w-9 text-rose-600" />
-          <h1 className="mt-5 text-4xl font-semibold tracking-[-0.055em]">{error || "Ticket not found"}</h1>
+          <h1 className="mt-5 text-4xl font-semibold tracking-[-0.055em]">Ticket not found</h1>
           <p className="mt-3 text-sm leading-6 text-black/58">This ticket doesn&apos;t exist or is no longer available.</p>
           <Link to="/events" className="mt-7 inline-flex font-bold text-[#00629B]">Browse events</Link>
         </div>
@@ -235,9 +167,11 @@ export default function TicketPage({ ticketId }: PageProps) {
             <aside data-testid="ticket-check-in-panel" data-check-in-state={checkInState} className="flex flex-col items-center justify-center bg-white p-7 text-center sm:p-10 lg:p-12">
               <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-[#00629B]">Check-in code</p>
               <div className="mt-7 w-full max-w-[288px] border border-black/10 bg-white p-4">
-                {qrDataUrl ? (
+                {!qrError ? (
                   <motion.img
-                    src={qrDataUrl}
+                    key={qrAttempt}
+                    src={`/ticket/${ticketData.ticket.id}/qr.png`}
+                    onError={() => setQrError(true)}
                     alt="Event ticket QR code"
                     initial={reduceMotion ? false : { opacity: 0, scale: 0.94 }}
                     animate={{ opacity: 1, scale: 1 }}
@@ -251,7 +185,7 @@ export default function TicketPage({ ticketId }: PageProps) {
               <motion.button
                 type="button"
                 onClick={handleDownloadQR}
-                disabled={!qrDataUrl}
+                disabled={qrError}
                 whileTap={reduceMotion ? undefined : { scale: 0.97 }}
                 className="mt-7 inline-flex min-w-24 items-center justify-center gap-2 border-y border-[#00629B] py-3 text-sm font-bold text-[#00629B] disabled:opacity-40"
               >
@@ -280,7 +214,7 @@ export default function TicketPage({ ticketId }: PageProps) {
         <div className="mt-7 flex flex-wrap items-center justify-between gap-5 border-b border-black/12 pb-7">
           <p className="text-xs text-black/58">One ticket, tied to your registration.</p>
           <div className="flex flex-wrap gap-5">
-            {isPaid && registration && <button type="button" onClick={() => void handleReceipt()} className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-black/58 hover:text-[#00629B]"><ReceiptText className="h-4 w-4" /> Payment receipt</button>}
+            {isPaid && registration && <a href={`/registrations/${registration.id}/receipt.pdf`} download className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-black/58 hover:text-[#00629B]"><ReceiptText className="h-4 w-4" /> Payment receipt</a>}
             {event?.slug && !event.isArchived && (event.status === "published" || event.status === "completed") && <a href={`/events/${event.slug}/calendar.ics`} className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-black/58 hover:text-[#00629B]"><CalendarPlus className="h-4 w-4" /> Add to calendar</a>}
             <Link to="/my-events" className="inline-flex min-h-11 items-center text-sm font-bold text-[#00629B]">My Events</Link>
           </div>
