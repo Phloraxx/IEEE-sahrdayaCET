@@ -1,4 +1,4 @@
-import type { LoaderFunctionArgs } from "react-router";
+import { redirect, type LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
 import { CanonicalLink } from "@/components/CanonicalLink";
 import { SocietyDetailView } from "@/components/societies/SocietyDetailView";
@@ -37,6 +37,11 @@ export const meta = ({ data }: { data?: SocietyDetailLoaderData }) => {
 
 export async function loader({ params }: LoaderFunctionArgs): Promise<SocietyDetailLoaderData> {
   if (!params.slug) throw new Response("Society not found", { status: 404 });
+  // fetchSocietyData lowercases before lookup, so an uppercase spelling used
+  // to answer 200 as a duplicate. Redirect it to the canonical slug.
+  if (params.slug !== params.slug.toLowerCase()) {
+    throw redirect(`/societies/${params.slug.toLowerCase()}`, 301);
+  }
   const page = await fetchSocietyData(params.slug);
 
   const directoryResult = await fetchSocieties();

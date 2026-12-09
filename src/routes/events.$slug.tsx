@@ -1,6 +1,6 @@
 import { isPastEvent } from "@/lib/event-lifecycle";
 import { useEffect, useState } from "react";
-import { Link, useFetcher, useLoaderData, useRevalidator, type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
+import { Link, redirect, useFetcher, useLoaderData, useRevalidator, type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
 import { toast } from "sonner";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
@@ -59,6 +59,13 @@ export async function loader({
   params,
 }: LoaderFunctionArgs): Promise<EventDetailData> {
   if (!params.slug) throw new Response("Event not found", { status: 404 });
+  // Slugs are lowercase by construction. An uppercase spelling that resolves
+  // to the same public event redirects to the canonical slug instead of 404ing
+  // or duplicating the document.
+  if (params.slug !== params.slug.toLowerCase()) {
+    const canonical = await fetchEventBySlug(params.slug.toLowerCase());
+    if (canonical) throw redirect(`/events/${canonical.slug}`, 301);
+  }
   const event = await fetchEventBySlug(params.slug);
   if (!event) throw new Response("Event not found", { status: 404 });
   const clean = { ...event, description: sanitizeRichHtml(event.description) };

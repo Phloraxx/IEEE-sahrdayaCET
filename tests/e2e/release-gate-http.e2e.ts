@@ -160,6 +160,26 @@ test.describe("release gate — HTTP contract", () => {
 		expect(session.cookieValue).not.toBe(session.token);
 	});
 
+	test("public documents have one canonical spelling", async ({ request }) => {
+		// Trailing-slash and wrong-case variants redirect to the canonical URL
+		// instead of answering 200 as duplicates (or 301ing to a wrong-case URL).
+		for (const [from, to] of [
+			["/events/", "/events"],
+			["/Events", "/events"],
+			["/EVENTS", "/events"],
+			["/About", "/about"],
+			["/about/", "/about"],
+			["/events/CI-RELEASE-GATE-DEMO", "/events/ci-release-gate-demo"],
+			["/events/ci-release-gate-demo/", "/events/ci-release-gate-demo"],
+		] as const) {
+			const res = await request.get(from, { maxRedirects: 0 });
+			expect(res.status(), from).toBe(301);
+			expect(new URL(res.headers().location ?? "", appUrl()).pathname, from).toBe(to);
+		}
+		const canonical = await request.get("/events/ci-release-gate-demo", { maxRedirects: 0 });
+		expect(canonical.status()).toBe(200);
+	});
+
 	test("the generic collection surface is retired", async ({ request }) => {
 		const session = await mintSession(ADMIN_EMAIL);
 		const headers = { cookie: cookieHeader(session), origin: appUrl() };

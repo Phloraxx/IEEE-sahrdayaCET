@@ -12,6 +12,8 @@ export async function fetchSocieties(): Promise<Society[]> {
       name: row.name,
       slug: row.slug,
       bio: row.bio || undefined,
+      createdAt: row.created_at ?? undefined,
+      updatedAt: row.updated_at ?? undefined,
       logoUrl: row.logo ? buildFileUrl("societies", row.id, row.logo) : undefined,
     }));
   } catch (error) {
