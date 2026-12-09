@@ -64,3 +64,51 @@ export function refundedAmount(row: PaymentProjectionRow): number {
 export function paymentMethodOf(row: PaymentProjectionRow): string {
 	return asString(parsePaymentData(row.payment_data).paymentMethod);
 }
+
+import { parseJsonObject } from "@/lib/json";
+import { discountPaise } from "./helpers";
+import type { RegistrationRow } from "./waitlist";
+
+/**
+ * The operations-desk snapshot of one registration row.
+ *
+ * The one place registration + payment state is read for display: money from
+ * the shared ledger helpers above, dispute/review state from `payment_data`.
+ * The admin list projection builds on this rather than re-deriving it.
+ */
+export function registrationSnapshot(input: Record<string, unknown> | null | undefined) {
+	if (!input) return null;
+	const row = input as unknown as RegistrationRow;
+	const data = parseJsonObject(row.payment_data);
+	const collected = collectedAmount(row);
+	const refunded = refundedAmount(row);
+	return {
+		id: row.id,
+		event: asString(row.event_id),
+		user: asString(row.user_id),
+		userName: asString(row.user_name),
+		userEmail: asString(row.user_email),
+		userPhone: asString(row.user_phone),
+		registrationStatus: asString(row.registration_status),
+		paymentStatus: asString(row.payment_status),
+		amount: Number(row.amount ?? 0) || 0,
+		collectedAmount: collected,
+		refundedAmount: refunded,
+		activeRefund: input.active_refund ? parseJsonObject(input.active_refund) : null,
+		netCollectedAmount: collected - refunded,
+		paymentMethod: paymentMethodOf(row),
+		couponCode: asString(row.coupon_code),
+		discountAmount: discountPaise(row as never) / 100,
+		ticketId: asString(row.ticket_id),
+		checkedIn: Number(row.checked_in ?? 0) === 1,
+		checkedInAt: asString(row.checked_in_at),
+		registrationDate: asString(row.registration_date),
+		registrationSource: asString(input.registration_source) || "self_service",
+		internalNotes: asString(input.internal_notes),
+		provider: providerKind(row),
+		providerStatus: asString(data.providerStatus),
+		manualReview: data.manualReview === true,
+		reviewReason: asString(data.reviewReason),
+		manualConfirmation: (data.manualConfirmation as Record<string, unknown> | null) ?? null,
+	};
+}
