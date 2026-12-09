@@ -1,4 +1,4 @@
-import { getRecordsClient } from "@/lib/records-client";
+import { apiFetch } from "@/lib/api-fetch";
 
 export type CertificateTemplateStatus = "draft" | "published" | "archived";
 export type CertificateType =
@@ -80,7 +80,7 @@ export interface CertificateTemplateDraftInput {
 }
 
 export async function listCertificateTemplates(eventId: string) {
-  return getRecordsClient().send(
+  return apiFetch(
     `/api/events/${encodeURIComponent(eventId)}/certificate-templates`,
     {},
   ) as Promise<{ templates: CertificateTemplate[] }>;
@@ -90,7 +90,7 @@ export async function createCertificateTemplate(
   eventId: string,
   input: { name: string; certificateType: CertificateType },
 ) {
-  return getRecordsClient().send(
+  return apiFetch(
     `/api/events/${encodeURIComponent(eventId)}/certificate-templates`,
     { method: "POST", body: input },
   ) as Promise<{ template: CertificateTemplate }>;
@@ -106,41 +106,41 @@ export async function updateCertificateTemplate(
   body.set("emailText", input.emailText);
   if (input.renderBase) body.set("renderBase", input.renderBase);
   if (input.removeRenderBase) body.set("removeRenderBase", "true");
-  return getRecordsClient().send(
+  return apiFetch(
     `/api/certificate-templates/${encodeURIComponent(templateId)}`,
     { method: "PATCH", body },
   ) as Promise<{ template: CertificateTemplate }>;
 }
 export async function publishCertificateTemplate(templateId: string) {
-  return getRecordsClient().send(
+  return apiFetch(
     `/api/certificate-templates/${encodeURIComponent(templateId)}/publish`,
     { method: "POST" },
   ) as Promise<{ template: CertificateTemplate }>;
 }
 
 export async function sendCertificateTemplateTestEmail(templateId: string) {
-  return getRecordsClient().send(
+  return apiFetch(
     `/api/certificate-templates/${encodeURIComponent(templateId)}/test-email`,
     { method: "POST" },
   ) as Promise<{ success: boolean; recipient: string; deliveryMode: string; provider?: string }>;
 }
 
 export async function archiveCertificateTemplate(templateId: string) {
-  return getRecordsClient().send(
+  return apiFetch(
     `/api/certificate-templates/${encodeURIComponent(templateId)}/archive`,
     { method: "POST" },
   ) as Promise<{ template: CertificateTemplate }>;
 }
 
 export async function createCertificateTemplateVersion(templateId: string) {
-  return getRecordsClient().send(
+  return apiFetch(
     `/api/certificate-templates/${encodeURIComponent(templateId)}/new-version`,
     { method: "POST" },
   ) as Promise<{ template: CertificateTemplate }>;
 }
 
 export async function deleteCertificateTemplate(templateId: string) {
-  return getRecordsClient().send(
+  return apiFetch(
     `/api/certificate-templates/${encodeURIComponent(templateId)}`,
     { method: "DELETE" },
   ) as Promise<{ success: boolean }>;

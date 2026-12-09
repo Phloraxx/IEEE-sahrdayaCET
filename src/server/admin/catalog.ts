@@ -20,23 +20,23 @@ import {
 	type Actor,
 	type Capability,
 } from "@/server/authz/capabilities";
-import { auditCollectionWrite } from "@/server/records/audit";
+import { auditCollectionWrite } from "@/server/admin/audit-collection";
 import { reconcileEventWaitlist } from "@/server/registration/waitlist";
-import { safeIdentifier } from "@/server/records/expands";
 import {
 	COLLECTION_POLICIES,
 	actorAllows,
-	actorAssignments,
 	auditPreimage,
 	hasFullVisibility,
 	projectRow,
 	requiredColumns,
 	resolveColumn,
 	resolveProjection,
+	safeIdentifier,
 	sameFieldValue,
 	tableColumns,
 	type CollectionPolicy,
-} from "@/server/records/policy";
+} from "@/server/admin/catalog-policy";
+import { loadAssignments } from "@/server/workspace/service";
 
 export const MAX_JSON_VALUE_BYTES = 16 * 1024;
 import type { ActionFunctionArgs } from "react-router";
@@ -559,7 +559,7 @@ export async function createCatalogRecord(
 		throw new WorkspaceError(403, "FORBIDDEN", "Not authorized");
 	}
 
-	const assignments = await actorAssignments(actor.id);
+	const assignments = await loadAssignments(actor.id);
 	const branchWide = hasCapability(actor, spec.capability, {}, assignments);
 	if (entity === "societies" && !branchWide) {
 		throw new WorkspaceError(403, "FORBIDDEN", "Only branch officers can create societies");
@@ -620,7 +620,7 @@ async function authorizeExistingRecord(
 	spec: AdminCatalogSpec,
 	existing: Record<string, unknown>,
 ): Promise<boolean> {
-	const assignments = await actorAssignments(actor.id);
+	const assignments = await loadAssignments(actor.id);
 	const branchWide = hasCapability(actor, spec.capability, {}, assignments);
 	if (branchWide) return true;
 
@@ -661,7 +661,7 @@ export async function updateCatalogRecord(
 		throw new WorkspaceError(403, "FORBIDDEN", "Not authorized for this resource");
 	}
 
-	const assignments = await actorAssignments(actor.id);
+	const assignments = await loadAssignments(actor.id);
 	const branchWide = hasCapability(actor, spec.capability, {}, assignments);
 	const columns = await tableColumns(spec.table);
 	const entries = prepareCatalogPayload(spec, "update", body, columns, branchWide);
@@ -746,7 +746,7 @@ export async function deleteCatalogRecord(
 	const preCheck = await readCurrent();
 	if (!preCheck) throw new WorkspaceError(404, "NOT_FOUND", "The requested resource wasn't found.");
 
-	const assignments = await actorAssignments(actor.id);
+	const assignments = await loadAssignments(actor.id);
 	const branchWide = hasCapability(actor, spec.capability, {}, assignments);
 	if (entity === "societies" && !branchWide) {
 		throw new WorkspaceError(403, "FORBIDDEN", "Only branch officers can delete societies");

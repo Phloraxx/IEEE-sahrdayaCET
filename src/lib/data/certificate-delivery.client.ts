@@ -1,4 +1,4 @@
-import { getRecordsClient } from "@/lib/records-client";
+import { apiFetch } from "@/lib/api-fetch";
 
 export interface CertificateDeliveryBatch {
   id: string;
@@ -53,7 +53,7 @@ export interface CertificateMailReadiness {
 }
 
 export async function getCertificateMailReadiness(eventId: string) {
-  return getRecordsClient().send(
+  return apiFetch(
     `/api/events/${encodeURIComponent(eventId)}/certificate-mail/readiness`,
     {},
   ) as Promise<CertificateMailReadiness>;
@@ -65,28 +65,28 @@ export interface CertificateDeliverySnapshot {
 }
 
 export async function listCertificateBatches(eventId: string) {
-  return getRecordsClient().send(
+  return apiFetch(
     `/api/events/${encodeURIComponent(eventId)}/certificate-batches`,
     {},
   ) as Promise<{ batches: CertificateDeliveryBatch[] }>;
 }
 
 export async function getCertificateDelivery(eventId: string, batchId: string) {
-  return getRecordsClient().send(
+  return apiFetch(
     `/api/events/${encodeURIComponent(eventId)}/certificate-batches/${encodeURIComponent(batchId)}/delivery`,
     {},
   ) as Promise<CertificateDeliverySnapshot>;
 }
 
 export async function sendCertificateBatch(eventId: string, batchId: string) {
-  return getRecordsClient().send(
+  return apiFetch(
     `/api/events/${encodeURIComponent(eventId)}/certificate-batches/${encodeURIComponent(batchId)}/send`,
     { method: "POST" },
   ) as Promise<{ idempotent: boolean; queuedNow: number; delivery: CertificateDeliverySnapshot }>;
 }
 
 export async function retryFailedCertificateBatch(eventId: string, batchId: string) {
-  return getRecordsClient().send(
+  return apiFetch(
     `/api/events/${encodeURIComponent(eventId)}/certificate-batches/${encodeURIComponent(batchId)}/retry-failed`,
     { method: "POST" },
   ) as Promise<{ retried: number; delivery: CertificateDeliverySnapshot }>;
@@ -113,7 +113,7 @@ export interface CertificateLifecycleCredential {
 }
 
 export async function revokeCertificate(eventId: string, certificateId: string, reason: string) {
-  return getRecordsClient().send(
+  return apiFetch(
     `/api/events/${encodeURIComponent(eventId)}/certificates/${encodeURIComponent(certificateId)}/revoke`,
     { method: "POST", body: { reason } },
   ) as Promise<{ idempotent: boolean; certificate: CertificateLifecycleCredential }>;
@@ -124,7 +124,7 @@ export async function supersedeCertificate(
   certificateId: string,
   input: { reason: string; recipientName: string; recipientEmail: string; templateId?: string },
 ) {
-  return getRecordsClient().send(
+  return apiFetch(
     `/api/events/${encodeURIComponent(eventId)}/certificates/${encodeURIComponent(certificateId)}/supersede`,
     { method: "POST", body: input },
   ) as Promise<{

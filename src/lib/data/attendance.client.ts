@@ -1,4 +1,4 @@
-import { getRecordsClient } from "@/lib/records-client";
+import { apiFetch } from "@/lib/api-fetch";
 
 export interface AttendanceSession {
   id: string;
@@ -117,35 +117,35 @@ export function attendanceRequestError(error: unknown): AttendanceRequestError {
 }
 
 export async function listEventAttendanceSessions(eventId: string) {
-  return getRecordsClient().send<AttendanceSessionsResponse>(`/api/events/${encodeURIComponent(eventId)}/attendance/sessions`, {});
+  return apiFetch<AttendanceSessionsResponse>(`/api/events/${encodeURIComponent(eventId)}/attendance/sessions`, {});
 }
 
 export async function createAttendanceSession(eventId: string, input: AttendanceSessionInput) {
-  return getRecordsClient().send<{ session: AttendanceSession }>(`/api/events/${encodeURIComponent(eventId)}/attendance/sessions`, {
+  return apiFetch<{ session: AttendanceSession }>(`/api/events/${encodeURIComponent(eventId)}/attendance/sessions`, {
     method: "POST",
     body: input,
   });
 }
 
 export async function updateAttendanceSession(sessionId: string, input: Partial<AttendanceSessionInput>) {
-  return getRecordsClient().send<{ session: AttendanceSession }>(`/api/event-sessions/${encodeURIComponent(sessionId)}`, {
+  return apiFetch<{ session: AttendanceSession }>(`/api/event-sessions/${encodeURIComponent(sessionId)}`, {
     method: "PUT",
     body: input,
   });
 }
 
 export async function deleteAttendanceSession(sessionId: string) {
-  return getRecordsClient().send<{ deleted: boolean }>(`/api/event-sessions/${encodeURIComponent(sessionId)}`, {
+  return apiFetch<{ deleted: boolean }>(`/api/event-sessions/${encodeURIComponent(sessionId)}`, {
     method: "DELETE",
   });
 }
 
 export async function getAttendanceContext() {
-  return getRecordsClient().send<{ events: AttendanceContextEvent[] }>("/api/workspace/attendance/context", {});
+  return apiFetch<{ events: AttendanceContextEvent[] }>("/api/workspace/attendance/context", {});
 }
 
 export async function getAttendanceSessionState(sessionId: string) {
-  return getRecordsClient().send<{
+  return apiFetch<{
     session: AttendanceSession;
     recent: AttendanceRecentRow[];
   }>(`/api/workspace/attendance/sessions/${encodeURIComponent(sessionId)}/state`, {});
@@ -158,7 +158,7 @@ export async function recordSessionAttendance(input: {
   idempotencyKey: string;
   deviceId?: string;
 }) {
-  return getRecordsClient().send("/api/workspace/attendance/check-in", {
+  return apiFetch("/api/workspace/attendance/check-in", {
     method: "POST",
     body: input,
   }) as Promise<AttendanceCheckInResponse>;
@@ -171,7 +171,7 @@ export async function correctSessionAttendance(input: {
   note: string;
   deviceId?: string;
 }) {
-  return getRecordsClient().send("/api/workspace/attendance/correct", {
+  return apiFetch("/api/workspace/attendance/correct", {
     method: "POST",
     body: input,
   }) as Promise<{
@@ -184,13 +184,13 @@ export async function correctSessionAttendance(input: {
 }
 
 export async function lockAttendanceQualification(eventId: string, note = "") {
-  return getRecordsClient().send(`/api/events/${encodeURIComponent(eventId)}/attendance/qualification/lock`, {
+  return apiFetch(`/api/events/${encodeURIComponent(eventId)}/attendance/qualification/lock`, {
     method: "POST", body: { note },
   }) as Promise<{ qualification: AttendanceQualificationStatus }>;
 }
 
 export async function reopenAttendanceQualification(eventId: string, note = "") {
-  return getRecordsClient().send(`/api/events/${encodeURIComponent(eventId)}/attendance/qualification/reopen`, {
+  return apiFetch(`/api/events/${encodeURIComponent(eventId)}/attendance/qualification/reopen`, {
     method: "POST", body: { note },
   }) as Promise<{ qualification: AttendanceQualificationStatus }>;
 }

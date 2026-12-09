@@ -1,6 +1,6 @@
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { closeDatabase, query, users, sessions } from "@/lib/db.server";
 import { isSafeUploadSegment, resolveContainedUploadPath, safeUnlinkUpload } from "@/server/uploads/paths";
@@ -10,7 +10,6 @@ import { __testing as rateLimitTesting, clientKey, ruleFor } from "@/server/http
 import { verifyWebhookSignature } from "@/server/payments/paygate";
 import { action as eventWorkspaceAction } from "@/routes/admin.events.$id";
 import { action as websiteAction } from "@/routes/admin.website";
-import { action as recordItemAction } from "@/routes/api.records.$name.$id";
 import { action as registerAction } from "@/routes/register.$eventId";
 import { getSessionUser, startSession } from "@/server/auth/session.server";
 import { changeUserRole, listRegistrations } from "@/server/admin/service";
@@ -211,7 +210,6 @@ describe("Fetch Metadata, trusted proxy, and lookup rate limits", () => {
 	});
 
 	it("rate-limits public lookup routes in their own bucket", () => {
-		expect(ruleFor(new Request("http://x/api/tickets/lookup?ticketId=TKT-1"))?.bucket).toBe("lookup");
 		expect(ruleFor(new Request("http://x/api/certificates/verify-id/IEEESB-2026-PART-ABCDEFGHIJ"))?.bucket).toBe(
 			"lookup",
 		);
@@ -278,9 +276,12 @@ describe("real-DB authorization, registration filters, coupon throttling, and se
 		await closeDatabase();
 	});
 
-	it("returns 405 on all write methods to /api/records/:name/:id", async () => {
-		const res = recordItemAction();
-		expect(res.status).toBe(405);
+	it("has no generic records surface left to write through", async () => {
+		// The endpoint is deleted, not merely read-only: no route module, no
+		// mount in routes.ts. A write attempt is a 404 at the router.
+		const routes = readFileSync(resolve(process.cwd(), "src/routes.ts"), "utf8");
+		expect(routes).not.toContain("api/records");
+		expect(existsSync(resolve(process.cwd(), "src/routes/api.records.$name.ts"))).toBe(false);
 		expect(await users.findById(memberId)).toBeDefined();
 	});
 

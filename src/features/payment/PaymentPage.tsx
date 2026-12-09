@@ -27,7 +27,7 @@ import {
   reconcilePaymentSession,
   type RegistrationPaymentSession,
 } from "@/lib/data/payment.client";
-import { ApiError } from "@/lib/records-client";
+import { ApiError } from "@/lib/api-fetch";
 import { MOTION_DURATION, MOTION_EASE } from "@/lib/motion";
 import {
   LOCAL_PAYMENT_STATUS_POLL_MS,

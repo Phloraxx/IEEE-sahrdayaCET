@@ -1,4 +1,4 @@
-import { getRecordsClient } from "@/lib/records-client";
+import { apiFetch } from "@/lib/api-fetch";
 
 export interface RegistrationPaymentSession {
   registrationId: string;
@@ -91,8 +91,7 @@ export async function createOrResumePayment(
   registrationId: string,
   signal?: AbortSignal,
 ): Promise<RegistrationPaymentSession> {
-  const client = getRecordsClient();
-  const response = await client.send(
+  const response = await apiFetch(
     `/api/registrations/${encodeURIComponent(registrationId)}/payment`,
     { method: "POST", signal },
   );
@@ -103,8 +102,7 @@ export async function getPaymentSession(
   registrationId: string,
   signal?: AbortSignal,
 ): Promise<RegistrationPaymentSession> {
-  const client = getRecordsClient();
-  const response = await client.send(
+  const response = await apiFetch(
     `/api/registrations/${encodeURIComponent(registrationId)}/payment`,
     { method: "GET", signal },
   );
@@ -115,8 +113,7 @@ export async function reconcilePaymentSession(
   registrationId: string,
   signal?: AbortSignal,
 ): Promise<RegistrationPaymentSession> {
-  const client = getRecordsClient();
-  const response = await client.send(
+  const response = await apiFetch(
     `/api/registrations/${encodeURIComponent(registrationId)}/payment/reconcile`,
     { method: "POST", signal },
   );

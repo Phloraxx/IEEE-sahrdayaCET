@@ -13,7 +13,7 @@ import { dirname, resolve } from "node:path";
 
 import { query, withTransaction } from "@/lib/db.server";
 import { getEnv } from "@/lib/env.server";
-import { auditCollectionWrite } from "@/server/records/audit";
+import { auditCollectionWrite } from "@/server/admin/audit-collection";
 import { hasCapability, hasEventCapability, type Actor } from "@/server/authz/capabilities";
 import { loadAssignments, WorkspaceError } from "@/server/workspace/service";
 import { resolveContainedUploadPath, safeUnlinkUpload } from "@/server/uploads/paths";

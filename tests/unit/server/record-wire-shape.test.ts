@@ -2,26 +2,24 @@ import { describe, expect, it } from "vitest";
 
 import {
 	COLLECTION_POLICIES,
-	projectRelated,
 	projectRow,
+	resolveColumn,
 	resolveProjection,
-	translateFilter,
 	wireKey,
-	type ExpandSpec,
-} from "@/server/records/policy";
+} from "@/server/admin/catalog-policy";
 
 /**
- * The `/api/records/*` response contract.
+ * The catalog row contract.
  *
- * The browser mappers read camelCase (`record.maxCapacity`, `record.formTemplate`)
- * while SQLite columns are snake_case. The endpoint used to return the raw
- * column names, so every multi-word field hydrated as `undefined` and the admin
- * event editor wrote its defaults back over stored configuration. These tests
- * pin both halves of the contract: the rename, and the fact that only column
- * names are renamed — the contents of a JSON value are the client's own data.
+ * Returned rows read camelCase (`maxCapacity`, `formTemplate`) while SQLite
+ * columns are snake_case. Returning raw column names made the contract
+ * one-way: the admin event editor hydrated every multi-word field from
+ * `undefined`, fell back to its defaults, and wrote those defaults back. These
+ * tests pin both halves: the rename, and that only column names are renamed —
+ * the contents of a JSON value are the client's own data.
  */
 
-function policy(table: "events" | "societies" | "users") {
+function policy(table: "events" | "societies" | "execom") {
 	const found = COLLECTION_POLICIES[table];
 	if (!found) throw new Error(`no collection policy for ${table}`);
 	return found;
@@ -31,7 +29,7 @@ function staffProjection(table: "events" | "societies") {
 	return resolveProjection(policy(table), true);
 }
 
-describe("records wire shape", () => {
+describe("catalog row wire shape", () => {
 	it("maps column names to the camelCase the browser reads", () => {
 		expect(wireKey("id")).toBe("id");
 		expect(wireKey("max_capacity")).toBe("maxCapacity");
@@ -88,13 +86,15 @@ describe("records wire shape", () => {
 	});
 
 	it("keeps a value's own keys exactly as stored", () => {
-		// A staff answer payload is user data: nothing inside it is a column.
+		// A stored JSON payload is the client's own data: nothing inside it is a
+		// column, so snake_case keys inside survive untouched.
 		const answers = { full_name: "Ada", max_capacity: "not a column", nested: { is_hidden: 1 } };
-		const projection = resolveProjection(policy("users"), true);
-		const row = projectRow({ id: "u1", display_name: "Ada", answer_json: JSON.stringify(answers) }, projection);
+		const row = projectRow(
+			{ id: "evt-1", title: "Workshop", form_template: JSON.stringify([answers]) },
+			staffProjection("events"),
+		);
 
-		expect(row.displayName).toBe("Ada");
-		expect(row.answerJson).toBe(JSON.stringify(answers));
+		expect(row.formTemplate).toEqual([answers]);
 	});
 
 	it("hides non-public columns before renaming them", () => {
@@ -109,23 +109,11 @@ describe("records wire shape", () => {
 		expect(row).not.toHaveProperty("finance_approval_status");
 	});
 
-	it("expands a relation with camelCase fields", () => {
-		const spec: ExpandSpec = {
-			column: "society_id",
-			table: "societies",
-			visibility: { sql: "is_hidden = 0", capability: "societies.edit" },
-			fields: ["id", "name", "default_whatsapp_link"],
-		};
-
-		expect(
-			projectRelated({ id: "soc-1", name: "IEEE SB", default_whatsapp_link: "https://chat" }, spec, true),
-		).toEqual({ id: "soc-1", name: "IEEE SB", defaultWhatsappLink: "https://chat" });
-	});
-
 	it("accepts the same names on the way in", () => {
 		const columns = new Set(["id", "title", "max_capacity", "registration_open"]);
 
-		expect(translateFilter("maxCapacity = 71", columns).sql).toBe('"max_capacity" = ?');
-		expect(translateFilter("max_capacity = 71", columns).sql).toBe('"max_capacity" = ?');
+		expect(resolveColumn("maxCapacity", columns, {})).toBe("max_capacity");
+		expect(resolveColumn("max_capacity", columns, {})).toBe("max_capacity");
+		expect(resolveColumn("finance_approval_note", columns, {})).toBeNull();
 	});
 });

@@ -99,7 +99,7 @@ export function ruleFor(request: Request): RateLimitRule | null {
 	if (pathname.startsWith("/auth/")) return RATE_LIMITS.auth;
 	if (pathname === "/api/webhooks/paygate") return RATE_LIMITS.webhook;
 	if (pathname.startsWith("/c/") && /\.(png|pdf)$/.test(pathname)) return RATE_LIMITS.render;
-	if (pathname === "/api/tickets/lookup" || pathname.startsWith("/api/certificates/verify")) {
+	if (pathname.startsWith("/api/certificates/verify")) {
 		return RATE_LIMITS.lookup;
 	}
 	if (pathname === "/verify" && url.searchParams.has("id")) {

@@ -4,7 +4,7 @@ import {
 	ADMIN_CATALOG_SPECS,
 	prepareCatalogPayload,
 } from "@/server/admin/catalog";
-import { sameFieldValue } from "@/server/records/policy";
+import { sameFieldValue } from "@/server/admin/catalog-policy";
 
 /**
  * The submit paths of the admin editors against the collection write policy.

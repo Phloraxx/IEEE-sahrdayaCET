@@ -23,18 +23,3 @@ export function buildFileUrl(collection: string, recordId: string, filename: str
   }
   return `/files/${collection}/${recordId}/${filename}`
 }
-
-/**
- * Escape a value for the record filter grammar (`src/server/records/filter.ts`).
- *
- * Strings are single-quoted with internal quotes doubled, which is both the
- * grammar's rule and SQLite's literal syntax — the server binds the value rather
- * than interpolating it, so this is a correctness helper, not the injection
- * barrier.
- */
-export function escapeFilterValue(value: string | number | boolean): string {
-  if (typeof value === 'number') return String(value)
-  if (typeof value === 'boolean') return value ? 'true' : 'false'
-  return `'${value.replace(/\0/g, '').replace(/'/g, "''")}'`
-}
-
