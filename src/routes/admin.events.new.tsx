@@ -1,26 +1,62 @@
-import { useQuery } from "@tanstack/react-query";
-import { useSearchParams } from "react-router";
-import { useAuth } from "@/lib/auth-context";
-import { AdminPageHeader } from "@/features/admin/shared/admin-page-header";
+/**
+ * `/admin/events/new` — start a draft.
+ *
+ * The create form posts to this route. It receives the society list from the
+ * loader (the only fact it needs before the event exists) and nothing else.
+ */
+import { redirect, useLoaderData } from "react-router";
+import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
+
 import { EventForm } from "@/features/admin/events/event-form";
-import { getWorkspaceMe } from "@/lib/data/workspace.client";
 import { adminMeta } from "@/lib/admin-meta";
+import { AppError } from "@/server/http/errors";
+import { requireWorkspace } from "@/server/admin/guard";
+import { listSocietyOptions } from "@/server/admin/directory";
+import { saveEventFromEditor } from "@/server/admin/events";
+
+export async function loader({ request }: LoaderFunctionArgs) {
+  const { workspace } = await requireWorkspace(request, "events.create");
+  const url = new URL(request.url);
+  // A link from a society page offers that society; otherwise the caller's first
+  // society assignment is the sensible default.
+  const requested = url.searchParams.get("society") ?? "";
+  const assignments = workspace.assignments.filter((assignment) => assignment.active && assignment.societyId);
+  const defaultSociety = requested || assignments[0]?.societyId || "";
+  return { societies: await listSocietyOptions(), defaultSociety };
+}
+
+export async function action({ request }: ActionFunctionArgs) {
+  const { actor } = await requireWorkspace(request, "events.create");
+  const form = await request.formData();
+  if (String(form.get("intent")) !== "save") return { ok: false, error: "Unknown command" };
+
+  try {
+    const payload = JSON.parse(String(form.get("payload") ?? "{}")) as Record<string, unknown>;
+    const banner = form.get("banner");
+    const privateDetails = form.get("privateDetails");
+    const saved = await saveEventFromEditor(actor, {
+      payload,
+      banner: banner instanceof File ? banner : null,
+      removeBanner: form.get("removeBanner") === "1",
+      privateDetails: typeof privateDetails === "string" ? (JSON.parse(privateDetails) as Record<string, unknown>) : null,
+    });
+    // A new draft has a new address. Answering with the redirect keeps that
+    // transition on the server: the browser lands on the workspace that owns the
+    // event, and no client-side navigation can race the fetcher's revalidation.
+    throw redirect(`/admin/events/${saved.id}?tab=settings`, 302);
+  } catch (error) {
+    if (error instanceof AppError) return { ok: false, error: error.message };
+    throw error;
+  }
+}
 
 export default function NewEventPage() {
-  const { user } = useAuth();
-  const [searchParams] = useSearchParams();
-  const society = searchParams.get("society") ?? undefined;
-  const workspace = useQuery({ queryKey: ["workspace-me", user?.id], queryFn: getWorkspaceMe, enabled: Boolean(user?.id), staleTime: 30_000 });
-  if (!workspace.data) return null;
-  if (!workspace.data.capabilities.includes("events.create")) {
-    return <div className="rounded-xl border border-border bg-card p-8"><h1 className="text-lg font-semibold">Event creation is not assigned to you</h1><p className="mt-2 text-sm text-muted-foreground">Your workspace access can still cover an existing event without granting permission to create new ones.</p></div>;
-  }
+  const { societies, defaultSociety } = useLoaderData<typeof loader>();
   return (
-    <div className="space-y-6">
-      <AdminPageHeader eyebrow="Events" title="Create event" description="Start with the essentials. The event becomes a draft, then you can configure registration, fees and review." backTo="/admin/events" backLabel="Back to events" />
-      <EventForm mode="create" initialSocietyId={society} />
+    <div className="mx-auto max-w-4xl">
+      <EventForm mode="create" societies={societies} initialSocietyId={defaultSociety} />
     </div>
   );
 }
 
-export const meta = () => adminMeta("New Event");
+export const meta = () => adminMeta("New event");

@@ -2,7 +2,7 @@ import { CheckCircle2, CircleAlert, Flag, RotateCcw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import type { AdminEventOperations } from "@/lib/data/admin-event-operations.client";
+import type { AdminEventOperations } from "@/server/admin/operations-types";
 
 type WorkflowAction = "publish" | "unpublish" | "complete";
 

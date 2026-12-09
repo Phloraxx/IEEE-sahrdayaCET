@@ -184,7 +184,7 @@ A printed `Deployed <sha>` therefore means the new container is serving. A stale
 image, an unreplaced container or a router still on the old one fails the run.
 
 Before the first production release that includes the integration guard, confirm
-on staging that `/admin/data-health` shows `PayGate is configured but refused`
+on staging that `/admin/settings` shows `PayGate is configured but refused`
 (or nothing about PayGate) rather than a working paid flow. A staging stack with
 no PayGate sandbox declaration refuses paid registration initiation by design;
 that is not a regression.

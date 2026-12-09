@@ -1,21 +1,10 @@
 import { Fragment } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
-import {
-  getAdminRegistration,
-  getRegistrationNotificationState,
-  confirmRegistrationPayment,
-  resendRegistrationNotification,
-  runRegistrationAdminCommand,
-  type AdminRegistration,
-} from "@/lib/data/admin-registrations.client";
-import { BadgeCheck, CreditCard, Loader2, Mail, Phone, ReceiptText, Send, Ticket, TriangleAlert, UserCheck } from "lucide-react";
-import { toast } from "sonner";
+import type { AdminRegistrationRow } from "@/server/admin/service";
+import type { RegistrationAdminAction } from "@/server/admin/operations-types";
+import { BadgeCheck, CreditCard, Mail, Phone, ReceiptText, Send, Ticket, TriangleAlert, UserCheck } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { getWorkspaceMe } from "@/lib/data/workspace.client";
-import { useAuth } from "@/lib/auth-context";
-import { hasScopedWorkspaceCapability } from "@/lib/workspace-permissions";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { ConfirmButton } from "@/components/admin/confirm-button";
 import { formatDateTimeCell} from "@/lib/dates";
@@ -59,121 +48,37 @@ function formatPaise(value: number): string {
   return Number.isFinite(value) && value > 0 ? `₹${(value / 100).toFixed(2)}` : "—";
 }
 
-interface RegistrationDetailProps {
-  registrationId: string;
+export interface RegistrationNotificationState {
+  ticketAvailable: boolean;
+  receiptAvailable: boolean;
+  notifications: {
+    ticket: { status: string; attempts: number; sentAt: string; lastError: string } | null;
+    receipt: { status: string; attempts: number; sentAt: string; lastError: string } | null;
+  };
 }
 
-export function RegistrationDetail({ registrationId }: RegistrationDetailProps) {
-  const queryClient = useQueryClient();
-  const { user } = useAuth();
-  const workspace = useQuery({
-    queryKey: ["workspace-me", user?.id ?? "anonymous"],
-    queryFn: getWorkspaceMe,
-    enabled: Boolean(user?.id),
-    staleTime: 30_000,
-  });
+interface RegistrationDetailProps {
+  registration: AdminRegistrationRow;
+  notifications: RegistrationNotificationState | null;
+  permissions: { viewFinance: boolean; finance: boolean; checkIn: boolean; manage: boolean };
+  pending: boolean;
+  onCommand: (action: RegistrationAdminAction) => void;
+  onResend: (kind: "ticket" | "receipt") => void;
+}
 
-  const { data, isLoading, isError, error } = useQuery<{
-    registration: AdminRegistration;
-  }>({
-    queryKey: ["admin-registration", registrationId],
-    queryFn: () => getAdminRegistration(registrationId),
-  });
-
-  const reg = data?.registration;
-  const context = reg ? { eventId: reg.eventId, societyId: reg.eventSocietyId } : {};
-  const canViewFinance = Boolean(reg && (
-    hasScopedWorkspaceCapability(workspace.data, "finance.view", context) ||
-    hasScopedWorkspaceCapability(workspace.data, "finance.manage", context)
-  ));
-  const canFinance = Boolean(reg && hasScopedWorkspaceCapability(workspace.data, "finance.manage", context));
-  const canCheckIn = Boolean(reg && hasScopedWorkspaceCapability(workspace.data, "checkin.manage", context));
-  const canManage = Boolean(reg && hasScopedWorkspaceCapability(workspace.data, "registrations.manage", context));
-
-  const notificationQuery = useQuery({
-    queryKey: ["admin-registration-notifications", registrationId],
-    queryFn: () => getRegistrationNotificationState(registrationId),
-    enabled: Boolean(reg && canManage),
-    retry: false,
-  });
-
-  const resendMutation = useMutation({
-    mutationFn: (kind: "ticket" | "receipt") => resendRegistrationNotification(registrationId, kind),
-    onSuccess: (_result, kind) => {
-      queryClient.invalidateQueries({ queryKey: ["admin-registration-notifications", registrationId] });
-      toast.success(`Queued ${kind} email`);
-    },
-    onError: (mutationError: Error) => toast.error(mutationError.message || "Could not queue email"),
-  });
-
-  const checkInMutation = useMutation({
-    mutationFn: () => runRegistrationAdminCommand(registrationId, "check-in"),
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: ["admin-registration", registrationId],
-      });
-      queryClient.invalidateQueries({ queryKey: ["admin-registrations"] });
-      queryClient.invalidateQueries({ queryKey: ["admin-stats"] });
-      toast.success("Attendee checked in");
-    },
-    onError: (mutationError: Error) => toast.error(mutationError.message || "Could not check in attendee"),
-  });
-
-
-  const cancelMutation = useMutation({
-    mutationFn: () => runRegistrationAdminCommand(registrationId, "cancel"),
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: ["admin-registration", registrationId],
-      });
-      queryClient.invalidateQueries({ queryKey: ["admin-registrations"] });
-      queryClient.invalidateQueries({ queryKey: ["admin-stats"] });
-      queryClient.invalidateQueries({ queryKey: ["admin-payment-desk"] });
-      toast.success("Registration cancelled");
-    },
-    onError: (mutationError: Error) => toast.error(mutationError.message || "Could not cancel registration"),
-  });
-
-  const confirmPaymentMutation = useMutation({
-    mutationFn: () => confirmRegistrationPayment(registrationId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["admin-registration", registrationId] });
-      queryClient.invalidateQueries({ queryKey: ["admin-registrations"] });
-      queryClient.invalidateQueries({ queryKey: ["admin-registration-notifications", registrationId] });
-      queryClient.invalidateQueries({ queryKey: ["admin-stats"] });
-      toast.success("Payment confirmed and notifications queued");
-    },
-    onError: (mutationError: Error) => toast.error(mutationError.message || "Could not confirm payment"),
-  });
-
-  if (isLoading) {
-    return (
-      <Card>
-        <CardContent className="flex items-center justify-center py-16">
-          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-        </CardContent>
-      </Card>
-    );
-  }
-
-  if (isError || !reg) {
-    return (
-      <Card variant="elevated" className="border-destructive/40">
-        <CardContent className="p-6">
-          <p className="mb-1 text-[11px] font-medium uppercase tracking-[0.2em] text-destructive">
-            Not available
-          </p>
-          <h2 className="mb-2 text-lg font-semibold tracking-tight">
-            Could not load this registration
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            {(error as Error)?.message ??
-              "The registration may have been deleted or you may not have access."}
-          </p>
-        </CardContent>
-      </Card>
-    );
-  }
+/**
+ * One attendee, in full.
+ *
+ * The route that renders this supplies the registration, the delivery state and
+ * the caller's capabilities; the component only decides what to show and which
+ * named command to send back. It used to fetch all three itself and re-derive
+ * the capabilities from a second workspace request.
+ */
+export function RegistrationDetail({ registration: reg, notifications, permissions, pending, onCommand, onResend }: RegistrationDetailProps) {
+  const canViewFinance = permissions.viewFinance;
+  const canFinance = permissions.finance;
+  const canCheckIn = permissions.checkIn;
+  const canManage = permissions.manage;
 
   const payGateRecord = canViewFinance ? getPayGateRecordData(reg.paymentData) : null;
   const needsResolution = canViewFinance && Boolean(
@@ -232,8 +137,8 @@ export function RegistrationDetail({ registrationId }: RegistrationDetailProps) 
                   confirmMessage={`Confirm ₹${reg.amount ?? 0} received? This will issue the ticket and queue the confirmation and receipt emails.`}
                   icon={<BadgeCheck className="h-3.5 w-3.5" />}
                   className="border-success/30 text-success hover:bg-success/8"
-                  onConfirm={() => { confirmPaymentMutation.mutate(); return true; }}
-                  disabled={confirmPaymentMutation.isPending}
+                  onConfirm={() => { onCommand("confirm-payment"); return true; }}
+                  disabled={pending}
                 />
               )}
             {canCheckIn && !reg.checkedIn && reg.registrationStatus === "confirmed" && (
@@ -241,8 +146,8 @@ export function RegistrationDetail({ registrationId }: RegistrationDetailProps) 
                 label="Check in"
                 confirmMessage="Check in this attendee?"
                 icon={<UserCheck className="h-3.5 w-3.5" />}
-                onConfirm={() => { checkInMutation.mutate(); return true; }}
-                disabled={checkInMutation.isPending}
+                onConfirm={() => { onCommand("check-in"); return true; }}
+                disabled={pending}
               />
             )}
             {canManage && reg.registrationStatus !== "cancelled" && reg.paymentStatus !== "paid" && reg.paymentStatus !== "refunded" && !reg.checkedIn && (
@@ -250,8 +155,8 @@ export function RegistrationDetail({ registrationId }: RegistrationDetailProps) 
                 label="Cancel registration"
                 confirmMessage={canViewFinance ? "Cancel this registration? Paid records remain visible for finance review." : "Cancel this registration?"}
                 variant="destructive"
-                onConfirm={() => { cancelMutation.mutate(); return true; }}
-                disabled={cancelMutation.isPending}
+                onConfirm={() => { onCommand("cancel"); return true; }}
+                disabled={pending}
               />
             )}
             <Button variant="outline" asChild>
@@ -329,7 +234,7 @@ export function RegistrationDetail({ registrationId }: RegistrationDetailProps) 
         </CardContent>
       </Card>
 
-      {notificationQuery.data && (
+      {notifications && (
         <Card>
           <CardContent className="p-6">
             <div className="flex items-center gap-2">
@@ -338,8 +243,8 @@ export function RegistrationDetail({ registrationId }: RegistrationDetailProps) 
             </div>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               {([
-                ["ticket", "Ticket email", notificationQuery.data.notifications.ticket, notificationQuery.data.ticketAvailable, Send],
-                ["receipt", "Receipt email", notificationQuery.data.notifications.receipt, notificationQuery.data.receiptAvailable, ReceiptText],
+                ["ticket", "Ticket email", notifications.notifications.ticket, notifications.ticketAvailable, Send],
+                ["receipt", "Receipt email", notifications.notifications.receipt, notifications.receiptAvailable, ReceiptText],
               ] as const).map(([kind, label, state, available, Icon]) => (
                 <div key={kind} className="rounded-xl border border-border p-4">
                   <div className="flex items-start justify-between gap-3">
@@ -352,8 +257,8 @@ export function RegistrationDetail({ registrationId }: RegistrationDetailProps) 
                     {available && (
                       <button
                         type="button"
-                        onClick={() => resendMutation.mutate(kind)}
-                        disabled={resendMutation.isPending}
+                        onClick={() => onResend(kind as "ticket" | "receipt")}
+                        disabled={pending}
                         className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold hover:bg-muted disabled:opacity-50"
                       >
                         Resend

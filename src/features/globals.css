@@ -684,3 +684,23 @@
   .society-marquee-track { animation: none !important; transform: none; }
   .society-marquee-viewport { overflow-x: auto; }
 }
+/* ── Mobile mascot head bob ──
+   The dock mascot's idle register used to be four framer-motion transforms,
+   which put the animation runtime in every document. It is a keyframe. */
+.mascot-head-bob {
+  animation: mascot-head-bob 900ms ease-in-out both;
+}
+
+@keyframes mascot-head-bob {
+  0% { transform: rotate(0deg); }
+  22% { transform: rotate(-10deg); }
+  55% { transform: rotate(10deg); }
+  80% { transform: rotate(-6deg); }
+  100% { transform: rotate(0deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mascot-head-bob {
+    animation: none;
+  }
+}

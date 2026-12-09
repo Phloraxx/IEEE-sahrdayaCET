@@ -9,11 +9,13 @@ import { chromium } from "playwright";
 
 const BASE = process.env.BASE || "https://staging.ieeesahrdaya.com";
 const DATA = process.env.STAGING_DATA_DIR || "/home/drvij/ieee-staging-data";
-const CONTAINER = process.env.STAGING_CONTAINER || "ieee-dev-staging-web-1";
+const CONTAINER = process.env.STAGING_CONTAINER || execFileSync("docker", ["ps", "-q", "--filter", "name=ieee-staging"], { encoding: "utf8" }).trim().split("\n")[0];
 const DIR = import.meta.dirname;
 const OUT = process.env.AUDIT_OUT || "/tmp/opencode/staging-audit/shots";
-const admin = JSON.parse(readFileSync(join(DATA, "db/.staging-test-session"), "utf8"));
-const member = JSON.parse(readFileSync(join(DATA, "db/.staging-test-member"), "utf8"));
+const readCookieFile = (name) =>
+  JSON.parse(execFileSync("docker", ["exec", CONTAINER, "cat", `/app/data/${name}`], { encoding: "utf8" }));
+const admin = readCookieFile(".staging-test-session");
+const member = readCookieFile(".staging-test-member");
 mkdirSync(OUT, { recursive: true });
 
 function readFixtures() {
@@ -199,7 +201,7 @@ await withContext({ cookie: member.cookie }, async (ctx) => {
 // ------------------------------------------------------------- admin theme
 await withContext({ cookie: admin.cookie }, async (ctx) => {
   const page = await ctx.newPage();
-  await page.goto(BASE + "/admin/dashboard", { waitUntil: "load" });
+  await page.goto(BASE + "/admin", { waitUntil: "load" });
   await page.waitForTimeout(1200);
   const before = await page.evaluate(() => document.documentElement.classList.contains("dark"));
   await page.getByRole("button", { name: /switch to (light|dark) mode/i }).first().click();
@@ -220,7 +222,7 @@ await withContext({ cookie: admin.cookie }, async (ctx) => {
   if (await search.count()) {
     await search.fill("workshop");
     await page.waitForTimeout(900);
-    const titles = (await page.locator('a[href^="/admin/events/"]:not([href="/admin/events/new"])').allInnerTexts()).filter((t) => t.trim() !== "Open");
+    const titles = (await page.locator('a[href^="/admin/events/"]:not([href="/admin/events/new"])').allInnerTexts()).filter((t) => t.trim() !== "Open" && !["Registrations", "Certificates", "Export CSV"].includes(t.trim()));
     check("admin events search filters", titles.length > 0 && titles.every((t) => /workshop/i.test(t)), `${titles.length}: ${titles.slice(0, 3).join(" | ")}`);
   } else {
     check("admin events search filters", false, "no search input");

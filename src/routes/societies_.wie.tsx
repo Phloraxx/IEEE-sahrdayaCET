@@ -7,6 +7,7 @@ import {
   type SocietyPageData,
 } from "@/server/public/society-detail.server";
 import { WIEPage } from "@/features/societies/wie/WIEPage";
+import { AppProviders } from "@/components/app-providers";
 
 export async function loader(): Promise<SocietyPageData> {
   return fetchSocietyData("wie");
@@ -41,7 +42,9 @@ export default function WIESocietyRoute() {
   return (
     <>
       <CanonicalLink path="/societies/wie" />
-      <WIEPage data={data} />
+      <AppProviders toaster={false}>
+        <WIEPage data={data} />
+      </AppProviders>
     </>
   );
 }

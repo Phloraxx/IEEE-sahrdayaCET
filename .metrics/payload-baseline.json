@@ -1,0 +1,215 @@
+{
+  "pages": {
+    "/": {
+      "status": 200,
+      "htmlGzip": 13868,
+      "htmlBytes": 97194,
+      "jsGzip": 237413,
+      "jsRaw": 724291,
+      "cssGzip": 35448,
+      "chunkCount": 48,
+      "topChunks": [
+        {
+          "asset": "/assets/entry.client-PSDYOHon.js",
+          "gzip": 57085
+        },
+        {
+          "asset": "/assets/chunk-Z7SQORRT-DD0Fy8Zw.js",
+          "gzip": 42461
+        },
+        {
+          "asset": "/assets/use-reduced-motion-BLXnoVWZ.js",
+          "gzip": 39025
+        },
+        {
+          "asset": "/assets/dist-DORWoDbp.js",
+          "gzip": 22067
+        },
+        {
+          "asset": "/assets/Footer-BDXz2NNP.js",
+          "gzip": 14680
+        },
+        {
+          "asset": "/assets/index-BvIKXwa6.js",
+          "gzip": 11115
+        }
+      ]
+    },
+    "/events": {
+      "status": 200,
+      "htmlGzip": 12801,
+      "htmlBytes": 69737,
+      "jsGzip": 230226,
+      "jsRaw": 711786,
+      "cssGzip": 36070,
+      "chunkCount": 51,
+      "topChunks": [
+        {
+          "asset": "/assets/entry.client-PSDYOHon.js",
+          "gzip": 57085
+        },
+        {
+          "asset": "/assets/chunk-Z7SQORRT-DD0Fy8Zw.js",
+          "gzip": 42461
+        },
+        {
+          "asset": "/assets/use-reduced-motion-BLXnoVWZ.js",
+          "gzip": 39025
+        },
+        {
+          "asset": "/assets/dist-DORWoDbp.js",
+          "gzip": 22067
+        },
+        {
+          "asset": "/assets/Footer-BDXz2NNP.js",
+          "gzip": 14680
+        },
+        {
+          "asset": "/assets/events-BhJe1gAE.js",
+          "gzip": 10518
+        }
+      ]
+    },
+    "/societies": {
+      "status": 200,
+      "htmlGzip": 12015,
+      "htmlBytes": 64829,
+      "jsGzip": 232335,
+      "jsRaw": 713295,
+      "cssGzip": 35448,
+      "chunkCount": 44,
+      "topChunks": [
+        {
+          "asset": "/assets/entry.client-PSDYOHon.js",
+          "gzip": 57085
+        },
+        {
+          "asset": "/assets/chunk-Z7SQORRT-DD0Fy8Zw.js",
+          "gzip": 42461
+        },
+        {
+          "asset": "/assets/use-reduced-motion-BLXnoVWZ.js",
+          "gzip": 39025
+        },
+        {
+          "asset": "/assets/dist-DORWoDbp.js",
+          "gzip": 22067
+        },
+        {
+          "asset": "/assets/Footer-BDXz2NNP.js",
+          "gzip": 14680
+        },
+        {
+          "asset": "/assets/dist-CAZDNSnf.js",
+          "gzip": 9350
+        }
+      ]
+    },
+    "/about": {
+      "status": 200,
+      "htmlGzip": 9571,
+      "htmlBytes": 53396,
+      "jsGzip": 214640,
+      "jsRaw": 653846,
+      "cssGzip": 35448,
+      "chunkCount": 40,
+      "topChunks": [
+        {
+          "asset": "/assets/entry.client-PSDYOHon.js",
+          "gzip": 57085
+        },
+        {
+          "asset": "/assets/chunk-Z7SQORRT-DD0Fy8Zw.js",
+          "gzip": 42461
+        },
+        {
+          "asset": "/assets/use-reduced-motion-BLXnoVWZ.js",
+          "gzip": 39025
+        },
+        {
+          "asset": "/assets/dist-DORWoDbp.js",
+          "gzip": 22067
+        },
+        {
+          "asset": "/assets/Footer-BDXz2NNP.js",
+          "gzip": 14680
+        },
+        {
+          "asset": "/assets/dist-CAZDNSnf.js",
+          "gzip": 9350
+        }
+      ]
+    },
+    "/pricing": {
+      "status": 200,
+      "htmlGzip": 10032,
+      "htmlBytes": 54074,
+      "jsGzip": 215055,
+      "jsRaw": 657412,
+      "cssGzip": 35448,
+      "chunkCount": 39,
+      "topChunks": [
+        {
+          "asset": "/assets/entry.client-PSDYOHon.js",
+          "gzip": 57085
+        },
+        {
+          "asset": "/assets/chunk-Z7SQORRT-DD0Fy8Zw.js",
+          "gzip": 42461
+        },
+        {
+          "asset": "/assets/use-reduced-motion-BLXnoVWZ.js",
+          "gzip": 39025
+        },
+        {
+          "asset": "/assets/dist-DORWoDbp.js",
+          "gzip": 22067
+        },
+        {
+          "asset": "/assets/Footer-BDXz2NNP.js",
+          "gzip": 14680
+        },
+        {
+          "asset": "/assets/dist-CAZDNSnf.js",
+          "gzip": 9350
+        }
+      ]
+    },
+    "/contact": {
+      "status": 200,
+      "htmlGzip": 9434,
+      "htmlBytes": 55817,
+      "jsGzip": 214260,
+      "jsRaw": 653718,
+      "cssGzip": 35448,
+      "chunkCount": 39,
+      "topChunks": [
+        {
+          "asset": "/assets/entry.client-PSDYOHon.js",
+          "gzip": 57085
+        },
+        {
+          "asset": "/assets/chunk-Z7SQORRT-DD0Fy8Zw.js",
+          "gzip": 42461
+        },
+        {
+          "asset": "/assets/use-reduced-motion-BLXnoVWZ.js",
+          "gzip": 39025
+        },
+        {
+          "asset": "/assets/dist-DORWoDbp.js",
+          "gzip": 22067
+        },
+        {
+          "asset": "/assets/Footer-BDXz2NNP.js",
+          "gzip": 14680
+        },
+        {
+          "asset": "/assets/dist-CAZDNSnf.js",
+          "gzip": 9350
+        }
+      ]
+    }
+  },
+  "total": 0
+}

@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmButton } from "@/components/admin/confirm-button";
 import { Card, CardContent } from "@/components/ui/card";
 import { PanelHeader } from "@/components/admin/panel-header";
-import type { EventCloseoutSummary } from "@/lib/data/admin-event-operations.client";
+import type { EventCloseoutSummary } from "@/server/admin/operations-types";
 
 type CloseoutArea = "overview" | "attendees" | "attendance" | "payments" | "certificates";
 

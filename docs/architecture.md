@@ -30,7 +30,9 @@ React Router v7 Framework Mode owns HTML routes, SSR loaders, metadata/resource 
 
 Public SSR loaders read SQLite directly through `src/server/public/*.server.ts`. Those queries encode the visibility rules as `WHERE` clauses, so the rule that used to live in collection config now lives next to the query and there is no second path to the data.
 
-The browser calls the same origin for everything. Authenticated and admin data is loaded in the browser and authorized per request by the app server.
+The browser calls the same origin for everything. Administrative pages are server-rendered: the route's `loader` resolves the caller, applies the capability rule and reads SQLite directly, so the page arrives with its data. The browser is never the authorization boundary and no longer fetches an administrative read model over HTTP.
+
+A handful of interaction islands keep dedicated endpoints because their DOM is genuinely imperative and their data is polled or paged by the component itself: the certificate studio and registry rendering, attendance sessions, the scan desk, registration/payment for attendees, uploads, and the payment webhook. Everything else is a loader or an action.
 
 The database is opened as one process-wide connection in WAL mode. better-sqlite3 is synchronous, so the event loop is the write queue — that is what makes a single connection faster than a pool, and it is also why the process must not be scaled to more than one replica.
 
@@ -44,7 +46,7 @@ The app server owns:
 - file storage and serving (`/files/*`, `/api/uploads/*`);
 - transactional commands (`withTransaction` in `src/lib/db.server.ts`);
 - payment and notification integrations;
-- bounded privileged diagnostics such as `/api/admin/data-health`, which returns derived issues and counts instead of exposing full operational collections.
+- bounded privileged diagnostics on `/admin/settings`, which renders derived issues and counts instead of exposing full operational collections.
 
 Sessions are opaque random tokens in an HttpOnly `__Host-` cookie. Only the
 sha256 of the token is stored, so logout is a `DELETE` and a database leak does
@@ -61,9 +63,38 @@ There is no proxy for `/api`. A leftover proxy entry shadows the app's own
 routes — that is the dev-time mirror of the production Traefik bypass that broke
 the cutover once already.
 
+## Administrative workspaces
+
+Seven destinations own the administrative product:
+
+| Destination | What it answers |
+| --- | --- |
+| `/admin` | the overview: attention queue, live events, recent audit |
+| `/admin/events` | the catalogue; `/admin/events/new` starts a draft |
+| `/admin/events/:id` | one event: overview, closeout, attendees, attendance, payments, coupons, certificates, team, activity, settings — each tab its own loader |
+| `/admin/people` | accounts, the committee directory, workspace appointments |
+| `/admin/finance` | the branch ledger and its exceptions |
+| `/admin/website` | the public identity of each society |
+| `/admin/settings` | database consistency, record counts, integration state |
+
+`/admin/check-in` remains a destination of its own because the scan desk is a camera tool, not a report. The retired addresses (`/admin/dashboard`, `/admin/payments`, `/admin/registrations`, `/admin/certificates`, `/admin/societies`, `/admin/execom`, `/admin/users`, `/admin/access`, `/admin/data-health`) are 301 redirects served by `src/routes/admin.legacy-redirect.ts`.
+
+Every workspace route follows the same shape:
+
+```text
+loader  → requireWorkspace(request, capability, { scope }) → server module → SQLite
+action  → named intent → domain command → SQLite, then revalidate this route
+```
+
+`requireWorkspace` is the single gate (`src/server/admin/guard.ts`): a session is not workspace access, and a workspace is not a capability. `scope: "branch"` is required by the destinations that belong to the branch as a whole. Domain refusals are `AppError`s, which `withAppErrors` maps to the HTTP status the service chose rather than a 500.
+
+Writes are named commands, never row edits: `save`, `workflow`, `cancel`, `archive`, `recompute`, `command` (registration), `manual`, `cancellation-decision`, `role`, `membership`, `assignment-create`, `assignment-deactivate`, `society-save`, `society-visibility`, `execom-save`, `execom-delete`.
+
 ## Collection reads versus commands
 
-`/api/records/:name` is strictly read-only (`GET` only) via `src/server/records/policy.ts` and `src/server/records/expands.ts`. Societies, execom, and events admin writes go through typed endpoints (`/api/admin/{societies,execom,events}(/:id)`) backed by `src/server/admin/catalog.ts`.
+`/api/records/:name` is strictly read-only (`GET` only) via `src/server/records/policy.ts` and `src/server/records/expands.ts`. It backs the attendee/payment pages and their coupon and registration-memory helpers; it is no longer an administrative surface.
+
+Administrative writes go through the workspace action into `src/server/admin/catalog.ts` (`createCatalogRecord`, `updateCatalogRecord`, `deleteCatalogRecord`), which keeps the field allow-lists, the branch-wide rules for structural fields, the upload columns and the audit row in one place.
 
 The response is **camelCase**: `projectRow()` renames each projected column with `wireKey()`
 (`max_capacity` → `maxCapacity`), which is the same naming the filter grammar, sort and write
@@ -72,8 +103,7 @@ reads as structured values must be declared in the collection's `jsonColumns` (`
 `form_template`, `eligible_semesters`, `eligible_programmes`, `requirements`, `coupons`) and are
 parsed once at that boundary; nothing inside any other value is rewritten. Columns the reader may
 not see are removed *before* renaming, so a projection is never widened by the response mapping.
-An admin editor that cannot hydrate every field it writes must refuse to save rather than fall
-back to defaults — see `getAdminEvent()` and the event form's load-error state.
+An admin editor is hydrated from its route loader (`getEventForEditor`), so it cannot render before it has the stored row; a save posts the whole payload it displayed, and the server writes only the columns it allows.
 
 Use a dedicated command route when an operation must enforce cross-table state invariants inside `withTransaction`:
 

@@ -1,21 +1,116 @@
-import { useParams } from "react-router";
-import { AdminPageHeader } from "@/features/admin/shared/admin-page-header";
-import { RegistrationDetail } from "@/features/admin/registrations/registration-detail";
-import { adminMeta } from "@/lib/admin-meta";
+/**
+ * `/admin/registrations/:id` — one attendee, in full.
+ *
+ * The loader reads the registration and its delivery state; the action is the
+ * named command the drawer sends back. It was the last administrative surface
+ * reading through the browser API, and it no longer does.
+ */
+import { useFetcher, useLoaderData } from "react-router";
+import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 
-export default function RegistrationDetailPage() {
-  const { id = "" } = useParams();
+import { RegistrationDetail, type RegistrationNotificationState } from "@/features/admin/registrations/registration-detail";
+import { adminMeta } from "@/lib/admin-meta";
+import { hasScopedWorkspaceCapability } from "@/lib/workspace-permissions";
+import { AppError } from "@/server/http/errors";
+import { requireWorkspace } from "@/server/admin/guard";
+import { runRegistrationCommand } from "@/server/admin/operations";
+import { getRegistration } from "@/server/admin/service";
+import { getRegistrationDelivery, resendRegistrationEmail } from "@/server/admin/notification-read";
+
+export async function loader({ request, params }: LoaderFunctionArgs) {
+  const { actor, workspace } = await requireWorkspace(request, "registrations.view");
+  const registrationId = params.id ?? "";
+
+  let result;
+  try {
+    result = await getRegistration(actor, registrationId);
+  } catch (error) {
+    if (error instanceof AppError && error.status === 404) throw new Response("Registration not found", { status: 404 });
+    throw error;
+  }
+
+  const registration = result.registration;
+  const context = { eventId: registration.eventId, societyId: registration.eventSocietyId };
+  const canViewFinance =
+    hasScopedWorkspaceCapability(workspace, "finance.view", context) ||
+    hasScopedWorkspaceCapability(workspace, "finance.manage", context);
+  const canManage = hasScopedWorkspaceCapability(workspace, "registrations.manage", context);
+
+  // Delivery state is only read for someone who may act on it.
+  let notifications: RegistrationNotificationState | null = null;
+  if (canManage) {
+    try {
+      notifications = await getRegistrationDelivery(actor, registrationId);
+    } catch {
+      notifications = null;
+    }
+  }
+
+  return {
+    registration,
+    notifications,
+    permissions: {
+      viewFinance: canViewFinance,
+      finance: hasScopedWorkspaceCapability(workspace, "finance.manage", context),
+      checkIn: hasScopedWorkspaceCapability(workspace, "checkin.manage", context),
+      manage: canManage,
+    },
+  };
+}
+
+export async function action({ request, params }: ActionFunctionArgs) {
+  const { actor } = await requireWorkspace(request, "registrations.view");
+  const form = await request.formData();
+  const intent = String(form.get("intent") ?? "");
+  const registrationId = params.id ?? "";
+
+  try {
+    if (intent === "resend") {
+      const kind = String(form.get("kind") ?? "");
+      if (kind !== "ticket" && kind !== "receipt") return { ok: false, error: "Invalid notification kind" };
+      await resendRegistrationEmail(actor, registrationId, kind);
+      return { ok: true, message: `Queued ${kind} email` };
+    }
+    await runRegistrationCommand(actor, registrationId, { action: intent });
+    return { ok: true, message: "Registration updated" };
+  } catch (error) {
+    if (error instanceof AppError) return { ok: false, error: error.message };
+    throw error;
+  }
+}
+
+export default function AdminRegistrationDetail() {
+  const { registration, notifications, permissions } = useLoaderData<typeof loader>();
+  const fetcher = useFetcher<{ ok: boolean; error?: string }>();
+
+  const command = (action: string) => {
+    const body = new FormData();
+    body.set("intent", action);
+    fetcher.submit(body, { method: "post" });
+  };
+  const resend = (kind: "ticket" | "receipt") => {
+    const body = new FormData();
+    body.set("intent", "resend");
+    body.set("kind", kind);
+    fetcher.submit(body, { method: "post" });
+  };
+
   return (
-    <div className="space-y-6">
-      <AdminPageHeader
-        eyebrow="Registrations"
-        title="Registration detail"
-        description="Identity, status, payment, and form responses."
-        backTo="/admin/registrations"
-        backLabel="Back to registrations"
+    <>
+      {fetcher.data?.error && (
+        <p role="alert" className="mb-4 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+          {fetcher.data.error}
+        </p>
+      )}
+      <RegistrationDetail
+        registration={registration}
+        notifications={notifications}
+        permissions={permissions}
+        pending={fetcher.state !== "idle"}
+        onCommand={command}
+        onResend={resend}
       />
-      <RegistrationDetail registrationId={id} />
-    </div>
+    </>
   );
 }
 

@@ -1,15 +1,16 @@
 /**
- * Admin pages against the ported app.
+ * The seven workspaces.
  *
  * Auth is an opaque token in a `__Host-` cookie, verified server-side, so this
  * spec mints a session row and installs the cookie rather than seeding a token
  * into localStorage.
  *
- * This spec proves what the port actually needs: every admin page renders, and
- * every data call it makes answers. Any non-2xx on an `/api/` request is a
- * failure — a 404 means a surface is still unported, a 400 means the endpoint
- * could not compile the filter or sort the page sent. The network log is
- * written to `runs/playwright-admin/network.json` as evidence.
+ * Each destination is answered by its own loader: the page arrives with its data
+ * rather than fetching it afterwards. The spec therefore proves three things per
+ * destination — it renders, its content is the data (not an error boundary), and
+ * any call it still makes to an interactive island answers. The retired
+ * addresses are redirects, and that is asserted too, so a bookmark keeps working.
+ * The network log is written to `runs/playwright-admin/network.json` as evidence.
  */
 
 import { expect, test } from "@playwright/test";
@@ -19,17 +20,29 @@ import { BASE_URL, DB_PATH, signIn } from "./support/session";
 const OUT_DIR = process.env.E2E_NETWORK_LOG_DIR || "runs/playwright-admin";
 
 const PAGES: Array<[string, RegExp]> = [
-	["/admin/dashboard", /dashboard|operations|attention|event/i],
-	["/admin/events", /event/i],
-	["/admin/registrations", /registration|attendee/i],
-	["/admin/payments", /payment|collected/i],
-	["/admin/certificates", /certificate/i],
-	["/admin/societies", /society|societies/i],
-	["/admin/execom", /execom|committee|member/i],
-	["/admin/users", /user|member/i],
-	["/admin/access", /access|role|assignment/i],
+	["/admin", /attention|upcoming|activity/i],
+	["/admin/events", /catalogue|event/i],
+	["/admin/events/registrations", /registration/i],
+	["/admin/events/certificates", /certificate/i],
+	["/admin/finance", /collected|ledger/i],
+	["/admin/people", /account|member|people/i],
+	["/admin/people?tab=execom", /committee|member/i],
+	["/admin/people?tab=access", /appointment|assignment/i],
+	["/admin/website", /societ/i],
+	["/admin/settings", /findings|record counts/i],
 	["/admin/check-in", /check.?in|attendee/i],
-	["/admin/data-health", /health|integrity|data/i],
+];
+
+/** Every retired address, and where it goes now. */
+const RETIRED: Array<[string, string]> = [
+	["/admin/dashboard", "/admin"],
+	["/admin/payments", "/admin/finance"],
+	["/admin/data-health", "/admin/settings"],
+	["/admin/users", "/admin/people"],
+	["/admin/access", "/admin/people?tab=access"],
+	["/admin/execom", "/admin/people?tab=execom"],
+	["/admin/registrations", "/admin/events/registrations"],
+	["/admin/societies", "/admin/website"],
 ];
 
 interface NetworkEntry {
@@ -58,6 +71,14 @@ test.describe("Admin pages on the ported app", () => {
 	test.afterAll(() => {
 		writeFileSync(join(OUT_DIR, "network.json"), JSON.stringify(network, null, 2));
 	});
+
+	for (const [from, to] of RETIRED) {
+		test(`${from} redirects to ${to}`, async ({ page }) => {
+			const response = await page.goto(from);
+			expect(response?.status()).toBeLessThan(400);
+			expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(to);
+		});
+	}
 
 	for (const [path, expected] of PAGES) {
 		test(`${path} renders with no failed data call`, async ({ page }) => {

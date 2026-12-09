@@ -34,7 +34,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { checkInByTicket } from "@/lib/data/admin-registrations.client";
+import { checkInWorkspaceTicket } from "@/lib/data/workspace.client";
 import {
   attendanceRequestError,
   correctSessionAttendance,
@@ -254,7 +254,7 @@ export default function AdminCheckIn() {
         setFeedback(next);
         operatorFeedback(next.kind);
       } else {
-        const result = await checkInByTicket(id, selectedEvent.id);
+        const result = await checkInWorkspaceTicket(id, selectedEvent.id);
         const registration = result.registration;
         const next: ScanFeedback = {
           kind: "success",

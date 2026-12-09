@@ -26,8 +26,14 @@ describe("event location and private access architecture", () => {
     expect(form).toContain("Private attendee access");
     expect(form).toContain("Never put a private meeting URL");
     expect(form).toContain("Asia/Kolkata");
-    expect(form).toContain("if (setupChanged)");
+    // Public and private data leave the editor separately: the row payload is
+    // posted by the form, and the private block only when it was touched.
+    expect(form).toContain('body.set("payload"');
+    expect(form).toContain('body.set("privateDetails"');
     expect(form).toContain("if (isEdit && privateDirty)");
-    expect(form).toContain("Private attendee access saved");
+    // And the server writes it through the one command that owns the split.
+    const server = read("src/server/admin/events.ts");
+    expect(server).toContain("savePrivateDetails(actor, eventId, input.privateDetails)");
+    expect(server).not.toMatch(/public.*virtualJoinUrl/);
   });
 });

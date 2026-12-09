@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router";
 import { DropdownMenu, Dialog as DialogPrimitive } from "radix-ui";
 import {
@@ -12,8 +11,6 @@ import {
 } from "lucide-react";
 import { type NavItem } from "@/types";
 import { useAuth } from "@/lib/auth-context";
-import { getWorkspaceMe } from "@/lib/data/workspace.client";
-import { preferredWorkspacePath } from "@/lib/workspace-permissions";
 import LoginModal from "./LoginModal";
 import { IeeeMark } from "./IeeeMark";
 import { DockEvents, DockHome, DockSocieties } from "./MobileDockGlyphs";
@@ -74,15 +71,8 @@ export default function Navbar() {
   const mobileMoreRef = useRef<HTMLButtonElement>(null);
   const { pathname, hash } = useLocation();
   const [navHidden, setNavHidden] = useState(false);
-  const { user, status, signOut } = useAuth();
+  const { user, status, hasWorkspace, workspacePath, signOut } = useAuth();
   const authenticatedUser = status === "authenticated" ? user : null;
-  const workspace = useQuery({
-    queryKey: ["workspace-me", authenticatedUser?.id],
-    queryFn: getWorkspaceMe,
-    enabled: Boolean(authenticatedUser?.id),
-    staleTime: 30_000,
-    retry: 1,
-  });
   const loading = status === "loading";
 
   useEffect(() => {
@@ -174,11 +164,11 @@ export default function Navbar() {
               <CalendarDays className="h-4 w-4" />
               My Events
             </Link></DropdownMenu.Item>
-            {workspace.data?.hasWorkspace && (
+            {hasWorkspace && (
               <>
                 <div className="h-px bg-gray-100" />
                 <DropdownMenu.Item asChild><Link
-                  to={preferredWorkspacePath(workspace.data)}
+                  to={workspacePath}
                   className="flex w-full items-center gap-3 px-4 py-3 text-left text-xs font-bold tracking-wide text-blue-600 transition-colors hover:bg-blue-50 focus:bg-blue-50 focus:outline-none"
                   onClick={() => setShowUserMenu(false)}
                 >
@@ -465,9 +455,9 @@ export default function Navbar() {
                       <span className="flex-1">My Events</span>
                       <ChevronRight className="h-4 w-4 text-black/25" />
                     </Link>
-                    {workspace.data?.hasWorkspace && (
+                    {hasWorkspace && (
                       <Link
-                        to={preferredWorkspacePath(workspace.data)}
+                        to={workspacePath}
                         onClick={() => setMobileMenuOpen(false)}
                         className="flex min-h-[50px] items-center gap-3 rounded-2xl px-4 text-sm font-semibold text-[#1e2732] hover:bg-black/[0.045]"
                       >

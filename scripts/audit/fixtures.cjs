@@ -7,7 +7,9 @@
  */
 const { DatabaseSync } = require("node:sqlite");
 
-const db = new DatabaseSync("/app/data/portal.db");
+// The live database is wherever the container's SQLITE_PATH points; the
+// Dokploy-era /app/data/portal.db is a stale file the app no longer opens.
+const db = new DatabaseSync(process.env.SQLITE_PATH || "/app/data/portal.db");
 
 const openEvent =
   db.prepare("SELECT id, slug, price FROM events WHERE slug='staging-audit-event' AND is_deleted=0").get() ||

@@ -1,37 +1,28 @@
 import { useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import { useAuth } from "@/lib/auth-context";
-import { getWorkspaceMe } from "@/lib/data/workspace.client";
 
 /**
- * Workspace gate. Authentication answers "who are you?" while /api/workspace/me
- * answers whether the person currently holds any operational assignment.
- * Server-side collection rules and command routes remain the authorization boundary.
+ * Client-side session check.
+ *
+ * The server has already decided whether this request may see an administrative
+ * page — `/admin/*` answers 302 or 403 before anything renders. This guard only
+ * handles the one thing the server cannot: a session that ends while the tab is
+ * open (another tab signed out, or the session expired). It used to re-fetch the
+ * whole workspace from the browser, which duplicated the layout loader's query
+ * and produced a second request on every administrative page.
  */
 export function AdminGuard({ children }: { children: React.ReactNode }) {
   const { user, status } = useAuth();
   const navigate = useNavigate();
-  const workspace = useQuery({
-    queryKey: ["workspace-me", user?.id],
-    queryFn: getWorkspaceMe,
-    enabled: status === "authenticated" && Boolean(user?.id),
-    staleTime: 30_000,
-    retry: 1,
-  });
 
   useEffect(() => {
-    if (status === "loading") return;
-    if (status === "unauthenticated" || !user) {
-      navigate("/", { replace: true });
-      return;
-    }
-    if (workspace.isSuccess && !workspace.data?.hasWorkspace) {
+    if (status === "unauthenticated" || (status === "authenticated" && !user)) {
       navigate("/", { replace: true });
     }
-  }, [status, user, workspace.isSuccess, workspace.data?.hasWorkspace, navigate]);
+  }, [status, user, navigate]);
 
-  if (status === "loading" || (user && workspace.isLoading)) {
+  if (status === "loading") {
     return (
       <div className="flex h-screen items-center justify-center">
         <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
@@ -39,21 +30,6 @@ export function AdminGuard({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (workspace.isError) {
-    return (
-      <div className="flex h-screen flex-col items-center justify-center gap-4 px-6 text-center">
-        <p className="text-sm text-muted-foreground">Could not verify your Workspace access.</p>
-        <button
-          type="button"
-          onClick={() => void workspace.refetch()}
-          className="rounded-md border px-4 py-2 text-sm font-medium"
-        >
-          Retry
-        </button>
-      </div>
-    );
-  }
-
-  if (!user || !workspace.data?.hasWorkspace) return null;
+  if (!user) return null;
   return <>{children}</>;
 }

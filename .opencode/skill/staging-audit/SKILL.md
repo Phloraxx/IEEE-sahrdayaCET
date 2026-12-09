@@ -85,7 +85,7 @@ Expected, not bugs:
   server render cache). Re-check after a minute before calling it a bug.
 - A cancelled registration's ticket URL is 404.
 - A hidden society's uploaded logo is 404 to the public but 200 to an admin.
-- `/admin/access` and `/admin/payments` answer 403 API calls for a society chair;
+- `/admin/people?tab=access` answers 200 for a society chair and `/admin/finance` answers 403 (a branch-wide destination);
   the page still renders its empty state.
 - The sign-in flow is Google OAuth only. Tests use minted sessions; never try to
   complete OAuth.

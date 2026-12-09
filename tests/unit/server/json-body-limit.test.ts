@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { MAX_JSON_BYTES, readJsonBody } from "@/server/http/api";
+import { MAX_UPLOAD_BYTES } from "@/server/uploads/store";
 
 /**
  * The HTTP boundary the collection handlers, the registration command and the
@@ -47,13 +48,15 @@ describe("shared JSON body reader", () => {
 	});
 });
 
-describe("upload route envelope", () => {
-	it("caps the whole multipart request above the single-image cap", async () => {
-		const module = await import("@/routes/api.uploads.$collection.$recordId.$field");
-		const { MAX_BYTES, MAX_REQUEST_BYTES } = module.__testing;
-		expect(MAX_BYTES).toBe(5 * 1024 * 1024);
-		expect(MAX_REQUEST_BYTES).toBeGreaterThan(MAX_BYTES);
-		expect(MAX_REQUEST_BYTES).toBeLessThanOrEqual(MAX_BYTES + 1024 * 1024);
+describe("upload envelope", () => {
+	it("caps a single image at 5 MB and the whole envelope above it", () => {
+		expect(MAX_UPLOAD_BYTES).toBe(5 * 1024 * 1024);
+		// The route adds room for part headers and field text on top of the image.
+		const source = readFileSync(
+			resolve(process.cwd(), "src/routes/api.uploads.$collection.$recordId.$field.ts"),
+			"utf8",
+		);
+		expect(source).toContain("MAX_UPLOAD_BYTES + 1024 * 1024");
 	});
 
 	it("reads the upload body through the streamed byte-bounded formData reader", () => {

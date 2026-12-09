@@ -99,3 +99,4 @@ Thumbs.db
 # Local coding-agent metadata
 .od-skills/
 **/.od-skills/
+.metrics/

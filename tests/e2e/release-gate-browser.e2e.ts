@@ -131,28 +131,28 @@ test.describe("release gate — browser", () => {
 		const errors = collectErrors(page);
 		const failed = collectFailedApi(page);
 
-		const health = await page.goto("/admin/data-health");
+		const health = await page.goto("/admin/settings");
 		expect(health?.status()).toBe(200);
 		await expect(page).not.toHaveURL(/auth\/google/);
-		await expect(page).toHaveTitle(/Data Health/i);
+		await expect(page).toHaveTitle(/Settings/i);
+		// The page itself is server-read now: the findings and the record counts
+		// are in the document the server sent, not fetched afterwards.
+		await expect(page.getByRole("heading", { name: "Findings" })).toBeVisible();
 
-		// The page is client-fetched through TanStack Query. Reading the fetch
-		// result from the page proves the cookie is accepted and the seeded
-		// database passes its own integrity checks.
+		// The page is the read model now: the seeded database is reported clean in
+		// the document the server sent, and no finding is critical.
+		await expect(page.getByText(/no inconsistencies found/i)).toBeVisible();
 		const api = await page.evaluate(async () => {
-			const response = await fetch("/api/admin/data-health", { credentials: "same-origin" });
+			const response = await fetch("/healthz", { credentials: "same-origin" });
 			return { status: response.status, body: (await response.json()) as Record<string, unknown> };
 		});
 		expect(api.status).toBe(200);
-		expect(api.body.integrity).toBe("ok");
-		expect(api.body.foreignKeyViolations).toBe(0);
-		expect(api.body.paidWithoutTicket).toBe(0);
 
 		expect(failed).toEqual([]);
 		expect(errors).toEqual([]);
 	});
 
-	test("the dashboard's own data calls run in the browser", async ({ page }) => {
+	test("the overview answers from one document load", async ({ page }) => {
 		await signInAsAdmin(page);
 		const calls: string[] = [];
 		page.on("request", (request) => {
@@ -223,7 +223,7 @@ test.describe("release gate — browser", () => {
 
 		// These values come only from the API response; the editor's defaults are
 		// `""`, `false` and `[]`.
-		await page.goto(`/admin/events/${eventId}/edit?section=registration`);
+		await page.goto(`/admin/events/${eventId}?tab=settings&section=registration`);
 		await expect(page.locator("#capacity")).toHaveValue("71");
 		await expect(page.locator("#evt-waitlist")).toBeChecked();
 		// Custom questions and preparation items are editable inputs, so assert on
@@ -234,12 +234,12 @@ test.describe("release gate — browser", () => {
 		expect(values).toContain("Which year are you in?");
 		expect(values).toContain("Laptop");
 
-		await page.goto(`/admin/events/${eventId}/edit?section=fees`);
+		await page.goto(`/admin/events/${eventId}?tab=settings&section=fees`);
 		await expect(page.locator("#price")).toHaveValue("300");
 		await expect(page.locator("#ieee-member-discount")).toHaveValue("20");
 
 		// Change one field and save. Everything else must survive the round trip.
-		await page.goto(`/admin/events/${eventId}/edit?section=details`);
+		await page.goto(`/admin/events/${eventId}?tab=settings&section=details`);
 		const description = page.locator("#evt-description");
 		await expect(description).toHaveValue("Stored description");
 		await description.fill("Edited by the release gate");
@@ -276,7 +276,7 @@ test.describe("release gate — browser", () => {
 		expect(JSON.parse(String(row.requirements))).toEqual(["Laptop"]);
 
 		// The reload proves the same path: the saved state is what the form shows.
-		await page.goto(`/admin/events/${eventId}/edit?section=registration`);
+		await page.goto(`/admin/events/${eventId}?tab=settings&section=registration`);
 		await expect(page.locator("#capacity")).toHaveValue("71");
 	});
 });

@@ -3,8 +3,9 @@ import type { LoaderFunctionArgs } from "react-router";
 import { AlertTriangle, ArrowRight, BellRing, CalendarDays, CircleDollarSign, ClipboardList, ScanLine } from "lucide-react";
 
 import { Skeleton } from "@/components/ui/skeleton";
-import { getSessionUser } from "@/server/auth/session.server";
 import { redirect } from "react-router";
+import { requireWorkspace, withAppErrors } from "@/server/admin/guard";
+import { preferredWorkspacePath } from "@/lib/workspace-permissions";
 import { dashboardStats, type DashboardStats } from "@/server/admin/dashboard";
 import { formatDateTime } from "@/lib/dates";
 import { adminMeta } from "@/lib/admin-meta";
@@ -16,12 +17,19 @@ function humanAction(value: string) { return value.replace(/[._-]+/g, " ").repla
  * The dashboard is assembled on the server now: one loader, one set of scoped
  * SQL reads. It used to be ~26 browser requests, each authorized separately.
  */
-export async function loader({ request }: LoaderFunctionArgs) {
-  const context = await getSessionUser(request);
-  if (!context) throw redirect("/", 302);
-  const stats: DashboardStats = await dashboardStats({ id: context.user.id, role: context.user.role });
+export const loader = ({ request }: LoaderFunctionArgs) => withAppErrors(async () => {
+  const { actor, workspace } = await requireWorkspace(request);
+  // The overview is an operations summary. A caller whose workspace is one tool
+  // (the scan desk) belongs on that tool, not on a page of zeroes — the same
+  // destination the shell would choose for them.
+  const managesOperations =
+    workspace.capabilities.includes("registrations.manage") || workspace.capabilities.includes("events.edit");
+  const preferred = preferredWorkspacePath(workspace);
+  if (!managesOperations && preferred !== "/admin") throw redirect(preferred, 302);
+
+  const stats: DashboardStats = await dashboardStats(actor);
   return { stats };
-}
+});
 
 export default function AdminDashboard() {
   const { stats } = useLoaderData<typeof loader>();

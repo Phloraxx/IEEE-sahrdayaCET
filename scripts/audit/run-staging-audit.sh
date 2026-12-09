@@ -7,8 +7,12 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 
-CONTAINER="${STAGING_CONTAINER:-ieee-dev-staging-web-1}"
-DB="${STAGING_DB:-/home/drvij/ieee-staging-data/db/portal.db}"
+# The container name changes on every Levelrail rollout and the database is
+# wherever the container's SQLITE_PATH points, so both are resolved live rather
+# than assumed from the retired Dokploy layout.
+CONTAINER="${STAGING_CONTAINER:-$(docker ps -q --filter name=ieee-staging | head -1)}"
+export STAGING_CONTAINER="$CONTAINER"
+[[ -n "$CONTAINER" ]] || { echo "no running ieee-staging container found" >&2; exit 1; }
 BASE="${BASE:-https://staging.ieeesahrdaya.com}"
 
 mint() {

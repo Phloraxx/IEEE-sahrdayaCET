@@ -15,15 +15,16 @@ test.describe("event setup UX", () => {
     await page.locator("#draft-date").fill(futureIst);
     await page.locator("#draft-venue").fill("UX Lab");
     await page.getByRole("button", { name: "Create draft & continue" }).click();
-    await expect(page).toHaveURL(/\/admin\/events\/[^/]+\/edit\?section=details/);
+    // A new draft lands in the event workspace, on its settings tab.
+    await expect(page).toHaveURL(/\/admin\/events\/[^/]+\?tab=settings/);
     await expect(page.getByRole("heading", { name: "Event setup" })).toBeVisible();
 
-    const match = page.url().match(/\/admin\/events\/([^/]+)\/edit/);
+    const match = page.url().match(/\/admin\/events\/([^/?]+)/);
     expect(match?.[1]).toBeTruthy();
     const eventId = match![1];
     await page.screenshot({ path: testInfo.outputPath("event-setup-details-desktop.png"), fullPage: true });
 
-    await page.goto(`/admin/events/${eventId}/edit?section=registration`);
+    await page.goto(`/admin/events/${eventId}?tab=settings&section=registration`);
     await expect(page.getByRole("heading", { name: "How will people join?" })).toBeVisible();
     await page.locator("#capacity").fill("80");
     await expect(page.getByText("Who can attend?")).toBeVisible();
@@ -40,7 +41,7 @@ test.describe("event setup UX", () => {
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByText("All changes saved")).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath("event-setup-registration-desktop.png"), fullPage: true });
-    await page.goto(`/admin/events/${eventId}/edit?section=fees`);
+    await page.goto(`/admin/events/${eventId}?tab=settings&section=fees`);
     await page.getByRole("button", { name: "Paid event" }).click();
     await page.locator("#price").fill("150");
     await page.locator("#ieee-member-discount").fill("10");
@@ -68,7 +69,7 @@ test.describe("event setup UX", () => {
     await page.screenshot({ path: testInfo.outputPath("event-setup-fees-desktop.png"), fullPage: true });
 
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(`/admin/events/${eventId}/edit?section=details`);
+    await page.goto(`/admin/events/${eventId}?tab=settings&section=details`);
     const setupNav = page.getByRole("navigation", { name: "Event setup sections" }).first();
     await expect(setupNav.getByRole("button", { name: "Registration" })).toBeVisible();
     await setupNav.getByRole("button", { name: "Review" }).click();

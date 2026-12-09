@@ -1,0 +1,331 @@
+{
+  "measuredAt": "2026-12-09T04:25:00.998Z",
+  "commit": "85fe1c4d3f6ebb3adbfe66e9c8d9a2f8aa37e939",
+  "branch": "perf/public-bundle",
+  "runtime": {
+    "src": {
+      "files": 394,
+      "physical": 60137,
+      "code": 49917
+    },
+    "routes": {
+      "routeModules": 138,
+      "apiRouteModules": 80,
+      "adminRouteModules": 21
+    },
+    "browserClients": {
+      "count": 18,
+      "physical": 2129,
+      "files": [
+        "admin-data-health.client.ts",
+        "admin-event-operations.client.ts",
+        "admin-events.client.ts",
+        "admin-execom.client.ts",
+        "admin-payments.client.ts",
+        "admin-registrations.client.ts",
+        "admin-societies.client.ts",
+        "admin-users.client.ts",
+        "attendance.client.ts",
+        "certificate-delivery.client.ts",
+        "certificate-issuance.client.ts",
+        "certificate-registry.client.ts",
+        "certificate-templates.client.ts",
+        "my-events.client.ts",
+        "payment.client.ts",
+        "receipt.client.ts",
+        "upload.client.ts",
+        "workspace.client.ts"
+      ]
+    },
+    "subsystems": {
+      "routes": {
+        "files": 58,
+        "physical": 6924,
+        "code": 6319
+      },
+      "server": {
+        "files": 84,
+        "physical": 23376,
+        "code": 17982
+      },
+      "lib": {
+        "files": 70,
+        "physical": 8515,
+        "code": 6540
+      },
+      "features": {
+        "files": 29,
+        "physical": 9756,
+        "code": 9188
+      },
+      "components": {
+        "files": 65,
+        "physical": 7896,
+        "code": 7139
+      },
+      "entry": {
+        "files": 5,
+        "physical": 768,
+        "code": 530
+      },
+      "routes (api)": {
+        "files": 80,
+        "physical": 2747,
+        "code": 2084
+      },
+      "lib/data (browser clients)": {
+        "files": 19,
+        "physical": 2448,
+        "code": 2195
+      }
+    },
+    "largest": [
+      {
+        "file": "src/lib/db-migrate.server.ts",
+        "physical": 1343,
+        "code": 843
+      },
+      {
+        "file": "src/server/admin/operations.ts",
+        "physical": 1334,
+        "code": 1169
+      },
+      {
+        "file": "src/server/admin/service.ts",
+        "physical": 1060,
+        "code": 841
+      },
+      {
+        "file": "src/server/payments/initiate.ts",
+        "physical": 1001,
+        "code": 752
+      },
+      {
+        "file": "src/lib/db.server.ts",
+        "physical": 956,
+        "code": 522
+      },
+      {
+        "file": "src/components/events/SustainXEventStory.tsx",
+        "physical": 940,
+        "code": 886
+      },
+      {
+        "file": "src/server/attendance/service.ts",
+        "physical": 911,
+        "code": 752
+      },
+      {
+        "file": "src/server/admin/catalog.ts",
+        "physical": 869,
+        "code": 757
+      },
+      {
+        "file": "src/server/workspace/service.ts",
+        "physical": 853,
+        "code": 704
+      },
+      {
+        "file": "src/server/records/policy.ts",
+        "physical": 850,
+        "code": 639
+      },
+      {
+        "file": "src/routes/admin.events.$id.tsx",
+        "physical": 791,
+        "code": 763
+      },
+      {
+        "file": "src/features/register/RegisterPage.tsx",
+        "physical": 779,
+        "code": 737
+      },
+      {
+        "file": "src/server/payments/paygate.ts",
+        "physical": 705,
+        "code": 453
+      },
+      {
+        "file": "src/server/certificates/issuance.ts",
+        "physical": 702,
+        "code": 600
+      },
+      {
+        "file": "src/server/certificates/templates.ts",
+        "physical": 680,
+        "code": 555
+      }
+    ]
+  },
+  "database": {
+    "tables": [
+      "users",
+      "sessions",
+      "societies",
+      "society_chairs",
+      "execom",
+      "events",
+      "event_private_details",
+      "event_sessions",
+      "event_volunteers",
+      "coupons",
+      "registrations",
+      "payments",
+      "payment_attempts",
+      "payment_refunds",
+      "payment_webhook_events",
+      "attendance_records",
+      "event_waitlist",
+      "registration_cancellation_requests",
+      "certificate_templates",
+      "certificate_batches",
+      "certificates",
+      "organization_assignments",
+      "blogs",
+      "blog_authors",
+      "notification_outbox",
+      "admin_audit_log",
+      "community_profiles"
+    ],
+    "tableCount": 27,
+    "columns": {
+      "users": 11,
+      "sessions": 8,
+      "societies": 10,
+      "society_chairs": 3,
+      "execom": 23,
+      "events": 64,
+      "event_private_details": 7,
+      "event_sessions": 14,
+      "event_volunteers": 9,
+      "coupons": 12,
+      "registrations": 33,
+      "payments": 28,
+      "payment_attempts": 12,
+      "payment_refunds": 17,
+      "payment_webhook_events": 13,
+      "attendance_records": 12,
+      "event_waitlist": 13,
+      "registration_cancellation_requests": 15,
+      "certificate_templates": 28,
+      "certificate_batches": 25,
+      "certificates": 24,
+      "organization_assignments": 21,
+      "blogs": 15,
+      "blog_authors": 2,
+      "notification_outbox": 16,
+      "admin_audit_log": 13,
+      "community_profiles": 14
+    },
+    "columnCount": 462,
+    "triggers": [
+      "attendance_records_no_update",
+      "attendance_records_no_delete"
+    ],
+    "triggerCount": 2,
+    "indexes": [
+      "users_email_uq",
+      "users_google_sub_uq",
+      "users_role_idx",
+      "sessions_user_idx",
+      "sessions_expiry_idx",
+      "societies_slug_uq",
+      "society_chairs_user_idx",
+      "execom_society_idx",
+      "execom_user_idx",
+      "events_slug_uq",
+      "events_status_date_idx",
+      "events_society_idx",
+      "events_deleted_idx",
+      "event_sessions_event_idx",
+      "event_volunteers_event_idx",
+      "coupons_event_code_uq",
+      "registrations_ticket_uq",
+      "registrations_event_idx",
+      "registrations_user_idx",
+      "registrations_status_idx",
+      "registrations_active_uq",
+      "payments_registration_idx",
+      "payments_event_idx",
+      "payments_status_idx",
+      "payments_provider_order_uq",
+      "payment_attempts_payment_idx",
+      "payment_attempts_provider_uq",
+      "payment_refunds_payment_idx",
+      "payment_refunds_idem_uq",
+      "payment_webhook_events_uq",
+      "payment_webhook_events_status_idx",
+      "attendance_idem_uq",
+      "attendance_registration_idx",
+      "attendance_session_idx",
+      "event_waitlist_active_uq",
+      "event_waitlist_event_idx",
+      "cancellation_active_uq",
+      "cancellation_event_idx",
+      "certificate_templates_scope_idx",
+      "certificate_templates_published_uq",
+      "certificate_batches_event_idx",
+      "certificate_batches_idem_uq",
+      "certificates_credential_uq",
+      "certificates_token_uq",
+      "certificates_reg_batch_uq",
+      "certificates_volunteer_batch_uq",
+      "certificates_event_idx",
+      "oa_user_idx",
+      "oa_scope_idx",
+      "blogs_slug_uq",
+      "blogs_published_idx",
+      "blog_authors_user_idx",
+      "notification_outbox_dedupe_uq",
+      "notification_outbox_status_idx",
+      "audit_created_idx",
+      "audit_entity_idx",
+      "audit_actor_idx"
+    ],
+    "indexCount": 57
+  },
+  "dependencies": {
+    "runtime": [
+      "@fontsource-variable/geist",
+      "@fontsource/caveat",
+      "@fontsource/press-start-2p",
+      "@react-router/node",
+      "@react-router/serve",
+      "@tanstack/react-query",
+      "better-sqlite3",
+      "class-variance-authority",
+      "clsx",
+      "framer-motion",
+      "isbot",
+      "lucide-react",
+      "nodemailer",
+      "pdf-lib",
+      "qrcode",
+      "radix-ui",
+      "react",
+      "react-dom",
+      "react-router",
+      "sanitize-html",
+      "sharp",
+      "sonner",
+      "tailwind-merge"
+    ],
+    "runtimeCount": 23,
+    "devCount": 22
+  },
+  "tests": {
+    "files": 135,
+    "physical": 15482,
+    "code": 12976
+  },
+  "scripts": {
+    "files": 29,
+    "physical": 3287,
+    "code": 2729
+  },
+  "sqlite": {
+    "files": 1,
+    "physical": 963,
+    "code": 873
+  }
+}

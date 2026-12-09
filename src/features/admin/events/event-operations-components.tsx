@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Textarea } from "@/components/ui/textarea";
 import { ConfirmButton } from "@/components/admin/confirm-button";
 import { PROGRAMMES, SEMESTERS, programmeLabel, type ProgrammeCode } from "@/lib/academic-options";
-import type { AdminCancellationRequest, AdminRegistrationOperationRow, RegistrationAdminAction } from "@/lib/data/admin-event-operations.client";
+import type { AdminCancellationRequest, AdminRegistrationOperationRow, RegistrationAdminAction } from "@/server/admin/operations-types";
 
 export const money = (value: number) => `₹${Math.max(0, value || 0).toLocaleString("en-IN")}`;
 export function OpsMetric({
@@ -65,7 +65,7 @@ function RegistrationIdentity({ row }: { row: AdminRegistrationOperationRow }) {
   return (
     <div className="min-w-0">
       <Link
-        to={`/admin/registrations/${row.id}`}
+        to={`/admin/events/${row.event}?tab=attendees&registration=${row.id}`}
         className="truncate text-sm font-semibold text-foreground hover:underline"
       >
         {row.userName || "Unnamed attendee"}
@@ -479,7 +479,7 @@ export function OperationRow({
         </div>
         <div className="flex flex-wrap items-center justify-start gap-1 lg:justify-end">
           <Button variant="ghost" size="sm" asChild className="h-8 px-2 text-xs">
-            <Link to={`/admin/registrations/${row.id}`}>View</Link>
+            <Link to={`/admin/events/${row.event}?tab=attendees&registration=${row.id}`}>View</Link>
           </Button>
           {canConfirm && (
             <Button size="sm" className="h-8 gap-1.5 text-xs" disabled={pending} onClick={() => onAction("confirm-payment", "Confirm payment manually")}>
