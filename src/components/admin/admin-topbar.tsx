@@ -5,10 +5,18 @@ import { cn } from "@/lib/utils";
 import type { WorkspaceMe } from "@/lib/workspace-permissions";
 
 interface AdminTopbarProps { onOpenSidebar: (e: React.MouseEvent<HTMLElement>) => void; sidebarOpen: boolean; isNavigating: boolean; workspace: WorkspaceMe; }
+/**
+ * The seven destinations, longest prefix first so a sub-route names its parent.
+ * A retired address never reaches this component: it is a redirect on the server.
+ */
 const LABELS: [string, string][] = [
-  ["/admin/dashboard", "Operations Home"], ["/admin/events", "Events"], ["/admin/registrations", "Registrations"],
-  ["/admin/payments", "Payments"], ["/admin/certificates", "Certificates"], ["/admin/check-in", "Check-in"], ["/admin/data-health", "Data Health"], ["/admin/societies", "Societies"],
-  ["/admin/access", "Access & Roles"], ["/admin/users", "Users"], ["/admin/execom", "Execom"],
+  ["/admin/events", "Events"],
+  ["/admin/people", "People"],
+  ["/admin/finance", "Finance"],
+  ["/admin/website", "Website"],
+  ["/admin/settings", "Settings"],
+  ["/admin/check-in", "Check-in"],
+  ["/admin", "Overview"],
 ];
 
 export function AdminTopbar({ onOpenSidebar, sidebarOpen, isNavigating, workspace }: AdminTopbarProps) {
@@ -20,8 +28,12 @@ export function AdminTopbar({ onOpenSidebar, sidebarOpen, isNavigating, workspac
     const host = window.location.hostname;
     setEnvironment(host.startsWith("staging.") ? "STAGING" : host === "ieeesahrdaya.com" || host === "www.ieeesahrdaya.com" ? "PRODUCTION" : "LOCAL");
   }, []);
-  const page = useMemo(() => LABELS.find(([prefix]) => location.pathname === prefix || location.pathname.startsWith(`${prefix}/`))?.[1] ?? "Workspace", [location.pathname]);
-  const search = (e: React.FormEvent) => { e.preventDefault(); const value = query.trim(); if (value) navigate(`/admin/registrations?search=${encodeURIComponent(value)}`); };
+  const page = useMemo(() => {
+    // `/admin` is a prefix of everything, so it is matched last.
+    const match = LABELS.find(([prefix]) => prefix !== "/admin" && (location.pathname === prefix || location.pathname.startsWith(`${prefix}/`)));
+    return match?.[1] ?? "Overview";
+  }, [location.pathname]);
+  const search = (e: React.FormEvent) => { e.preventDefault(); const value = query.trim(); if (value) navigate(`/admin/events/registrations?q=${encodeURIComponent(value)}`); };
   return <>
     <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/80 lg:h-16 lg:px-6 vh-safe-top">
       <button type="button" className="vh-touch flex h-10 w-10 items-center justify-center rounded-md text-muted-foreground hover:bg-muted lg:hidden" onClick={onOpenSidebar} aria-label="Open sidebar" aria-expanded={sidebarOpen} aria-controls="primary-sidebar"><Menu className="h-4 w-4" /></button>

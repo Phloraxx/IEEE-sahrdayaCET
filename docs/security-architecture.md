@@ -96,7 +96,7 @@ live sessions. Logout deletes the row. The browser never receives a readable
 credential, and no session token is rendered into the SSR document.
 
 User role changes cannot be performed through generic user updates. Admins use
-`POST /api/admin/users/:id/role`, which is capability-checked and audited.
+the `role` intent on `/admin/people`, which is capability-checked and audited.
 
 Staging and production use separate OAuth redirect/origin configuration. A
 working staging login is not proof that production OAuth is configured.
