@@ -8,8 +8,7 @@ import { AdminTopbar } from "@/components/admin/admin-topbar";
 import { PageTransition } from "@/components/admin/page-transition";
 import { useAuth } from "@/lib/auth-context";
 import { cn } from "@/lib/utils";
-import { preferredWorkspacePath } from "@/lib/workspace-permissions";
-import { requireWorkspace } from "@/server/admin/guard";
+import { preferredWorkspacePath, requireWorkspace } from "@/server/admin/guard";
 
 
 export const meta = () => [

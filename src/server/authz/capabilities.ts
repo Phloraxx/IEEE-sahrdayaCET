@@ -155,6 +155,15 @@ for (const [alias, canonical] of Object.entries(ROLE_ALIASES)) {
 }
 
 /** Which scopes each canonical role may be granted at. */
+/** Human labels for the canonical roles. One table, shared with the client. */
+export const CANONICAL_ROLE_LABELS: Record<CanonicalRole, string> = {
+	organizer: "Organizer",
+	finance: "Finance",
+	registration_staff: "Registration Staff",
+	checkin_staff: "Check-in Staff",
+	content_editor: "Content Editor",
+};
+
 export const CANONICAL_ROLE_SCOPES: Record<CanonicalRole, readonly ScopeType[]> = {
 	organizer: ["branch", "society", "event"],
 	finance: ["branch", "society", "event"],
