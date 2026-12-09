@@ -222,7 +222,7 @@ await withContext({ cookie: admin.cookie }, async (ctx) => {
   if (await search.count()) {
     await search.fill("workshop");
     await page.waitForTimeout(900);
-    const titles = (await page.locator('a[href^="/admin/events/"]:not([href="/admin/events/new"])').allInnerTexts()).filter((t) => t.trim() !== "Open");
+    const titles = (await page.locator('a[href^="/admin/events/"]:not([href="/admin/events/new"])').allInnerTexts()).filter((t) => t.trim() !== "Open" && !["Registrations", "Certificates", "Export CSV"].includes(t.trim()));
     check("admin events search filters", titles.length > 0 && titles.every((t) => /workshop/i.test(t)), `${titles.length}: ${titles.slice(0, 3).join(" | ")}`);
   } else {
     check("admin events search filters", false, "no search input");

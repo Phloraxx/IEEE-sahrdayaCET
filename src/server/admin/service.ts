@@ -890,7 +890,7 @@ export async function listAdminUsers(actor: Actor, filters: AdminUserFilters = {
 			name: row.name ?? "",
 			email: row.email ?? "",
 			role: row.role ?? "user",
-			avatar: row.avatar ?? "",
+			avatar: row.avatar ? `/files/users/${row.id}/${row.avatar}` : "",
 			createdAt: row.created_at ?? "",
 			registrationsCount: num(row.registrations_count),
 		})),
