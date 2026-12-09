@@ -15,7 +15,7 @@ import { ADMIN_CATALOG_SPECS, prepareCatalogPayload } from "@/server/admin/catal
 import { action as recordCollectionAction } from "@/routes/api.records.$name";
 import { action as recordItemAction } from "@/routes/api.records.$name.$id";
 import { collectionAuditInput } from "@/server/records/audit";
-import { parseRegistrationBody } from "@/routes/api.events.$id.register";
+import { parseRegistrationBody } from "@/server/registration/create";
 
 /**
  * The access policy of `/api/records/:name`.

@@ -14,22 +14,10 @@ export default [
 
   // Registration command surface (phase 2). Replaces the legacy /api/*
   // routes with app-server endpoints.
-  route("api/events/:id/register", "routes/api.events.$id.register.ts"),
-  route("api/events/:id/my-registration", "routes/api.events.$id.my-registration.ts"),
-  route("api/events/:id/pricing-preview", "routes/api.events.$id.pricing-preview.ts"),
-  route("api/registrations/:id/cancel", "routes/api.registrations.$id.cancel.ts"),
-  route("api/my-events", "routes/api.my-events.ts"),
-  route("api/registration-memory", "routes/api.registration-memory.ts"),
   route("api/registrations/:id/payment", "routes/api.registrations.$id.payment.ts"),
   route("api/registrations/:id/payment/reconcile", "routes/api.registrations.$id.payment.reconcile.ts"),
   // Attendee surfaces the browser already called but the port had not grown.
-  route("api/tickets/lookup", "routes/api.tickets.lookup.ts"),
-  route("api/events/:id/join-details", "routes/api.events.$id.join-details.ts"),
-  route("api/events/:id/private-details", "routes/api.events.$id.private-details.ts"),
   route("api/events/:id/coupons", "routes/api.events.$id.coupons.ts"),
-  route("api/events/:id/waitlist", "routes/api.events.$id.waitlist.ts"),
-  route("api/events/:id/waitlist/join", "routes/api.events.$id.waitlist.join.ts"),
-  route("api/events/:id/waitlist/leave", "routes/api.events.$id.waitlist.leave.ts"),
   route("api/webhooks/paygate", "routes/api.webhooks.paygate.ts"),
 
   // Generic collection surface (phase 4). Replaces the browser's direct
@@ -114,6 +102,7 @@ export default [
   route("register/:eventId", "routes/register.$eventId.tsx"),
   route("payment/:registrationId", "routes/payment.$registrationId.tsx"),
   route("ticket/:ticketId/qr.png", "routes/ticket-qr.$ticketId.ts"),
+  route("registrations/:id/receipt.pdf", "routes/registration-receipt.$id.ts"),
   route("ticket/:ticketId", "routes/ticket.$ticketId.tsx"),
   route("c/:token/certificate.png", "routes/certificate-png.$token.ts"),
   route("c/:token/certificate.pdf", "routes/certificate-pdf.$token.ts"),

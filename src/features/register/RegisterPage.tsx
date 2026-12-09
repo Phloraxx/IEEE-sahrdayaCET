@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useFetcher, useNavigate, useRevalidator } from "react-router";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   ArrowLeft,
@@ -16,20 +16,8 @@ import {
 import { toast } from "sonner";
 
 import { useAuth } from "@/lib/auth-context";
-import {
-  createRegistration,
-  getEventWaitlist,
-  getMyEventRegistration,
-  getRegistrationMemory,
-  getPublicEvent,
-  joinEventWaitlist,
-  leaveEventWaitlist,
-  previewPricing,
-  type PricingPreview,
-  type EventWaitlistResponse,
-  type PublicRegistrationEvent,
-} from "@/lib/data/public-client";
-import { downloadRegistrationReceipt } from "@/lib/data/receipt.client";
+import type { PricingPreview, EventWaitlistResponse, PublicRegistrationEvent } from "@/server/registration/attendee-types";
+import type { getRegistrationMemory } from "@/server/registration/status";
 import { formatDate } from "@/lib/dates";
 import { PROGRAMMES, SEMESTERS, normalizeProgramme, normalizeSemester, programmeLabel, type ProgrammeCode } from "@/lib/academic-options";
 import { evaluateAudienceEligibility } from "@/lib/event-audience";
@@ -48,16 +36,14 @@ import type { FormField } from "@/types";
 interface PageProps {
   eventId: string;
   initialEvent?: PublicRegistrationEvent | null;
+  initialRegistrationState: MyEventRegistration | null;
+  initialWaitlist: EventWaitlistResponse | null;
+  registrationMemory: Awaited<ReturnType<typeof getRegistrationMemory>> | null;
 }
 
-function requestErrorMessage(error: unknown, fallback: string) {
-  if (error && typeof error === "object") {
-    const response = (error as { response?: { error?: unknown; message?: unknown; data?: { error?: unknown } } }).response;
-    const detail = response?.error ?? response?.data?.error ?? response?.message;
-    if (typeof detail === "string" && detail.trim()) return detail;
-  }
-  return error instanceof Error && error.message ? error.message : fallback;
-}
+type RegisterActionData =
+  | { ok: true; preview?: PricingPreview; state?: unknown; registrationId?: string; ticketId?: string; paymentRequired?: boolean }
+  | { ok: false; error: string; code?: string; status?: number };
 
 const fieldClass =
   "w-full border-0 border-b border-black/15 bg-transparent bg-[linear-gradient(#00629B,#00629B)] bg-[length:0_1px] bg-[position:0_100%] bg-no-repeat px-0 py-3 text-base text-[#111315] outline-none transition-[border-color,background-size] duration-200 placeholder:text-black/58 focus:border-transparent focus:bg-[length:100%_1px] focus:ring-0 disabled:text-black/58 lg:text-[15px]";
@@ -189,10 +175,9 @@ function DynamicField({ field, value, onChange, error }: {
   return <input {...common} type="text" placeholder={field.placeholder} onChange={(e) => onChange(e.target.value)} className={classes} />;
 }
 
-function StatusCard({ event, state, onReceipt }: {
+function StatusCard({ event, state }: {
   event: PublicRegistrationEvent;
   state: MyEventRegistration;
-  onReceipt: () => void;
 }) {
   const action = registrationAction(state, event.registrationOpen);
   const isPast = state.eventEnded;
@@ -224,24 +209,27 @@ function StatusCard({ event, state, onReceipt }: {
       <p className="mt-3 max-w-xl text-sm leading-6 text-black/58">{isPast ? "This event has ended, but your ticket and receipt remain available." : "Keep your ticket ready for check-in."}</p>
       <div className="mt-7 flex flex-wrap items-center gap-5">
         <Link to={`/ticket/${state.ticketId}`} className="group inline-flex items-center gap-3 font-bold text-[#00629B]">View ticket <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></Link>
-        {state.receiptAvailable && <button type="button" onClick={onReceipt} className="text-sm font-bold text-black/58 hover:text-[#00629B]">Download receipt</button>}
+        {state.receiptAvailable && <a href={`/registrations/${state.registrationId}/receipt.pdf`} download className="text-sm font-bold text-black/58 hover:text-[#00629B]">Download receipt</a>}
       </div>
     </motion.section>
   );
 }
 
-export default function RegisterPage({ eventId, initialEvent }: PageProps) {
+export default function RegisterPage({ eventId, initialEvent, initialRegistrationState, initialWaitlist, registrationMemory }: PageProps) {
   const navigate = useNavigate();
+  const revalidator = useRevalidator();
   const reduceMotion = Boolean(useReducedMotion());
   const { user, status: authStatus, signIn } = useAuth();
-  const [event, setEvent] = useState<PublicRegistrationEvent | null>(initialEvent ?? null);
-  const [loading, setLoading] = useState(!initialEvent);
-  const [error, setError] = useState<string | null>(null);
+  // The event always arrives from the route loader; there is no client fetch
+  // fallback any more, so these are constants, not state.
+  const event: PublicRegistrationEvent | null = initialEvent ?? null;
+  const loading = !initialEvent;
+  const error: string | null = null;
   const [submitting, setSubmitting] = useState(false);
-  const [registrationState, setRegistrationState] = useState<MyEventRegistration | null>(null);
-  const [registrationStateLoading, setRegistrationStateLoading] = useState(false);
-  const [waitlistState, setWaitlistState] = useState<EventWaitlistResponse | null>(null);
-  const [waitlistLoading, setWaitlistLoading] = useState(false);
+  const [registrationState, setRegistrationState] = useState<MyEventRegistration | null>(initialRegistrationState);
+  const registrationStateLoading = false;
+  const [waitlistState, setWaitlistState] = useState<EventWaitlistResponse | null>(initialWaitlist);
+  const waitlistLoading = false;
   const [waitlistBusy, setWaitlistBusy] = useState(false);
   const [memoryReady, setMemoryReady] = useState(false);
 
@@ -264,16 +252,6 @@ export default function RegisterPage({ eventId, initialEvent }: PageProps) {
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    if (initialEvent) return;
-    let active = true;
-    void getPublicEvent(eventId)
-      .then((next) => { if (active) setEvent(next); })
-      .catch((err) => { if (active) setError(err instanceof Error ? err.message : "Failed to load event"); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [eventId, initialEvent]);
-
-  useEffect(() => {
     if (!event) return;
     setCustomFields((current) => {
       const next = { ...current };
@@ -284,11 +262,16 @@ export default function RegisterPage({ eventId, initialEvent }: PageProps) {
     });
   }, [event]);
 
+  const memoryAppliedRef = useRef(false);
   useEffect(() => {
     if (!user?.id || !event) {
       setMemoryReady(false);
       return;
     }
+    // Once only: this route revalidates after every preview/waitlist action,
+    // and re-applying the remembered profile would wipe fields typed since.
+    if (memoryAppliedRef.current) return;
+    memoryAppliedRef.current = true;
     let active = true;
     const localProfile = loadRegistrationProfile(user.id);
     const draft = loadRegistrationDraft(user.id, event.id);
@@ -309,12 +292,10 @@ export default function RegisterPage({ eventId, initialEvent }: PageProps) {
       setMemoryReady(true);
     };
 
-    void getRegistrationMemory()
-      .then((memory) => apply(memory.found ? memory.profile : localProfile))
-      .catch(() => apply(localProfile));
+    apply(registrationMemory?.found ? registrationMemory.profile : localProfile);
 
     return () => { active = false; };
-  }, [event, user?.id, user?.name]);
+  }, [event, user?.id, user?.name, registrationMemory]);
 
   useEffect(() => {
     if (!memoryReady || !user?.id || !event) return;
@@ -326,35 +307,10 @@ export default function RegisterPage({ eventId, initialEvent }: PageProps) {
     return () => window.clearTimeout(timer);
   }, [branch, college, customFields, event, ieeeMembershipId, isIeeeMember, memoryReady, name, phone, programmeCode, semester, user?.id]);
 
-  useEffect(() => {
-    if (authStatus !== "authenticated" || !user?.id || !event) {
-      setRegistrationState(null);
-      setRegistrationStateLoading(false);
-      return;
-    }
-    let active = true;
-    setRegistrationStateLoading(true);
-    void getMyEventRegistration(event.id)
-      .then((state) => { if (active) setRegistrationState(state); })
-      .catch(() => { if (active) setRegistrationState(null); })
-      .finally(() => { if (active) setRegistrationStateLoading(false); });
-    return () => { active = false; };
-  }, [authStatus, event, user?.id]);
-
-  useEffect(() => {
-    if (authStatus !== "authenticated" || !user?.id || !event?.waitlistEnabled || event.maxCapacity <= 0) {
-      setWaitlistState(null);
-      setWaitlistLoading(false);
-      return;
-    }
-    let active = true;
-    setWaitlistLoading(true);
-    void getEventWaitlist(event.id)
-      .then((state) => { if (active) setWaitlistState(state); })
-      .catch(() => { if (active) setWaitlistState(null); })
-      .finally(() => { if (active) setWaitlistLoading(false); });
-    return () => { active = false; };
-  }, [authStatus, event, user?.id]);
+  // Keep local copies in step with the loader after revalidation (a waitlist
+  // command revalidates this route; the new props carry the new state).
+  useEffect(() => { setRegistrationState(initialRegistrationState); }, [initialRegistrationState]);
+  useEffect(() => { setWaitlistState(initialWaitlist); }, [initialWaitlist]);
 
   const email = user?.email || "";
   const occupiedSeats = (event?.registeredCount || 0) + (event?.waitlistReservedCount || 0);
@@ -365,6 +321,25 @@ export default function RegisterPage({ eventId, initialEvent }: PageProps) {
     [capacityFull, event?.registrationOpen, hasWaitlistOffer, registrationState],
   );
 
+  // Pricing previews are action submissions to this route. The server applies
+  // the coupon-attempt budget and decides the membership discount from the
+  // verified membership on the account, never from the form.
+  const previewFetcher = useFetcher<RegisterActionData>();
+  // Fetcher actions revalidate this route, which produces a new `event` object
+  // and would re-fire the preview effect forever (until the coupon budget
+  // trips). One submission per coupon code is enough.
+  const previewedForRef = useRef("");
+  const submitPreview = (coupon: string) => {
+    const key = `${event?.id ?? eventId}:${coupon}`;
+    if (previewedForRef.current === key) return;
+    previewedForRef.current = key;
+    const body = new FormData();
+    body.set("intent", "pricing-preview");
+    body.set("eventId", event?.id ?? eventId);
+    body.set("couponCode", coupon);
+    previewFetcher.submit(body, { method: "post" });
+  };
+
   useEffect(() => {
     if (!event || !user?.id || !event.isPaid) return;
     const hasMemberPricing = event.ieeeMemberDiscountPercent > 0;
@@ -372,22 +347,23 @@ export default function RegisterPage({ eventId, initialEvent }: PageProps) {
       setPricingPreview(null);
       return;
     }
-    let active = true;
-    const timer = window.setTimeout(() => {
-      void previewPricing(event.id, {
-        couponCode: appliedCouponCode,
-      }).then((preview) => {
-        if (!active) return;
-        setPricingPreview(preview);
-        if (appliedCouponCode) setCouponError(null);
-      }).catch((error) => {
-        if (!active) return;
-        setPricingPreview(null);
-        if (appliedCouponCode) setCouponError(requestErrorMessage(error, "Pricing could not be refreshed"));
-      });
-    }, 300);
-    return () => { active = false; window.clearTimeout(timer); };
+    const timer = window.setTimeout(() => submitPreview(appliedCouponCode), 300);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- previewFetcher identity changes every render
   }, [appliedCouponCode, event, user?.id]);
+
+  useEffect(() => {
+    const data = previewFetcher.data;
+    if (!data) return;
+    if (data.ok && data.preview) {
+      setPricingPreview(data.preview);
+      if (appliedCouponCode) setCouponError(null);
+    } else if (!data.ok) {
+      setPricingPreview(null);
+      if (appliedCouponCode) setCouponError(data.error);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- react to each preview answer once
+  }, [previewFetcher.data]);
 
   const handleApplyCoupon = async () => {
     if (!event || !couponCode.trim()) {
@@ -397,54 +373,67 @@ export default function RegisterPage({ eventId, initialEvent }: PageProps) {
     }
     setCouponApplying(true);
     setCouponError(null);
-    try {
-      const preview = await previewPricing(event.id, {
-        isIeeeMember,
-        ieeeMembershipId,
-        couponCode,
-      });
-      setCouponCode(preview.requestedCouponCode);
-      setAppliedCouponCode(preview.requestedCouponCode);
-      setPricingPreview(preview);
-    } catch (error) {
-      setAppliedCouponCode("");
-      setPricingPreview(null);
-      setCouponError(requestErrorMessage(error, "Coupon could not be applied"));
-    } finally {
-      setCouponApplying(false);
-    }
+    submitPreview(couponCode.trim().toUpperCase());
   };
 
-  const refreshWaitlist = async () => {
-    if (!event?.waitlistEnabled || !user?.id) return;
-    try { setWaitlistState(await getEventWaitlist(event.id)); } catch { /* keep last known state */ }
-  };
+  // The coupon answer lands in the preview effect above; applying only records
+  // which code the attendee chose, and the preview error clears it again.
+  useEffect(() => {
+    if (couponApplying && previewFetcher.state === "idle" && previewFetcher.data) {
+      setCouponApplying(false);
+      const data = previewFetcher.data;
+      if (data.ok && data.preview) {
+        setCouponCode(data.preview.requestedCouponCode);
+        setAppliedCouponCode(data.preview.requestedCouponCode);
+        setPricingPreview(data.preview);
+      } else if (!data.ok) {
+        setAppliedCouponCode("");
+        setPricingPreview(null);
+        setCouponError(data.error);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per preview answer
+  }, [previewFetcher.data, previewFetcher.state]);
+
+  const waitlistFetcher = useFetcher<RegisterActionData>();
+  useEffect(() => {
+    const data = waitlistFetcher.data;
+    if (!data || waitlistFetcher.state !== "idle") return;
+    setWaitlistBusy(false);
+    if (data.ok) {
+      toast.success(data.state ? "You joined the waitlist" : "You left the waitlist");
+      void revalidator.revalidate();
+    } else {
+      toast.error(data.error);
+      void revalidator.revalidate();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per answer
+  }, [waitlistFetcher.data, waitlistFetcher.state]);
 
   const handleJoinWaitlist = async () => {
     if (!event || !user?.id) return;
+    const eligibility = evaluateAudienceEligibility(event, { programmeCode, branch, semester });
+    if (!eligibility.eligible) {
+      toast.error(eligibility.message);
+      return;
+    }
     setWaitlistBusy(true);
-    try {
-      const eligibility = evaluateAudienceEligibility(event, { programmeCode, branch, semester });
-      if (!eligibility.eligible) throw new Error(eligibility.message);
-      await joinEventWaitlist(event.id, { programmeCode, branch: branch.trim(), semester });
-      await refreshWaitlist();
-      toast.success("You joined the waitlist");
-    } catch (err) {
-      toast.error(requestErrorMessage(err, "Could not join the waitlist"));
-      await refreshWaitlist();
-    } finally { setWaitlistBusy(false); }
+    const body = new FormData();
+    body.set("intent", "waitlist-join");
+    body.set("eventId", event.id);
+    body.set("programmeCode", programmeCode);
+    body.set("branch", branch.trim());
+    body.set("semester", semester);
+    waitlistFetcher.submit(body, { method: "post" });
   };
 
   const handleLeaveWaitlist = async () => {
     if (!event || !user?.id) return;
     setWaitlistBusy(true);
-    try {
-      await leaveEventWaitlist(event.id);
-      await refreshWaitlist();
-      toast.success("You left the waitlist");
-    } catch (err) {
-      toast.error(requestErrorMessage(err, "Could not leave the waitlist"));
-    } finally { setWaitlistBusy(false); }
+    const body = new FormData();
+    body.set("intent", "waitlist-leave");
+    body.set("eventId", event.id);
+    waitlistFetcher.submit(body, { method: "post" });
   };
 
   const validate = (): boolean => {
@@ -472,54 +461,58 @@ export default function RegisterPage({ eventId, initialEvent }: PageProps) {
     return Object.keys(next).length === 0;
   };
 
-  const handleSubmit = async (submitEvent: React.FormEvent) => {
+  const registerFetcher = useFetcher<RegisterActionData>();
+
+  // A successful registration is answered with the identifiers, not a redirect,
+  // so the local profile memory can be written before leaving the page.
+  useEffect(() => {
+    const data = registerFetcher.data;
+    if (!data || registerFetcher.state !== "idle") return;
+    setSubmitting(false);
+    if (!data.ok) {
+      setSubmitError(data.error);
+      toast.error(data.error);
+      window.requestAnimationFrame(() => document.getElementById("registration-submit-error")?.focus());
+      return;
+    }
+    if (user?.id && event) {
+      saveRegistrationProfile(user.id, { name: name.trim(), phone: phone.trim(), college: college.trim(), branch: programmeCode && programmeCode !== "OTHER" ? programmeLabel(programmeCode) : branch.trim(), semester: normalizeSemester(semester) || semester.trim(), isIeeeMember, ieeeMembershipId: ieeeMembershipId.trim() });
+      clearRegistrationDraft(user.id, event.id);
+    }
+    if (data.paymentRequired && data.registrationId) {
+      toast.info("Details saved. Complete payment to confirm your registration.");
+      navigate(`/payment/${data.registrationId}`, { replace: true });
+    } else if (data.ticketId) {
+      toast.success("Registration confirmed");
+      navigate(`/ticket/${data.ticketId}`, { replace: true });
+    } else {
+      setSubmitError("Registration was saved but no ticket was returned");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per registration answer
+  }, [registerFetcher.data, registerFetcher.state]);
+
+  const handleSubmit = (submitEvent: React.FormEvent) => {
     submitEvent.preventDefault();
     setSubmitError(null);
     if (!event || !user?.id || !validate()) return;
     setSubmitting(true);
-    try {
-      const result = await createRegistration({
-        userId: user.id,
-        eventId: event.id,
-        couponCode: appliedCouponCode || undefined,
-        formResponses: {
-          name: name.trim(),
-          email: email.trim(),
-          phone: phone.trim(),
-          college: college.trim(),
-          programmeCode,
-          branch: branch.trim(),
-          semester: normalizeSemester(semester) || semester.trim(),
-          isIeeeMember,
-          ieeeMembershipId: ieeeMembershipId.trim() || undefined,
-          ...customFields,
-        },
-      });
-      saveRegistrationProfile(user.id, { name: name.trim(), phone: phone.trim(), college: college.trim(), branch: programmeCode && programmeCode !== "OTHER" ? programmeLabel(programmeCode) : branch.trim(), semester: normalizeSemester(semester) || semester.trim(), isIeeeMember, ieeeMembershipId: ieeeMembershipId.trim() });
-      clearRegistrationDraft(user.id, event.id);
-      if (result.paymentRequired) {
-        toast.info("Details saved. Complete payment to confirm your registration.");
-        navigate(`/payment/${result.registrationId}`, { replace: true });
-      } else if (result.ticketId) {
-        toast.success("Registration confirmed");
-        navigate(`/ticket/${result.ticketId}`, { replace: true });
-      } else {
-        throw new Error("Registration was saved but no ticket was returned");
-      }
-    } catch (err) {
-      const message = requestErrorMessage(err, "Something went wrong");
-      setSubmitError(message);
-      toast.error(message);
-      window.requestAnimationFrame(() => document.getElementById("registration-submit-error")?.focus());
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleReceipt = async () => {
-    if (!registrationState?.registrationId) return;
-    try { await downloadRegistrationReceipt(registrationState.registrationId); }
-    catch (err) { toast.error(err instanceof Error ? err.message : "Receipt could not be downloaded"); }
+    const body = new FormData();
+    body.set("intent", "register");
+    body.set("eventId", event.id);
+    body.set("couponCode", appliedCouponCode || "");
+    body.set("formResponses", JSON.stringify({
+      name: name.trim(),
+      email: email.trim(),
+      phone: phone.trim(),
+      college: college.trim(),
+      programmeCode,
+      branch: branch.trim(),
+      semester: normalizeSemester(semester) || semester.trim(),
+      isIeeeMember,
+      ieeeMembershipId: ieeeMembershipId.trim() || undefined,
+      ...customFields,
+    }));
+    registerFetcher.submit(body, { method: "post" });
   };
 
   if (loading) {
@@ -603,7 +596,7 @@ export default function RegisterPage({ eventId, initialEvent }: PageProps) {
                 <button type="button" onClick={signIn} className="group mt-7 inline-flex items-center gap-3 border-y border-[#00629B] py-4 text-lg font-bold text-[#00629B]">Sign in with Google <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" /></button>
               </motion.div>
             ) : registrationState?.found ? (
-              <StatusCard event={event} state={registrationState} onReceipt={() => void handleReceipt()} />
+              <StatusCard event={event} state={registrationState} />
             ) : action === "closed" ? (
               capacityFull && event.waitlistEnabled ? (
                 <div className="border-y border-black/12 py-10">

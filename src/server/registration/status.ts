@@ -14,6 +14,7 @@ import { getEventEndTimestamp } from "@/lib/event-lifecycle";
 import { getEventAttendanceMode } from "@/lib/event-presentation";
 import { registrationSessionState, sessionsForEvent } from "@/server/attendance/service";
 import { amountRupees, finalFeePaise, jsonObject } from "./helpers";
+import type { MyEventRegistration } from "@/lib/registration-state";
 import {
 	activeWaitlistEntry,
 	cancellationPolicy,
@@ -589,3 +590,29 @@ export async function listMyEvents(userId: string): Promise<MyEventsResponse> {
 }
 
 export { finalFeePaise };
+
+/** The registration-state shape the attendee pages render, normalised once. */
+export function toMyEventRegistration(raw: MyRegistrationResponse | null): MyEventRegistration {
+	const empty: MyEventRegistration = {
+		found: false, registrationId: "", registrationStatus: "", paymentStatus: "", amount: 0,
+		paymentRequired: false, ticketId: "", manualReview: false, reviewReason: "",
+		receiptAvailable: false, eventEnded: false, ticketEmailStatus: "", receiptEmailStatus: "",
+	};
+	if (!raw) return empty;
+	return {
+		...empty,
+		found: raw.found === true,
+		registrationId: String(raw.registrationId || ""),
+		registrationStatus: String(raw.registrationStatus || ""),
+		paymentStatus: String(raw.paymentStatus || ""),
+		amount: Number(raw.amount) || 0,
+		paymentRequired: raw.paymentRequired === true,
+		ticketId: String(raw.ticketId || ""),
+		manualReview: raw.manualReview === true,
+		reviewReason: String(raw.reviewReason || ""),
+		receiptAvailable: raw.receiptAvailable === true,
+		eventEnded: raw.eventEnded === true,
+		ticketEmailStatus: String(raw.ticketEmailStatus || ""),
+		receiptEmailStatus: String(raw.receiptEmailStatus || ""),
+	};
+}
