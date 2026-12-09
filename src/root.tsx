@@ -273,6 +273,11 @@ async function canonicalPathMiddleware(
 
 	const isData = pathname.endsWith(".data");
 	const basePath = isData ? pathname.slice(0, -".data".length) : pathname;
+	// File-looking paths are assets, not documents: /Events/<photo>.jpg is a
+	// static public file whose directory really is capitalised on disk, and
+	// lowercasing it would redirect to a route that does not serve it.
+	const lastSegment = basePath.split("/").filter(Boolean).at(-1) ?? "";
+	if (lastSegment.includes(".")) return next();
 	const segments = basePath.split("/").filter(Boolean);
 
 	const first = segments[0]?.toLowerCase();

@@ -48,6 +48,10 @@ app.use((req, res, next) => {
   if (pathname.startsWith("/api/") || pathname.startsWith("/files/") || pathname.startsWith("/auth/")) return next();
   const isData = pathname.endsWith(".data");
   const basePath = isData ? pathname.slice(0, -".data".length) : pathname;
+  // File-looking paths are assets (/Events/<photo>.jpg is a static public
+  // file), not documents to canonicalise. Mirrors root.tsx; keep in step.
+  const lastSegment = basePath.split("/").filter(Boolean).at(-1) ?? "";
+  if (lastSegment.includes(".")) return next();
   const segments = basePath.split("/").filter(Boolean);
   const first = segments[0]?.toLowerCase();
   if (first && CANONICAL_FIRST_SEGMENTS.has(first)) segments[0] = first;
