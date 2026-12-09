@@ -13,6 +13,11 @@ The application has **one** runtime service per environment: the `web` app serve
 It owns HTML, SSR, `/api/*`, authentication, file serving, and the SQLite
 database. There is no separate backend process.
 
+Administrative pages are server-first: each route's `loader` resolves the
+caller, applies the capability rule and reads SQLite; each write is a named
+intent on that route's `action`. The administrative browser API is retired — do
+not reintroduce one.
+
 The pre-SQLite backend (PocketBase) was removed from the repository on
 2026-12-01. Its last tree, including hooks, migrations and the Compose service,
 is preserved by the git tag `legacy/pocketbase-final` — that tag, not a file on
@@ -22,11 +27,12 @@ database rollback is a restore from backup, not a swap back to that service.
 
 ## Non-negotiable boundaries
 
-1. `/api/*` belongs to the app server. It is served from `src/routes/api.*.ts`, which dispatch into `src/server/*`. There is no second API process and no proxy to one.
+1. `/api/*` belongs to the app server. It is served from `src/routes/api.*.ts`, which dispatch into `src/server/*`. There is no second API process and no proxy to one. The remaining routes are interaction islands (certificate studio and rendering, attendance sessions, scan desk, attendee registration/payment, uploads, the payment webhook, session lookup) — not a general data API for pages.
 2. Browser authentication is an opaque session token in an HttpOnly `__Host-` cookie. The browser never holds a readable credential, and logout is a server-side delete.
 3. Public SSR reads use `src/server/public/*.server.ts`, which query SQLite directly. There is no credential-free HTTP client and no internal API base URL.
 4. Never expose the session token to JavaScript, and never put a signing key in the browser bundle.
-5. `/api/records/:name` is read-only (`GET` only; mutations return 405). Societies, execom, and events writes go through typed `/api/admin/{societies,execom,events}(/:id)` routes backed by `src/server/admin/catalog.ts`. Every catalog and command mutation appends an `admin_audit_log` row in the same transaction.
+4a. Every administrative page goes through `requireWorkspace` in `src/server/admin/guard.ts` (capability, plus `{ scope: "branch" }` for branch-wide destinations). A page must not re-implement the gate.
+5. `/api/records/:name` is read-only (`GET` only; mutations return 405). Administrative writes are intents on the workspace route's `action`, dispatched into `src/server/admin/catalog.ts` (catalog rows) or the domain command module that owns the transition. Every catalog and command mutation appends an `admin_audit_log` row in the same transaction.
 6. `sqlite/schema.sql` is the only schema source of truth. A change to an existing table needs a forward step in `src/lib/db-migrate.server.ts` and a `SCHEMA_VERSION` bump; the database is upgraded in place, never rebuilt.
 7. Financial, ticket, capacity, coupon, role, and check-in invariants must remain correct when the React UI is bypassed.
 8. Staging and production databases, files, OAuth configuration, encryption keys, payment secrets, and domains are isolated.
@@ -39,6 +45,10 @@ database rollback is a restore from backup, not a swap back to that service.
 src/routes.ts                 route ownership
 src/root.tsx                  document shell/providers/global metadata + cache middleware
 src/routes/                   React Router HTML/resource routes, including /api/*
+src/routes/admin.*            the seven administrative workspaces and their sub-routes
+src/server/admin/guard.ts     the one administrative gate and AppError→HTTP mapping
+src/server/admin/catalog.ts   field allow-lists and audit for catalog rows
+src/server/admin/operations.ts registration/waitlist/refund commands for one event
 src/server/                   application server: auth, authz, registration, payments,
                               attendance, certificates, notifications, collections
 src/server/public/            public credential-free SSR readers (direct SQLite)

@@ -5,7 +5,9 @@
 const { DatabaseSync } = require("node:sqlite");
 const { execFileSync } = require("node:child_process");
 
-const db = new DatabaseSync("/app/data/portal.db");
+// The live database is wherever the container's SQLITE_PATH points; the
+// Dokploy-era /app/data/portal.db is a stale file the app no longer opens.
+const db = new DatabaseSync(process.env.SQLITE_PATH || "/app/data/portal.db");
 const testEvents = ["a0000000-0000-4000-8000-000000000001", "stgtest-event-0000-0000-000000000001"];
 const user = db.prepare("SELECT id FROM users WHERE email=?").get("staging-audit-user@example.invalid");
 

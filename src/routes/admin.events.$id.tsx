@@ -1,790 +1,793 @@
-import { useEffect, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+/**
+ * `/admin/events/:id` — one event, all of its operations.
+ *
+ * The workspace answers one question per tab and nothing more: the loader reads
+ * the tab that was asked for, and every write is a named command on this route's
+ * action. Certificates and attendance remain islands because their DOM is
+ * genuinely imperative (a template canvas, a scanner) — they keep their own
+ * endpoints, and the tab that hosts them is a link.
+ */
+import { Link, redirect, useFetcher, useLoaderData, useParams, useSearchParams } from "react-router";
+import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
+import { useState } from "react";
 import {
-  AlertTriangle,
-  ArrowUpRight,
-  BadgeCheck,
-  Banknote,
-  CalendarDays,
-  CheckCircle2,
-  ClipboardList,
-  Download,
-  History,
-  Settings2,
-  Plus,
-  RefreshCw,
-  UserCheck,
-  Users,
-  WalletCards,
-  XCircle,
+  AlertTriangle, ArrowUpRight, BadgeCheck, Banknote, CalendarDays, CheckCircle2, ClipboardList,
+  Download, History, Plus, RefreshCw, Settings2, UserCheck, Users, WalletCards, XCircle,
 } from "lucide-react";
-import { toast } from "sonner";
+
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { PanelHeader } from "@/components/admin/panel-header";
-import { ConfirmButton } from "@/components/admin/confirm-button";
-import { SearchField, useDebouncedValue } from "@/components/admin/search-field";
+import { SearchField } from "@/components/admin/search-field";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { EventCancelDialog } from "@/components/admin/event-cancel-dialog";
 import { EventTeamPanel } from "@/features/admin/events/event-team-panel";
 import { EventWorkflowPanel } from "@/features/admin/events/event-workflow-panel";
 import { CertificateTemplatePanel } from "@/features/admin/events/certificate-template-panel";
 import { AttendanceSessionPanel } from "@/features/admin/events/attendance-session-panel";
 import { EventCloseoutPanel } from "@/features/admin/events/event-closeout-panel";
+import { EventForm } from "@/features/admin/events/event-form";
 import {
-  CancellationDecisionDialog,
-  type CancellationDecisionState,
-  ManualRegistrationDialog,
-  type ManualFormState,
-  money,
-  OperationRow,
-  OpsMetric,
-  ProviderPill,
-  ResolutionDialog,
-  RefundActions,
-  type ResolutionState,
+  CancellationDecisionDialog, type CancellationDecisionState, ManualRegistrationDialog, type ManualFormState,
+  OperationRow, OpsMetric, ProviderPill, RefundActions, ResolutionDialog, type ResolutionState, money,
 } from "@/features/admin/events/event-operations-components";
-import { useAuth } from "@/lib/auth-context";
-import { getRecordsClient } from "@/lib/records-client";
-import { csvFilename, streamRegistrationsCSV } from "@/lib/csv-export";
 import { formatDateTime } from "@/lib/dates";
-import {
-  createManualRegistration,
-  decideCancellationRequest,
-  getAdminEventOperations,
-  recomputeEventOperations,
-  runAdminRegistrationCommand,
-  type AdminRegistrationOperationRow,
-  type RegistrationAdminAction,
-} from "@/lib/data/admin-event-operations.client";
-import { listAdminRegistrations } from "@/lib/data/admin-registrations.client";
-import { archiveAdminEvent, cancelAdminEvent } from "@/lib/data/admin-events.client";
-import { runEventWorkflow } from "@/lib/data/workspace.client";
 import { adminMeta } from "@/lib/admin-meta";
+import { AppError } from "@/server/http/errors";
+import { requireWorkspace, withAppErrors } from "@/server/admin/guard";
+import {
+  createManualRegistration, decideCancellationRequest, getEventOperations, runRegistrationCommand,
+} from "@/server/admin/operations";
+import { cancelEvent, recomputeEvent, archiveEvent, listRegistrations } from "@/server/admin/service";
+import { runEventWorkflow } from "@/server/workspace/service";
+import { saveEventFromEditor } from "@/server/admin/events";
+import { getEventForEditor } from "@/server/admin/events";
+import { getPrivateDetails } from "@/server/registration/attendee-surfaces";
+import { listSocietyOptions } from "@/server/admin/directory";
 
-type Tab = "overview" | "closeout" | "attendees" | "attendance" | "payments" | "coupons" | "certificates" | "team" | "activity";
-const VALID_TABS: Tab[] = ["overview", "closeout", "attendees", "attendance", "payments", "coupons", "certificates", "team", "activity"];
+const TABS = [
+  { id: "overview", label: "Overview" },
+  { id: "closeout", label: "Closeout" },
+  { id: "attendees", label: "Attendees" },
+  { id: "attendance", label: "Attendance" },
+  { id: "payments", label: "Payments" },
+  { id: "coupons", label: "Coupons" },
+  { id: "certificates", label: "Certificates" },
+  { id: "team", label: "Team" },
+  { id: "activity", label: "Activity" },
+  { id: "settings", label: "Settings" },
+] as const;
+type Tab = (typeof TABS)[number]["id"];
 
-function allowedTabsForPermissions(permissions: Record<string, boolean>): Tab[] {
+function allowedTabs(permissions: Record<string, boolean>, closeoutApplicable: boolean): Tab[] {
   return [
     "overview",
-    ...(permissions["registrations.view"] ? ["attendees" as const] : []),
-    ...(permissions["events.edit"] || permissions["checkin.manage"] ? ["attendance" as const] : []),
-    ...(permissions["finance.view"] || permissions["finance.manage"] ? ["payments" as const] : []),
-    ...(permissions["events.edit"] ? ["coupons" as const] : []),
-    ...(permissions["certificates.view"] ? ["certificates" as const] : []),
-    ...(permissions["assignments.manage"] ? ["team" as const] : []),
-    ...(permissions["reports.view"] ? ["activity" as const] : []),
+    ...(closeoutApplicable ? (["closeout"] as Tab[]) : []),
+    ...(permissions["registrations.view"] ? (["attendees"] as Tab[]) : []),
+    ...(permissions["events.edit"] || permissions["checkin.manage"] ? (["attendance"] as Tab[]) : []),
+    ...(permissions["finance.view"] || permissions["finance.manage"] ? (["payments"] as Tab[]) : []),
+    ...(permissions["events.edit"] ? (["coupons", "settings"] as Tab[]) : []),
+    ...(permissions["certificates.view"] ? (["certificates"] as Tab[]) : []),
+    ...(permissions["assignments.manage"] ? (["team"] as Tab[]) : []),
+    ...(permissions["reports.view"] ? (["activity"] as Tab[]) : []),
   ];
 }
 
-function isTab(value: string | null): value is Tab {
-  return value !== null && VALID_TABS.includes(value as Tab);
-}
+export const loader = ({ request, params }: LoaderFunctionArgs) => withAppErrors(async () => {
+  const { actor } = await requireWorkspace(request, "events.view");
+  const eventId = params.id ?? "";
+  const url = new URL(request.url);
 
-export default function AdminEventOperationsRoute() {
-  const { id = "" } = useParams();
-  const { user } = useAuth();
-  const queryClient = useQueryClient();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const requestedTab = searchParams.get("tab");
-  const tab: Tab = isTab(requestedTab) ? requestedTab : "overview";
-  const setTab = (next: Tab) => {
-    const params = new URLSearchParams(searchParams);
-    if (next === "overview") params.delete("tab"); else params.set("tab", next);
-    setSearchParams(params, { replace: true });
-  };
-  const [manualOpen, setManualOpen] = useState(false);
-  const [cancelOpen, setCancelOpen] = useState(false);
-  const [resolution, setResolution] = useState<ResolutionState | null>(null);
-  const [cancellationDecision, setCancellationDecision] = useState<CancellationDecisionState | null>(null);
-  const [search, setSearch] = useState("");
-  const debouncedSearch = useDebouncedValue(search);
-  const [registrationStatus, setRegistrationStatus] = useState("all");
-  const [paymentStatus, setPaymentStatus] = useState("all");
-  const [attendeePage, setAttendeePage] = useState(1);
+  let operations;
+  try {
+    operations = await getEventOperations(actor, eventId);
+  } catch (error) {
+    if (error instanceof AppError && error.status === 404) throw new Response("Event not found", { status: 404 });
+    throw error;
+  }
 
-  const operations = useQuery({
-    queryKey: ["admin-event-operations", id],
-    queryFn: () => getAdminEventOperations(id),
-    enabled: Boolean(id),
-    refetchInterval: tab === "overview" || tab === "payments" || tab === "closeout" ? 20_000 : false,
-  });
-  const permissions = operations.data?.permissions ?? {};
-  const canViewFinance = Boolean(permissions["finance.view"] || permissions["finance.manage"]);
-  const closeoutVisible = Boolean(operations.data?.closeout?.applicable);
-  const allowedTabs = [
-    ...allowedTabsForPermissions(permissions),
-    ...(closeoutVisible ? ["closeout" as const] : []),
-  ];
-  const activeTab: Tab = isTab(requestedTab) && allowedTabs.includes(requestedTab) ? requestedTab : "overview";
-  useEffect(() => {
-    if (!operations.data || requestedTab === activeTab) return;
-    const params = new URLSearchParams(searchParams);
-    if (activeTab === "overview") params.delete("tab");
-    else params.set("tab", activeTab);
-    setSearchParams(params, { replace: true });
-  }, [activeTab, operations.data, requestedTab, searchParams, setSearchParams]);
-  const registrations = useQuery({
-    queryKey: ["admin-event-registrations", id, debouncedSearch, registrationStatus, paymentStatus, attendeePage, canViewFinance],
-    queryFn: () => listAdminRegistrations({
-      page: attendeePage,
+  const permissions = (operations.permissions ?? {}) as Record<string, boolean>;
+  const closeout = operations.closeout as { applicable?: boolean } | undefined;
+  const tabs = allowedTabs(permissions, Boolean(closeout?.applicable));
+  const requested = url.searchParams.get("tab");
+  const tab: Tab = tabs.includes(requested as Tab) ? (requested as Tab) : "overview";
+  // A tab the caller may not open is not a tab. Rewriting the URL keeps a
+  // shared link honest about what it actually shows.
+  if (requested && requested !== tab) {
+    const canonical = new URL(url);
+    canonical.searchParams.delete("tab");
+    canonical.searchParams.delete("registration");
+    throw redirect(`${canonical.pathname}${canonical.search}`, 302);
+  }
+
+  const extra: {
+    attendees?: Awaited<ReturnType<typeof listRegistrations>>;
+    editor?: { event: NonNullable<Awaited<ReturnType<typeof getEventForEditor>>>; coupons: unknown[]; privateDetails: unknown; societies: Awaited<ReturnType<typeof listSocietyOptions>> };
+    filters?: { q: string; status: string; payment: string; page: number };
+    registration?: string;
+  } = { registration: url.searchParams.get("registration") ?? "" };
+
+  if (tab === "attendees") {
+    const page = Math.max(1, Number(url.searchParams.get("page") ?? 1) || 1);
+    extra.attendees = await listRegistrations(actor, {
+      eventId,
+      page,
       perPage: 40,
-      eventId: id,
-      search: debouncedSearch,
-      status: registrationStatus,
-      paymentStatus,
-      financeAuthorized: canViewFinance,
-    }),
-    enabled: Boolean(id) && activeTab === "attendees",
-    placeholderData: keepPreviousData,
-  });
+      q: url.searchParams.get("q")?.trim() || undefined,
+      status: url.searchParams.get("status") || undefined,
+      paymentStatus: url.searchParams.get("payment") || undefined,
+    });
+    extra.filters = {
+      q: url.searchParams.get("q") ?? "",
+      status: url.searchParams.get("status") ?? "",
+      payment: url.searchParams.get("payment") ?? "",
+      page,
+    };
+  }
 
-  const invalidate = () => {
-    queryClient.invalidateQueries({ queryKey: ["admin-event-operations", id] });
-    queryClient.invalidateQueries({ queryKey: ["admin-event-registrations", id] });
-    queryClient.invalidateQueries({ queryKey: ["admin-registrations"] });
-    queryClient.invalidateQueries({ queryKey: ["admin-events"] });
-    queryClient.invalidateQueries({ queryKey: ["admin-stats"] });
-    queryClient.invalidateQueries({ queryKey: ["admin-payment-desk"] });
+  if (tab === "settings") {
+    const editor = await getEventForEditor(eventId);
+    if (!editor) throw new Response("Event not found", { status: 404 });
+    const [privateDetails, societies] = await Promise.all([getPrivateDetails(actor, eventId), listSocietyOptions()]);
+    extra.editor = { event: editor, coupons: (operations.coupons ?? []) as unknown[], privateDetails, societies };
+  }
+
+  return { event: operations, tabs, tab, ...extra };
+});
+
+export async function action({ request, params }: ActionFunctionArgs) {
+  const { actor } = await requireWorkspace(request, "events.view");
+  const eventId = params.id ?? "";
+  const form = await request.formData();
+  const intent = String(form.get("intent") ?? "");
+  const note = String(form.get("note") ?? "");
+  const json = (key: string) => {
+    const raw = form.get(key);
+    return typeof raw === "string" ? (JSON.parse(raw) as Record<string, unknown>) : {};
   };
-  const manualMutation = useMutation({
-    mutationFn: (form: ManualFormState) => createManualRegistration(id, {
-      name: form.name.trim(),
-      email: form.email.trim(),
-      phone: form.phone.trim() || undefined,
-      formResponses: { programmeCode: form.programmeCode, branch: form.branch.trim(), semester: form.semester },
-      paymentMode: form.paymentMode,
-      paymentReference: form.paymentReference.trim() || undefined,
-      amountOverride: form.amountOverride === "" ? undefined : Number(form.amountOverride),
-      capacityOverride: form.capacityOverride,
-      note: form.note.trim() || undefined,
-    }),
-    onSuccess: () => {
-      setManualOpen(false);
-      invalidate();
-      toast.success("Manual registration created");
-    },
-    onError: (error: Error) => toast.error(error.message || "Could not create registration"),
-  });
 
-  const actionMutation = useMutation({
-    mutationFn: (input: {
-      row: AdminRegistrationOperationRow;
-      action: RegistrationAdminAction;
-      note?: string;
-      reference?: string;
-      amountPaise?: number;
-      capacityOverride?: boolean;
-      expectedRefundId?: string;
-    }) => runAdminRegistrationCommand(input.row.id, {
-      action: input.action,
-      note: input.note,
-      reference: input.reference,
-      amountPaise: input.amountPaise,
-      expectedRefundedPaise: input.action === "approve-review-refund" ? Math.round((input.row.refundedAmount ?? 0) * 100) : undefined,
-      expectedRefundId: input.expectedRefundId,
-      capacityOverride: input.capacityOverride,
-    }),
-    onSuccess: () => {
-      setResolution(null);
-      invalidate();
-      toast.success("Registration updated");
-    },
-    onError: (error: Error) => toast.error(error.message || "Could not update registration"),
-  });
-
-  const cancellationDecisionMutation = useMutation({
-    mutationFn: (input: { requestId: string; action: "accept" | "decline"; note: string; amountPaise?: number }) =>
-      decideCancellationRequest(input.requestId, { action: input.action, note: input.note, amountPaise: input.amountPaise }),
-    onSuccess: (_, input) => {
-      setCancellationDecision(null);
-      invalidate();
-      toast.success(input.action === "accept" ? "Refund request accepted" : "Refund request declined");
-    },
-    onError: (error: Error) => toast.error(error.message || "Could not decide refund request"),
-  });
-
-  const cancelEventMutation = useMutation({
-    mutationFn: () => cancelAdminEvent(id),
-    onSuccess: (result) => {
-      setCancelOpen(false);
-      invalidate();
-      const parts: string[] = [];
-      if (result.manualRefundRequired > 0) parts.push(`${result.manualRefundRequired} manual refund${result.manualRefundRequired === 1 ? "" : "s"} require attention`);
-      toast.success(parts.length ? `Event cancelled. ${parts.join("; ")}.` : "Event cancelled and registrations reconciled");
-    },
-    onError: (error: Error) => toast.error(error.message || "Could not cancel event"),
-  });
-
-  const workflowMutation = useMutation({
-    mutationFn: (action: "publish" | "unpublish" | "complete") => runEventWorkflow(id, action),
-    onSuccess: () => {
-      invalidate();
-      toast.success("Event lifecycle updated");
-    },
-    onError: (error: Error) => toast.error(error.message || "Could not update event lifecycle"),
-  });
-
-  const archiveMutation = useMutation({
-    mutationFn: () => archiveAdminEvent(id),
-    onSuccess: () => {
-      invalidate();
-      toast.success("Event archived");
-      setTab("overview");
-    },
-    onError: (error: Error) => toast.error(error.message || "Could not archive event"),
-  });
-
-  const recomputeMutation = useMutation({
-    mutationFn: () => recomputeEventOperations(id),
-    onSuccess: () => {
-      invalidate();
-      toast.success("Event counters reconciled");
-    },
-    onError: (error: Error) => toast.error(error.message || "Could not reconcile event"),
-  });
-
-  const exportRegistrations = async () => {
-    const data = operations.data;
-    if (!data) return;
-    try {
-      const stream = await streamRegistrationsCSV(getRecordsClient(), id, {
-        adminFormat: true,
-        financeAuthorized: canViewFinance,
-        event: { id, title: data.event.title },
-      });
-      const blob = await new Response(stream).blob();
-      const href = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      anchor.href = href;
-      anchor.download = csvFilename(data.event.title, id);
-      anchor.click();
-      URL.revokeObjectURL(href);
-      toast.success("Registration export prepared");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not export registrations");
+  try {
+    switch (intent) {
+      case "save": {
+        const payload = json("payload");
+        const banner = form.get("banner");
+        const privateDetails = form.get("privateDetails");
+        const saved = await saveEventFromEditor(actor, {
+          eventId,
+          payload,
+          banner: banner instanceof File ? banner : null,
+          removeBanner: form.get("removeBanner") === "1",
+          privateDetails: typeof privateDetails === "string" ? (JSON.parse(privateDetails) as Record<string, unknown>) : null,
+        });
+        return { ok: true, id: saved.id };
+      }
+      case "workflow":
+        await runEventWorkflow(actor, eventId, String(form.get("action") ?? ""), note);
+        return { ok: true, message: "Event lifecycle updated" };
+      case "cancel":
+        return { ok: true, ...(await cancelEvent(actor, eventId, note)) };
+      case "archive":
+        await archiveEvent(actor, eventId, note);
+        return { ok: true, message: "Event archived" };
+      case "recompute":
+        await recomputeEvent(actor, eventId);
+        return { ok: true, message: "Counters reconciled" };
+      case "command": {
+        const command = {
+          action: String(form.get("action") ?? ""),
+          note: String(form.get("commandNote") ?? "") || undefined,
+          reference: String(form.get("reference") ?? "") || undefined,
+          amountPaise: form.get("amountPaise") ? Number(form.get("amountPaise")) : undefined,
+          expectedRefundedPaise: form.get("expectedRefundedPaise") ? Number(form.get("expectedRefundedPaise")) : undefined,
+          expectedRefundId: String(form.get("expectedRefundId") ?? "") || undefined,
+          capacityOverride: form.get("capacityOverride") === "1",
+        };
+        await runRegistrationCommand(actor, String(form.get("registrationId") ?? ""), command);
+        return { ok: true, message: "Registration updated" };
+      }
+      case "manual": {
+        const input = json("payload") as unknown as ManualRegistrationInputShape;
+        return { ok: true, ...(await createManualRegistration(actor, eventId, input)) };
+      }
+      case "cancellation-decision":
+        await decideCancellationRequest(actor, String(form.get("requestId") ?? ""), {
+          action: String(form.get("decision") ?? ""),
+          note,
+          amountPaise: form.get("amountPaise") ? Number(form.get("amountPaise")) : undefined,
+        });
+        return { ok: true, message: "Refund request decided" };
+      default:
+        return { ok: false, error: `Unknown command: ${intent}` };
     }
-  };
-
-  if (operations.isLoading) {
-    return <div className="space-y-4"><Skeleton className="h-32" /><Skeleton className="h-64" /></div>;
+  } catch (error) {
+    if (error instanceof AppError) return { ok: false, error: error.message };
+    throw error;
   }
-  if (operations.isError || !operations.data) {
-    return <Card><CardContent className="p-8"><p className="font-semibold">Could not load event operations.</p></CardContent></Card>;
-  }
+}
 
-  const { event, summary } = operations.data;
-  const isPlatformAdmin = user?.role === "admin";
-  const canViewWorkflow = Boolean(
-    permissions["events.edit"] ||
-    permissions["events.publish"] ||
-    permissions["events.cancel"] ||
-    permissions["events.archive"] ||
-    permissions["events.complete"],
-  );
-  const eventFull = event.maxCapacity > 0 && summary.active >= event.maxCapacity;
-  const waitlist = operations.data.waitlist ?? { waiting: 0, offered: 0, reserved: 0 };
-  const attendance = operations.data.attendance;
-  const attention = canViewFinance ? operations.data.attention ?? [] : [];
-  const cancellationRequests = canViewFinance ? operations.data.cancellationRequests ?? [] : [];
-  const coupons = operations.data.coupons ?? [];
-  const audit = operations.data.audit ?? [];
+type ManualRegistrationInputShape = Parameters<typeof createManualRegistration>[2];
+
+export default function EventWorkspace() {
+  const data = useLoaderData<typeof loader>();
+  const { id = "" } = useParams();
+  const [, setSearchParams] = useSearchParams();
+  const operations = data.event;
+  const permissions = (operations.permissions ?? {}) as Record<string, boolean>;
+  const event = operations.event as Record<string, unknown>;
+  const summary = operations.summary as Record<string, number | Record<string, { count: number; paidCount: number; amount: number }>>;
+  const canViewFinance = Boolean(permissions["finance.view"] || permissions["finance.manage"]);
+  const closeout = operations.closeout as { applicable?: boolean; blockers: unknown[] } | undefined;
+  const waitlist = (operations.waitlist ?? { waiting: 0, offered: 0, reserved: 0 }) as { waiting: number; offered: number; reserved: number };
+  const attendance = operations.attendance as { mode?: string; sessionCount?: number } | undefined;
+  const attention = (canViewFinance ? operations.attention ?? [] : []) as OperationRowShape[];
+  const cancellationRequests = (canViewFinance ? operations.cancellationRequests ?? [] : []) as CancellationRequestShape[];
+  const coupons = (operations.coupons ?? []) as CouponShape[];
+  const audit = (operations.audit ?? []) as AuditShape[];
   const sessionAttendanceActive = attendance?.mode === "sessions";
-  const eventCheckInActive = event.status === "published" && event.checkInEnabled;
-  const eventRegistrationActive = event.status !== "cancelled" && !event.isArchived;
-  const capacityPct = event.maxCapacity > 0 ? Math.min(100, Math.round((summary.active / event.maxCapacity) * 100)) : 0;
-  const tabs: Array<{ id: Tab; label: string; count?: number }> = [
-    { id: "overview", label: "Overview" },
-    ...(operations.data.closeout?.applicable ? [{ id: "closeout" as Tab, label: "Closeout", count: operations.data.closeout.blockers.length || undefined }] : []),
-    ...(permissions["registrations.view"] ? [{ id: "attendees" as Tab, label: "Attendees", count: summary.active }] : []),
-    ...(permissions["events.edit"] || permissions["checkin.manage"] ? [{ id: "attendance" as Tab, label: "Attendance", count: attendance?.sessionCount || undefined }] : []),
-    ...(canViewFinance ? [{ id: "payments" as Tab, label: "Payments", count: summary.paidCount ?? 0 }] : []),
-    ...(permissions["events.edit"] ? [{ id: "coupons" as Tab, label: "Coupons", count: coupons.length }] : []),
-    ...(permissions["certificates.view"] ? [{ id: "certificates" as Tab, label: "Certificates" }] : []),
-    ...(permissions["assignments.manage"] ? [{ id: "team" as Tab, label: "Event team" }] : []),
-    ...(permissions["reports.view"] ? [{ id: "activity" as Tab, label: "Activity" }] : []),
-  ];
+  const eventStatus = String(event.status ?? "");
+  const eventCheckInActive = eventStatus === "published" && Boolean(event.checkInEnabled);
+  const eventRegistrationActive = eventStatus !== "cancelled" && !event.isArchived;
+  const maxCapacity = Number(event.maxCapacity ?? 0);
+  const activeSeats = Number(summary.active ?? 0);
+  const capacityPct = maxCapacity > 0 ? Math.min(100, Math.round((activeSeats / maxCapacity) * 100)) : 0;
+  const eventFull = maxCapacity > 0 && activeSeats >= maxCapacity;
+
+  const setTab = (tab: Tab) => {
+    const params = new URLSearchParams();
+    if (tab !== "overview") params.set("tab", tab);
+    setSearchParams(params, { replace: true });
+  };
 
   return (
     <div className="space-y-6">
-      <div className="relative overflow-hidden rounded-2xl border border-border bg-card">
+      <header className="relative overflow-hidden rounded-2xl border border-border bg-card">
         <div className="absolute inset-0 vh-grid-bg opacity-30" aria-hidden="true" />
         <div className="relative p-6 md:p-8">
           <div className="flex flex-col gap-6 xl:flex-row xl:items-start xl:justify-between">
             <div className="min-w-0 max-w-3xl">
               <div className="flex flex-wrap items-center gap-2">
-                <StatusBadge status={event.status} kind="event" />
-                {canViewFinance && <span className="rounded-full border border-border bg-background/60 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  {event.price && event.price > 0
-                    ? `${money(event.price)} · PayGate UPI`
-                    : "Free event"}
-                </span>}
+                <StatusBadge status={eventStatus} kind="event" />
+                {canViewFinance && (
+                  <span className="rounded-full border border-border bg-background/60 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    {Number(event.price ?? 0) > 0 ? `${money(Number(event.price))} · PayGate UPI` : "Free event"}
+                  </span>
+                )}
                 <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider ${event.registrationOpen ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"}`}>
                   Registration {event.registrationOpen ? "open" : "closed"}
                 </span>
               </div>
-              <h1 className="mt-4 text-3xl font-semibold tracking-tight md:text-4xl">{event.title}</h1>
+              <h1 className="mt-4 text-3xl font-semibold tracking-tight md:text-4xl">{String(event.title ?? "")}</h1>
               <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground">
-                <span className="inline-flex items-center gap-1.5"><CalendarDays className="h-4 w-4" />{formatDateTime(event.date)}</span>
-                <span>{event.venue || "Venue not set"}</span>
+                <span className="inline-flex items-center gap-1.5"><CalendarDays className="h-4 w-4" />{formatDateTime(String(event.date ?? ""))}</span>
+                <span>{String(event.venue ?? "") || "Venue not set"}</span>
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
-              {permissions["registrations.view"] && <Button variant="outline" size="sm" className="gap-2" onClick={() => void exportRegistrations()}>
-                <Download className="h-4 w-4" /> Export
-              </Button>}
-              <Button variant="outline" size="sm" className="gap-2" asChild>
-                <Link to={`/events/${event.slug}`} target="_blank">Public page <ArrowUpRight className="h-4 w-4" /></Link>
-              </Button>
-              {permissions["events.edit"] && <Button variant="outline" size="sm" className="gap-2" asChild>
-                <Link to={`/admin/events/${event.id}/edit`}><Settings2 className="h-4 w-4" /> Settings</Link>
-              </Button>}
-              {permissions["events.cancel"] && event.status !== "cancelled" && (
-                <Button variant="destructive" size="sm" className="gap-2" onClick={() => setCancelOpen(true)}>
-                  <XCircle className="h-4 w-4" /> Cancel event
-                </Button>
-              )}
-              {permissions["registrations.manual"] && eventRegistrationActive && (
-                <Button size="sm" className="gap-2" onClick={() => setManualOpen(true)}>
-                  <Plus className="h-4 w-4" /> Add attendee
-                </Button>
-              )}
+              {permissions["registrations.view"] && <Button variant="outline" size="sm" className="gap-2" asChild><a href={`/admin/events/registrations.csv?event=${id}`} download><Download className="h-4 w-4" />Export</a></Button>}
+              <Button variant="outline" size="sm" className="gap-2" asChild><Link to={`/events/${String(event.slug ?? "")}`} target="_blank">Public page <ArrowUpRight className="h-4 w-4" /></Link></Button>
+              {permissions["events.edit"] && <Button variant="outline" size="sm" className="gap-2" onClick={() => setTab("settings")}><Settings2 className="h-4 w-4" />Settings</Button>}
             </div>
           </div>
-          {event.maxCapacity > 0 && (
+          {maxCapacity > 0 && (
             <div className="mt-7 max-w-xl">
               <div className="mb-2 flex items-center justify-between text-xs">
                 <span className="font-medium text-muted-foreground">Active seats</span>
-                <span className="font-mono tabular-nums">{summary.active}/{event.maxCapacity}</span>
+                <span className="font-mono tabular-nums">{activeSeats}/{maxCapacity}</span>
               </div>
-              <div className="h-2 overflow-hidden rounded-full bg-muted">
-                <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${capacityPct}%` }} />
-              </div>
+              <div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-all" style={{ width: `${capacityPct}%` }} /></div>
             </div>
           )}
         </div>
-      </div>
-      {canViewWorkflow && <EventWorkflowPanel
-        event={event}
-        permissions={permissions}
-        pending={workflowMutation.isPending}
-        onAction={(action) => workflowMutation.mutate(action)}
-      />}
+      </header>
 
       <div className="flex gap-1 overflow-x-auto rounded-xl border border-border bg-card p-1">
-        {tabs.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => setTab(item.id)}
-            className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-4 text-sm font-medium transition-colors ${
-              activeTab === item.id
-                ? "bg-foreground text-background shadow-sm"
-                : "text-muted-foreground hover:bg-muted hover:text-foreground"
-            }`}
-          >
-            {item.label}
-            {item.count !== undefined && (
-              <span className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] ${activeTab === item.id ? "bg-background/15" : "bg-muted"}`}>
-                {item.count}
-              </span>
-            )}
+        {data.tabs.map((tab) => (
+          <button key={tab} type="button" onClick={() => setTab(tab)} aria-current={data.tab === tab ? "page" : undefined}
+            className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-4 text-sm font-medium transition-colors ${data.tab === tab ? "bg-foreground text-background shadow-sm" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}>
+            {tab === "closeout" && closeout?.blockers.length ? `Closeout · ${closeout.blockers.length}` : TABS.find((entry) => entry.id === tab)?.label ?? tab}
           </button>
         ))}
       </div>
 
-      {activeTab === "overview" && (
-        <div className="space-y-6">
-          <div className={`grid gap-4 sm:grid-cols-2 ${canViewFinance ? "xl:grid-cols-4" : "xl:grid-cols-1"}`}>
-            <OpsMetric label="Active seats" value={summary.active} detail={`${summary.confirmed} confirmed · ${summary.pending} pending${waitlist.reserved ? ` · ${waitlist.reserved} waitlist reserved` : ""}`} icon={Users} />
-            {canViewFinance && <>
-              <OpsMetric label="Recorded collected" value={money(summary.paidAmount ?? 0)} detail={`${summary.paidCount ?? 0} paid records`} icon={Banknote} />
-              <OpsMetric label="Manual confirmations" value={money(summary.manualPaidAmount ?? 0)} detail={`${summary.manualPaidCount ?? 0} admin-confirmed`} icon={BadgeCheck} />
-              <OpsMetric label="Needs attention" value={attention.length} detail={`${summary.cancelledPaidCount ?? 0} paid + cancelled`} icon={AlertTriangle} />
-            </>}
-          </div>
+      <div className="space-y-6">
+        {data.tab === "overview" && <Overview eventId={id} event={event} summary={summary} permissions={permissions} canViewFinance={canViewFinance} attention={attention} waitlist={waitlist} />}
+        {data.tab === "closeout" && closeout && (
+          <CloseoutTab closeout={closeout} canArchive={Boolean(permissions["events.archive"])} />
+        )}
+        {data.tab === "attendees" && data.attendees && <AttendeesTab eventId={id} page={data.attendees} filters={data.filters!} eventStatus={eventStatus} sessionAttendanceActive={sessionAttendanceActive} />}
+        {data.tab === "attendance" && (
+          <AttendanceSessionPanel eventId={id} eventStart={String(event.date ?? "")} eventEnd={String(event.endDate ?? "")} eventVenue={String(event.venue ?? "")} eventStatus={eventStatus} canManage={Boolean(permissions["events.edit"])} canCheckIn={Boolean(permissions["checkin.manage"])} />
+        )}
+        {data.tab === "payments" && <PaymentsTab eventId={id} summary={summary} attention={attention} requests={cancellationRequests} canManage={Boolean(permissions["finance.manage"])} sessionAttendanceActive={sessionAttendanceActive} eventCheckInActive={eventCheckInActive} eventRegistrationActive={eventRegistrationActive} permissions={permissions} />}
+        {data.tab === "coupons" && <CouponsTab eventId={id} coupons={coupons} canManage={Boolean(permissions["events.edit"])} />}
+        {data.tab === "certificates" && (
+          <CertificateTemplatePanel eventId={id} canView={Boolean(permissions["certificates.view"])} canManage={Boolean(permissions["certificates.manage_templates"])} canIssue={Boolean(permissions["certificates.issue"])} canSend={Boolean(permissions["certificates.send"])} canRevoke={Boolean(permissions["certificates.revoke"])} />
+        )}
+        {data.tab === "team" && <EventTeamPanel eventId={id} societyId={String(event.society ?? "")} canManage={Boolean(permissions["assignments.manage"])} />}
+        {data.tab === "activity" && <ActivityTab audit={audit} />}
+        {data.tab === "settings" && data.editor && (
+          <EventForm mode="edit" eventId={id} initial={data.editor.event} bannerUrl={data.editor.event.banner ? `/files/events/${id}/${data.editor.event.banner}` : undefined} societies={data.editor.societies} coupons={data.editor.coupons as never} privateDetails={data.editor.privateDetails as never} allowSocietyTransfer={Boolean(permissions["events.edit"])} />
+        )}
+      </div>
 
-          <div className={`grid gap-6 ${canViewFinance ? "xl:grid-cols-[1.4fr_0.8fr]" : ""}`}>
-            {canViewFinance && <Card>
-              <CardContent className="p-6">
-                <PanelHeader
-                  eyebrow="Attention queue"
-                  title="What needs an organizer"
-                  description="Financial or registration states that should not disappear inside a generic list."
-                />
-                <div className="mt-5 space-y-2">
-                  {attention.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground">
-                      No unresolved registration or payment states.
-                    </div>
-                  ) : attention.slice(0, 8).map((row) => (
-                    <OperationRow
-                      key={row.id}
-                      row={row}
-                      permissions={permissions}
-                      canViewFinance={canViewFinance}
-                      compact
-                      pending={actionMutation.isPending}
-                      sessionAttendanceActive={sessionAttendanceActive}
-                      eventCheckInActive={eventCheckInActive}
-                      eventRegistrationActive={eventRegistrationActive}
-                      onAction={(action, title) => setResolution({ row, action, title })}
-                      onImmediate={(action) => actionMutation.mutate({ row, action })}
-                    />
-                  ))}
-                </div>
-              </CardContent>
-            </Card>}
-
-            <Card>
-              <CardContent className="p-6">
-                <PanelHeader eyebrow="Controls" title="Event operations" description="Safe recovery actions, all server-side." />
-                <div className="mt-5 grid gap-3">
-                  {permissions["registrations.view"] && <Button variant="outline" className="justify-start gap-3" onClick={() => setTab("attendees")}>
-                    <ClipboardList className="h-4 w-4" /> Open attendee register
-                  </Button>}
-                  {(permissions["events.edit"] || permissions["checkin.manage"]) && (
-                    <Button variant="outline" className="justify-start gap-3" onClick={() => setTab("attendance")}>
-                      <UserCheck className="h-4 w-4" /> Open attendance console
-                    </Button>
-                  )}
-                  {canViewFinance && <Button variant="outline" className="justify-start gap-3" onClick={() => setTab("payments")}>
-                    <WalletCards className="h-4 w-4" /> Open payment desk
-                  </Button>}
-                  {permissions["registrations.view"] && <Button variant="outline" className="justify-start gap-3" onClick={() => void exportRegistrations()}>
-                    <Download className="h-4 w-4" /> Export registrations CSV
-                  </Button>}
-                  {isPlatformAdmin && (
-                    <ConfirmButton
-                      label="Recompute counters"
-                      confirmMessage="Recompute event counters and coupon usage from the live registration records?"
-                      variant="outline"
-                      icon={<RefreshCw className="h-4 w-4" />}
-                      className="justify-start"
-                      disabled={recomputeMutation.isPending}
-                      onConfirm={() => { recomputeMutation.mutate(); return true; }}
-                    />
-                  )}
-                </div>
-                {canViewFinance && <p className="mt-5 rounded-xl bg-muted/40 p-3 text-xs leading-relaxed text-muted-foreground">
-                  {operations.data.financeDisclaimer}
-                </p>}
-              </CardContent>
-            </Card>
-              </div>
-            </div>
-      )}      {activeTab === "closeout" && operations.data.closeout && (
-        <EventCloseoutPanel
-          closeout={operations.data.closeout}
-          canArchive={Boolean(permissions["events.archive"])}
-          archivePending={archiveMutation.isPending}
-          onOpenArea={(area) => setTab(area as Tab)}
-          onArchive={() => archiveMutation.mutate()}
-        />
-      )}
-
-      {activeTab === "attendees" && (
-        <Card>
-          <CardContent className="p-6">
-            <PanelHeader
-              eyebrow="Attendee register"
-              title="Everyone attached to this event"
-              description={canViewFinance
-                ? (sessionAttendanceActive
-                  ? "Search, filter, inspect, cancel, restore, or resolve payment state. Session check-in is managed from the Attendance tab."
-                  : "Search, filter, inspect, check in, cancel, restore, or resolve payment state.")
-                : (sessionAttendanceActive
-                  ? "Search, inspect, and manage registrations. Session check-in is managed from the Attendance tab."
-                  : "Search, inspect, and manage registrations.")}
-            />
-            <div className={`mt-5 grid gap-3 ${canViewFinance ? "md:grid-cols-[1fr_170px_170px]" : "md:grid-cols-[1fr_170px]"}`}>
-              <SearchField label="Search event registrations" value={search} onChange={(nextValue) => { setSearch(nextValue); setAttendeePage(1); }} placeholder="Search name, email, phone or ticket" />
-              <Select value={registrationStatus} onValueChange={(value) => { setRegistrationStatus(value); setAttendeePage(1); }}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All registration states</SelectItem>
-                  <SelectItem value="confirmed">Confirmed</SelectItem>
-                  <SelectItem value="pending">Pending</SelectItem>
-                  <SelectItem value="cancelled">Cancelled</SelectItem>
-                </SelectContent>
-              </Select>
-              {canViewFinance && <Select value={paymentStatus} onValueChange={(value) => { setPaymentStatus(value); setAttendeePage(1); }}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All payment states</SelectItem>                  <SelectItem value="paid">Paid</SelectItem>
-                  <SelectItem value="pending">Pending</SelectItem>
-                  <SelectItem value="failed">Failed</SelectItem>
-                  <SelectItem value="not_required">Not required</SelectItem>
-                </SelectContent>
-              </Select>}
-            </div>
-            <div className="mt-5 space-y-2">
-              {registrations.isLoading ? (
-                <div className="space-y-2">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-16" />)}</div>
-              ) : registrations.data?.registrations.length ? (
-                registrations.data.registrations.map((row) => (
-                  <OperationRow
-                    key={row.id}
-                    row={row}
-                    permissions={permissions}
-                    canViewFinance={canViewFinance}
-                    pending={actionMutation.isPending}
-                    sessionAttendanceActive={sessionAttendanceActive}
-                    eventCheckInActive={eventCheckInActive}
-                    eventRegistrationActive={eventRegistrationActive}
-                    onAction={(action, title) => setResolution({ row, action, title })}
-                    onImmediate={(action) => actionMutation.mutate({ row, action })}
-                  />
-                ))
-              ) : (
-                <div className="rounded-xl border border-dashed border-border px-4 py-12 text-center text-sm text-muted-foreground">
-                  No registrations match these filters.
-                </div>
-              )}
-            </div>
-            {registrations.data && registrations.data.total > registrations.data.perPage && (
-              <div className="mt-4 flex items-center justify-between border-t border-border pt-4">
-                <span className="text-xs text-muted-foreground">Page {registrations.data.page} · {registrations.data.total} registrations</span>
-                <div className="flex gap-2">
-                  <Button size="sm" variant="outline" disabled={attendeePage <= 1} onClick={() => setAttendeePage((value) => Math.max(1, value - 1))}>Previous</Button>
-                  <Button size="sm" variant="outline" disabled={!registrations.data.hasMore} onClick={() => setAttendeePage((value) => value + 1)}>Next</Button>
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      )}
-
-      {activeTab === "attendance" && (
-        <AttendanceSessionPanel
-          eventId={id}
-          eventStart={event.date}
-          eventEnd={event.endDate}
-          eventVenue={event.venue}
-          eventStatus={event.status}
-          canManage={Boolean(permissions["events.edit"])}
-          canCheckIn={Boolean(permissions["checkin.manage"])}
-        />
-      )}
-
-      {activeTab === "payments" && (
-        <div className="space-y-6">
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <OpsMetric label="Collected" value={money(summary.paidAmount ?? 0)} detail={`${summary.paidCount ?? 0} paid records`} icon={Banknote} />
-            <OpsMetric label="Provider confirmed" value={money(summary.providerPaidAmount ?? 0)} detail={`${summary.providerPaidCount ?? 0} online/provider`} icon={CheckCircle2} />
-            <OpsMetric label="Manual confirmed" value={money(summary.manualPaidAmount ?? 0)} detail={`${summary.manualPaidCount ?? 0} admin overrides`} icon={BadgeCheck} />
-            <OpsMetric label="Pending" value={money(summary.pendingPaymentAmount ?? 0)} detail={`${summary.pendingPaymentCount ?? 0} awaiting payment`} icon={History} />
-          </div>
-          <Card>
-            <CardContent className="p-6">
-              <PanelHeader
-                eyebrow="Attendee refund requests"
-                title="Decide requests before moving money"
-                description="Accepting records finance intent only. The registration remains financially valid until the existing payment rail confirms or records the refund."
-              />
-              <div className="mt-5 space-y-3">
-                {cancellationRequests.length ? cancellationRequests.map((item) => {
-                  const row = item.registration;
-                  const accepted = item.request.status === "accepted";
-                  return (
-                    <div key={item.request.id} className={`rounded-xl border p-4 ${accepted ? "border-emerald-500/25 bg-emerald-500/5" : "border-amber-500/25 bg-amber-500/5"}`}>
-                      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className={`rounded-full px-2 py-1 text-[10px] font-semibold uppercase tracking-wider ${accepted ? "bg-emerald-500/10 text-emerald-700" : "bg-amber-500/10 text-amber-700"}`}>{!accepted ? "Needs decision" : row?.activeRefund?.status === "submitted" ? "Submitted" : row?.activeRefund?.status === "failed" ? "Attempt failed" : "Approved · awaiting repayment"}</span>
-                            {row && <ProviderPill provider={row.provider ?? "unknown"} />}
-                            <span className="text-xs text-muted-foreground">Requested {formatDateTime(item.request.requestedAt)}</span>
-                          </div>
-                          <p className="mt-3 text-sm font-semibold">{row?.userName || "Attendee"}</p>
-                          <p className="mt-0.5 text-xs text-muted-foreground">{row?.userEmail || "Registration record unavailable"}{row && row.amount !== undefined ? ` · ${money(row.amount)}` : ""}</p>
-                          {item.request.reason && <p className="mt-3 max-w-2xl text-sm leading-6 text-foreground/75"><strong>Reason:</strong> {item.request.reason}</p>}
-                          {row?.activeRefund && <p className="mt-3 max-w-2xl text-xs leading-5 text-muted-foreground">
-                            Approved refund {money(row.activeRefund.amountPaise / 100)}
-                            {row.activeRefund.reference && ` · Reference ${row.activeRefund.reference}`}
-                            {row.activeRefund.failureReason && ` · ${row.activeRefund.failureReason}`}
-                          </p>}
-                        </div>
-                        <div className="flex shrink-0 flex-wrap gap-2">
-                          {row && <Button variant="outline" size="sm" asChild><Link to={`/admin/registrations/${row.id}`}>Open registration</Link></Button>}
-                          {!accepted && permissions["finance.manage"] && (
-                            <>
-                              <Button size="sm" disabled={cancellationDecisionMutation.isPending} onClick={() => setCancellationDecision({ item, action: "accept" })}>Accept</Button>
-                              <Button variant="outline" size="sm" disabled={cancellationDecisionMutation.isPending} onClick={() => setCancellationDecision({ item, action: "decline" })}>Decline</Button>
-                            </>
-                          )}
-                          {accepted && row && permissions["finance.manage"] && (
-                            <RefundActions row={row} disabled={actionMutation.isPending}
-                              onAction={(action, title) => setResolution({ row, action, title })} />
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                }) : (
-                  <div className="rounded-xl border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground">No active attendee refund requests.</div>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-6">
-              <PanelHeader
-                eyebrow="Payment exceptions"
-                title="Resolve money that does not fit the happy path"
-                description="Paid-but-cancelled, manual review and pending-payment records stay visible until resolved."
-              />
-              <div className="mt-5 space-y-2">
-                {attention.filter((row) => (row.amount ?? 0) > 0).length ? (
-                  attention.filter((row) => (row.amount ?? 0) > 0).map((row) => (
-                    <OperationRow
-                      key={row.id}
-                      row={row}
-                      permissions={permissions}
-                      canViewFinance={canViewFinance}
-                      pending={actionMutation.isPending}
-                      sessionAttendanceActive={sessionAttendanceActive}
-                      eventCheckInActive={eventCheckInActive}
-                      eventRegistrationActive={eventRegistrationActive}
-                      onAction={(action, title) => setResolution({ row, action, title })}
-                      onImmediate={(action) => actionMutation.mutate({ row, action })}
-                    />
-                  ))
-                ) : (
-                  <div className="rounded-xl border border-dashed border-border px-4 py-12 text-center text-sm text-muted-foreground">No payment exceptions.</div>
-                )}
-              </div>
-            </CardContent>
-          </Card>          <Card>
-            <CardContent className="p-6">
-              <PanelHeader eyebrow="Breakdown" title="By payment rail" description="Recorded registration amounts, not a live bank balance." />
-              <div className="mt-5 grid gap-3 md:grid-cols-3">
-                {Object.entries(summary.providers ?? {}).map(([provider, values]) => (
-                  <div key={provider} className="rounded-xl border border-border bg-muted/20 p-4">
-                    <ProviderPill provider={provider} />
-                    <p className="mt-3 font-mono text-xl font-semibold tabular-nums">{money(values.amount)}</p>
-                    <p className="mt-1 text-xs text-muted-foreground">{values.paidCount} paid · {values.count} total records</p>
-                  </div>
-                ))}
-                {Object.keys(summary.providers ?? {}).length === 0 && (
-                  <p className="text-sm text-muted-foreground">No payment records yet.</p>
-                )}
-              </div>
-              <p className="mt-5 rounded-xl border border-border bg-muted/30 p-3 text-xs leading-relaxed text-muted-foreground">
-                {operations.data.financeDisclaimer}
-              </p>
-            </CardContent>
-          </Card>
-        </div>
-      )}
-
-      {activeTab === "coupons" && (
-        <Card>
-          <CardContent className="p-6">
-            <PanelHeader eyebrow="Coupons" title="Discount controls" description="Coupon creation and editing stays in Event Settings; usage is derived from active registrations." actions={<Button variant="outline" size="sm" asChild><Link to={`/admin/events/${event.id}/edit`}>Manage coupons</Link></Button>} />            <div className="mt-5 overflow-hidden rounded-xl border border-border">
-              {coupons.length ? coupons.map((coupon) => (
-                <div key={coupon.id} className="grid gap-3 border-b border-border px-4 py-3 last:border-b-0 md:grid-cols-[1fr_120px_140px_130px] md:items-center">
-                  <div>
-                    <p className="font-mono text-sm font-semibold">{coupon.code}</p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">{coupon.discountPercent}% off</p>
-                  </div>
-                  <div className="text-sm"><span className="md:hidden text-muted-foreground">Uses · </span>{coupon.usedCount}{coupon.maxUses > 0 ? `/${coupon.maxUses}` : ""}</div>
-                  <div className="text-xs text-muted-foreground">{coupon.expiresAt ? formatDateTime(coupon.expiresAt) : "No expiry"}</div>
-                  <div className="md:text-right"><StatusBadge status={coupon.isActive ? "active" : "inactive"} /></div>
-                </div>
-              )) : (
-                <div className="px-4 py-12 text-center text-sm text-muted-foreground">No coupons configured for this event.</div>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {activeTab === "certificates" && (
-        <CertificateTemplatePanel
-          eventId={id}
-          canView={Boolean(permissions["certificates.view"])}
-          canManage={Boolean(permissions["certificates.manage_templates"])}
-          canIssue={Boolean(permissions["certificates.issue"])}
-          canSend={Boolean(permissions["certificates.send"])}
-          canRevoke={Boolean(permissions["certificates.revoke"])}
-        />
-      )}
-
-      {activeTab === "team" && (
-        <EventTeamPanel eventId={id} societyId={event.society} canManage={Boolean(permissions["assignments.manage"])} />
-      )}
-
-      {activeTab === "activity" && (
-        <Card>
-          <CardContent className="p-6">
-            <PanelHeader eyebrow="Audit trail" title="Manual operations" description="Admin actions are stored separately from provider/payment truth." />
-            <div className="mt-5 space-y-2">
-              {audit.length ? audit.map((entry) => (
-                <div key={entry.id} className="flex gap-3 rounded-xl border border-border p-4">
-                  <div className="mt-0.5 rounded-lg bg-muted p-2"><History className="h-4 w-4 text-muted-foreground" /></div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <p className="text-sm font-semibold">{entry.action.replaceAll("_", " ")}</p>
-                      <span className="text-xs text-muted-foreground">{formatDateTime(entry.created)}</span>
-                    </div>
-                    {entry.note && <p className="mt-1 text-sm text-muted-foreground">{entry.note}</p>}
-                    <p className="mt-1 font-mono text-[10px] text-muted-foreground">actor {entry.actor || "system"}{entry.registration ? ` · registration ${entry.registration}` : ""}</p>
-                  </div>
-                </div>
-              )) : (
-                <div className="rounded-xl border border-dashed border-border px-4 py-12 text-center text-sm text-muted-foreground">No manual audit entries yet.</div>
-              )}
-            </div>
-            </CardContent>
-          </Card>
-      )}      <ManualRegistrationDialog
-        open={manualOpen}
-        onOpenChange={setManualOpen}
-        eventPrice={event.price ?? 0}
-        eventFull={eventFull}
-        eligibleSemesters={event.eligibleSemesters ?? []}
-        eligibleProgrammes={event.eligibleProgrammes ?? []}
-        pending={manualMutation.isPending}
-        onSubmit={(form) => manualMutation.mutate(form)}
-      />
-      <EventCancelDialog
-        open={cancelOpen}
-        onOpenChange={setCancelOpen}
-        eventTitle={event.title}
-        pending={cancelEventMutation.isPending}
-        onConfirm={() => cancelEventMutation.mutate()}
-      />
-      <CancellationDecisionDialog
-        key={cancellationDecision?.item.request.id ?? ""}
-        state={cancellationDecision}
-        onClose={() => setCancellationDecision(null)}
-        pending={cancellationDecisionMutation.isPending}
-        onSubmit={(note, amountPaise) => {
-          if (!cancellationDecision) return;
-          cancellationDecisionMutation.mutate({ requestId: cancellationDecision.item.request.id, action: cancellationDecision.action, note, amountPaise });
-        }}
-      />
-      <ResolutionDialog
-        key={resolution ? `${resolution.row.id}:${resolution.action}` : ""}
-        state={resolution}
-        onClose={() => setResolution(null)}
-        pending={actionMutation.isPending}
-        onSubmit={(input) => {
-          if (!resolution) return;
-          actionMutation.mutate({ row: resolution.row, action: resolution.action, ...input });
-        }}
-      />
+      {data.tab === "overview" && <ManualAdd eventId={id} event={event} eventFull={eventFull} canManage={Boolean(permissions["registrations.manual"])} eventRegistrationActive={eventRegistrationActive} />}
+      {data.tab !== "overview" && <ManualAdd eventId={id} event={event} eventFull={eventFull} canManage={false} eventRegistrationActive={eventRegistrationActive} />}
     </div>
+  );
+}
+
+type OperationRowShape = Parameters<typeof OperationRow>[0]["row"];
+type CancellationRequestShape = Parameters<typeof CancellationDecisionDialog>[0]["state"] extends infer T ? T extends { item: infer I } ? I : never : never;
+type CouponShape = { id: string; code: string; discountPercent: number; maxUsed?: number; maxUses: number; usedCount: number; expiresAt?: string; isActive: boolean };
+type AuditShape = { id: string; action: string; note: string; actor: string; registration: string; created: string };
+
+function Overview({ eventId, event, summary, permissions, canViewFinance, attention, waitlist }: {
+  eventId: string;
+  event: Record<string, unknown>;
+  summary: Record<string, number | Record<string, { count: number; paidCount: number; amount: number }>>;
+  permissions: Record<string, boolean>;
+  canViewFinance: boolean;
+  attention: OperationRowShape[];
+  waitlist: { waiting: number; offered: number; reserved: number };
+}) {
+  const [resolution, setResolution] = useState<ResolutionState | null>(null);
+  const fetcher = useFetcher<{ ok: boolean; error?: string }>();
+  const run = (row: OperationRowShape, action: string) => {
+    const body = new FormData();
+    body.set("intent", "command");
+    body.set("command", action);
+    body.set("action", action);
+    body.set("registrationId", row.id);
+    fetcher.submit(body, { method: "post" });
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className={`grid gap-4 sm:grid-cols-2 ${canViewFinance ? "xl:grid-cols-4" : "xl:grid-cols-1"}`}>
+        <OpsMetric label="Active seats" value={Number(summary.active ?? 0)} detail={`${summary.confirmed ?? 0} confirmed · ${summary.pending ?? 0} pending${waitlist.reserved ? ` · ${waitlist.reserved} waitlist reserved` : ""}`} icon={Users} />
+        {canViewFinance && <>
+          <OpsMetric label="Recorded collected" value={money(Number(summary.paidAmount ?? 0))} detail={`${summary.paidCount ?? 0} paid records`} icon={Banknote} />
+          <OpsMetric label="Manual confirmations" value={money(Number(summary.manualPaidAmount ?? 0))} detail={`${summary.manualPaidCount ?? 0} admin-confirmed`} icon={BadgeCheck} />
+          <OpsMetric label="Needs attention" value={attention.length} detail={`${summary.cancelledPaidCount ?? 0} paid + cancelled`} icon={AlertTriangle} />
+        </>}
+      </div>
+
+      {fetcher.data?.error && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">{fetcher.data.error}</p>}
+
+      <div className={`grid gap-6 ${canViewFinance ? "xl:grid-cols-[1.4fr_0.8fr]" : ""}`}>
+        {canViewFinance && (
+          <Card>
+            <CardContent className="p-6">
+              <PanelHeader eyebrow="Attention queue" title="What needs an organizer" description="Financial or registration states that should not disappear inside a generic list." />
+              <div className="mt-5 space-y-2">
+                {attention.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground">No unresolved registration or payment states.</div>
+                ) : attention.slice(0, 8).map((row) => (
+                  <OperationRow key={row.id} row={row} permissions={permissions as never} canViewFinance={canViewFinance} compact pending={fetcher.state !== "idle"} sessionAttendanceActive={false} eventCheckInActive eventRegistrationActive onAction={(action, title) => setResolution({ row, action, title })} onImmediate={(action) => run(row, action)} />
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+        <Card>
+          <CardContent className="p-6">
+            <PanelHeader eyebrow="Controls" title="Event operations" description="Safe recovery actions, all server-side." />
+            <div className="mt-5 grid gap-3">
+              {permissions["registrations.view"] && <Button variant="outline" className="justify-start gap-3" asChild><Link to={`/admin/events/${eventId}?tab=attendees`}><ClipboardList className="h-4 w-4" />Open attendee register</Link></Button>}
+              {(permissions["events.edit"] || permissions["checkin.manage"]) && <Button variant="outline" className="justify-start gap-3" asChild><Link to={`/admin/events/${eventId}?tab=attendance`}><UserCheck className="h-4 w-4" />Open attendance console</Link></Button>}
+              {canViewFinance && <Button variant="outline" className="justify-start gap-3" asChild><Link to={`/admin/events/${eventId}?tab=payments`}><WalletCards className="h-4 w-4" />Open payment desk</Link></Button>}
+              <Button variant="outline" className="justify-start gap-3" asChild><a href={`/admin/events/registrations.csv?event=${eventId}`} download><Download className="h-4 w-4" />Export registrations CSV</a></Button>
+              <RecomputeButton eventId={eventId} />
+            </div>
+            {canViewFinance && <p className="mt-5 rounded-xl bg-muted/40 p-3 text-xs leading-relaxed text-muted-foreground">{String(event.financeDisclaimer ?? "Recorded collections are an application ledger, not a live bank balance.")}</p>}
+          </CardContent>
+        </Card>
+      </div>
+
+      <WorkflowPanel eventId={eventId} event={event} permissions={permissions} />
+      <CancelEvent title={String(event.title ?? "")} canCancel={Boolean(permissions["events.cancel"]) && String(event.status) !== "cancelled"} />
+
+      <ResolutionDialog key={resolution ? `${resolution.row.id}:${resolution.action}` : ""} state={resolution} onClose={() => setResolution(null)} pending={fetcher.state !== "idle"} onSubmit={(input) => {
+        if (!resolution) return;
+        const body = new FormData();
+        body.set("intent", "command");
+        body.set("registrationId", resolution.row.id);
+        body.set("action", resolution.action);
+        if (input.note) body.set("commandNote", input.note);
+        if (input.reference) body.set("reference", input.reference);
+        if (input.amountPaise) body.set("amountPaise", String(input.amountPaise));
+        if (input.capacityOverride) body.set("capacityOverride", "1");
+        if (resolution.action === "approve-review-refund") body.set("expectedRefundedPaise", String(Math.round((resolution.row.refundedAmount ?? 0) * 100)));
+        if (input.expectedRefundId) body.set("expectedRefundId", input.expectedRefundId);
+        fetcher.submit(body, { method: "post" });
+        setResolution(null);
+      }} />
+    </div>
+  );
+}
+
+function RecomputeButton({ eventId: _eventId }: { eventId: string }) {
+  const fetcher = useFetcher<{ ok: boolean; error?: string }>();
+  return (
+    <fetcher.Form method="post">
+      <input type="hidden" name="intent" value="recompute" />
+      <Button type="submit" variant="outline" className="w-full justify-start gap-3" disabled={fetcher.state !== "idle"}>
+        <RefreshCw className="h-4 w-4" />{fetcher.state !== "idle" ? "Reconciling…" : "Recompute counters"}
+      </Button>
+      {fetcher.data?.error && <p className="mt-2 text-xs text-destructive">{fetcher.data.error}</p>}
+    </fetcher.Form>
+  );
+}
+
+function WorkflowPanel({ eventId, event, permissions }: { eventId: string; event: Record<string, unknown>; permissions: Record<string, boolean> }) {
+  const fetcher = useFetcher<{ ok: boolean; error?: string }>();
+  const canView = Boolean(permissions["events.edit"] || permissions["events.publish"] || permissions["events.cancel"] || permissions["events.archive"] || permissions["events.complete"]);
+  if (!canView) return null;
+  return (
+    <div>
+      <input type="hidden" value={eventId} readOnly />
+      <EventWorkflowPanel
+        event={event as never}
+        permissions={permissions as never}
+        pending={fetcher.state !== "idle"}
+        onAction={(action) => {
+          const body = new FormData();
+          body.set("intent", "workflow");
+          body.set("action", action);
+          fetcher.submit(body, { method: "post" });
+        }}
+      />
+      {fetcher.data?.error && <p className="mt-2 text-xs text-destructive">{fetcher.data.error}</p>}
+    </div>
+  );
+}
+
+function CancelEvent({ title, canCancel }: { title: string; canCancel: boolean }) {
+  const fetcher = useFetcher<{ ok: boolean; error?: string; manualRefundRequired?: number }>();
+  const [open, setOpen] = useState(false);
+  if (!canCancel) return null;
+  return (
+    <>
+      <Button variant="destructive" size="sm" className="gap-2" onClick={() => setOpen(true)}><XCircle className="h-4 w-4" />Cancel event</Button>
+      <EventCancelDialog open={open} onOpenChange={setOpen} eventTitle={title} pending={fetcher.state !== "idle"} onConfirm={() => {
+        const body = new FormData();
+        body.set("intent", "cancel");
+        fetcher.submit(body, { method: "post" });
+        setOpen(false);
+      }} />
+      {fetcher.data?.error && <p className="mt-2 text-xs text-destructive">{fetcher.data.error}</p>}
+    </>
+  );
+}
+
+function CloseoutTab({ closeout, canArchive }: { closeout: { applicable?: boolean; blockers: unknown[] }; canArchive: boolean }) {
+  const fetcher = useFetcher<{ ok: boolean; error?: string }>();
+  const [, setSearchParams] = useSearchParams();
+  return (
+    <>
+      <EventCloseoutPanel
+        closeout={closeout as never}
+        canArchive={canArchive}
+        archivePending={fetcher.state !== "idle"}
+        onOpenArea={(area) => setSearchParams({ tab: area }, { replace: true })}
+        onArchive={() => {
+          const body = new FormData();
+          body.set("intent", "archive");
+          fetcher.submit(body, { method: "post" });
+        }}
+      />
+      {fetcher.data?.error && <p className="mt-2 text-xs text-destructive">{fetcher.data.error}</p>}
+    </>
+  );
+}
+
+function AttendeesTab({ eventId, page, filters, eventStatus, sessionAttendanceActive }: { eventId: string; page: Awaited<ReturnType<typeof listRegistrations>>; filters: { q: string; status: string; payment: string; page: number }; eventStatus: string; sessionAttendanceActive: boolean }) {
+  const [, setSearchParams] = useSearchParams();
+  const [query, setQuery] = useState(filters.q);
+  const fetcher = useFetcher<{ ok: boolean; error?: string }>();
+
+  const update = (next: Partial<typeof filters>) => {
+    const merged = { ...filters, ...next };
+    const params = new URLSearchParams();
+    params.set("tab", "attendees");
+    if (merged.q) params.set("q", merged.q);
+    if (merged.status && merged.status !== "all") params.set("status", merged.status);
+    if (merged.payment && merged.payment !== "all") params.set("payment", merged.payment);
+    if (merged.page > 1) params.set("page", String(merged.page));
+    setSearchParams(params, { replace: true });
+  };
+
+  const command = (registrationId: string, action: string) => {
+    const body = new FormData();
+    body.set("intent", "command");
+    body.set("registrationId", registrationId);
+    body.set("action", action);
+    fetcher.submit(body, { method: "post" });
+  };
+
+  return (
+    <Card>
+      <CardContent className="p-6">
+        <PanelHeader eyebrow="Attendee register" title="Everyone attached to this event" description="Search, filter and act. Payment and refund decisions live in the Payments tab." />
+        <div className="mt-5 grid gap-3 md:grid-cols-[1fr_170px_170px]">
+          <SearchField label="Search event registrations" value={query} onChange={(value) => { setQuery(value); update({ q: value, page: 1 }); }} placeholder="Search name, email, phone or ticket" />
+          <Select value={filters.status || "all"} onValueChange={(value) => update({ status: value, page: 1 })}>
+            <SelectTrigger aria-label="Filter by registration state"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All registration states</SelectItem>
+              <SelectItem value="confirmed">Confirmed</SelectItem><SelectItem value="pending">Pending</SelectItem><SelectItem value="cancelled">Cancelled</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={filters.payment || "all"} onValueChange={(value) => update({ payment: value, page: 1 })}>
+            <SelectTrigger aria-label="Filter by payment state"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All payment states</SelectItem><SelectItem value="paid">Paid</SelectItem><SelectItem value="pending">Pending</SelectItem><SelectItem value="failed">Failed</SelectItem><SelectItem value="not_required">Not required</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        {fetcher.data?.error && <p role="alert" className="mt-4 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">{fetcher.data.error}</p>}
+        <div className="mt-5 space-y-2">
+          {page.registrations.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-border px-4 py-12 text-center text-sm text-muted-foreground">No registrations match these filters.</div>
+          ) : page.registrations.map((row) => (
+            <div key={row.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-border px-4 py-3">
+              <div className="min-w-0 flex-1">
+                <Link to={`/admin/events/${eventId}?tab=attendees&registration=${row.id}`} className="truncate text-sm font-semibold hover:underline">{row.userName || "Unnamed attendee"}</Link>
+                <p className="mt-0.5 truncate text-xs text-muted-foreground">{row.userEmail || "No email"} · {formatDateTime(row.createdAt || row.registrationDate)}</p>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                <StatusBadge status={row.registrationStatus} kind="registration" />
+                {row.paymentStatus && <StatusBadge status={row.paymentStatus} kind="payment" />}
+              </div>
+              <div className="flex gap-1">
+                {!sessionAttendanceActive && !row.checkedIn && row.registrationStatus === "confirmed" && (
+                  <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={() => command(row.id, "check-in")}>Check in</Button>
+                )}
+                {row.registrationStatus !== "cancelled" && (
+                  <Button type="button" variant="destructive" size="sm" className="h-8 text-xs" onClick={() => command(row.id, "cancel")}>Cancel</Button>
+                )}
+                <Button type="button" variant="ghost" size="sm" className="h-8 text-xs" asChild>
+                  <Link to={`/admin/events/${eventId}?tab=attendees&registration=${row.id}`}>Details</Link>
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+        {page.total > page.perPage && (
+          <div className="mt-4 flex items-center justify-between border-t border-border pt-4">
+            <span className="text-xs text-muted-foreground">Page {page.page} · {page.total} registrations</span>
+            <div className="flex gap-2">
+              <Button size="sm" variant="outline" disabled={page.page <= 1} onClick={() => update({ page: page.page - 1 })}>Previous</Button>
+              <Button size="sm" variant="outline" disabled={!page.hasMore} onClick={() => update({ page: page.page + 1 })}>Next</Button>
+            </div>
+          </div>
+        )}
+        {eventStatus === "cancelled" && <p className="mt-4 text-xs text-muted-foreground">This event is cancelled; registrations are historical.</p>}
+      </CardContent>
+    </Card>
+  );
+}
+
+function PaymentsTab({ eventId, summary, attention, requests, canManage, permissions }: {
+  eventId: string;
+  summary: Record<string, number | Record<string, { count: number; paidCount: number; amount: number }>>;
+  attention: OperationRowShape[];
+  requests: CancellationRequestShape[];
+  canManage: boolean;
+  sessionAttendanceActive: boolean;
+  eventCheckInActive: boolean;
+  eventRegistrationActive: boolean;
+  permissions: Record<string, boolean>;
+}) {
+  const fetcher = useFetcher<{ ok: boolean; error?: string }>();
+  const [resolution, setResolution] = useState<ResolutionState | null>(null);
+  const [decision, setDecision] = useState<CancellationDecisionState | null>(null);
+  const providers = (summary.providers ?? {}) as Record<string, { count: number; paidCount: number; amount: number }>;
+
+  return (
+    <div className="space-y-6">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <OpsMetric label="Collected" value={money(Number(summary.paidAmount ?? 0))} detail={`${summary.paidCount ?? 0} paid records`} icon={Banknote} />
+        <OpsMetric label="Provider confirmed" value={money(Number(summary.providerPaidAmount ?? 0))} detail={`${summary.providerPaidCount ?? 0} online/provider`} icon={CheckCircle2} />
+        <OpsMetric label="Manual confirmed" value={money(Number(summary.manualPaidAmount ?? 0))} detail={`${summary.manualPaidCount ?? 0} admin overrides`} icon={BadgeCheck} />
+        <OpsMetric label="Pending" value={money(Number(summary.pendingPaymentAmount ?? 0))} detail={`${summary.pendingPaymentCount ?? 0} awaiting payment`} icon={History} />
+      </div>
+
+      <Card>
+        <CardContent className="p-6">
+          <PanelHeader eyebrow="Attendee refund requests" title="Decide requests before moving money" description="Accepting records finance intent only. The registration stays valid until the payment rail confirms or records the refund." />
+          <div className="mt-5 space-y-3">
+            {requests.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground">No active attendee refund requests.</div>
+            ) : requests.map((item) => {
+              const row = item.registration as OperationRowShape | null;
+              const request = item.request as { id: string; status: string; reason: string; requestedAt: string };
+              const accepted = request.status === "accepted";
+              return (
+                <div key={request.id} className={`rounded-xl border p-4 ${accepted ? "border-emerald-500/25 bg-emerald-500/5" : "border-amber-500/25 bg-amber-500/5"}`}>
+                  <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className={`rounded-full px-2 py-1 text-[10px] font-semibold uppercase tracking-wider ${accepted ? "bg-emerald-500/10 text-emerald-700" : "bg-amber-500/10 text-amber-700"}`}>{accepted ? "Approved · awaiting repayment" : "Needs decision"}</span>
+                        {row && <ProviderPill provider={row.provider ?? "unknown"} />}
+                        <span className="text-xs text-muted-foreground">Requested {formatDateTime(request.requestedAt)}</span>
+                      </div>
+                      <p className="mt-3 text-sm font-semibold">{row?.userName || "Attendee"}</p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">{row?.userEmail || "Registration record unavailable"}{row?.amount !== undefined ? ` · ${money(row.amount)}` : ""}</p>
+                      {request.reason && <p className="mt-3 max-w-2xl text-sm leading-6 text-foreground/75"><strong>Reason:</strong> {request.reason}</p>}
+                    </div>
+                    {canManage && row && (
+                      <div className="flex shrink-0 flex-wrap gap-2">
+                        {!accepted ? (
+                          <>
+                            <Button size="sm" onClick={() => setDecision({ item, action: "accept" } as CancellationDecisionState)}>Accept</Button>
+                            <Button variant="outline" size="sm" onClick={() => setDecision({ item, action: "decline" } as CancellationDecisionState)}>Decline</Button>
+                          </>
+                        ) : (
+                          <RefundActions row={row} disabled={fetcher.state !== "idle"} onAction={(action, title) => setResolution({ row, action, title })} />
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="p-6">
+          <PanelHeader eyebrow="Payment exceptions" title="Resolve money that does not fit the happy path" description="Paid-but-cancelled, manual review and pending-payment records stay visible until resolved." />
+          <div className="mt-5 space-y-2">
+            {attention.filter((row) => (row.amount ?? 0) > 0).length === 0 ? (
+              <div className="rounded-xl border border-dashed border-border px-4 py-12 text-center text-sm text-muted-foreground">No payment exceptions.</div>
+            ) : attention.filter((row) => (row.amount ?? 0) > 0).map((row) => (
+              <OperationRow key={row.id} row={row} permissions={permissions as never} canViewFinance pending={fetcher.state !== "idle"} sessionAttendanceActive={false} eventCheckInActive eventRegistrationActive onAction={(action, title) => setResolution({ row, action, title })} onImmediate={(action) => {
+                const body = new FormData();
+                body.set("intent", "command");
+                body.set("registrationId", row.id);
+                body.set("action", action);
+                fetcher.submit(body, { method: "post" });
+              }} />
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="p-6">
+          <PanelHeader eyebrow="Breakdown" title="By payment rail" description="Recorded registration amounts, not a live bank balance." />
+          <div className="mt-5 grid gap-3 md:grid-cols-3">
+            {Object.keys(providers).length === 0 ? <p className="text-sm text-muted-foreground">No payment records yet.</p> : Object.entries(providers).map(([provider, values]) => (
+              <div key={provider} className="rounded-xl border border-border bg-muted/20 p-4">
+                <ProviderPill provider={provider} />
+                <p className="mt-3 font-mono text-xl font-semibold tabular-nums">{money(values.amount)}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{values.paidCount} paid · {values.count} total records</p>
+              </div>
+            ))}
+          </div>
+          <p className="mt-5 rounded-xl border border-border bg-muted/30 p-3 text-xs leading-relaxed text-muted-foreground">Recorded collections are an application ledger, not a live bank balance. Refunds are recognised only when the payment rail confirms them.</p>
+        </CardContent>
+      </Card>
+
+      <input type="hidden" name="eventId" value={eventId} />
+      <ResolutionDialog key={resolution ? `${resolution.row.id}:${resolution.action}` : ""} state={resolution} onClose={() => setResolution(null)} pending={fetcher.state !== "idle"} onSubmit={(input) => {
+        if (!resolution) return;
+        const body = new FormData();
+        body.set("intent", "command");
+        body.set("registrationId", resolution.row.id);
+        body.set("action", resolution.action);
+        if (input.note) body.set("commandNote", input.note);
+        if (input.reference) body.set("reference", input.reference);
+        if (input.amountPaise) body.set("amountPaise", String(input.amountPaise));
+        if (resolution.action === "approve-review-refund") body.set("expectedRefundedPaise", String(Math.round((resolution.row.refundedAmount ?? 0) * 100)));
+        fetcher.submit(body, { method: "post" });
+        setResolution(null);
+      }} />
+      <CancellationDecisionDialog key={decision?.item.request.id ?? ""} state={decision} onClose={() => setDecision(null)} pending={fetcher.state !== "idle"} onSubmit={(note, amountPaise) => {
+        if (!decision) return;
+        const body = new FormData();
+        body.set("intent", "cancellation-decision");
+        body.set("requestId", decision.item.request.id);
+        body.set("decision", decision.action);
+        body.set("note", note);
+        if (amountPaise) body.set("amountPaise", String(amountPaise));
+        fetcher.submit(body, { method: "post" });
+        setDecision(null);
+      }} />
+    </div>
+  );
+}
+
+function CouponsTab({ eventId, coupons, canManage }: { eventId: string; coupons: CouponShape[]; canManage: boolean }) {
+  return (
+    <Card>
+      <CardContent className="p-6">
+        <PanelHeader eyebrow="Coupons" title="Discount controls" description="Coupon creation and editing stays in Event Settings; usage is derived from active registrations."
+          actions={canManage ? <Button variant="outline" size="sm" asChild><Link to={`/admin/events/${eventId}?tab=settings`}>Manage coupons</Link></Button> : undefined} />
+        <div className="mt-5 overflow-hidden rounded-xl border border-border">
+          {coupons.length === 0 ? (
+            <div className="px-4 py-12 text-center text-sm text-muted-foreground">No coupons configured for this event.</div>
+          ) : coupons.map((coupon) => (
+            <div key={coupon.id} className="grid gap-3 border-b border-border px-4 py-3 last:border-b-0 md:grid-cols-[1fr_120px_140px_130px] md:items-center">
+              <div><p className="font-mono text-sm font-semibold">{coupon.code}</p><p className="mt-0.5 text-xs text-muted-foreground">{coupon.discountPercent}% off</p></div>
+              <div className="text-sm">{coupon.usedCount}{coupon.maxUses > 0 ? `/${coupon.maxUses}` : ""}</div>
+              <div className="text-xs text-muted-foreground">{coupon.expiresAt ? formatDateTime(coupon.expiresAt) : "No expiry"}</div>
+              <div className="md:text-right"><StatusBadge status={coupon.isActive ? "active" : "inactive"} /></div>
+            </div>
+          ))}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function ActivityTab({ audit }: { audit: AuditShape[] }) {
+  return (
+    <Card>
+      <CardContent className="p-6">
+        <PanelHeader eyebrow="Audit trail" title="Manual operations" description="Admin actions are stored separately from provider and payment truth." />
+        <div className="mt-5 space-y-2">
+          {audit.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-border px-4 py-12 text-center text-sm text-muted-foreground">No manual audit entries yet.</div>
+          ) : audit.map((entry) => (
+            <div key={entry.id} className="flex gap-3 rounded-xl border border-border p-4">
+              <div className="mt-0.5 rounded-lg bg-muted p-2"><History className="h-4 w-4 text-muted-foreground" /></div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <p className="text-sm font-semibold">{entry.action.replaceAll("_", " ")}</p>
+                  <span className="text-xs text-muted-foreground">{formatDateTime(entry.created)}</span>
+                </div>
+                {entry.note && <p className="mt-1 text-sm text-muted-foreground">{entry.note}</p>}
+                <p className="mt-1 font-mono text-[10px] text-muted-foreground">actor {entry.actor || "system"}{entry.registration ? ` · registration ${entry.registration}` : ""}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Manual registration is a command, available from the overview. */
+function ManualAdd({ eventId, event, eventFull, canManage, eventRegistrationActive }: { eventId: string; event: Record<string, unknown>; eventFull: boolean; canManage: boolean; eventRegistrationActive: boolean }) {
+  const fetcher = useFetcher<{ ok: boolean; error?: string }>();
+  const [open, setOpen] = useState(false);
+  if (!canManage || !eventRegistrationActive) return null;
+  return (
+    <>
+      <Button size="sm" className="fixed bottom-6 right-6 z-40 gap-2 shadow-lg" onClick={() => setOpen(true)}><Plus className="h-4 w-4" />Add attendee</Button>
+      <ManualRegistrationDialog
+        open={open}
+        onOpenChange={setOpen}
+        eventPrice={Number(event.price ?? 0)}
+        eventFull={eventFull}
+        eligibleSemesters={(event.eligibleSemesters as string[] | undefined) ?? []}
+        eligibleProgrammes={(event.eligibleProgrammes as string[] | undefined) ?? []}
+        pending={fetcher.state !== "idle"}
+        onSubmit={(form: ManualFormState) => {
+          const body = new FormData();
+          body.set("intent", "manual");
+          body.set("payload", JSON.stringify({
+            name: form.name.trim(),
+            email: form.email.trim(),
+            phone: form.phone.trim() || undefined,
+            formResponses: { programmeCode: form.programmeCode, branch: form.branch.trim(), semester: form.semester },
+            paymentMode: form.paymentMode,
+            paymentReference: form.paymentReference.trim() || undefined,
+            amountOverride: form.amountOverride === "" ? undefined : Number(form.amountOverride),
+            capacityOverride: form.capacityOverride,
+            note: form.note.trim() || undefined,
+          }));
+          fetcher.submit(body, { method: "post" });
+          setOpen(false);
+        }}
+      />
+      <input type="hidden" name="eventId" value={eventId} />
+      {fetcher.data?.error && <p role="alert" className="fixed bottom-24 right-6 z-40 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">{fetcher.data.error}</p>}
+    </>
   );
 }
 

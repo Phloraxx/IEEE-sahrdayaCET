@@ -1,17 +1,15 @@
-import { Navigate, Outlet, redirect, useLocation, useNavigation } from "react-router";
-import { getSessionUser } from "@/server/auth/session.server";
-import { hasWorkspaceAccess } from "@/server/authz/capabilities";
-import { loadAssignments } from "@/server/workspace/service";
-import { useQuery } from "@tanstack/react-query";
+import { Outlet, useLoaderData, useLocation, useNavigation } from "react-router";
+import type { LoaderFunctionArgs } from "react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AppProviders } from "@/components/app-providers";
 import { AdminGuard } from "@/components/admin/admin-guard";
 import { AdminSidebar } from "@/components/admin/admin-sidebar";
 import { AdminTopbar } from "@/components/admin/admin-topbar";
 import { PageTransition } from "@/components/admin/page-transition";
 import { useAuth } from "@/lib/auth-context";
 import { cn } from "@/lib/utils";
-import { getWorkspaceMe } from "@/lib/data/workspace.client";
-import { canAccessWorkspacePath, preferredWorkspacePath } from "@/lib/workspace-permissions";
+import { preferredWorkspacePath } from "@/lib/workspace-permissions";
+import { requireWorkspace } from "@/server/admin/guard";
 
 
 export const meta = () => [
@@ -27,21 +25,20 @@ export const meta = () => [
  * saw a successful page. Answering the redirect on the server makes the status
  * honest; the client guard still handles a session that lacks a workspace.
  */
-export async function loader({ request }: { request: Request }) {
-  const context = await getSessionUser(request);
-  if (!context) throw redirect("/", 302);
-
-  // A session alone is not workspace access. Without this, an ordinary member
-  // received the admin shell (200) and only the client guard moved them on.
-  const actor = { id: context.user.id, role: context.user.role };
-  const assignments = await loadAssignments(actor.id);
-  if (!hasWorkspaceAccess(actor, assignments)) {
-    throw new Response("Forbidden", {
-      status: 403,
-      headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
-    });
-  }
-  return null;
+/**
+ * The gate, answered once.
+ *
+ * The layout already needed the caller's workspace for the sidebar and topbar.
+ * Returning it here — instead of letting the shell fetch `/api/workspace/me`
+ * again — is what makes an administrative page one document load plus one
+ * request, rather than one document plus a client round trip.
+ */
+export async function loader({ request }: LoaderFunctionArgs) {
+  const { workspace } = await requireWorkspace(request);
+  return {
+    workspace,
+    homePath: preferredWorkspacePath(workspace),
+  };
 }
 
 function useTheme() {
@@ -73,22 +70,24 @@ function useTheme() {
   return { theme, toggle };
 }
 
-export default function AdminLayout() {
+export default function AdminLayoutRoute() {
+  // The provider must be above the component that queries, not inside it.
+  return (
+    <AppProviders>
+      <AdminLayout />
+    </AppProviders>
+  );
+}
+
+function AdminLayout() {
   const { user } = useAuth();
-  const workspace = useQuery({
-    queryKey: ["workspace-me", user?.id],
-    queryFn: getWorkspaceMe,
-    enabled: Boolean(user?.id),
-    staleTime: 30_000,
-  });
+  const { workspace } = useLoaderData<typeof loader>();
   const location = useLocation();
   const navigation = useNavigation();
   const isNavigating = navigation.state !== "idle";
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const { theme, toggle } = useTheme();
   const openTriggerRef = useRef<HTMLElement | null>(null);
-  const routeAllowed = workspace.data ? canAccessWorkspacePath(workspace.data, location.pathname) : true;
-  const fallbackPath = workspace.data ? preferredWorkspacePath(workspace.data) : "/";
 
   // Escape-to-close + body scroll lock when the mobile drawer is open
   useEffect(() => {
@@ -119,7 +118,7 @@ export default function AdminLayout() {
 
   return (
     <AdminGuard>
-      {!routeAllowed ? <Navigate to={fallbackPath} replace /> : <div className="vh-admin flex w-full min-w-0 vh-h-screen-dynamic overflow-hidden bg-background text-foreground">
+      <div className="vh-admin flex w-full min-w-0 vh-h-screen-dynamic overflow-hidden bg-background text-foreground">
         {/* Skip-to-main link — keyboard only */}
         <a
           href="#primary-content"
@@ -128,23 +127,23 @@ export default function AdminLayout() {
           Skip to main content
         </a>
 
-        {workspace.data && <AdminSidebar
+        <AdminSidebar
           open={sidebarOpen}
           onClose={() => setSidebarOpen(false)}
           userRole={user?.role ?? ""}
           userEmail={user?.email ?? undefined}
-          workspace={workspace.data}
+          workspace={workspace}
           theme={theme}
           onThemeToggle={toggle}
-        />}
+        />
 
         <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
-          {workspace.data && <AdminTopbar
+          <AdminTopbar
             onOpenSidebar={openSidebar}
             sidebarOpen={sidebarOpen}
             isNavigating={isNavigating}
-            workspace={workspace.data}
-          />}
+            workspace={workspace}
+          />
 
           <main
             id="primary-content"
@@ -163,7 +162,7 @@ export default function AdminLayout() {
             </div>
           </main>
         </div>
-      </div>}
+      </div>
     </AdminGuard>
   );
 }

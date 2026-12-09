@@ -1,7 +1,5 @@
 import {
-  Award, Building2, Calendar, ChevronRight, ClipboardList, KeyRound, LayoutDashboard,
-  LogOut, Moon, ScanLine, Sun, UserCheck, Users,
-  WalletCards, ShieldCheck, X,
+  Building2, Calendar, ChevronRight, LayoutDashboard, LogOut, Moon, ScanLine, ShieldCheck, Sun, Users, WalletCards, X,
 } from "lucide-react";
 import { Link, useLocation } from "react-router";
 import { cn } from "@/lib/utils";
@@ -20,27 +18,34 @@ interface NavItem {
 }
 interface NavGroup { label: string; items: NavItem[] }
 
+/**
+ * Seven destinations. Everything else is a tab inside one of them.
+ *
+ * The workspace used to expose twenty-one pages, several of which were the same
+ * question asked in a different shape (registrations here, attendees there,
+ * certificates twice). Each destination below owns one workspace; the check-in
+ * desk stays its own route because it is a camera-driven tool, not a report.
+ */
 const GROUPS: NavGroup[] = [
   { label: "Operate", items: [
-    { label: "Operations Home", href: "/admin/dashboard", icon: LayoutDashboard, capability: "registrations.view" },
+    { label: "Overview", href: "/admin", icon: LayoutDashboard, capability: "registrations.view" },
     { label: "Events", href: "/admin/events", icon: Calendar, capability: "events.view" },
-    { label: "Registrations", href: "/admin/registrations", icon: ClipboardList, capability: "registrations.view" },
-    { label: "Certificates", href: "/admin/certificates", icon: Award, capability: "certificates.view" },
-    { label: "Payments", href: "/admin/payments", icon: WalletCards, capability: "finance.view", branchOnly: true },
+    { label: "Finance", href: "/admin/finance", icon: WalletCards, capability: "finance.view", branchOnly: true },
     { label: "Check-in", href: "/admin/check-in", icon: ScanLine, capability: "checkin.manage" },
-    { label: "Data Health", href: "/admin/data-health", icon: ShieldCheck, capability: "technical.manage", branchOnly: true },
   ]},
   { label: "Organisation", items: [
-    { label: "Societies", href: "/admin/societies", icon: Building2, capability: "societies.view" },
-    { label: "Access & Roles", href: "/admin/access", icon: KeyRound, capability: "assignments.manage" },
-    { label: "Users", href: "/admin/users", icon: Users, platformAdminOnly: true },
-    { label: "Execom", href: "/admin/execom", icon: UserCheck, platformAdminOnly: true },
+    { label: "People", href: "/admin/people", icon: Users },
+    { label: "Website", href: "/admin/website", icon: Building2, capability: "societies.view" },
+    { label: "Settings", href: "/admin/settings", icon: ShieldCheck, capability: "technical.manage", branchOnly: true },
   ]},
 ];
 
 function visible(item: NavItem, workspace: WorkspaceMe, legacyRole: string): boolean {
   if (item.platformAdminOnly) return legacyRole === "admin";
-  if (!item.capability) return false;
+  // A destination with no declared capability is part of the workspace itself:
+  // `People` is reachable by anyone who can already open the workspace, and each
+  // tab inside it decides what that caller may actually see.
+  if (!item.capability) return workspace.hasWorkspace;
   const source = item.branchOnly ? workspace.branchCapabilities : workspace.capabilities;
   return source.includes(item.capability);
 }
