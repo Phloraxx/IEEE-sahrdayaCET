@@ -178,6 +178,9 @@ test.describe("release gate — HTTP contract", () => {
 		}
 		const canonical = await request.get("/events/ci-release-gate-demo", { maxRedirects: 0 });
 		expect(canonical.status()).toBe(200);
+		// The production probe canaries the OAuth popup path at its slash form.
+		const probe = await request.get("/_/", { maxRedirects: 0 });
+		expect(probe.status()).toBe(200);
 	});
 
 	test("the generic collection surface is retired", async ({ request }) => {
