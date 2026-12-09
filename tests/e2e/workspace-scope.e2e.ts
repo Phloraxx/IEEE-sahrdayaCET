@@ -87,15 +87,20 @@ test.describe("society-scoped assignment management", () => {
 test.describe("scoped reporting reads", () => {
 	test.skip(!DB_PATH, "E2E_SQLITE_PATH is not configured");
 
-	test("a society manager reads their own outbox rows, a plain user reads none", async () => {
+	test("outbox rows are not exposed through a generic collection", async () => {
 		const scope = societyScopedChair();
 		test.skip(!scope, "no society-scoped assignment with an event in the fixture");
 
+		// Scoped reporting reads travelled through /api/records/notification_outbox.
+		// That surface is retired: the outbox is an internal ledger now, read by
+		// loaders with their own authorization, so both callers get a plain 404.
 		const chair = mintSession(scope!.userId);
-		const own = await fetch(`${BASE}/api/records/notification_outbox?perPage=1`, {
-			headers: { Cookie: `${COOKIE}=${chair}` },
-		});
-		expect(own.status, "scoped read allowed").toBe(200);
+		expect(
+			(await fetch(`${BASE}/api/records/notification_outbox?perPage=1`, {
+				headers: { Cookie: `${COOKIE}=${chair}` },
+			})).status,
+			"scoped read retired",
+		).toBe(404);
 
 		const db = new Database(DB_PATH, { readonly: true });
 		let plainUserId = "";
@@ -107,9 +112,11 @@ test.describe("scoped reporting reads", () => {
 			db.close();
 		}
 		const plain = mintSession(plainUserId);
-		const denied = await fetch(`${BASE}/api/records/notification_outbox?perPage=1`, {
-			headers: { Cookie: `${COOKIE}=${plain}` },
-		});
-		expect(denied.status, "no capability at all").toBe(403);
+		expect(
+			(await fetch(`${BASE}/api/records/notification_outbox?perPage=1`, {
+				headers: { Cookie: `${COOKIE}=${plain}` },
+			})).status,
+			"plain user",
+		).toBe(404);
 	});
 });

@@ -248,25 +248,13 @@ try {
 		check((await verifiedMembership("mem-user")) === "", "revocation removes it");
 	}
 
-	section("SEC-01: filter parser limits");
+	section("SEC-01: no filter grammar reaches SQL");
 	{
-		const { translateFilter } = await import("../src/server/records/policy.ts");
-		const columns = new Set(["title"]);
-		await expectThrow(
-			() => translateFilter(`title = '${"x".repeat(600)}'`, columns),
-			/longer than/,
-			"an over-long filter is refused",
-		);
-		await expectThrow(
-			() => translateFilter(`${"(".repeat(20)}title = 'x'${")".repeat(20)}`, columns),
-			/deeper than/,
-			"deep nesting is refused",
-		);
-		await expectThrow(
-			() => translateFilter(Array.from({ length: 100 }, () => "title = 'x'").join(" && "), columns),
-			/more than|longer than/,
-			"a flat chain is bounded before SQLite sees it",
-		);
+		const policy = await import("../src/server/admin/catalog-policy.ts");
+		check(policy.translateFilter === undefined && policy.translateSort === undefined,
+			"the records filter grammar is gone, so its parser limits go with it");
+		check(policy.resolveColumn("anything; DROP TABLE events", new Set(["title"]), {}) === null,
+			"a crafted field name resolves to null, never to SQL");
 	}
 
 	section("FIN-03: a free self-service registration queues its ticket");
