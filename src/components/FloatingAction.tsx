@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { motion } from 'framer-motion';
 import { useHydratedReducedMotion } from '@/lib/use-hydrated-reduced-motion';
 import { MASCOT_BODY, MASCOT_HEAD, PixelGrid } from './mascot';
 
@@ -150,82 +149,49 @@ export const FloatingAction: React.FC = () => {
   const rightArmAngle = isWalking ? (walkCycle === 0 ? -20 : 20) : 0;
 
   return (
-    <motion.div
-      initial={reduceMotion ? false : { opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ delay: reduceMotion ? 0 : 3, duration: reduceMotion ? 0 : 0.8 }}
+    <div
       data-testid="home-mascot"
-      className="pointer-events-none fixed bottom-3 z-40 hidden select-none md:block"
+      className="enter-fade pointer-events-none fixed bottom-3 z-40 hidden select-none md:block"
       style={{
         left: `${posX}%`,
         transform: 'translateX(-50%)',
         filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.18))',
         imageRendering: 'pixelated',
         opacity: 0.75,
+        animationDelay: '3000ms',
       }}
     >
-      <motion.div
-        animate={{
-          y: isJumping ? -14 : isCrouching ? 4 : 0,
-          scaleY: isCrouching ? 0.85 : 1,
-          scaleX: facingLeft ? -1 : 1,
+      <div
+        style={{
+          transform: `${facingLeft ? 'scaleX(-1) ' : ''}${isJumping ? 'translateY(-14px)' : isCrouching ? 'translateY(4px) scaleY(0.85)' : ''}`,
+          transformOrigin: 'bottom center',
+          transition: reduceMotion ? 'none' : 'transform 260ms cubic-bezier(0.34, 1.45, 0.64, 1)',
         }}
-        transition={
-          reduceMotion
-            ? { duration: 0 }
-            : isJumping
-            ? { type: 'spring', stiffness: 500, damping: 14 }
-            : { type: 'spring', stiffness: 300, damping: 20 }
-        }
-        style={{ originY: 1 }}
       >
-        <motion.div
-          animate={
-            reduceMotion
-              ? {}
-              : isHeadBob
-              ? { rotate: [0, -6, 6, -4, 0] }
-              : isWalking
-                ? { y: [0, -0.5, 0, 0.5, 0] }
-                : {}
-          }
-          transition={
-            reduceMotion
-              ? { duration: 0 }
-              : isHeadBob
-              ? { duration: 1, ease: 'easeInOut' }
-              : isWalking
-                ? { repeat: Infinity, duration: 0.3 }
-                : {}
-          }
-        >
+        <div className={reduceMotion ? undefined : isHeadBob ? 'mascot-desktop-head-bob' : isWalking ? 'mascot-walk-bob' : undefined}>
           <PixelGrid grid={getHead()} size={PIXEL} />
-        </motion.div>
+        </div>
 
         <div className="relative">
-          <motion.div
-            className="absolute"
-            style={{ left: -PIXEL * 1.5, top: 0, transformOrigin: 'top center' }}
-            animate={{ rotate: leftArmAngle }}
-            transition={{ duration: reduceMotion ? 0 : 0.15 }}
+          <div
+            className="absolute block"
+            style={{ left: -PIXEL * 1.5, top: 0, transformOrigin: 'top center', transform: `rotate(${leftArmAngle}deg)`, transition: 'transform 150ms ease-out' }}
           >
             {[0, 1, 2, 3].map(i => (
               <div key={i} style={{ width: PIXEL * 1.5, height: PIXEL, backgroundColor: i < 2 ? '#00629B' : '#f5d5b8' }} />
             ))}
-          </motion.div>
-          <motion.div
-            className="absolute"
-            style={{ right: -PIXEL * 1.5, top: 0, transformOrigin: 'top center' }}
-            animate={{ rotate: rightArmAngle }}
-            transition={{ duration: reduceMotion ? 0 : 0.15 }}
+          </div>
+          <div
+            className="absolute block"
+            style={{ right: -PIXEL * 1.5, top: 0, transformOrigin: 'top center', transform: `rotate(${rightArmAngle}deg)`, transition: 'transform 150ms ease-out' }}
           >
             {[0, 1, 2, 3].map(i => (
               <div key={i} style={{ width: PIXEL * 1.5, height: PIXEL, backgroundColor: i < 2 ? '#00629B' : '#f5d5b8' }} />
             ))}
-          </motion.div>
+          </div>
           <PixelGrid grid={getBody()} size={PIXEL} />
         </div>
-      </motion.div>
-    </motion.div>
+      </div>
+    </div>
   );
 };
