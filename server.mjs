@@ -23,10 +23,13 @@ import morgan from "morgan";
 import { createRequestHandler } from "@react-router/express";
 
 const buildModule = await import("./build/server/index.js");
-const build = buildModule.default;
+// The server build's manifest (publicPath, assetsBuildDirectory) is exported
+// from the module namespace, which is how react-router-serve reads it.
+const build = buildModule;
 
 const app = express();
 app.set("trust proxy", 1);
+app.disable("x-powered-by");
 app.use(compression());
 app.use(
   posix.join(build.publicPath, "assets"),
