@@ -18,13 +18,13 @@ import {
 	hasCapability,
 	hasEventCapability,
 	type Actor,
+	type Assignment,
 	type Capability,
 } from "@/server/authz/capabilities";
 import { auditCollectionWrite } from "@/server/admin/audit-collection";
 import { reconcileEventWaitlist } from "@/server/registration/waitlist";
 import {
 	COLLECTION_POLICIES,
-	actorAllows,
 	auditPreimage,
 	hasFullVisibility,
 	projectRow,
@@ -551,16 +551,14 @@ export async function createCatalogRecord(
 ): Promise<Record<string, unknown>> {
 	const spec = ADMIN_CATALOG_SPECS[entity];
 	const body = requireNotEmptyObject(rawBody);
-	const allowed = await actorAllows("capability", spec.capability, actor);
-	if (!allowed) {
-		// Deliberate product decision: catalog writes are branch-wide. The UI
-		// may show "New event" to a scoped organizer, but the API fails closed;
-		// enabling scoped creation needs a separate destination-scope review.
-		throw new WorkspaceError(403, "FORBIDDEN", "Not authorized");
-	}
-
+	// Deliberate product decision: catalog writes are branch-wide. The UI
+	// may show "New event" to a scoped organizer, but the API fails closed;
+	// enabling scoped creation needs a separate destination-scope review.
 	const assignments = await loadAssignments(actor.id);
 	const branchWide = hasCapability(actor, spec.capability, {}, assignments);
+	if (!branchWide) {
+		throw new WorkspaceError(403, "FORBIDDEN", "Not authorized");
+	}
 	if (entity === "societies" && !branchWide) {
 		throw new WorkspaceError(403, "FORBIDDEN", "Only branch officers can create societies");
 	}
@@ -619,8 +617,8 @@ async function authorizeExistingRecord(
 	actor: Actor,
 	spec: AdminCatalogSpec,
 	existing: Record<string, unknown>,
+	assignments: Assignment[],
 ): Promise<boolean> {
-	const assignments = await loadAssignments(actor.id);
 	const branchWide = hasCapability(actor, spec.capability, {}, assignments);
 	if (branchWide) return true;
 
@@ -645,7 +643,9 @@ export async function updateCatalogRecord(
 	const spec = ADMIN_CATALOG_SPECS[entity];
 	if (!id) throw new WorkspaceError(404, "NOT_FOUND", "The requested resource wasn't found.");
 	const body = requireNotEmptyObject(rawBody);
-	if (!(await actorAllows("capability", spec.capability, actor))) {
+	const assignments = await loadAssignments(actor.id);
+	const branchWide = hasCapability(actor, spec.capability, {}, assignments);
+	if (!branchWide) {
 		throw new WorkspaceError(403, "FORBIDDEN", "Not authorized");
 	}
 
@@ -657,12 +657,9 @@ export async function updateCatalogRecord(
 
 	const preCheck = await readCurrent();
 	if (!preCheck) throw new WorkspaceError(404, "NOT_FOUND", "The requested resource wasn't found.");
-	if (!(await authorizeExistingRecord(actor, spec, preCheck))) {
+	if (!(await authorizeExistingRecord(actor, spec, preCheck, assignments))) {
 		throw new WorkspaceError(403, "FORBIDDEN", "Not authorized for this resource");
 	}
-
-	const assignments = await loadAssignments(actor.id);
-	const branchWide = hasCapability(actor, spec.capability, {}, assignments);
 	const columns = await tableColumns(spec.table);
 	const entries = prepareCatalogPayload(spec, "update", body, columns, branchWide);
 	if (!entries.length) {
@@ -687,7 +684,7 @@ export async function updateCatalogRecord(
 		const updated = await withTransaction(async () => {
 			const existing = await readCurrent();
 			if (!existing) throw new WorkspaceError(404, "NOT_FOUND", "The requested resource wasn't found.");
-			if (!(await authorizeExistingRecord(actor, spec, existing))) {
+			if (!(await authorizeExistingRecord(actor, spec, existing, assignments))) {
 				throw new WorkspaceError(403, "FORBIDDEN", "Not authorized for this resource");
 			}
 
@@ -733,7 +730,9 @@ export async function deleteCatalogRecord(
 ): Promise<void> {
 	const spec = ADMIN_CATALOG_SPECS[entity];
 	if (!id) throw new WorkspaceError(404, "NOT_FOUND", "The requested resource wasn't found.");
-	if (!(await actorAllows("capability", spec.capability, actor))) {
+	const assignments = await loadAssignments(actor.id);
+	const branchWide = hasCapability(actor, spec.capability, {}, assignments);
+	if (!branchWide) {
 		throw new WorkspaceError(403, "FORBIDDEN", "Not authorized");
 	}
 
@@ -745,13 +744,10 @@ export async function deleteCatalogRecord(
 
 	const preCheck = await readCurrent();
 	if (!preCheck) throw new WorkspaceError(404, "NOT_FOUND", "The requested resource wasn't found.");
-
-	const assignments = await loadAssignments(actor.id);
-	const branchWide = hasCapability(actor, spec.capability, {}, assignments);
 	if (entity === "societies" && !branchWide) {
 		throw new WorkspaceError(403, "FORBIDDEN", "Only branch officers can delete societies");
 	}
-	if (!(await authorizeExistingRecord(actor, spec, preCheck))) {
+	if (!(await authorizeExistingRecord(actor, spec, preCheck, assignments))) {
 		throw new WorkspaceError(403, "FORBIDDEN", "Not authorized for this resource");
 	}
 

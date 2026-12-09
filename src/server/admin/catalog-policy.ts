@@ -237,20 +237,6 @@ export async function requiredColumns(table: string): Promise<string[]> {
 		.map((row) => row.name);
 }
 
-/** Does the actor satisfy this access level? */
-export async function actorAllows(
-	access: Access,
-	capability: Capability | undefined,
-	actor: Actor | null,
-): Promise<boolean> {
-	if (access === "public") return true;
-	if (!actor) return false;
-	if (access === "self") return true;
-	if (!capability) return false;
-	const assignments = await loadAssignments(actor.id);
-	return hasCapability(actor, capability, {}, assignments);
-}
-
 // ---------------------------------------------------------------------------
 // Response projection
 // ---------------------------------------------------------------------------
@@ -357,8 +343,9 @@ export function sameFieldValue(before: unknown, after: unknown): boolean {
 /** Does the actor hold the bypass capability (the full-visibility decision)? */
 export async function hasFullVisibility(policy: CollectionPolicy, actor: Actor | null): Promise<boolean> {
 	const capability = policy.publicOmitBypass ?? policy.publicRead?.capability;
-	if (!capability) return false;
-	return actorAllows("capability", capability, actor);
+	if (!capability || !actor) return false;
+	const assignments = await loadAssignments(actor.id);
+	return hasCapability(actor, capability, {}, assignments);
 }
 
 /** Quote a column or table identifier verified against an allow-list. */
