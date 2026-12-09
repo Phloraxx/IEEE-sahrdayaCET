@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
-import { motion } from "framer-motion";
+import { Reveal } from "@/components/ui/reveal";
 import { useHydratedReducedMotion } from "@/lib/use-hydrated-reduced-motion";
 import { Link } from "react-router";
 import { ArrowUpRight, ChevronLeft, ChevronRight, Globe2, Users } from "lucide-react";
@@ -50,22 +50,11 @@ const MarqueeText: React.FC<{ text: string }> = ({ text }) => {
   const displayText = reduceMotion ? text : repeated;
   return (
     <div className="overflow-hidden whitespace-nowrap">
-      <motion.div
-        className="inline-block"
-        animate={reduceMotion ? undefined : { x: ["0%", "-50%"] }}
-        transition={reduceMotion ? undefined : {
-          x: {
-            repeat: Infinity,
-            repeatType: "loop",
-            duration: 8,
-            ease: "linear",
-          },
-        }}
-      >
+      <div className={reduceMotion ? "inline-block" : "execom-marquee-track inline-block"}>
         <span className="text-[10px] md:text-xs font-mono tracking-[0.3em] text-ieee-blue uppercase">
           {displayText}
         </span>
-      </motion.div>
+      </div>
     </div>
   );
 };
@@ -84,16 +73,10 @@ const MemberCard: React.FC<{ member: Member; index: number; duplicate?: boolean 
   const portraitSrcSet = buildSrcSet(member.image);
 
   return (
-    <motion.div
+    <Reveal
       className="flex flex-col group cursor-pointer"
-      initial={reduceMotion ? false : { opacity: 0, y: 60 }}
-      whileInView={reduceMotion ? undefined : { opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-50px" }}
-      transition={reduceMotion ? { duration: 0 } : {
-        duration: 0.7,
-        delay: index * 0.12,
-        ease: [0.2, 0.65, 0.3, 0.9],
-      }}
+      delay={reduceMotion ? 0 : index * 120}
+      y={60}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
@@ -134,7 +117,7 @@ const MemberCard: React.FC<{ member: Member; index: number; duplicate?: boolean 
           </span>
         </div>
 
-        <motion.div
+        <div
           className="absolute bottom-4 left-4 right-4 z-20 flex items-center justify-between opacity-100 transition-opacity duration-300 sm:opacity-0 sm:group-hover:opacity-100"
         >
           <div className="flex gap-2">
@@ -157,7 +140,7 @@ const MemberCard: React.FC<{ member: Member; index: number; duplicate?: boolean 
               </a>
             )}
 </div>
-        </motion.div>
+        </div>
 
         <div className="absolute bottom-3 right-3 z-20 opacity-20 group-hover:opacity-0 transition-opacity">
           <span className="font-pixel text-4xl md:text-5xl text-white font-bold">
@@ -171,7 +154,7 @@ const MemberCard: React.FC<{ member: Member; index: number; duplicate?: boolean 
       <div className="mt-1 overflow-hidden rounded-xs">
         <MarqueeText text={member.tagline} />
       </div>
-    </motion.div>
+    </Reveal>
   );
 };
 
@@ -419,7 +402,6 @@ const DragCarousel: React.FC<{ members: Member[] }> = ({ members }) => {
 export const Execom: React.FC<{ members: ExecomMemberDoc[] }> = ({
   members,
 }) => {
-  const reduceMotion = useHydratedReducedMotion();
   const membersList: Member[] = members.map(member => ({
     id: member.id,
     name: member.name,
@@ -450,28 +432,17 @@ export const Execom: React.FC<{ members: ExecomMemberDoc[] }> = ({
           </div>
 
           <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
-            <motion.div
-              initial={reduceMotion ? false : { opacity: 0, y: 30 }}
-              whileInView={reduceMotion ? undefined : { opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={reduceMotion ? { duration: 0 } : { duration: 0.8 }}
-            >
+            <Reveal y={30}>
               <h2 className="text-3xl md:text-5xl lg:text-6xl font-bold text-gray-900 tracking-tight leading-[1.1]">
                 Meet the people{" "}
                 <br />
                 <span className="text-ieee-blue">behind the vision.</span>
               </h2>
-            </motion.div>
-            <motion.p
-              className="text-sm md:text-base text-gray-500 max-w-sm font-mono"
-              initial={reduceMotion ? false : { opacity: 0 }}
-              whileInView={reduceMotion ? undefined : { opacity: 1 }}
-              viewport={{ once: true }}
-              transition={reduceMotion ? { duration: 0 } : { delay: 0.3, duration: 0.8 }}
-            >
+            </Reveal>
+            <Reveal className="text-sm md:text-base text-gray-500 max-w-sm font-mono" delay={300} y={0}>
               The executive committee driving innovation, collaboration, and
               excellence at IEEE Sahrdaya SB.
-            </motion.p>
+            </Reveal>
           </div>
         </div>
 
@@ -492,12 +463,9 @@ export const Execom: React.FC<{ members: ExecomMemberDoc[] }> = ({
         </div>
 
         {/* CTA */}
-        <motion.div
+        <Reveal
           className="mt-16 md:mt-24 flex flex-col md:flex-row items-center justify-center gap-4 text-center"
-          initial={reduceMotion ? false : { opacity: 0, y: 20 }}
-          whileInView={reduceMotion ? undefined : { opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={reduceMotion ? { duration: 0 } : { duration: 0.6 }}
+          y={20}
         >
           <div className="h-px w-16 bg-gray-200 hidden md:block" />
           <p className="font-mono text-xs text-gray-600 tracking-[0.2em] uppercase">
@@ -512,7 +480,7 @@ export const Execom: React.FC<{ members: ExecomMemberDoc[] }> = ({
             Join IEEE <ArrowUpRight className="w-3.5 h-3.5" />
           </a>
           <div className="h-px w-16 bg-gray-200 hidden md:block" />
-        </motion.div>
+        </Reveal>
       </div>
     </section>
   );
