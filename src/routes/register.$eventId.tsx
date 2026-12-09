@@ -1,6 +1,7 @@
 import { isMissingRecord, publicDataUnavailable } from "@/server/public/errors.server";
 import { useLoaderData, useParams, type LoaderFunctionArgs } from "react-router";
 import RegisterPage from "@/features/register/RegisterPage";
+import { Toaster } from "@/components/ui/sonner";
 import { fetchEventForRegistration } from "@/server/public/registration.server";
 
 export const meta = () => [
@@ -18,5 +19,10 @@ export async function loader({ params }: LoaderFunctionArgs) {
 export default function RouteRegister() {
   const { event } = useLoaderData<typeof loader>();
   const { eventId = "" } = useParams();
-  return <RegisterPage eventId={eventId} initialEvent={event} />;
+  return (
+    <>
+      <RegisterPage eventId={eventId} initialEvent={event} />
+      <Toaster />
+    </>
+  );
 }

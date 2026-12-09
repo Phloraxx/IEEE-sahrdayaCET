@@ -16,6 +16,7 @@ import {
 	activeAssignments,
 	authRole,
 	canonicalRoleCode,
+	capabilitiesForRole,
 	effectiveCapabilities,
 	hasEventCapability,
 	mayGrantAssignmentTo,
@@ -30,6 +31,7 @@ import {
 	type Capability,
 } from "@/server/authz/capabilities";
 import { getEventEndTimestamp } from "@/lib/event-lifecycle";
+import { canonicalWorkspaceRole, type WorkspaceAssignment, type WorkspaceMe } from "@/lib/workspace-permissions";
 import { recomputeEventCounters, reconcileEventWaitlist } from "@/server/registration/waitlist";
 import { AppError, WorkspaceError, fail } from "@/server/http/errors";
 
@@ -65,7 +67,7 @@ function toAssignment(row: AssignmentRow): Assignment {
 		id: row.id,
 		userId: row.user_id,
 		roleCode: row.role_code,
-		scopeType: row.scope_type,
+		scopeType: row.scope_type as WorkspaceAssignment["scopeType"],
 		societyId: row.society_id,
 		eventId: row.event_id,
 		active: row.active === 1,
@@ -180,14 +182,14 @@ async function queryEnrichedAssignments(
 	return result.rows;
 }
 
-function formatAssignmentRow(row: EnrichedAssignmentRow): Record<string, unknown> {
+function formatAssignmentRow(row: EnrichedAssignmentRow): WorkspaceAssignment {
+	const roleCode = row.role_code;
 	return {
 		id: row.id,
 		userId: row.user_id,
 		roleCode: row.role_code,
-		canonicalRoleCode: canonicalRoleCode(row.role_code),
 		title: row.title ?? "",
-		scopeType: row.scope_type,
+		scopeType: row.scope_type as WorkspaceAssignment["scopeType"],
 		societyId: row.society_id ?? "",
 		eventId: row.event_id ?? "",
 		societyName: row.society_name ?? "",
@@ -201,6 +203,10 @@ function formatAssignmentRow(row: EnrichedAssignmentRow): Record<string, unknown
 		notes: row.notes ?? "",
 		userName: row.user_name ?? "",
 		userEmail: row.user_email ?? "",
+		// The UI reads these to decide which buttons to show; the server re-derives
+		// every decision from the role code, so a tampered value changes nothing.
+		accessRole: canonicalWorkspaceRole(roleCode),
+		capabilities: [...capabilitiesForRole(roleCode)],
 	};
 }
 
@@ -208,7 +214,7 @@ function formatAssignmentRow(row: EnrichedAssignmentRow): Record<string, unknown
 // GET /api/workspace/me
 // ---------------------------------------------------------------------------
 
-export async function getWorkspaceMe(actor: Actor) {
+export async function getWorkspaceMe(actor: Actor): Promise<WorkspaceMe> {
 	const rows = await queryEnrichedAssignments("a.user_id = ? AND a.active = 1", [actor.id]);
 	const assignments = rows.map(toAssignment);
 	const capabilities = effectiveCapabilities(actor, assignments);

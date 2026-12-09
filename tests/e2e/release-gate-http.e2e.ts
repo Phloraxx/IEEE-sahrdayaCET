@@ -126,13 +126,18 @@ test.describe("release gate — HTTP contract", () => {
 		expect(forged.status()).toBe(200);
 		expect(await forged.json()).toEqual({ user: null });
 
-		const guard = await request.get("/api/admin/data-health");
+		const guard = await request.get("/api/workspace/me");
 		expect(guard.status()).toBe(401);
 
-		// The admin shell answers an anonymous request with an honest redirect to
-		// the site root on the server, so a crawler or a no-JS client never sees a
-		// 200 for a page it cannot use. The client guard then starts sign-in.
-		const page = await anonymous(request, "/admin/data-health");
+		// A retired workspace address redirects without revealing anything about
+		// the caller's session, and the destination answers an anonymous request
+		// with an honest redirect to the site root on the server, so a crawler or a
+		// no-JS client never sees a 200 for a page it cannot use.
+		const retired = await anonymous(request, "/admin/data-health");
+		expect(retired.status()).toBe(301);
+		expect(retired.headers().location).toBe("/admin/settings");
+
+		const page = await anonymous(request, "/admin/settings");
 		expect(page.status()).toBe(302);
 		expect(page.headers().location).toBe("/");
 	});

@@ -50,34 +50,8 @@ export default [
 
   // Admin surface (phase 4). Branch capabilities see every event; a scoped actor
   // sees only the events where they hold the capability.
-  route("api/admin/registrations", "routes/api.admin.registrations.ts"),
-  route("api/admin/registrations/:id", "routes/api.admin.registrations.$id.ts"),
-  route("api/admin/payments", "routes/api.admin.payments.ts"),
-  route("api/admin/payments/summary", "routes/api.admin.payments.summary.ts"),
-  route("api/admin/data-health", "routes/api.admin.data-health.ts"),
-  // The branch user directory. `/api/records/users` is a self policy and
-  // cannot back the admin list, so this is its own admin-only route.
-  route("api/admin/users", "routes/api.admin.users.ts"),
-  route("api/admin/events", "routes/api.admin.events.ts"),
-  route("api/admin/events/:id", "routes/api.admin.events.$id.ts"),
-  route("api/admin/societies", "routes/api.admin.societies.ts"),
-  route("api/admin/societies/:id", "routes/api.admin.societies.$id.ts"),
-  route("api/admin/execom", "routes/api.admin.execom.ts"),
-  route("api/admin/execom/:id", "routes/api.admin.execom.$id.ts"),
-  route("api/admin/events/:id/archive", "routes/api.admin.events.$id.archive.ts"),
-  route("api/admin/events/:id/cancel", "routes/api.admin.events.$id.cancel.ts"),
-  route("api/admin/events/:id/recompute", "routes/api.admin.events.$id.recompute.ts"),
-  route("api/admin/events/:id/operations", "routes/api.admin.events.$id.operations.ts"),
-  route("api/admin/events/:id/registrations/manual", "routes/api.admin.events.$id.registrations.manual.ts"),
-  route("api/admin/registrations/:id/command", "routes/api.admin.registrations.$id.command.ts"),
-  route("api/admin/registrations/:id/notifications", "routes/api.admin.registrations.$id.notifications.ts"),
-  route(
-    "api/admin/registrations/:id/notifications/:kind/resend",
-    "routes/api.admin.registrations.$id.notifications.$kind.resend.ts",
-  ),
-  route("api/admin/cancellation-requests/:id/decision", "routes/api.admin.cancellation-requests.$id.decision.ts"),
-  route("api/admin/users/:id/membership", "routes/api.admin.users.$id.membership.ts"),
-  route("api/admin/users/:id/role", "routes/api.admin.users.$id.role.ts"),
+  // The administrative surfaces read through their route loaders and write
+  // through their route actions, so the browser API they used to call is gone.
 
   // Attendance V2 (phase 5). Append-only records; state is derived from history.
   route("api/events/:id/attendance/sessions", "routes/api.events.$id.attendance.sessions.ts"),
@@ -147,25 +121,40 @@ export default [
   route("verify", "routes/verify.tsx"),
 
   route("admin", "routes/admin.tsx", [
-    index("routes/admin.index.tsx"),
-    route("dashboard", "routes/admin.dashboard.tsx"),
+    index("routes/admin.dashboard.tsx"),
+    route("dashboard", "routes/admin.dashboard-redirect.ts"),
+    // Seven principal destinations. Everything a page used to do on its own is a
+    // tab inside one of them; the old addresses are redirects.
+    route("people", "routes/admin.people.tsx"),
+    route("finance", "routes/admin.finance.tsx"),
+    route("website", "routes/admin.website.tsx"),
+    route("settings", "routes/admin.settings.tsx"),
     route("events", "routes/admin.events.index.tsx"),
+    route("events/export.csv", "routes/admin.events-export.ts"),
     route("events/new", "routes/admin.events.new.tsx"),
+    route("events/registrations", "routes/admin.events.registrations.tsx"),
+    route("events/registrations.csv", "routes/admin.events.registrations-export.ts"),
+    route("events/certificates", "routes/admin.events.certificates.tsx"),
+    route("events/certificates.csv", "routes/admin.events.certificates-export.ts"),
     route("events/:id", "routes/admin.events.$id.tsx"),
-    route("events/:id/edit", "routes/admin.events.$id.edit.tsx"),
-    route("registrations", "routes/admin.registrations.index.tsx"),
-    route("certificates", "routes/admin.certificates.tsx"),
-    route("payments", "routes/admin.payments.tsx"),
-    route("registrations/:id", "routes/admin.registrations.$id.tsx"),
-    route("societies", "routes/admin.societies.index.tsx"),
-    route("societies/new", "routes/admin.societies.new.tsx"),
-    route("societies/:id/edit", "routes/admin.societies.$id.edit.tsx"),
-    route("execom", "routes/admin.execom.index.tsx"),
-    route("execom/new", "routes/admin.execom.new.tsx"),
-    route("execom/:id/edit", "routes/admin.execom.$id.edit.tsx"),
-    route("users", "routes/admin.users.tsx"),
-    route("access", "routes/admin.access.tsx"),
+    // The scan desk is an imperative tool (camera, keyboard wedge), not a report.
     route("check-in", "routes/admin.check-in.tsx"),
-    route("data-health", "routes/admin.data-health.tsx"),
+    // Legacy addresses, kept as redirects.
+    route("payments", "routes/admin.legacy-redirect.ts", { id: "admin-legacy-payments" }),
+    route("data-health", "routes/admin.legacy-redirect.ts", { id: "admin-legacy-data-health" }),
+    route("users", "routes/admin.legacy-redirect.ts", { id: "admin-legacy-users" }),
+    route("access", "routes/admin.legacy-redirect.ts", { id: "admin-legacy-access" }),
+    route("execom", "routes/admin.legacy-redirect.ts", { id: "admin-legacy-execom" }),
+    route("execom/new", "routes/admin.legacy-redirect.ts", { id: "admin-legacy-execom-new" }),
+    route("execom/:id/edit", "routes/admin.legacy-redirect.ts", { id: "admin-legacy-execom-edit" }),
+    route("registrations", "routes/admin.legacy-redirect.ts", { id: "admin-legacy-registrations" }),
+    // The attendee drawer is still its own page; it is the last admin surface on
+    // the old transport and gets rebuilt with the event workspace tabs.
+    route("registrations/:id", "routes/admin.registrations.$id.tsx"),
+    route("certificates", "routes/admin.legacy-redirect.ts", { id: "admin-legacy-certificates" }),
+    route("societies", "routes/admin.legacy-redirect.ts", { id: "admin-legacy-societies" }),
+    route("societies/new", "routes/admin.legacy-redirect.ts", { id: "admin-legacy-societies-new" }),
+    route("societies/:id/edit", "routes/admin.legacy-redirect.ts", { id: "admin-legacy-societies-edit" }),
+    route("events/:id/edit", "routes/admin.legacy-redirect.ts", { id: "admin-legacy-event-edit" }),
   ]),
 ] satisfies RouteConfig;

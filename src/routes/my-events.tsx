@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { toast } from "sonner";
+import { AppProviders } from "@/components/app-providers";
 import {
   AlertTriangle,
   ArrowRight,
@@ -275,7 +276,15 @@ function EventSection({ title, eyebrow, items, onManageCancellation }: { title: 
     </section>
   );
 }
-export default function MyEventsPage() {
+export default function MyEventsRoute() {
+  return (
+    <AppProviders>
+      <MyEventsPage />
+    </AppProviders>
+  );
+}
+
+function MyEventsPage() {
   const { user, status } = useAuth();
   const queryClient = useQueryClient();
   const [cancellationItem, setCancellationItem] = useState<MyEventItem | null>(null);

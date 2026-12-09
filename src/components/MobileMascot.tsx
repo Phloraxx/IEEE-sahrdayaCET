@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { motion } from "framer-motion";
 import { useHydratedReducedMotion } from "@/lib/use-hydrated-reduced-motion";
 import { MASCOT_BODY, MASCOT_HEAD, PixelGrid } from "./mascot";
 
@@ -102,6 +101,17 @@ export function MobileMascot({
   const headGrid = <PixelGrid grid={head} size={pixel} />;
   const bodyGrid = <PixelGrid grid={MASCOT_BODY} size={pixel} />;
 
+  // Plain transforms with CSS transitions. This glyph sits in the shell of every
+  // page, so it used to pull framer-motion (39 KB gzipped) into every document
+  // for four small transform animations. The idle behaviour is unchanged: the
+  // state machine above still picks the action, the CSS only interpolates it.
+  const bodyTransform =
+    action === "jumping" ? "translate3d(0, -4px, 0)" : action === "crouching" ? "translate3d(0, 1px, 0)" : "none";
+  const headTransform =
+    action === "looking" ? `translate3d(${lookDir === "left" ? -2 : lookDir === "right" ? 2 : 0}px, 0, 0)` : "none";
+  const jumpEase = action === "jumping" ? "cubic-bezier(0.34, 1.56, 0.64, 1) 260ms" : "cubic-bezier(0.34, 1.2, 0.64, 1) 220ms";
+  const armAngle = action === "jumping" ? 26 : action === "crouching" ? 12 : 0;
+
   return (
     <span
       aria-hidden="true"
@@ -109,84 +119,51 @@ export function MobileMascot({
       className="relative block shrink-0"
       style={{ width: sectionSize, height: sectionSize * 2 }}
     >
-      <motion.span
+      <span
         className="absolute inset-x-0 top-0 block"
-        animate={
-          placement === "dock" && !reduceMotion
-            ? {
-                y: action === "jumping" ? -4 : action === "crouching" ? 1 : 0,
-                x: action === "looking" ? (lookDir === "left" ? -2 : lookDir === "right" ? 2 : 0) : 0,
-              }
-            : {}
-        }
-        transition={
-          action === "jumping"
-            ? { type: "spring", stiffness: 500, damping: 14 }
-            : { type: "spring", stiffness: 300, damping: 20 }
-        }
+        style={{ transform: bodyTransform, transition: `transform ${jumpEase}` }}
       >
-        <motion.span
-          className="block"
-          animate={
-            placement === "dock" && !reduceMotion && action === "headBob"
-              ? { rotate: [0, -10, 10, -6, 0] }
-              : {}
-          }
-          transition={{ duration: 0.9, ease: "easeInOut" }}
+        <span
+          className={action === "headBob" ? "mascot-head-bob block" : "block"}
+          style={{ transform: headTransform, transition: `transform ${jumpEase}` }}
         >
           {headGrid}
-        </motion.span>
-      </motion.span>
-      <motion.span
+        </span>
+      </span>
+      <span
         className="absolute block"
-        style={{ top: sectionSize, originY: 1 }}
-        animate={
-          placement === "dock" && !reduceMotion
-            ? { scaleY: action === "crouching" ? 0.8 : 1, y: action === "jumping" ? -4 : 0 }
-            : {}
-        }
-        transition={{ type: "spring", stiffness: 300, damping: 20 }}
+        style={{
+          top: sectionSize,
+          transformOrigin: "bottom center",
+          transform: `scaleY(${action === "crouching" ? 0.8 : 1}) translate3d(0, ${action === "jumping" ? -4 : 0}px, 0)`,
+          transition: `transform ${jumpEase}`,
+        }}
       >
         {/* Arms are drawn separately from the 8x8 body, the same way the
             desktop mascot draws them: blue sleeve, then a skin-coloured hand. */}
-        <motion.span
-          className="absolute"
-          style={{ left: -pixel * 1.5, top: 0, transformOrigin: "top center" }}
-          animate={
-            placement === "dock" && !reduceMotion
-              ? { rotate: action === "jumping" ? -26 : action === "crouching" ? 12 : 0 }
-              : {}
-          }
-          transition={{ duration: reduceMotion ? 0 : 0.15 }}
-        >
-          {[0, 1, 2, 3].map((row) => (
-            <span
-              key={row}
-              className="block"
-              style={{ width: pixel * 1.5, height: pixel, backgroundColor: row < 2 ? "#00629B" : "#f5d5b8" }}
-            />
-          ))}
-        </motion.span>
-        <motion.span
-          className="absolute"
-          style={{ right: -pixel * 1.5, top: 0, transformOrigin: "top center" }}
-          animate={
-            placement === "dock" && !reduceMotion
-              ? { rotate: action === "jumping" ? 26 : action === "crouching" ? -12 : 0 }
-              : {}
-          }
-          transition={{ duration: reduceMotion ? 0 : 0.15 }}
-        >
-          {[0, 1, 2, 3].map((row) => (
-            <span
-              key={row}
-              className="block"
-              style={{ width: pixel * 1.5, height: pixel, backgroundColor: row < 2 ? "#00629B" : "#f5d5b8" }}
-            />
-          ))}
-        </motion.span>
+        {([-1, 1] as const).map((side) => (
+          <span
+            key={side}
+            className="absolute block"
+            style={{
+              [side < 0 ? "left" : "right"]: -pixel * 1.5,
+              top: 0,
+              transformOrigin: "top center",
+              transform: `rotate(${armAngle * side}deg)`,
+              transition: "transform 150ms ease-out",
+            }}
+          >
+            {[0, 1, 2, 3].map((row) => (
+              <span
+                key={row}
+                className="block"
+                style={{ width: pixel * 1.5, height: pixel, backgroundColor: row < 2 ? "#00629B" : "#f5d5b8" }}
+              />
+            ))}
+          </span>
+        ))}
         {bodyGrid}
-      </motion.span>
+      </span>
     </span>
   );
 }

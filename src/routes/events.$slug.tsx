@@ -30,6 +30,7 @@ import Footer from "@/components/Footer";
 import { APP_URL } from "@/lib/constants";
 import { htmlToPlainText } from "@/lib/rich-text";
 import { sanitizeRichHtml } from "@/lib/rich-text.server";
+import { Toaster } from "@/components/ui/sonner";
 import { formatAppDateISO, formatDate, formatDay, formatEventTime, formatMonth, formatWeekdayShort, formatYear } from "@/lib/dates";
 import { eventTitleSize, MOTION_DURATION, MOTION_EASE } from "@/lib/motion";
 import type { EventAvailabilityKind } from "@/lib/event-availability";
@@ -135,7 +136,20 @@ function physicalLocation(event: SerializableEvent) {
   };
 }
 
-export default function EventDetailPage() {
+/**
+ * The toast host is mounted by the route, not by the root document, so a page
+ * that raises no toasts never downloads the toast runtime.
+ */
+export default function EventDetailRoute() {
+  return (
+    <>
+      <EventDetailPage />
+      <Toaster />
+    </>
+  );
+}
+
+function EventDetailPage() {
   const { event } = useLoaderData<typeof loader>();
   const { user, status: authStatus } = useAuth();
   const [myRegistration, setMyRegistration] = useState<MyEventRegistration | null>(null);

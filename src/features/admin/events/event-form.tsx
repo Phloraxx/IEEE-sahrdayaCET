@@ -1,13 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { useFetcher, useNavigate, useSearchParams } from "react-router";
 import { CalendarDays, Check, CircleDollarSign, Eye, ExternalLink, Loader2, MapPin, MessageCircle, TicketCheck, Users, WalletCards, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { fromAppDateOnly, fromAppDateTimeLocal, formatEventDateTime, getAppDayBounds, toAppDateOnly, toAppDateTimeLocal } from "@/lib/dates";
 import { ImageUpload } from "@/components/admin/image-upload";
@@ -15,26 +13,47 @@ import { CustomFieldBuilder, type FormField } from "@/components/admin/custom-fi
 import { CouponManager } from "@/components/admin/coupon-manager";
 import type { Coupon } from "@/types";
 import { finalPaiseAfterPercentDiscount, isFractionalRupeePaise } from "@/lib/pricing";
-import {
-  getAdminEvent,
-  getAdminEventPrivateDetails,
-  listEventCoupons,
-  saveAdminEvent,
-  saveAdminEventPrivateDetails,
-  type AdminEventPrivateDetails,
-} from "@/lib/data/admin-events.client";
-import { listAdminSocieties } from "@/lib/data/admin-societies.client";
 import { getEventAttendanceMode, type EventAttendanceMode } from "@/lib/event-presentation";
 import { normalizeEligibleProgrammes, normalizeEligibleSemesters } from "@/lib/event-audience";
 import { EventAudienceEditor } from "@/features/admin/events/event-audience-editor";
 import { EventRequirementsEditor } from "@/features/admin/events/event-requirements-editor";
 import { MAX_ATTENDEE_NOTE_LENGTH, memberPrice, normalizeEventRequirements, validateEventRequirements } from "@/lib/event-requirements";
 
+export interface AdminEventPrivateDetails {
+  whatsappGroupUrl: string;
+  virtualJoinUrl: string;
+  joinInstructions: string;
+}
+
 type RegistrationMethod = "internal" | "external" | "closed";
 type SetupSection = "details" | "registration" | "fees" | "communication" | "preview";
 type Availability = "open" | "scheduled" | "paused";
 interface SocietyOption { id: string; name: string; }
-interface EventFormProps { mode: "create" | "edit"; eventId?: string; initialSocietyId?: string; allowSocietyTransfer?: boolean; }
+interface EventFormProps {
+  mode: "create" | "edit";
+  eventId?: string;
+  /** The stored configuration from the route loader; absent when creating. */
+  initial?: EditorEvent | null;
+  /** The banner's public URL for the preview, when one exists. */
+  bannerUrl?: string;
+  societies: SocietyOption[];
+  coupons?: Coupon[];
+  privateDetails?: AdminEventPrivateDetails;
+  initialSocietyId?: string;
+  allowSocietyTransfer?: boolean;
+}
+export interface EditorEvent {
+  slug: string;
+  title: string; description: string; date: string; endDate: string; timeTbc: boolean; timezone: string;
+  venue: string; locationAddress: string; attendanceMode: string; price: number; ieeeMemberDiscountPercent: number;
+  maxCapacity: number; status: string; societyId: string; registrationMode: string; registrationOpen: boolean;
+  registrationStart: string; registrationDeadline: string; checkInEnabled: boolean; collectIeeeMember: boolean;
+  eligibleSemesters: string[]; eligibleProgrammes: string[]; requirements: string[]; attendeeNote: string;
+  allowSelfCancellation: boolean; selfCancellationUntil: string; refundRequestUntil: string; refundPolicy: string;
+  waitlistEnabled: boolean; waitlistOfferMinutes: number; contactEmail: string; contactPhone: string;
+  externalLink: string; externalFormUrl: string; tags: string; formTemplate: Array<Record<string, unknown>>;
+  banner: string;
+}
 interface EventFormState {
   title: string; description: string; date: string; endDate: string; timeTbc: boolean; venue: string; timezone: string; attendanceMode: EventAttendanceMode; locationAddress: string; price: string;
   ieeeMemberDiscountPercent: string; maxCapacity: string; status: string; society: string;
@@ -80,15 +99,6 @@ function eventEndTimestamp(form: EventFormState) {
   if (!Number.isFinite(start)) return Number.NaN;
   return form.timeTbc ? Date.parse(getAppDayBounds(new Date(start)).endIso) : start;
 }
-function same(a: unknown, b: unknown) { return JSON.stringify(a) === JSON.stringify(b); }
-function requestErrorMessage(error: unknown, fallback: string) {
-  if (error && typeof error === "object") {
-    const response = (error as { response?: { error?: unknown; message?: unknown; data?: { error?: unknown; message?: unknown } } }).response;
-    const detail = response?.error ?? response?.data?.error ?? response?.data?.message ?? response?.message;
-    if (typeof detail === "string" && detail.trim()) return detail;
-  }
-  return error instanceof Error && error.message && error.message !== "Something went wrong." ? error.message : fallback;
-}
 function choice(active: boolean) {
   return `flex min-h-24 cursor-pointer flex-col justify-between rounded-xl border p-4 text-left transition-colors ${active ? "border-primary bg-primary/5 ring-1 ring-primary/20" : "border-border bg-background hover:bg-muted/35"}`;
 }
@@ -103,43 +113,113 @@ function TagsEditor({ value, onChange }: { value: string; onChange: (value: stri
 function QuestionPreview({ field }: { field: FormField }) {
   return <div className="space-y-2"><div className="text-xs font-semibold">{field.label || "Untitled question"}{field.required ? " *" : ""}</div>{field.type === "textarea" ? <div className="h-20 rounded-lg border border-input bg-muted/20" /> : field.type === "radio" || field.type === "boolean" ? <div className="grid gap-2 sm:grid-cols-2">{(field.type === "boolean" ? ["Yes", "No"] : field.options).filter(Boolean).slice(0, 4).map((option) => <div key={option} className="rounded-lg border border-input px-3 py-2 text-xs text-muted-foreground">{option}</div>)}</div> : field.type === "checkbox" ? <div className="flex items-center gap-2 rounded-lg border border-input px-3 py-3 text-xs text-muted-foreground"><span className="h-4 w-4 rounded border border-input" />{field.defaultValue || field.label || "Checkbox"}</div> : <div className="h-10 rounded-lg border border-input bg-muted/20" />}</div>;
 }
-export function EventForm({ mode, eventId, initialSocietyId, allowSocietyTransfer = false }: EventFormProps) {
-  const navigate = useNavigate(); const queryClient = useQueryClient(); const [searchParams, setSearchParams] = useSearchParams();
-  const isEdit = mode === "edit"; const requested = searchParams.get("section") as SetupSection | null;
-  const section: SetupSection = requested && SECTIONS.some((item) => item.id === requested) ? requested : "details";
-  const [form, setForm] = useState<EventFormState>(() => ({ ...EMPTY_STATE, society: initialSocietyId || "" }));
-  const [bannerFile, setBannerFile] = useState<File | null>(null); const [removeBanner, setRemoveBanner] = useState(false);
-  const [customFields, setCustomFields] = useState<FormField[]>([]); const [coupons, setCoupons] = useState<Coupon[]>([]);
-  const [privateDetails, setPrivateDetails] = useState<AdminEventPrivateDetails>(EMPTY_PRIVATE_DETAILS);
+/** Turn a stored event into the editor's string-shaped state. */
+function hydrate(initial: EditorEvent): EventFormState {
+  const timeTbc = initial.timeTbc;
+  return {
+    title: initial.title,
+    description: initial.description,
+    date: timeTbc ? toAppDateOnly(initial.date) : toAppDateTimeLocal(initial.date),
+    endDate: timeTbc ? "" : toAppDateTimeLocal(initial.endDate),
+    timeTbc,
+    venue: initial.venue,
+    timezone: initial.timezone || "Asia/Kolkata",
+    attendanceMode: getEventAttendanceMode({ attendanceMode: initial.attendanceMode, venue: initial.venue }),
+    locationAddress: initial.locationAddress,
+    price: String(initial.price ?? 0),
+    ieeeMemberDiscountPercent: String(initial.ieeeMemberDiscountPercent ?? 0),
+    maxCapacity: initial.maxCapacity > 0 ? String(initial.maxCapacity) : "",
+    status: initial.status || "draft",
+    society: initial.societyId,
+    registrationMode: safeMode(initial.registrationMode, initial.registrationOpen, initial.externalFormUrl),
+    registrationOpen: initial.registrationOpen,
+    checkInEnabled: initial.checkInEnabled,
+    collectIeeeMember: initial.collectIeeeMember,
+    eligibleSemesters: normalizeEligibleSemesters(initial.eligibleSemesters),
+    eligibleProgrammes: normalizeEligibleProgrammes(initial.eligibleProgrammes),
+    requirements: normalizeEventRequirements(initial.requirements),
+    attendeeNote: initial.attendeeNote,
+    registrationStart: toAppDateTimeLocal(initial.registrationStart),
+    registrationDeadline: toAppDateTimeLocal(initial.registrationDeadline),
+    allowSelfCancellation: initial.allowSelfCancellation,
+    selfCancellationUntil: toAppDateTimeLocal(initial.selfCancellationUntil),
+    refundRequestUntil: toAppDateTimeLocal(initial.refundRequestUntil),
+    refundPolicy: initial.refundPolicy,
+    waitlistEnabled: initial.waitlistEnabled,
+    waitlistOfferMinutes: String(initial.waitlistOfferMinutes || 360),
+    contactEmail: initial.contactEmail,
+    contactPhone: initial.contactPhone,
+    externalLink: initial.externalLink,
+    tags: initial.tags,
+    externalFormUrl: initial.externalFormUrl,
+  };
+}
+
+export function EventForm({
+  mode,
+  eventId,
+  initial,
+  bannerUrl,
+  societies,
+  coupons: initialCoupons = [],
+  privateDetails: initialPrivateDetails = EMPTY_PRIVATE_DETAILS,
+  initialSocietyId,
+  allowSocietyTransfer = false,
+}: EventFormProps) {
+  const navigate = useNavigate();
+  const fetcher = useFetcher<{ ok: boolean; error?: string; id?: string }>();
+  const [searchParams] = useSearchParams();
+  const isEdit = mode === "edit";
+  const requested = searchParams.get("section") as SetupSection | null;
+  // The section is local state: the form holds unsaved edits, and navigating to
+  // switch a section would re-run the loader and discard them. A deep link still
+  // opens the section it names.
+  const [section, setSectionState] = useState<SetupSection>(
+    requested && SECTIONS.some((item) => item.id === requested) ? requested : "details",
+  );
+  const [form, setForm] = useState<EventFormState>(() =>
+    initial ? hydrate(initial) : { ...EMPTY_STATE, society: initialSocietyId || "" },
+  );
+  const [bannerFile, setBannerFile] = useState<File | null>(null);
+  const [removeBanner, setRemoveBanner] = useState(false);
+  const [customFields, setCustomFields] = useState<FormField[]>(() => (initial?.formTemplate as unknown as FormField[] | undefined) ?? []);
+  const [coupons, setCoupons] = useState<Coupon[]>(initialCoupons);
+  const [privateDetails, setPrivateDetails] = useState<AdminEventPrivateDetails>(initialPrivateDetails);
   const [privateDirty, setPrivateDirty] = useState(false);
-  const [baseline, setBaseline] = useState<BaselineState | null>(null); const [submitting, setSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null); const [dirty, setDirty] = useState(false);
-  const [availabilityChoice, setAvailabilityChoice] = useState<Availability | null>(null); const [feeChoice, setFeeChoice] = useState<"free" | "paid" | null>(null);
-  const { data: societies } = useQuery<{ societies: SocietyOption[] }>({ queryKey: ["admin-societies-options"], queryFn: () => listAdminSocieties({ perPage: 200 }), staleTime: 60_000 });
-  const { data: existing, isLoading: existingLoading, error: existingError, refetch: refetchExisting } = useQuery<{ event: Record<string, unknown> }>({ queryKey: ["admin-event", eventId], queryFn: () => getAdminEvent(eventId!), enabled: isEdit && Boolean(eventId) });
-  const { data: existingCoupons } = useQuery<{ coupons: Coupon[] }>({ queryKey: ["admin-event-coupons", eventId], queryFn: () => listEventCoupons(eventId!), enabled: isEdit && Boolean(eventId) });
-  const { data: existingPrivateDetails } = useQuery<AdminEventPrivateDetails>({ queryKey: ["admin-event-private-details", eventId], queryFn: () => getAdminEventPrivateDetails(eventId!), enabled: isEdit && Boolean(eventId), staleTime: 30_000 });
+  const [baseline, setBaseline] = useState<BaselineState | null>(() =>
+    initial
+      ? { form: hydrate(initial), customFields: (initial.formTemplate as unknown as FormField[] | undefined) ?? [], coupons: initialCoupons }
+      : null,
+  );
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const [availabilityChoice, setAvailabilityChoice] = useState<Availability | null>(null);
+  const [feeChoice, setFeeChoice] = useState<"free" | "paid" | null>(null);
+  const submitting = fetcher.state !== "idle";
+
   useEffect(() => {
-    if (!isEdit || !existing?.event) return; const e = existing.event;
-    const timeTbc = Boolean(e.timeTbc);
-    const hydrated: EventFormState = {
-      title: String(e.title ?? ""), description: String(e.description ?? ""), date: timeTbc ? toAppDateOnly(e.date as string | undefined) : toAppDateTimeLocal(e.date as string | undefined), endDate: timeTbc ? "" : toAppDateTimeLocal(e.endDate as string | undefined), timeTbc, venue: String(e.venue ?? ""), timezone: String(e.timezone ?? "") || "Asia/Kolkata", attendanceMode: getEventAttendanceMode({ attendanceMode: String(e.attendanceMode ?? ""), venue: String(e.venue ?? "") }), locationAddress: String(e.locationAddress ?? ""),
-      price: String(e.price ?? "0"), ieeeMemberDiscountPercent: String(Number(e.ieeeMemberDiscountPercent) || 0), maxCapacity: e.maxCapacity != null && Number(e.maxCapacity) > 0 ? String(e.maxCapacity) : "", status: String(e.status ?? "draft"), society: String(e.societyId ?? e.society ?? ""),
-      registrationMode: safeMode(e.registrationMode, e.registrationOpen, e.externalFormUrl), registrationOpen: Boolean(e.registrationOpen), checkInEnabled: Boolean(e.checkInEnabled), collectIeeeMember: Boolean(e.collectIeeeMember),
-      eligibleSemesters: normalizeEligibleSemesters(Array.isArray(e.eligibleSemesters) ? e.eligibleSemesters as string[] : []), eligibleProgrammes: normalizeEligibleProgrammes(Array.isArray(e.eligibleProgrammes) ? e.eligibleProgrammes as string[] : []), requirements: normalizeEventRequirements(e.requirements), attendeeNote: String(e.attendeeNote ?? ""),
-      registrationStart: toAppDateTimeLocal(e.registrationStart as string | undefined), registrationDeadline: toAppDateTimeLocal(e.registrationDeadline as string | undefined),
-      allowSelfCancellation: Boolean(e.allowSelfCancellation), selfCancellationUntil: toAppDateTimeLocal(e.selfCancellationUntil as string | undefined),
-      refundRequestUntil: toAppDateTimeLocal(e.refundRequestUntil as string | undefined), refundPolicy: String(e.refundPolicy ?? ""), waitlistEnabled: Boolean(e.waitlistEnabled), waitlistOfferMinutes: String(Number(e.waitlistOfferMinutes) || 360),
-      contactEmail: String(e.contactEmail ?? ""), contactPhone: String(e.contactPhone ?? ""),
-      externalLink: String(e.externalLink ?? ""), tags: String(e.tags ?? ""), externalFormUrl: String(e.externalFormUrl ?? ""),
-    };
-    const fields = Array.isArray(e.formTemplate) ? e.formTemplate as FormField[] : [];
-    setForm(hydrated); setCustomFields(fields); setAvailabilityChoice(null); setFeeChoice(null); setBaseline((current) => ({ form: hydrated, customFields: fields, coupons: current?.coupons ?? [] })); setDirty(false);
-  }, [existing, isEdit]);
-  useEffect(() => { if (!isEdit || !existingCoupons?.coupons) return; setCoupons(existingCoupons.coupons); setBaseline((current) => current ? { ...current, coupons: existingCoupons.coupons } : current); }, [existingCoupons, isEdit]);
-  useEffect(() => { if (!isEdit || !existingPrivateDetails || privateDirty) return; setPrivateDetails(existingPrivateDetails); }, [existingPrivateDetails, isEdit, privateDirty]);
-  useEffect(() => { if (!dirty) return; const handler = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; }; window.addEventListener("beforeunload", handler); return () => window.removeEventListener("beforeunload", handler); }, [dirty]);
-  const setSection = (next: SetupSection) => { const params = new URLSearchParams(searchParams); params.set("section", next); setSearchParams(params, { replace: true }); };
+    if (!dirty) return;
+    const handler = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [dirty]);
+
+  // The action answers with the saved id. Reset the dirty baseline, or move to
+  // the new event's workspace, from the server's answer rather than guessing.
+  useEffect(() => {
+    if (!fetcher.data?.ok || !isEdit) return;
+    const saved: EventFormState = { ...form, venue: form.attendanceMode === "online" ? "" : form.venue, locationAddress: form.attendanceMode === "online" ? "" : form.locationAddress, price: form.registrationMode === "internal" ? String(Number(form.price) || 0) : "0", requirements: normalizeEventRequirements(form.requirements), attendeeNote: form.attendeeNote.trim(), registrationOpen: form.registrationMode !== "closed" && form.registrationOpen };
+    setForm(saved);
+    setBaseline({ form: saved, customFields: [...customFields], coupons: [...coupons] });
+    setDirty(false);
+    setPrivateDirty(false);
+    setBannerFile(null);
+    setRemoveBanner(false);
+    toast.success("Event settings saved");
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reset exactly once per successful save
+  }, [fetcher.data]);
+
+  const setSection = (next: SetupSection) => setSectionState(next);
   const patch = <K extends keyof EventFormState>(key: K, value: EventFormState[K]) => { setDirty(true); setForm((current) => ({ ...current, [key]: value })); };
   /**
    * The host society is required in this editor (validation refuses a blank
@@ -166,14 +246,13 @@ export function EventForm({ mode, eventId, initialSocietyId, allowSocietyTransfe
   // current host in the list means the field never renders blank and never
   // reports an empty selection while the list is loading.
   const societyChoices = useMemo(() => {
-    const list = societies?.societies ?? [];
-    if (!form.society || list.some((society) => society.id === form.society)) return list;
-    return [{ id: form.society, name: form.society }, ...list];
+    if (!form.society || societies.some((society) => society.id === form.society)) return societies;
+    // Radix will not display a selected value with no matching item, and the
+    // stored host must never render blank while the list is in flight.
+    return [{ id: form.society, name: form.society }, ...societies];
   }, [societies, form.society]);
   const availability: Availability = useMemo(() => availabilityChoice ?? (!form.registrationOpen ? "paused" : form.registrationStart && timestamp(form.registrationStart) > Date.now() ? "scheduled" : "open"), [availabilityChoice, form.registrationOpen, form.registrationStart]);
   const feeMode: "free" | "paid" = feeChoice ?? (Number(form.price) > 0 ? "paid" : "free");
-  const existingRecord = existing?.event ?? null;
-  const setupChanged = !isEdit || Boolean(bannerFile) || removeBanner || Boolean(baseline && (!same(form, baseline.form) || !same(customFields, baseline.customFields) || !same(coupons, baseline.coupons)));
   const validate = () => {
     if (!form.title.trim()) return ["details", "Enter an event name."] as const; if (!form.society) return ["details", "Select the host society."] as const;
     if (!form.date) return ["details", "Set the event start date and time."] as const; if (form.attendanceMode !== "online" && !form.venue.trim()) return ["details", "Enter the event venue."] as const;
@@ -223,48 +302,40 @@ export function EventForm({ mode, eventId, initialSocietyId, allowSocietyTransfe
     waitlistEnabled: form.registrationMode === "internal" && form.waitlistEnabled, waitlistOfferMinutes: Math.max(15, Number(form.waitlistOfferMinutes) || 360),
     contactEmail: form.contactEmail.trim(), contactPhone: form.contactPhone.trim(), externalLink: form.externalLink.trim(), tags: form.tags.trim(), externalFormUrl: form.externalFormUrl.trim(),
     formTemplate: customFields, maxCapacity: form.maxCapacity ? Number(form.maxCapacity) : 0, coupons }); };
-  const handleSubmit = async (event: React.FormEvent) => {
-    event.preventDefault(); setSubmitError(null);
+  const handleSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    setSubmitError(null);
     if (isEdit && !baseline) { setSubmitError("This event has not finished loading. Reload before saving; nothing was changed."); return; }
     const validation = validate();
     if (validation) { setSubmitError(validation[1]); if (isEdit) setSection(validation[0]); return; }
-    setSubmitting(true);
-    try {
-      let savedEventId = eventId || "";
-      let persistedCoupons = coupons;
-      if (setupChanged) {
-        const result = await saveAdminEvent({ id: isEdit ? eventId : undefined, payload: buildPayload(), bannerFile, removeBanner });
-        savedEventId = result.event.id;
-        persistedCoupons = result.coupons ?? [];
-      }
-      if (isEdit && privateDirty) {
-        await saveAdminEventPrivateDetails(savedEventId, form.attendanceMode === "onsite" ? { ...privateDetails, virtualJoinUrl: "", joinInstructions: "" } : privateDetails);
-      }
-      const savedForm: EventFormState = { ...form, venue: form.attendanceMode === "online" ? "" : form.venue, locationAddress: form.attendanceMode === "online" ? "" : form.locationAddress, price: form.registrationMode === "internal" ? String(Number(form.price) || 0) : "0", requirements: normalizeEventRequirements(form.requirements), attendeeNote: form.attendeeNote.trim(), registrationOpen: form.registrationMode !== "closed" && form.registrationOpen };
-      setForm(savedForm); setCoupons(persistedCoupons); setBaseline({ form: savedForm, customFields: [...customFields], coupons: [...persistedCoupons] }); setDirty(false); setPrivateDirty(false); setBannerFile(null); setRemoveBanner(false); setAvailabilityChoice(null); setFeeChoice(null);
-      await Promise.all([queryClient.invalidateQueries({ queryKey: ["admin-events"] }), queryClient.invalidateQueries({ queryKey: ["admin-event"] }), queryClient.invalidateQueries({ queryKey: ["admin-event-coupons"] }), queryClient.invalidateQueries({ queryKey: ["admin-event-private-details"] }), queryClient.invalidateQueries({ queryKey: ["admin-event-operations"] }), queryClient.invalidateQueries({ queryKey: ["admin-stats"] })]);
-      if (!isEdit) { toast.success("Draft created. Finish the setup, then publish it from the event workspace."); navigate(`/admin/events/${savedEventId}/edit?section=details`, { replace: true }); }
-      else toast.success(privateDirty && !setupChanged ? "Private attendee access saved" : "Event settings saved");
-    } catch (error) { setSubmitError(requestErrorMessage(error, "Could not save the event")); } finally { setSubmitting(false); }
+
+    // One submit, one action: the row, its banner and its coupon set are written
+    // by the route that rendered this form. No second endpoint, no cache dance.
+    const body = new FormData();
+    body.set("intent", "save");
+    body.set("eventId", eventId ?? "");
+    body.set("payload", JSON.stringify(buildPayload()));
+    if (bannerFile) body.set("banner", bannerFile);
+    if (removeBanner) body.set("removeBanner", "1");
+    if (isEdit && privateDirty) {
+      body.set("privateDetails", JSON.stringify(form.attendanceMode === "onsite" ? { ...privateDetails, virtualJoinUrl: "", joinInstructions: "" } : privateDetails));
+    }
+    setAvailabilityChoice(null);
+    setFeeChoice(null);
+    fetcher.submit(body, { method: "post", encType: "multipart/form-data" });
   };
+
   const leaveEditor = () => { if (dirty && !window.confirm("Discard your unsaved changes?")) return; navigate(eventId ? `/admin/events/${eventId}` : "/admin/events"); };
-  if (isEdit && existingLoading) return <div className="space-y-4"><Skeleton className="h-20" /><Skeleton className="h-[520px]" /></div>;
-  if (isEdit && (existingError || !existing)) return <div role="alert" className="mx-auto max-w-2xl rounded-2xl border border-destructive/25 bg-destructive/5 p-6">
-    <p className="font-semibold text-destructive">This event could not be loaded.</p>
-    <p className="mt-2 text-sm leading-6 text-muted-foreground">{requestErrorMessage(existingError, "The stored configuration did not arrive, so the editor cannot show it.")} Saving an unloaded form would replace stored settings with defaults, so the editor is closed until it loads.</p>
-    <div className="mt-4 flex gap-2"><Button type="button" variant="outline" onClick={() => refetchExisting()}>Try again</Button><Button type="button" variant="ghost" onClick={leaveEditor}>Back to events</Button></div>
-  </div>;
   if (!isEdit) return <form onSubmit={handleSubmit} className="mx-auto max-w-4xl"><div className="overflow-hidden rounded-2xl border border-border bg-card">
     <div className="border-b border-border bg-muted/20 px-6 py-5 sm:px-8"><div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.14em] text-primary"><span className="grid h-7 w-7 place-items-center rounded-full bg-primary text-primary-foreground">1</span>Start a draft</div><h2 className="mt-4 text-3xl font-semibold tracking-tight">Give the event its essentials.</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Create the draft first. Registration, fees, attendee questions and communication come next inside the event.</p></div>
     <div className="grid gap-6 p-6 sm:p-8"><div className="grid gap-2"><Label htmlFor="draft-title">Event name *</Label><Input id="draft-title" value={form.title} onChange={(e) => patch("title", e.target.value)} placeholder="e.g. Introduction to Hardware Security" maxLength={200} /></div>
-      <div className="grid gap-6 md:grid-cols-2"><div className="grid gap-2"><Label htmlFor="draft-society">Host society *</Label><Select value={form.society || "__none__"} onValueChange={(value) => patch("society", value === "__none__" ? "" : value)}><SelectTrigger id="draft-society"><SelectValue placeholder="Select society" /></SelectTrigger><SelectContent><SelectItem value="__none__">Select a society...</SelectItem>{(societies?.societies ?? []).map((society) => <SelectItem key={society.id} value={society.id}>{society.name}</SelectItem>)}</SelectContent></Select></div>
+      <div className="grid gap-6 md:grid-cols-2"><div className="grid gap-2"><Label htmlFor="draft-society">Host society *</Label><Select value={form.society || "__none__"} onValueChange={(value) => patch("society", value === "__none__" ? "" : value)}><SelectTrigger id="draft-society"><SelectValue placeholder="Select society" /></SelectTrigger><SelectContent><SelectItem value="__none__">Select a society...</SelectItem>{societies.map((society) => <SelectItem key={society.id} value={society.id}>{society.name}</SelectItem>)}</SelectContent></Select></div>
       <div className="grid gap-2"><Label htmlFor="draft-date">{form.timeTbc ? "Event date *" : "Starts *"}</Label><Input id="draft-date" type={form.timeTbc ? "date" : "datetime-local"} min={form.timeTbc ? toAppDateOnly(new Date().toISOString()) : toAppDateTimeLocal(new Date().toISOString())} value={form.date} onChange={(e) => patch("date", e.target.value)} /><label htmlFor="draft-time-tbc" className="flex items-start gap-2 text-xs text-muted-foreground"><input id="draft-time-tbc" type="checkbox" checked={form.timeTbc} onChange={(e) => setTimeTbc(e.target.checked)} className="mt-0.5" /><span><strong className="text-foreground">Time to be confirmed</strong><span className="block mt-0.5">Publish the date without presenting a placeholder midnight time.</span></span></label></div></div>
       <div className="grid gap-2"><Label>Attendance *</Label><Select value={form.attendanceMode} onValueChange={(value: EventAttendanceMode) => patch("attendanceMode", value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="onsite">On site</SelectItem><SelectItem value="online">Online</SelectItem><SelectItem value="hybrid">Hybrid</SelectItem></SelectContent></Select><p className="text-xs text-muted-foreground">Event times are stored in Asia/Kolkata (IST). You can add private online access after the draft is created.</p></div>
       {form.attendanceMode !== "online" && <div className="grid gap-2"><Label htmlFor="draft-venue">Venue *</Label><Input id="draft-venue" value={form.venue} onChange={(e) => patch("venue", e.target.value)} placeholder="AI Lab, Decennial Block…" /></div>}
       {submitError && <p role="alert" className="rounded-xl border border-destructive/25 bg-destructive/5 px-4 py-3 text-sm text-destructive">{submitError}</p>}</div>
     <div className="flex flex-col-reverse gap-3 border-t border-border bg-muted/15 px-6 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-8"><Button type="button" variant="ghost" onClick={leaveEditor}>Cancel</Button><Button type="submit" disabled={submitting} className="gap-2">{submitting && <Loader2 className="h-4 w-4 animate-spin" />}Create draft & continue</Button></div>
   </div></form>;
-  const bannerUrl = existingRecord?.bannerUrl as string | undefined;
   return <form onSubmit={handleSubmit} className="pb-24"><div className="grid gap-6 xl:grid-cols-[260px_minmax(0,1fr)]">
     <nav className="flex gap-2 overflow-x-auto rounded-xl border border-border bg-card p-2 xl:hidden" aria-label="Event setup sections">{SECTIONS.map((item) => <button key={item.id} type="button" onClick={() => setSection(item.id)} className={`shrink-0 rounded-lg px-3 py-2 text-sm font-medium ${section === item.id ? "bg-foreground text-background" : "text-muted-foreground"}`}>{item.label}</button>)}</nav>
     <aside className="hidden h-fit xl:sticky xl:top-24 xl:block"><div className="overflow-hidden rounded-xl border border-border bg-card"><div className="border-b border-border px-4 py-4"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Event setup</p><p className="mt-1 truncate text-sm font-semibold">{form.title || "Untitled event"}</p></div>
@@ -333,7 +404,7 @@ export function EventForm({ mode, eventId, initialSocietyId, allowSocietyTransfe
         {form.registrationMode === "internal" && <div className="rounded-2xl border border-border p-6 sm:p-8"><div className="border-b border-border pb-5"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-primary">Audience</p><p className="mt-2 text-sm font-semibold">{form.eligibleSemesters.length || form.eligibleProgrammes.length ? "Restricted registration" : "Open to all programmes and semesters"}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{form.eligibleSemesters.length ? `Semesters: ${form.eligibleSemesters.join(", ")}` : "All semesters"} · {form.eligibleProgrammes.length ? `${form.eligibleProgrammes.length} programme${form.eligibleProgrammes.length === 1 ? "" : "s"}` : "All programmes"}</p><div className="mt-4 grid gap-3 sm:grid-cols-2"><div className="rounded-lg border border-border px-3 py-2"><p className="text-[10px] uppercase tracking-wide text-muted-foreground">Before you attend</p><p className="mt-1 text-sm font-semibold">{normalizeEventRequirements(form.requirements).length} requirement{normalizeEventRequirements(form.requirements).length === 1 ? "" : "s"}</p></div><div className="rounded-lg border border-border px-3 py-2"><p className="text-[10px] uppercase tracking-wide text-muted-foreground">Attendee note</p><p className="mt-1 text-sm font-semibold">{form.attendeeNote.trim() ? "Included" : "Not set"}</p></div></div></div><div className="mt-6 flex items-center justify-between gap-4"><div><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-primary">Attendee form</p><h3 className="mt-2 text-xl font-semibold">What participants will be asked</h3></div><span className="rounded-full border border-border px-2.5 py-1 text-xs text-muted-foreground">{customFields.length} custom</span></div><div className="mt-6 grid gap-5 sm:grid-cols-2">{STANDARD_FIELDS.map(([name]) => <div key={name} className="space-y-2"><div className="text-xs font-semibold">{name}</div><div className="h-10 rounded-lg border border-input bg-muted/20" /></div>)}</div>{customFields.length > 0 && <div className="mt-7 space-y-5 border-t border-border pt-7">{customFields.map((field) => <QuestionPreview key={field.id} field={field} />)}</div>}</div>}
         <div className="rounded-xl border border-border p-4"><p className="text-xs text-muted-foreground">Attendee communication</p><p className="mt-2 text-sm font-semibold">WhatsApp {privateDetails.whatsappGroupUrl.trim() ? "configured" : "not configured"} · Online access {(privateDetails.virtualJoinUrl.trim() || privateDetails.joinInstructions.trim()) ? "configured" : "not configured"}</p></div>
         <div className="grid gap-3 md:grid-cols-3"><div className="rounded-xl border border-border p-4"><p className="text-xs text-muted-foreground">Lifecycle status</p><p className="mt-2 font-semibold capitalize">{form.status}</p></div><div className="rounded-xl border border-border p-4"><p className="text-xs text-muted-foreground">Registration</p><p className="mt-2 font-semibold">{form.registrationMode === "closed" ? "No registration" : form.registrationOpen ? "Open or scheduled" : "Paused"}</p></div><div className="rounded-xl border border-border p-4"><p className="text-xs text-muted-foreground">Next step</p><p className="mt-2 font-semibold">{form.status === "published" ? "Operate the event" : form.status === "completed" ? "Resolve closeout" : "Save, then publish when ready"}</p></div></div>
-        {Boolean(existingRecord?.slug) && <Button type="button" variant="outline" asChild className="gap-2"><Link to={`/events/${String(existingRecord?.slug ?? "")}`} target="_blank">Open public page <ExternalLink className="h-4 w-4" /></Link></Button>}
+        {initial?.slug && <Button type="button" variant="outline" asChild className="gap-2"><a href={`/events/${initial.slug}`} target="_blank" rel="noreferrer">Open public page <ExternalLink className="h-4 w-4" /></a></Button>}
       </div>}
       {submitError && <p role="alert" className="mt-6 rounded-xl border border-destructive/25 bg-destructive/5 px-4 py-3 text-sm text-destructive">{submitError}</p>}
     </div></main></div>

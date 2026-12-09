@@ -1,13 +1,11 @@
 /**
  * Admin create/edit, end to end.
  *
- * The forms used to post `multipart/form-data` to `/api/records/:name`,
- * which only parses JSON, so every event, society and execom save was a 400.
- * The fix splits the write: JSON for the row, then the image through
- * `/api/uploads/:collection/:recordId/:field`.
- *
- * This spec exercises both halves against the real server: create, edit, upload,
- * and the row actually carrying the generated filename.
+ * A save is the route's own action: the row is written by the same request that
+ * rendered the form, and an image goes through
+ * `/api/uploads/:collection/:recordId/:field` afterwards. This spec exercises
+ * that path against the real server: create, edit, upload, and the row actually
+ * carrying the generated filename.
  */
 
 import { expect, test } from "@playwright/test";
@@ -72,33 +70,44 @@ test.describe("admin writes", () => {
 		cookie = mintAdminCookie();
 	});
 
+	function societyIdBySlug(slug: string): string {
+		const db = new Database(DB_PATH, { readonly: true });
+		try {
+			const row = db.prepare("SELECT id FROM societies WHERE slug = ?").get(slug) as { id: string } | undefined;
+			return row?.id ?? "";
+		} finally {
+			db.close();
+		}
+	}
+
 	test.afterAll(async () => {
-		if (createdId) {
-			await fetch(`${BASE}/api/admin/societies/${createdId}`, {
-				method: "DELETE",
-				headers: { Cookie: `${COOKIE}=${cookie}` },
-			});
+		if (!createdId) return;
+		const db = new Database(DB_PATH);
+		try {
+			db.prepare("DELETE FROM societies WHERE id = ?").run(createdId);
+		} finally {
+			db.close();
 		}
 	});
 
-	test("creates a row with JSON, edits it, then uploads an image to it", async () => {
+	test("creates a row through its route action, edits it, then uploads an image to it", async () => {
 		const slug = `audit-write-${Date.now()}`;
 
-		const created = await fetch(`${BASE}/api/admin/societies`, {
+		const created = await fetch(`${BASE}/admin/website`, {
 			method: "POST",
-			headers: { "Content-Type": "application/json", Cookie: `${COOKIE}=${cookie}` },
-			body: JSON.stringify({ name: "Write Probe", slug }),
+			headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: `${COOKIE}=${cookie}`, Origin: BASE },
+			body: new URLSearchParams({ intent: "society-save", societyId: "", name: "Write Probe", slug, bio: "" }).toString(),
 		});
-		expect(created.status, "JSON create").toBe(201);
-		const row = (await created.json()) as { id: string };
-		createdId = row.id;
+		expect(created.status, "create").toBeLessThan(400);
+		createdId = societyIdBySlug(slug);
+		expect(createdId, "the row exists after the action").toBeTruthy();
 
-		const edited = await fetch(`${BASE}/api/admin/societies/${createdId}`, {
-			method: "PATCH",
-			headers: { "Content-Type": "application/json", Cookie: `${COOKIE}=${cookie}` },
-			body: JSON.stringify({ bio: "edited by the audit spec" }),
+		const edited = await fetch(`${BASE}/admin/website`, {
+			method: "POST",
+			headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: `${COOKIE}=${cookie}`, Origin: BASE },
+			body: new URLSearchParams({ intent: "society-save", societyId: createdId, name: "Write Probe", slug, bio: "edited by the audit spec" }).toString(),
 		});
-		expect(edited.status, "JSON edit").toBe(200);
+		expect(edited.status, "edit").toBeLessThan(400);
 		expect(societyRow(createdId)?.name).toBe("Write Probe");
 
 		// The half that used to be a 400: a real file, through the upload route.
@@ -115,7 +124,7 @@ test.describe("admin writes", () => {
 		expect(societyRow(createdId)?.logo, "row carries the generated filename").toBe(filename);
 	});
 
-	test("rejects multipart on admin JSON endpoint and writes on generic collections", async () => {
+	test("generic collections stay read-only and artwork cannot be a path", async () => {
 		const form = new FormData();
 		form.append("name", "Multipart Probe");
 		form.append("slug", `multipart-${Date.now()}`);
@@ -126,10 +135,11 @@ test.describe("admin writes", () => {
 		});
 		expect(genericResp.status).toBe(405);
 
-		const response = await fetch(`${BASE}/api/admin/societies`, {
+		// A file column takes bytes; a text value naming a path is a 400.
+		const response = await fetch(`${BASE}/admin/website`, {
 			method: "POST",
-			headers: { Cookie: `${COOKIE}=${cookie}` },
-			body: form,
+			headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: `${COOKIE}=${cookie}`, Origin: BASE },
+			body: new URLSearchParams({ intent: "society-save", societyId: createdId, name: "Write Probe", slug: "traversal-probe", logo: "../../../portal.db" }).toString(),
 		});
 		expect(response.status).toBe(400);
 	});

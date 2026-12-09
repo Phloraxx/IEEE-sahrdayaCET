@@ -100,7 +100,7 @@ this repository cannot reach.
 
 - **PayGate.** Paid registration initiation requires `PAYGATE_SANDBOX=true`.
   Without it every environment refuses initiation; the reason appears in
-  `/admin/data-health` and in the boot log as `[boot] integrations: paygate=blocked`.
+  `/admin/settings` and in the boot log as `[boot] integrations: paygate=blocked`.
   There is no way for the runtime to tell a live endpoint from a sandbox one by
   looking at it, so this is a declaration, not a heuristic. A staging stack that
   inherited a production `.env` therefore cannot create real payment sessions;

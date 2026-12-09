@@ -3,27 +3,28 @@
  *
  * Replaces the legacy backend `authStore`: the browser no longer holds a token it
  * can read, only an HttpOnly cookie, so the client asks the server who it is.
+ *
+ * The payload also answers the two questions the public shell asks about the
+ * account — whether it has a workspace at all, and which administrative page it
+ * should open — so the shell does not need a second request for them.
  */
 
 import type { LoaderFunctionArgs } from "react-router";
 import { getSessionUser } from "@/server/auth/session.server";
-import { effectiveCapabilities, type Actor } from "@/server/authz/capabilities";
-import { actorAssignments } from "@/server/records/policy";
+import { getWorkspaceMe } from "@/server/workspace/service";
+import { preferredWorkspacePath } from "@/lib/workspace-permissions";
 import { json } from "@/server/http/api";
 
 export async function loader({ request }: LoaderFunctionArgs) {
 	const context = await getSessionUser(request);
 	if (!context) {
+		// Anonymous documents stay minimal: the shell already treats a missing
+		// workspace as "not signed in", and there is nothing to disclose.
 		return json({ user: null });
 	}
 
 	const { user } = context;
-
-	// Effective capabilities are resolved server-side so the UI can hide actions
-	// it would not be allowed to perform — never as the authorization check.
-	const assignments = await actorAssignments(user.id);
-	const actor: Actor = { id: user.id, role: user.role };
-	const capabilities = effectiveCapabilities(actor, assignments);
+	const workspace = await getWorkspaceMe({ id: user.id, role: user.role });
 
 	return json({
 		user: {
@@ -33,6 +34,13 @@ export async function loader({ request }: LoaderFunctionArgs) {
 			role: user.role,
 			avatar: user.avatar ? `/files/users/${user.id}/${user.avatar}` : undefined,
 		},
-		capabilities,
+		hasWorkspace: workspace.hasWorkspace,
+		workspacePath: preferredWorkspacePath({
+			hasWorkspace: workspace.hasWorkspace,
+			legacyRole: workspace.legacyRole,
+			capabilities: workspace.capabilities,
+			branchCapabilities: workspace.branchCapabilities,
+		}),
+		capabilities: workspace.capabilities,
 	});
 }

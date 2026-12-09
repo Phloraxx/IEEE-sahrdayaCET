@@ -10,7 +10,7 @@ test.describe("Certificate Registry", () => {
     await signIn(page.context());
     const errors: string[] = [];
     page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
-    await page.goto("/admin/certificates");
+    await page.goto("/admin/events/certificates");
     await expect(page.getByRole("heading", { name: "Certificate Registry" })).toBeVisible();
     await expect(page.getByPlaceholder("Name, email, Credential ID or event")).toBeVisible();
     const credential = page.getByText(/^IEEESB-\d{4}-[A-Z]{3,5}-[A-Z0-9]{10}$/).first();
@@ -20,7 +20,7 @@ test.describe("Certificate Registry", () => {
     await expect(page.getByText(credentialId, { exact: true }).first()).toBeVisible();
 
     const downloadPromise = page.waitForEvent("download");
-    await page.getByRole("button", { name: "Export CSV" }).click();
+    await page.getByRole("link", { name: "Export CSV" }).click();
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toMatch(/^ieee-certificate-registry-\d{4}-\d{2}-\d{2}\.csv$/);
     const stream = await download.createReadStream();
@@ -34,7 +34,7 @@ test.describe("Certificate Registry", () => {
   test("stays overflow-free and actionable on mobile", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await signIn(page.context());
-    await page.goto("/admin/certificates");
+    await page.goto("/admin/events/certificates");
     await expect(page.getByRole("heading", { name: "Certificate Registry" })).toBeVisible();
     await expect(page.getByRole("link", { name: /Verify/ }).first()).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("link", { name: "Open event" }).first()).toBeVisible();
