@@ -16,8 +16,8 @@
  *
  * What each test proves
  * ---------------------
- * - fresh        an empty file becomes v4 with all 27 tables and no data
- * - upgrade      a v1 file with real rows becomes v4 without losing a row
+ * - fresh        an empty file becomes v5 with all 25 tables and no data
+ * - upgrade      a v1 file with real rows becomes v5 without losing a row
  * - review       a v1 file whose marker was lost is detected and upgraded
  * - newer/unknown/edited shapes are refused, and refused *without a write*
  * - a failing step rolls back and leaves `user_version` alone
@@ -253,7 +253,7 @@ try {
 			columns(baseline, "certificates").includes("volunteer_id"),
 			"baseline certificates has volunteer_id",
 		);
-		check(tableNames(baseline).length === 27, "baseline creates 27 tables", tableNames(baseline).length);
+		check(tableNames(baseline).length === 25, "baseline creates 25 tables", tableNames(baseline).length);
 		check(
 			tableNames(baseline).includes("event_volunteers"),
 			"baseline creates event_volunteers",
@@ -269,7 +269,7 @@ try {
 		check(result.action === "create", "fresh file takes the create path", result);
 		check(result.to === SCHEMA_VERSION, "fresh file lands on this build's version", result.to);
 		check(db.pragma("user_version", { simple: true }) === SCHEMA_VERSION, "user_version is written");
-		check(tableNames(db).length === 27, "fresh file has 27 tables", tableNames(db).length);
+		check(tableNames(db).length === 25, "fresh file has 25 tables", tableNames(db).length);
 		verifyBaseline(db, { expectVersion: SCHEMA_VERSION });
 		db.close();
 
@@ -400,11 +400,12 @@ try {
 		check(rerun.action === "none", "the upgraded database is current on the next boot", rerun.action);
 		second.close();
 
-		// No v2 table's CREATE text was rewritten except the rebuilt ones
+		// No table's CREATE text was rewritten except the rebuilt ones
 		// (`certificates`, `notification_outbox` in v2, `payments` and
-		// `registrations` in v4).
+		// `registrations` in v4, and the v5 column drops on `events` and
+		// `community_profiles`).
 		const after = snapshot(path);
-		const untouched = ["users", "events", "attendance_records", "community_profiles"];
+		const untouched = ["users", "attendance_records"];
 		const rewritten = untouched.filter((table) => {
 			const a = before.objects.find((o) => o.type === "table" && o.name === table)?.sql;
 			const b = after.objects.find((o) => o.type === "table" && o.name === table)?.sql;
@@ -509,10 +510,10 @@ try {
 		check(plan.action === "upgrade" && plan.from === 3, "v3 is planned as an upgrade", plan);
 		const result = migrateSchema(db, { schemaSql: SCHEMA_SQL });
 		check(result.from === 3 && result.to === SCHEMA_VERSION, "v3 migrates in place", result);
-		check(db.pragma("user_version", { simple: true }) === 4, "user_version is 4");
+		check(db.pragma("user_version", { simple: true }) === 5, "user_version is 5");
 		check(db.pragma("integrity_check", { simple: true }) === "ok", "integrity_check after the rebuild");
 		check(db.pragma("foreign_key_check").length === 0, "foreign_key_check after the rebuild");
-		const verified = verifyBaseline(db, { expectVersion: 4, schemaSql: SCHEMA_SQL });
+		const verified = verifyBaseline(db, { expectVersion: 5, schemaSql: SCHEMA_SQL });
 		check(verified.tolerated.length === 0, "no tolerated drift after the rebuild", verified.tolerated);
 
 		// No value moved. A rebuild that coerced money changes one of these sums.
@@ -566,7 +567,7 @@ try {
 		);
 		const onDisk = open(path, { readonly: true });
 		try {
-			check(verifyBaseline(onDisk, { expectVersion: 4 }).tolerated.length === 0, "the migrated file re-verifies");
+			check(verifyBaseline(onDisk, { expectVersion: 5 }).tolerated.length === 0, "the migrated file re-verifies");
 		} finally {
 			onDisk.close();
 		}
@@ -674,7 +675,7 @@ try {
 			// What a newer build leaves behind: a schema this build cannot know,
 			// stamped above it. A marker-only test would let a re-apply run here.
 			db.exec("ALTER TABLE users ADD COLUMN future_only TEXT");
-			db.pragma("user_version = 5");
+			db.pragma("user_version = 6");
 			db.close();
 		}
 		const before = snapshot(newerPath);

@@ -54,17 +54,18 @@ and `sqlite_master` alone — no writes until the plan is decided:
 | File | Plan |
 | --- | --- |
 | No tables (or only unrelated ones) | **create**: apply `schema.sql`, stamp the version |
-| `user_version = 1`, exactly the v1 shape | **upgrade**: `v1 → v2 → v3 → v4` in one transaction |
+| `user_version = 1`, exactly the v1 shape | **upgrade**: `v1 → v2 → v3 → v4 → v5` in one transaction |
 | `user_version = 1`, not the v1 shape | refuse `DB_SHAPE_INVALID` |
-| `user_version = 2`, exactly the v2 shape | **upgrade**: `v2 → v3 → v4` in one transaction |
-| `user_version = 3`, exactly the v3 shape | **upgrade**: `v3 → v4` in one transaction |
-| `user_version = 4`, current v4 shape | **none**: already current |
-| `user_version = 2` or `3`, not that shape | refuse `DB_SHAPE_INVALID` |
+| `user_version = 2`, exactly the v2 shape | **upgrade**: `v2 → v3 → v4 → v5` in one transaction |
+| `user_version = 3`, exactly the v3 shape | **upgrade**: `v3 → v4 → v5` in one transaction |
+| `user_version = 4`, exactly the v4 shape | **upgrade**: `v4 → v5` in one transaction |
+| `user_version = 5`, current v5 shape | **none**: already current |
+| `user_version = 2`, `3` or `4`, not that shape | refuse `DB_SHAPE_INVALID` |
 | `user_version = 0`, exactly the v1 shape | **review**: upgrade, then stamp |
-| `user_version = 0`, already a v2 or v3 shape | **review**: upgrade, then stamp |
-| `user_version = 0`, already the v4 shape | **review**: stamp only (rows untouched) |
+| `user_version = 0`, already a v2, v3 or v4 shape | **review**: upgrade, then stamp |
+| `user_version = 0`, already the v5 shape | **review**: stamp only (rows untouched) |
 | `user_version = 0`, this app's tables but no named shape | refuse `DB_UNRECOGNISED` |
-| `user_version > 4` | refuse `DB_NEWER_THAN_BUILD` |
+| `user_version > 5` | refuse `DB_NEWER_THAN_BUILD` |
 | Any other file with tables of its own | refuse `DB_UNRECOGNISED` |
 
 Each step runs as `BEGIN IMMEDIATE … COMMIT` with `PRAGMA foreign_keys = OFF`
@@ -98,6 +99,17 @@ Before it copies a row it runs the same predicates as a pre-flight; a legacy row
 that cannot satisfy one aborts the whole migration with `MIGRATION_FAILED` and
 the row ids. Nothing is coerced, clamped or defaulted: a NULL status or a refund
 above the collection needs a human reconciliation.
+
+Version 5 removes the retired blog tables (`blogs`, `blog_authors` — the
+public blog was removed by product decision in 2026-11) and twelve columns
+production evidence showed as all-NULL or never referenced by application code
+(the events approval-note pair, the legacy `events.coupons` JSON column,
+`execom.assignment_id`, `payments.hold_expires_at`, three `payment_attempts`
+provider-error columns, two `payment_webhook_events` timestamp columns,
+`organization_assignments.source_execom`, `community_profiles.verified_by`).
+Populated legacy columns that are merely unread are kept. The step was proven
+before deployment by migrating a copy of the current production backup: counts
+and money sums identical, `integrity_check` ok, 0 foreign-key violations.
 
 An older image refuses a version-4 database. If rollout fails after the
 migration commits, use an image that supports version 4. Recovering with an
