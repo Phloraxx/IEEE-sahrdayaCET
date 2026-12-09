@@ -109,7 +109,11 @@ describe("Event detail redesign invariants", () => {
 
   it("keeps registration logic intact and hands back to the programme", () => {
     const detail = read("src/routes/events.$slug.tsx");
-    expect(detail).toContain("getMyEventRegistration(event.id)");
+    // Attendee state is loader-resolved now: the page must not fetch it back.
+    expect(detail).toContain("getMyRegistration(event.id, actor.id)");
+    expect(detail).not.toContain("getMyEventRegistration");
+    expect(detail).toContain('body.set("intent", "waitlist-join")');
+    expect(detail).toContain('body.set("intent", "waitlist-leave")');
     expect(detail).toContain("registrationAvailable");
     expect(detail).toContain("getEventLifecycleSnapshot(event)");
     expect(detail).toContain("lifecycle.registration.available");

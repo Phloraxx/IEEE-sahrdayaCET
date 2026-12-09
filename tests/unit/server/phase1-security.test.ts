@@ -11,7 +11,7 @@ import { verifyWebhookSignature } from "@/server/payments/paygate";
 import { action as eventWorkspaceAction } from "@/routes/admin.events.$id";
 import { action as websiteAction } from "@/routes/admin.website";
 import { action as recordItemAction } from "@/routes/api.records.$name.$id";
-import { action as pricingPreviewAction } from "@/routes/api.events.$id.pricing-preview";
+import { action as registerAction } from "@/routes/register.$eventId";
 import { getSessionUser, startSession } from "@/server/auth/session.server";
 import { changeUserRole, listRegistrations } from "@/server/admin/service";
 import { createHmac } from "node:crypto";
@@ -327,30 +327,21 @@ describe("real-DB authorization, registration filters, coupon throttling, and se
 	});
 
 	it("returns opaque coupon errors and throttles repeated coupon attempts on pricing-preview", async () => {
-		for (let i = 0; i < 10; i += 1) {
-			const res = await pricingPreviewAction({
-				request: new Request(`https://example.test/api/events/${eventA}/pricing-preview`, {
-					method: "POST",
-					headers: { Cookie: memberCookie, "Content-Type": "application/json" },
-					body: JSON.stringify({ couponCode: `GUESS${i}` }),
-				}),
-				params: { id: eventA },
-				context: {},
-			} as never);
-			expect(res.status).toBe(400);
-			const json = (await res.json()) as { code: string };
-			expect(json.code).toBe("COUPON_NOT_APPLICABLE");
-		}
-		const throttled = await pricingPreviewAction({
-			request: new Request(`https://example.test/api/events/${eventA}/pricing-preview`, {
+		const preview = (couponCode: string) => registerAction({
+			request: new Request("https://example.test/register/x", {
 				method: "POST",
-				headers: { Cookie: memberCookie, "Content-Type": "application/json" },
-				body: JSON.stringify({ couponCode: "GUESS11" }),
+				headers: { Cookie: memberCookie, "Content-Type": "application/x-www-form-urlencoded" },
+				body: new URLSearchParams({ intent: "pricing-preview", eventId: eventA, couponCode }).toString(),
 			}),
-			params: { id: eventA },
+			params: {},
 			context: {},
 		} as never);
-		expect(throttled.status).toBe(429);
+		for (let i = 0; i < 10; i += 1) {
+			const res = await preview(`GUESS${i}`);
+			expect(res).toMatchObject({ ok: false, status: 400, code: "COUPON_NOT_APPLICABLE" });
+		}
+		const throttled = await preview("GUESS11");
+		expect(throttled).toMatchObject({ ok: false, status: 429 });
 	});
 
 	it("revokes user sessions on role change and enforces absolute session age", async () => {

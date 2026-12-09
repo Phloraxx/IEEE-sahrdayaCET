@@ -5,13 +5,11 @@ import { describe, expect, it } from "vitest";
 const read = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8");
 
 describe("My Events architecture", () => {
-  it("keeps browser data access behind the projection endpoint", () => {
-    const client = read("src/lib/data/my-events.client.ts");
+  it("is server-read: no browser client, no collection reads", () => {
     const page = read("src/routes/my-events.tsx");
-    expect(client).toContain('client.send("/api/my-events"');
-    expect(client).not.toContain('records("registrations")');
-    expect(client).not.toContain('records("attendance_records")');
-    expect(client).not.toContain('records("certificates")');
+    expect(page).toContain("listMyEventsServer(context.user.id)");
+    expect(page).toContain('intent: "cancel"');
+    expect(page).not.toContain("/api/my-events");
     expect(page).not.toContain('records("registrations")');
     expect(page).not.toContain('records("attendance_records")');
     expect(page).not.toContain('records("certificates")');

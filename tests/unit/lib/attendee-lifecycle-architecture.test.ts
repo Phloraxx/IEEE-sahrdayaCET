@@ -5,20 +5,21 @@ import { describe, expect, it } from "vitest";
 const read = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8");
 
 describe("attendee cancellation and waitlist architecture", () => {
-
-  it("surfaces the lifecycle through command clients instead of browser collection CRUD", () => {
-    const myEventsClient = read("src/lib/data/my-events.client.ts");
-    const publicClient = read("src/lib/data/public-client.ts");
+  it("runs lifecycle commands as route intents, not browser collection CRUD", () => {
     const myEventsPage = read("src/routes/my-events.tsx");
-    expect(myEventsClient).toContain("/api/registrations/");
-    expect(publicClient).toContain("/waitlist/join");
-    expect(publicClient).toContain("/waitlist/leave");
-    expect(myEventsPage).toContain("Request cancellation");
-    expect(myEventsPage).toContain("Claim seat");
-    expect(myEventsClient).not.toContain('records("registration_cancellation_requests")');
-    expect(publicClient).not.toContain('records("event_waitlist")');
-    expect(publicClient).not.toContain('records("registrations")');
-    expect(publicClient).toContain('/api/tickets/lookup');
+    const registerRoute = read("src/routes/register.$eventId.tsx");
+    const slugRoute = read("src/routes/events.$slug.tsx");
+    expect(myEventsPage).toContain('intent: "cancel"');
+    expect(registerRoute).toContain('intent === "waitlist-join"');
+    expect(registerRoute).toContain('intent === "waitlist-leave"');
+    expect(slugRoute).toContain('body.set("intent", "waitlist-join")');
+    expect(slugRoute).toContain('body.set("intent", "waitlist-leave")');
+    for (const source of [myEventsPage, registerRoute, slugRoute]) {
+      expect(source).not.toContain('records("registration_cancellation_requests")');
+      expect(source).not.toContain('records("event_waitlist")');
+      expect(source).not.toContain('records("registrations")');
+      expect(source).not.toContain("/api/tickets/lookup");
+    }
   });
 
   it("keeps organizer policy changes in event setup without an approval gate", () => {
