@@ -32,8 +32,7 @@ import {
 } from "@/server/authz/capabilities";
 import { loadAssignments } from "@/server/workspace/service";
 import { fail } from "@/server/http/errors";
-import { registrationSettlementColumns, collectedAmount, parsePaymentData, paymentMethodOf, refundedAmount } from "@/server/registration/projection";
-import { discountPaise } from "@/server/registration/helpers";
+import { parsePaymentData, registrationSettlementColumns, registrationSnapshot } from "@/server/registration/projection";
 import { recomputeEventCounters, reconcileEventWaitlist } from "@/server/registration/waitlist";
 import { buildEventCloseout } from "@/server/admin/closeout";
 
@@ -203,29 +202,37 @@ export interface AdminRegistrationRow {
 	internalNotes?: string;
 }
 
+/**
+ * The admin list/detail row, built on the shared snapshot.
+ *
+ * The snapshot owns how money and dispute state are read; this adds the
+ * event context and academic fields the lists show, and strips every finance
+ * field unless the caller holds finance access for the whole result.
+ */
 function registrationProjection(
 	row: Record<string, unknown>,
 	eventTitle: string,
 	eventSocietyId: string,
 	includeFinance: boolean,
 ): AdminRegistrationRow {
+	const snap = registrationSnapshot(row)!;
 	const base: AdminRegistrationRow = {
-		id: String(row.id),
-		event: String(row.event_id ?? ""),
-		eventId: String(row.event_id ?? ""),
+		id: snap.id,
+		event: snap.event,
+		eventId: snap.event,
 		eventTitle,
 		eventSocietyId,
-		user: String(row.user_id ?? ""),
-		userName: String(row.user_name ?? ""),
-		userEmail: String(row.user_email ?? ""),
-		userPhone: String(row.user_phone ?? ""),
-		registrationStatus: String(row.registration_status ?? ""),
-		checkedIn: row.checked_in === 1,
+		user: snap.user,
+		userName: snap.userName,
+		userEmail: snap.userEmail,
+		userPhone: snap.userPhone,
+		registrationStatus: snap.registrationStatus,
+		checkedIn: snap.checkedIn,
 		checkedInAt: typeof row.checked_in_at === "string" ? row.checked_in_at : null,
-		ticketId: String(row.ticket_id ?? ""),
-		registrationDate: String(row.registration_date ?? ""),
+		ticketId: snap.ticketId,
+		registrationDate: snap.registrationDate,
 		createdAt: String(row.created_at ?? ""),
-		registrationSource: String(row.registration_source ?? ""),
+		registrationSource: snap.registrationSource,
 		programmeCode: String(row.programme_code ?? ""),
 		programme: String(row.programme_code ?? ""),
 		semester: String(row.semester ?? ""),
@@ -237,34 +244,25 @@ function registrationProjection(
 
 	if (!includeFinance) return base;
 
-	const paymentData = parsePaymentData(row.payment_data);
-	const projectionRow = {
-		collected_paise: num(row.collected_paise),
-		refunded_paise: num(row.refunded_paise),
-		amount: num(row.amount),
-		final_fee_paise: row.final_fee_paise as number | null | undefined,
-		payment_status: String(row.payment_status ?? ""),
-		payment_data: row.payment_data as string | null | undefined,
-	};
 	return {
 		...base,
-		paymentStatus: String(row.payment_status ?? ""),
-		amount: num(row.amount),
-		collectedAmount: collectedAmount(projectionRow),
-		refundedAmount: refundedAmount(projectionRow),
-		netCollectedAmount: collectedAmount(projectionRow) - refundedAmount(projectionRow),
-		paymentMethod: paymentMethodOf(projectionRow),
-		couponCode: String(row.coupon_code ?? ""),
+		paymentStatus: snap.paymentStatus,
+		amount: snap.amount,
+		collectedAmount: snap.collectedAmount,
+		refundedAmount: snap.refundedAmount,
+		netCollectedAmount: snap.netCollectedAmount,
+		paymentMethod: snap.paymentMethod,
+		couponCode: snap.couponCode,
 		discountSource: String(row.discount_source ?? ""),
-		discountAmount: discountPaise(row) / 100,
-		paymentData: paymentData as Record<string, unknown> | null,
+		discountAmount: snap.discountAmount,
+		paymentData: parsePaymentData(row.payment_data) as Record<string, unknown> | null,
 		paymentTicketId: String(row.payment_ticket_id ?? ""),
-		provider: String(paymentData?.provider ?? ""),
-		providerStatus: String(paymentData?.providerStatus ?? ""),
-		manualReview: paymentData?.manualReview === true,
-		reviewReason: String(paymentData?.reviewReason ?? ""),
-		manualConfirmation: (paymentData?.manualConfirmation as Record<string, unknown> | null) ?? null,
-		internalNotes: String(row.internal_notes ?? ""),
+		provider: snap.provider,
+		providerStatus: snap.providerStatus,
+		manualReview: snap.manualReview,
+		reviewReason: snap.reviewReason,
+		manualConfirmation: snap.manualConfirmation,
+		internalNotes: snap.internalNotes,
 	};
 }
 
