@@ -143,12 +143,12 @@ check("sitemap disabled on staging", (await req("/sitemap.xml")).status === 404,
 check("robots.txt", (await req("/robots.txt")).status === 200, "");
 
 // ------------------------------------------------------------- 2. dynamic
-const firstEvent = json(await req("/api/records/events?perPage=1&filter=" + encodeURIComponent("status='published'")))?.items?.[0];
+const firstEvent = dbRows("SELECT slug FROM events WHERE status = 'published' AND is_deleted = 0 ORDER BY date DESC LIMIT 1")[0];
 if (firstEvent?.slug) {
   check(`event detail ${firstEvent.slug}`, (await req(`/events/${firstEvent.slug}`)).status === 200, "");
   check("event calendar ics", (await req(`/events/${firstEvent.slug}/calendar.ics`)).status === 200, "");
 }
-const firstSociety = json(await req("/api/records/societies?perPage=1"))?.items?.[0];
+const firstSociety = dbRows("SELECT slug FROM societies WHERE is_hidden = 0 ORDER BY name ASC LIMIT 1")[0];
 if (firstSociety?.slug) check(`society detail ${firstSociety.slug}`, (await req(`/societies/${firstSociety.slug}`)).status === 200, "");
 check("wie page", (await req("/societies/wie")).status === 200, "");
 check("verify valid token", (await req(`/verify?token=${cert.verification_token}`)).status === 200, "");
@@ -185,18 +185,25 @@ check("compression", /gzip|br/.test(h["content-encoding"] || ""), h["content-enc
 check("nonce matches body", (h["content-security-policy"] || "").match(/'nonce-([^']+)'/)?.[1] === (home.body.match(/nonce="([^"]+)"/) || [])[1], "");
 
 // --------------------------------------------------- 4. collection exposure
-const drafts = json(await req("/api/records/events?filter=" + encodeURIComponent("status='draft'")));
-const cancelled = json(await req("/api/records/events?filter=" + encodeURIComponent("status='cancelled'")));
-const hidden = json(await req("/api/records/societies?filter=" + encodeURIComponent("is_hidden=1")));
-check("drafts hidden (anon)", drafts?.totalItems === 0, drafts?.totalItems);
-check("cancelled hidden (anon)", cancelled?.totalItems === 0, cancelled?.totalItems);
-check("hidden societies hidden (anon)", hidden?.totalItems === 0, hidden?.totalItems);
-const execom = json(await req("/api/records/execom?perPage=1"));
-check("execom PII hidden", execom?.items?.[0] && !("email" in execom.items[0]) && !("phone" in execom.items[0]), Object.keys(execom?.items?.[0] ?? {}).join(","));
-check("users collection anonymous 401", (await req("/api/records/users?perPage=1")).status === 401, "");
+// The generic collection endpoint is retired; visibility is now a property of
+// the public pages and their loaders. Assert it there, against slugs and
+// contact values read from the database.
+const eventsPage = await req("/events");
+const draftRow = dbRows("SELECT slug FROM events WHERE status = 'draft' AND is_deleted = 0 LIMIT 1")[0];
+const cancelledRow = dbRows("SELECT slug FROM events WHERE status = 'cancelled' AND is_deleted = 0 LIMIT 1")[0];
+const hiddenSociety = dbRows("SELECT slug FROM societies WHERE is_hidden = 1 LIMIT 1")[0];
+check("drafts hidden (anon)", !draftRow || !(eventsPage.body || "").includes(draftRow.slug), draftRow?.slug ?? "");
+check("cancelled hidden (anon)", !cancelledRow || !(eventsPage.body || "").includes(cancelledRow.slug), cancelledRow?.slug ?? "");
+const societiesPage = await req("/societies");
+check("hidden societies hidden (anon)", !hiddenSociety || !(societiesPage.body || "").includes(`/societies/${hiddenSociety.slug}`), hiddenSociety?.slug ?? "");
+const execomContact = dbRows("SELECT email, phone FROM execom WHERE email IS NOT NULL AND email <> '' LIMIT 1")[0];
+const execomPage = await req("/full-execom");
+check("execom PII hidden", !execomContact || !((execomPage.body || "").includes(execomContact.email) || (execomContact.phone && (execomPage.body || "").includes(execomContact.phone))), "");
+check("users collection retired", (await req("/api/records/users?perPage=1")).status === 404, "");
 check("registrations collection absent", (await req("/api/records/registrations?perPage=1")).status === 404, "");
-const eventsAnon = json(await req("/api/records/events?perPage=1"));
-check("events public omits finance", eventsAnon?.items?.[0] && !("internal_notes" in eventsAnon.items[0]) && !("finance_approval_note" in eventsAnon.items[0]), "");
+const publishedSlug = dbRows("SELECT slug FROM events WHERE status = 'published' AND is_deleted = 0 LIMIT 1")[0]?.slug;
+const eventPage = publishedSlug ? await req(`/events/${publishedSlug}`) : { body: "" };
+check("events public omits finance", !/(finance_approval|financeApproval)/.test(eventPage.body || ""), "");
 
 // ------------------------------------------------------------- 5. authz
 check("admin page anon 302", (await req("/admin")).status === 302, "");
@@ -349,8 +356,7 @@ if (execomId) {
   const del = await actionPost("/admin/people", { intent: "execom-delete", memberId: execomId });
   const gone = dbRows(`SELECT id FROM execom WHERE id = '${execomId}'`);
   check("admin deletes execom member", del.status < 400 && gone.length === 0, `${del.status}`);
-  const execomAudit = json(await req(`/api/records/admin_audit_log?filter=${encodeURIComponent(`entity_id = '${execomId}'`)}&sort=-created&perPage=20`, { cookie: admin.cookie }));
-  const execomActions = (execomAudit?.items ?? []).map((row) => row.action);
+  const execomActions = dbRows(`SELECT action FROM admin_audit_log WHERE entity_id = '${execomId}' ORDER BY created_at DESC`).map((row) => row.action);
   check("execom writes are audited", ["execom_member.create", "execom_member.update", "execom_member.delete"].every((action) => execomActions.includes(action)), execomActions.join(","));
 }
 
@@ -378,8 +384,7 @@ if (eventRow.id) {
   const archive = await actionPost(`/admin/events/${eventRow.id}`, { intent: "archive" });
   const archived = dbRows(`SELECT is_deleted FROM events WHERE id = '${eventRow.id}'`)[0];
   check("admin archives event", archive.status < 400 && Number(archived?.is_deleted) === 1, `${archive.status}`);
-  const eventAudit = json(await req(`/api/records/admin_audit_log?filter=${encodeURIComponent(`entity_id = '${eventRow.id}'`)}&sort=-created&perPage=20`, { cookie: admin.cookie }));
-  const rows = eventAudit?.items ?? [];
+  const rows = dbRows(`SELECT action, entity_id, event_id FROM admin_audit_log WHERE entity_id = '${eventRow.id}' ORDER BY created_at DESC`);
   const actions = rows.map((row) => row.action);
   check("event writes are audited", actions.includes("event.create") && actions.includes("event.update") && actions.includes("event.archive"), actions.join(","));
 }
@@ -398,7 +403,7 @@ check("public events s-maxage", /s-maxage=60/.test(cacheEvents.headers["cache-co
 check("render cache header", ["hit", "miss"].includes(cacheEvents.headers["x-render-cache"]), cacheEvents.headers["x-render-cache"]);
 const sessionDoc = await req("/events", { cookie: member.cookie });
 check("session bypasses shared cache", !/s-maxage/.test(sessionDoc.headers["cache-control"] || ""), sessionDoc.headers["cache-control"]);
-const apiResp = await req("/api/records/events?perPage=1");
+const apiResp = await req("/api/session");
 check("API no-store", /no-store/.test(apiResp.headers["cache-control"] || ""), apiResp.headers["cache-control"]);
 const assetMatch = home.body.match(/\/assets\/[^"']+\.js/);
 if (assetMatch) {
