@@ -33,15 +33,15 @@ const KNOWN = {
 		severity: "moderate",
 		disposition: "conditional",
 		why:
-			"morgan 1.11.0 is a hard dependency of @react-router/serve (^1.10.1), " +
-			"which calls morgan('tiny') from its CLI. The advisories concern " +
+			"morgan 1.11.0 is a direct dependency, called as morgan('tiny') from " +
+			"server.mjs. The advisories concern " +
 			"log-forging through a logged field; `tiny` logs method, URL, status, " +
 			"content length and response time only, and neither the User-Agent nor " +
 			"the Referer header, so the injectable fields are not reached by this " +
 			"deployment. Not patchable without pinning a version outside serve's " +
 			"declared range.",
 		recheck:
-			"If @react-router/serve changes the morgan format away from `tiny`, or " +
+			"If server.mjs changes the morgan format away from `tiny`, or " +
 			"widens its morgan range, re-dispose this entry.",
 	},
 };
