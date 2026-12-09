@@ -407,10 +407,10 @@ try {
 		refused("missing payment_refunds", (raw) => raw.exec("DROP TABLE payment_refunds"), "missing-table");
 		// Two tables the old markers never named. This is the regression the
 		// canonical diff exists for: they used to boot.
-		refused("missing blogs", (raw) => raw.exec("DROP TABLE blogs"), "missing-table");
+		refused("missing societies", (raw) => raw.exec("DROP TABLE societies"), "missing-table");
 		refused("missing community_profiles", (raw) => raw.exec("DROP TABLE community_profiles"), "missing-table");
 		// A column no current test inserts into, so the loss is silent at runtime.
-		refused("missing column", (raw) => raw.exec("ALTER TABLE blogs DROP COLUMN topic_label"), "missing-column");
+		refused("missing column", (raw) => raw.exec("ALTER TABLE societies DROP COLUMN name"), "missing-column");
 		// Partial uniqueness is a capacity invariant, not a cosmetic index.
 		refused("missing index", (raw) => raw.exec("DROP INDEX registrations_active_uq"), "missing-index");
 		refused(

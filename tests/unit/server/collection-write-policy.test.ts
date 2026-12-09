@@ -234,12 +234,15 @@ describe("typed admin catalog policy is a positive field list", () => {
 		expect(entries(prepareCatalogPayload(spec, "update", { bio: "b", is_hidden: 1 }, columns, true))).toEqual({ bio: "b", is_hidden: 1 });
 	});
 
-	it("keeps execom account and assignment links out of the member form", () => {
+	it("keeps execom account links out of the member form", () => {
 		const spec = ADMIN_CATALOG_SPECS.execom;
 		const columns = schemaColumns(spec.table);
-		const body = { name: "A", position: "Chair", user_id: "u2", role_code: "organizer", assignment_id: "a1", email: "e@x" };
+		const body = { name: "A", position: "Chair", user_id: "u2", role_code: "organizer", email: "e@x" };
 		expect(entries(prepareCatalogPayload(spec, "update", body, columns, false))).toEqual({ name: "A", position: "Chair", email: "e@x" });
 		expect(entries(prepareCatalogPayload(spec, "create", body, columns, true))).not.toHaveProperty("user_id");
+		// The assignment link column itself was dropped in v5; naming it is an
+		// unknown field now, refused rather than silently ignored.
+		expect(() => prepareCatalogPayload(spec, "update", { assignment_id: "a1" }, columns, true)).toThrow(/not a recognised field/);
 	});
 
 	it("refuses a structured field with the wrong shape", () => {

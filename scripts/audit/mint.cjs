@@ -26,11 +26,11 @@ if (!user) {
 const eventId = "a0000000-0000-4000-8000-000000000001";
 const eventDate = new Date(Date.now() + 3 * 86400e3).toISOString();
 if (!db.prepare("SELECT id FROM events WHERE id=?").get(eventId)) {
-  db.prepare(`INSERT INTO events (id,title,slug,description,date,time_tbc,timezone,venue,location_address,price,base_fee_paise,status,max_capacity,registration_open,registration_mode,check_in_enabled,contact_email,contact_phone,tags,is_deleted,form_template,registered_count,checked_in_count,collect_ieee_member,coupons,approval_status,finance_approval_status,attendance_mode,allow_self_cancellation,waitlist_enabled,eligible_semesters,eligible_programmes,requirements,attendee_note,created_at,updated_at)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+  db.prepare(`INSERT INTO events (id,title,slug,description,date,time_tbc,timezone,venue,location_address,price,base_fee_paise,status,max_capacity,registration_open,registration_mode,check_in_enabled,contact_email,contact_phone,tags,is_deleted,form_template,registered_count,checked_in_count,collect_ieee_member,approval_status,finance_approval_status,attendance_mode,allow_self_cancellation,waitlist_enabled,eligible_semesters,eligible_programmes,requirements,attendee_note,created_at,updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
     eventId, "Staging Audit Event", "staging-audit-event", "Temporary event created by the staging audit.",
     eventDate, 0, "Asia/Kolkata", "Audit Hall", "Sahrdaya", 0, 0, "published", 0, 1, "internal", 1,
-    "audit@example.invalid", "", "[]", 0, "[]", 0, 0, 0, "[]", "approved", "approved", "onsite", 1, 0,
+    "audit@example.invalid", "", "[]", 0, "[]", 0, 0, 0, "approved", "approved", "onsite", 1, 0,
     "[]", "[]", "[]", "", nowIso, nowIso);
 } else {
   db.prepare("UPDATE events SET date=?, status='published', registration_open=1, is_deleted=0, allow_self_cancellation=1, check_in_enabled=1 WHERE id=?").run(eventDate, eventId);
