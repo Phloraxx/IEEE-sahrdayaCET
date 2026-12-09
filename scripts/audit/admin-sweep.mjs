@@ -10,7 +10,7 @@ import { chromium } from "playwright";
 
 const BASE = process.env.BASE || "https://staging.ieeesahrdaya.com";
 const DATA = process.env.STAGING_DATA_DIR || "/home/drvij/ieee-staging-data";
-const CONTAINER = process.env.STAGING_CONTAINER || "ieee-dev-staging-web-1";
+const CONTAINER = process.env.STAGING_CONTAINER || execFileSync("docker", ["ps", "-q", "--filter", "name=ieee-staging"], { encoding: "utf8" }).trim().split("\n")[0];
 const DIR = import.meta.dirname;
 const OUT = process.env.AUDIT_OUT || "/tmp/opencode/staging-audit/shots";
 const admin = JSON.parse(readFileSync(join(DATA, "db/.staging-test-session"), "utf8"));

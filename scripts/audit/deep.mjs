@@ -11,7 +11,7 @@ import { join } from "node:path";
 
 const BASE = process.env.BASE || "https://staging.ieeesahrdaya.com";
 const DIR = import.meta.dirname;
-const CONTAINER = process.env.STAGING_CONTAINER || "ieee-dev-staging-web-1";
+const CONTAINER = process.env.STAGING_CONTAINER || execFileSync("docker", ["ps", "-q", "--filter", "name=ieee-staging"], { encoding: "utf8" }).trim().split("\n")[0];
 const DATA = process.env.STAGING_DATA_DIR || "/home/drvij/ieee-staging-data";
 const WORK = process.env.AUDIT_WORK || "/tmp/opencode/staging-audit";
 mkdirSync(WORK, { recursive: true });
@@ -370,7 +370,7 @@ check("auth rate limited", limited.includes(429), `${limited.filter((s) => s ===
 // ------------------------------------------------------------- cleanup
 const cleanup = `
 const { DatabaseSync } = require('node:sqlite');
-const db = new DatabaseSync('/app/data/portal.db');
+const db = new DatabaseSync(process.env.SQLITE_PATH || '/app/data/portal.db');
 const emails = ['${TEST_USER_EMAIL}'];
 const regIds = ${JSON.stringify(createdRegId ? [createdRegId] : [])};
 for (const id of regIds) {
@@ -390,7 +390,7 @@ db.close();
 console.log('cleanup done');
 `;
 try {
-  const out = execFileSync("docker", ["exec", "-i", "ieee-dev-staging-web-1", "node", "--experimental-sqlite", "-"], { input: cleanup, encoding: "utf8" });
+  const out = execFileSync("docker", ["exec", "-i", CONTAINER, "node", "--experimental-sqlite", "-"], { input: cleanup, encoding: "utf8" });
   check("cleanup ran", /cleanup done/.test(out), out.trim().split("\n")[0]);
 } catch (err) {
   check("cleanup ran", false, String(err).slice(0, 200));

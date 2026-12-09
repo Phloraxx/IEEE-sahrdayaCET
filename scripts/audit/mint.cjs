@@ -7,7 +7,9 @@ const { DatabaseSync } = require("node:sqlite");
 const { createHash, randomBytes } = require("node:crypto");
 const fs = require("node:fs");
 
-const db = new DatabaseSync("/app/data/portal.db");
+// The live database is wherever the container's SQLITE_PATH points; the
+// Dokploy-era /app/data/portal.db is a stale file the app no longer opens.
+const db = new DatabaseSync(process.env.SQLITE_PATH || "/app/data/portal.db");
 const now = new Date();
 const nowIso = now.toISOString();
 const email = "staging-audit-user@example.invalid";
