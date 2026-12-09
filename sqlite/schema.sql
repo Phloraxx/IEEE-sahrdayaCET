@@ -151,7 +151,6 @@ CREATE TABLE IF NOT EXISTS execom (
 	role_code    TEXT,
 	active_from  TEXT,
 	active_until TEXT,
-	assignment_id TEXT,
 	created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ')),
 	updated_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ'))
 );
@@ -200,16 +199,13 @@ CREATE TABLE IF NOT EXISTS events (
 	external_form_url               TEXT,
 	external_link                   TEXT,
 	whatsapp_link                   TEXT,
-	coupons                         TEXT CHECK (coupons IS NULL OR json_valid(coupons)),
 	approval_status                 TEXT CHECK (approval_status IN ('draft', 'submitted', 'changes_requested', 'approved')),
-	approval_note                   TEXT,
 	submitted_by                    TEXT REFERENCES users (id) ON DELETE SET NULL,
 	submitted_at                    TEXT,
 	approved_by                     TEXT REFERENCES users (id) ON DELETE SET NULL,
 	approved_at                     TEXT,
 	approval_revision               INTEGER NOT NULL DEFAULT 0 CHECK (approval_revision >= 0),
 	finance_approval_status         TEXT CHECK (finance_approval_status IN ('not_required', 'pending', 'changes_requested', 'approved')),
-	finance_approval_note           TEXT,
 	finance_approved_by             TEXT REFERENCES users (id) ON DELETE SET NULL,
 	finance_approved_at             TEXT,
 	attendance_mode                 TEXT CHECK (attendance_mode IN ('onsite', 'online', 'hybrid')),
@@ -407,7 +403,6 @@ CREATE TABLE IF NOT EXISTS payments (
 	confirmation_source TEXT NOT NULL
 	                    CHECK (confirmation_source IN ('razorpay', 'paygate', 'admin', 'legacy')),
 	captured_at         TEXT,
-	hold_expires_at     TEXT,
 	last_synced_at      TEXT,
 	manual_review       INTEGER NOT NULL DEFAULT 0 CHECK (manual_review IN (0, 1)),
 	review_reason       TEXT,
@@ -441,9 +436,6 @@ CREATE TABLE IF NOT EXISTS payment_attempts (
 	                    CHECK (status IN ('created', 'authorized', 'captured', 'failed', 'refunded')),
 	amount_paise        INTEGER NOT NULL DEFAULT 0 CHECK (amount_paise >= 0),
 	method              TEXT,
-	error_code          TEXT,
-	error_description   TEXT,
-	provider_created_at TEXT,
 	captured_at         TEXT,
 	created_at          TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ')),
 	updated_at          TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ'))
@@ -490,9 +482,7 @@ CREATE TABLE IF NOT EXISTS payment_webhook_events (
 	                    CHECK (status IN ('pending', 'processing', 'processed', 'failed', 'ignored')),
 	attempts            INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
 	last_error          TEXT,
-	provider_created_at TEXT,
 	processed_at        TEXT,
-	received_at         TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ')),
 	updated_at          TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ'))
 );
 
@@ -727,7 +717,6 @@ CREATE TABLE IF NOT EXISTS organization_assignments (
 	source        TEXT CHECK (source IN ('manual', 'execom', 'legacy')),
 	created_by    TEXT REFERENCES users (id) ON DELETE SET NULL,
 	notes         TEXT,
-	source_execom TEXT REFERENCES execom (id) ON DELETE SET NULL,
 	created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ')),
 	updated_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ')),
 	CHECK (
@@ -744,37 +733,6 @@ CREATE INDEX IF NOT EXISTS oa_scope_idx
 -- ---------------------------------------------------------------------------
 -- Content and operations
 -- ---------------------------------------------------------------------------
-
-CREATE TABLE IF NOT EXISTS blogs (
-	id           TEXT PRIMARY KEY,
-	title        TEXT NOT NULL,
-	slug         TEXT NOT NULL,
-	excerpt      TEXT,
-	content      TEXT,
-	cover_url    TEXT,
-	read_minutes INTEGER,
-	topic_label  TEXT,
-	published_at TEXT,
-	published    INTEGER NOT NULL DEFAULT 0 CHECK (published IN (0, 1)),
-	category     TEXT CHECK (category IN ('IEEE', 'Society', 'Event')),
-	society_id   TEXT REFERENCES societies (id) ON DELETE SET NULL,
-	event_id     TEXT REFERENCES events (id) ON DELETE SET NULL,
-	created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ')),
-	updated_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ'))
-);
-
-CREATE UNIQUE INDEX IF NOT EXISTS blogs_slug_uq ON blogs (slug);
-CREATE INDEX IF NOT EXISTS blogs_published_idx ON blogs (published, published_at);
-
--- `blogs.relation` is a relation with maxSelect 0 (unlimited).
-CREATE TABLE IF NOT EXISTS blog_authors (
-	blog_id TEXT NOT NULL REFERENCES blogs (id) ON DELETE CASCADE,
-	user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-	PRIMARY KEY (blog_id, user_id)
-);
-
-CREATE INDEX IF NOT EXISTS blog_authors_user_idx ON blog_authors (user_id);
-
 CREATE TABLE IF NOT EXISTS notification_outbox (
 	id                 TEXT PRIMARY KEY,
 	-- Null for certificate emails: a volunteer certificate has no registration.
@@ -836,7 +794,6 @@ CREATE TABLE IF NOT EXISTS community_profiles (
 	ieee_member            INTEGER NOT NULL DEFAULT 0 CHECK (ieee_member IN (0, 1)),
 	institutional_verified INTEGER NOT NULL DEFAULT 0 CHECK (institutional_verified IN (0, 1)),
 	verified_at            TEXT,
-	verified_by            TEXT REFERENCES users (id) ON DELETE SET NULL,
 	created_at             TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ')),
 	updated_at             TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ'))
 );
@@ -950,9 +907,6 @@ DROP TRIGGER IF EXISTS organization_assignments_touch;
 CREATE TRIGGER organization_assignments_touch AFTER UPDATE ON organization_assignments
 BEGIN UPDATE organization_assignments SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ') WHERE id = NEW.id; END;
 
-DROP TRIGGER IF EXISTS blogs_touch;
-CREATE TRIGGER blogs_touch AFTER UPDATE ON blogs
-BEGIN UPDATE blogs SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ') WHERE id = NEW.id; END;
 
 DROP TRIGGER IF EXISTS notification_outbox_touch;
 CREATE TRIGGER notification_outbox_touch AFTER UPDATE ON notification_outbox
