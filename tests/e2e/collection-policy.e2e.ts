@@ -165,21 +165,62 @@ test.describe("collection endpoint authorization", () => {
 		expect((await post("/api/records/events", adminCookie, { title: "x" })).status).toBe(405);
 	});
 
-	test("a new event is created as a draft, whatever the body says", async () => {
-		const created = await post("/api/admin/events", adminCookie, {
-			title: `Policy probe ${Date.now()}`,
-			slug: `policy-probe-${Date.now()}`,
-			date: new Date().toISOString(),
+	test("a new event is created as a draft, and approval stays a workflow", async () => {
+		const slug = `policy-probe-${Date.now()}`;
+		const created = await fetch(`${BASE}/admin/events/new`, {
+			method: "POST",
+			redirect: "manual",
+			headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: `${COOKIE}=${adminCookie}` },
+			body: new URLSearchParams({
+				intent: "save",
+				payload: JSON.stringify({
+					title: `Policy probe ${Date.now()}`,
+					slug,
+					date: new Date().toISOString(),
+					// Publishing is a workflow command, not a field a form can post.
+					status: "published",
+					approvalStatus: "approved",
+				}),
+			}).toString(),
 		});
-		expect(created.status).toBe(201);
-		const body = (await created.json()) as { id: string; status: string };
-		expect(body.status).toBe("draft");
+		expect(created.status).toBeLessThan(400);
 
-		expect(await patch(`/api/admin/events/${body.id}`, adminCookie, { approval_status: "approved" })).toBe(400);
-		expect(await get(`/api/records/events/${body.id}`, adminCookie)).toBe(200);
-		expect(await patch(`/api/admin/events/${body.id}`, adminCookie, { title: "probe renamed" })).toBe(200);
-		expect(await remove(`/api/admin/events/${body.id}`, adminCookie)).toBe(204);
-		expect(await patch(`/api/admin/events/${body.id}`, adminCookie, { title: "x" })).toBe(404);
+		const db = new Database(DB_PATH, { timeout: 10_000 });
+		let row: Record<string, unknown> | undefined;
+		try {
+			row = db.prepare("SELECT id, status, approval_status, title FROM events WHERE slug = ?").get(slug) as Record<string, unknown> | undefined;
+		} finally {
+			db.close();
+		}
+		expect(row?.status).toBe("draft");
+		expect(row?.approval_status).toBeNull();
+
+		const eventId = String(row?.id);
+		expect(await get(`/api/records/events/${eventId}`, adminCookie)).toBe(200);
+
+		// A rename is an ordinary save; a hard delete is not a command at all.
+		const renamed = await fetch(`${BASE}/admin/events/${eventId}`, {
+			method: "POST",
+			redirect: "manual",
+			headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: `${COOKIE}=${adminCookie}` },
+			body: new URLSearchParams({ intent: "save", payload: JSON.stringify({ title: "probe renamed" }) }).toString(),
+		});
+		expect(renamed.status).toBeLessThan(400);
+
+		const deleted = await fetch(`${BASE}/admin/events/${eventId}`, {
+			method: "POST",
+			redirect: "manual",
+			headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: `${COOKIE}=${adminCookie}` },
+			body: new URLSearchParams({ intent: "delete" }).toString(),
+		});
+		expect(deleted.status).toBe(200);
+		const after = new Database(DB_PATH, { timeout: 10_000, readonly: true });
+		try {
+			const still = after.prepare("SELECT id, title FROM events WHERE id = ?").get(eventId) as Record<string, unknown> | undefined;
+			expect(still?.title).toBe("probe renamed");
+		} finally {
+			after.close();
+		}
 	});
 
 	test("execom contact details are staff-only", async () => {

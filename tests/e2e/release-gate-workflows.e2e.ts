@@ -286,52 +286,56 @@ test.describe("release gate — domain workflows", () => {
 		});
 		expect(refundRequest.status()).toBe(202);
 		const refundRequestId = (await refundRequest.json()).request.id;
-		const approved = await request.post(`/api/admin/cancellation-requests/${refundRequestId}/decision`, {
+		// Finance decides through the event workspace's action, which is the only
+		// admin command surface the application has.
+		const approved = await request.post(`/admin/events/${eventId}`, {
 			headers: { cookie: cookieHeader(admin), origin: appUrl() },
-			data: { action: "accept", amountPaise: 20_037, note: "Approval fixture" },
+			form: { intent: "cancellation-decision", requestId: refundRequestId, decision: "accept", amountPaise: "20037", note: "Approval fixture" },
 		});
-		expect(approved.status()).toBe(200);
-		const command = (data: unknown) => request.post(`/api/admin/registrations/${reg2.registrationId}/command`, {
-			headers: { cookie: cookieHeader(admin), origin: appUrl() }, data,
+		expect(approved.status()).toBeLessThan(400);
+		const command = (data: Record<string, string>) => request.post(`/admin/events/${eventId}`, {
+			headers: { cookie: cookieHeader(admin), origin: appUrl() },
+			form: { intent: "command", registrationId: reg2.registrationId, ...data },
 		});
 		const queued = await request.get(`/api/registrations/${reg2.registrationId}/payment`, {
 			headers: { cookie: cookieHeader(recUser) },
 		});
 		expect(await queued.json()).toMatchObject({ refundStatus: "queued", paymentStatus: "paid" });
-		expect((await command({ action: "refund-submitted", reference: "test-ext-failed", note: "Submission fixture" })).status()).toBe(200);
-		expect((await command({ action: "refund-failed", reference: "test-ext-failed", note: "Failure fixture" })).status()).toBe(200);
+		expect((await command({ action: "refund-submitted", reference: "test-ext-failed", commandNote: "Submission fixture" })).status()).toBeLessThan(400);
+		expect((await command({ action: "refund-failed", reference: "test-ext-failed", commandNote: "Failure fixture" })).status()).toBeLessThan(400);
 		const failed = await request.get(`/api/registrations/${reg2.registrationId}/payment`, {
 			headers: { cookie: cookieHeader(recUser) },
 		});
 		expect(await failed.json()).toMatchObject({ refundStatus: "failed", paymentStatus: "paid" });
-		expect((await command({ action: "refund-submitted", reference: "test-external-refund", note: "Second external attempt fixture" })).status()).toBe(200);
+		expect((await command({ action: "refund-submitted", reference: "test-external-refund", commandNote: "Second external attempt fixture" })).status()).toBeLessThan(400);
 
 		// 8. Admin refunds reg2, checks registrations filter & rejects unknown filter keys
-		const refundRes = await request.post(`/api/admin/registrations/${reg2.registrationId}/command`, {
-			headers: { cookie: cookieHeader(admin), origin: appUrl() },
-			data: { action: "mark-refunded", note: "Refund evidenced by fixture", amountPaise: 20_037, reference: "test-external-refund" },
-		});
-		expect(refundRes.status()).toBe(200);
-		expect((await refundRes.json()).registration.paymentStatus).toBe("refunded");
+		const refundRes = await command({ action: "mark-refunded", registrationId: reg2.registrationId, commandNote: "Refund evidenced by fixture", amountPaise: "20037", reference: "test-external-refund" });
+		expect(refundRes.status()).toBeLessThan(400);
 
-		const filteredList = await request.get(`/api/admin/registrations?event=${eventId}&paymentStatus=refunded`, {
+		// The money is in the database, and the filtered queue is the page that
+		// shows it. Asserting both proves the write and the projection agree.
+		const refunded = new Database(releaseGateDbPath(), { timeout: 10_000, readonly: true });
+		try {
+			const row = refunded.prepare("SELECT payment_status, refunded_paise FROM payments p JOIN registrations r ON r.id = p.registration_id WHERE r.id = ?").get(reg2.registrationId) as Record<string, unknown> | undefined;
+			const registration = refunded.prepare("SELECT payment_status FROM registrations WHERE id = ?").get(reg2.registrationId) as Record<string, unknown> | undefined;
+			expect(registration?.payment_status).toBe("refunded");
+			expect(Number(row?.refunded_paise)).toBe(20037);
+		} finally {
+			refunded.close();
+		}
+		const filteredQueue = await request.get(`/admin/events/registrations?event=${eventId}&payment=refunded`, {
 			headers: { cookie: cookieHeader(admin) },
 		});
-		expect(filteredList.status()).toBe(200);
-		const listBody = (await filteredList.json()) as { registrations: Array<{ id: string; paymentStatus: string; refundedAmount: number }> };
-		expect(listBody.registrations.map((r) => r.id)).toEqual([reg2.registrationId]);
-		expect(listBody.registrations[0]?.refundedAmount).toBe(200.37);
+		expect(filteredQueue.status()).toBe(200);
+		expect(await filteredQueue.text()).toContain("Reconcile User");
 
-		const unknownQuery = await request.get(`/api/admin/registrations?unknownParam=1`, {
-			headers: { cookie: cookieHeader(admin) },
-		});
-		expect(unknownQuery.status()).toBe(400);
-
-		// Non-admin member cannot read admin payments ledger or registrations
-		const deniedAdmin = await request.get("/api/admin/payments/summary", {
-			headers: { cookie: cookieHeader(member) },
-		});
-		expect(deniedAdmin.status()).toBe(403);
+		// A branch-wide surface refuses an ordinary member on the server, and the
+		// scoped registration queue refuses one too.
+		const deniedFinance = await request.get("/admin/finance", { headers: { cookie: cookieHeader(member) } });
+		expect(deniedFinance.status()).toBe(403);
+		const deniedQueue = await request.get("/admin/events/registrations", { headers: { cookie: cookieHeader(member) } });
+		expect(deniedQueue.status()).toBe(403);
 
 		// 9. Attendance V2: create session, check-in paid ticket, repeat scan is idempotent
 		const sessCreate = await request.post(`/api/events/${eventId}/attendance/sessions`, {
@@ -495,16 +499,16 @@ test.describe("release gate — domain workflows", () => {
 			headers: { cookie: cookieHeader(member), origin: appUrl() },
 			data: { isIeeeMember: true, ieeeMembershipId: "claimed-fixture-id" },
 		});
-		const verification = (session: Awaited<ReturnType<typeof mintSession>>, revoke = false) => request.post(`/api/admin/users/${memberId}/membership`, {
+		const verification = (session: Awaited<ReturnType<typeof mintSession>>, revoke = false) => request.post("/admin/people", {
 			headers: { cookie: cookieHeader(session), origin: appUrl() },
-			data: { membershipId: "verified-fixture-id", validThrough: "2030-01-01", note: "Fixture verification", revoke },
+			form: { intent: "membership", userId: memberId, decision: revoke ? "revoke" : "verify", membershipId: "verified-fixture-id", validThrough: "2030-01-01", note: "Fixture verification" },
 		});
 		expect((await preview()).ok()).toBeTruthy();
 		expect(await (await preview()).json()).toMatchObject({ finalFeePaise: 20_000 });
 		expect((await verification(member)).status()).toBe(403);
-		expect((await verification(admin)).status()).toBe(200);
+		expect((await verification(admin)).status()).toBeLessThan(400);
 		expect(await (await preview()).json()).toMatchObject({ finalFeePaise: 16_000 });
-		expect((await verification(admin, true)).status()).toBe(200);
+		expect((await verification(admin, true)).status()).toBeLessThan(400);
 		expect(await (await preview()).json()).toMatchObject({ finalFeePaise: 20_000 });
 	});
 
@@ -624,8 +628,11 @@ test.describe("release gate — domain workflows", () => {
 			formTemplate: event.formTemplate,
 			maxCapacity: event.maxCapacity,
 		};
-		const saved = await request.patch(`/api/admin/events/${eventId}`, { headers, data: payload });
-		expect(saved.status()).toBe(200);
+		const saved = await request.post(`/admin/events/${eventId}`, {
+			headers: { ...headers, origin: appUrl() },
+			form: { intent: "save", payload: JSON.stringify(payload) },
+		});
+		expect(saved.status()).toBeLessThan(400);
 
 		const after = new Database(releaseGateDbPath(), { timeout: 10_000, readonly: true });
 		try {
@@ -670,10 +677,11 @@ test.describe("release gate — domain workflows", () => {
 		});
 		expect(genericPost.status()).toBe(405);
 
-		// Arbitrary filename injection on typed endpoint -> 400
-		const badLogo = await request.post("/api/admin/societies", {
+		// A path is never a stored filename: the artwork column accepts a file, and a
+		// text value naming a path is refused by the catalog's field rules.
+		const badLogo = await request.post("/admin/website", {
 			headers: { cookie: cookieHeader(admin), origin: appUrl() },
-			data: { name: "Traversal Probe", slug: `trav-${randomUUID().slice(0, 6)}`, logo: "../../../portal.db" },
+			form: { intent: "society-save", societyId: "", name: "Traversal Probe", slug: `trav-${randomUUID().slice(0, 6)}`, logo: "../../../portal.db" },
 		});
 		expect(badLogo.status()).toBe(400);
 

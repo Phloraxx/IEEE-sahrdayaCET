@@ -153,36 +153,86 @@ export interface RegistrationFilters {
 	perPage?: number;
 }
 
+/**
+ * The registration row the administrative pages render.
+ *
+ * Named and typed here because two routes now return it from a loader: an
+ * `unknown`-valued projection made every page cast, and a cast is where a column
+ * rename silently turns into `[object Object]` on screen.
+ */
+export interface AdminRegistrationRow {
+	id: string;
+	event: string;
+	eventId: string;
+	eventTitle: string;
+	eventSocietyId: string;
+	user: string;
+	userName: string;
+	userEmail: string;
+	userPhone: string;
+	registrationStatus: string;
+	checkedIn: boolean;
+	checkedInAt: string | null;
+	ticketId: string;
+	registrationDate: string;
+	createdAt: string;
+	registrationSource: string;
+	programmeCode: string;
+	programme: string;
+	semester: string;
+	studyYear: number | null;
+	ieeeMember: boolean;
+	ieeeMemberId: string;
+	formResponses: Record<string, unknown> | null;
+	paymentStatus?: string;
+	amount?: number;
+	collectedAmount?: number;
+	refundedAmount?: number;
+	netCollectedAmount?: number;
+	paymentMethod?: string;
+	couponCode?: string;
+	discountSource?: string;
+	discountAmount?: number;
+	paymentData?: Record<string, unknown> | null;
+	paymentTicketId?: string;
+	provider?: string;
+	providerStatus?: string;
+	manualReview?: boolean;
+	reviewReason?: string;
+	manualConfirmation?: Record<string, unknown> | null;
+	internalNotes?: string;
+}
+
 function registrationProjection(
 	row: Record<string, unknown>,
 	eventTitle: string,
 	eventSocietyId: string,
 	includeFinance: boolean,
-): Record<string, unknown> {
-	const base: Record<string, unknown> = {
-		id: row.id,
-		event: row.event_id,
-		eventId: row.event_id,
+): AdminRegistrationRow {
+	const base: AdminRegistrationRow = {
+		id: String(row.id),
+		event: String(row.event_id ?? ""),
+		eventId: String(row.event_id ?? ""),
 		eventTitle,
 		eventSocietyId,
-		user: row.user_id,
-		userName: row.user_name ?? "",
-		userEmail: row.user_email ?? "",
-		userPhone: row.user_phone ?? "",
-		registrationStatus: row.registration_status ?? "",
+		user: String(row.user_id ?? ""),
+		userName: String(row.user_name ?? ""),
+		userEmail: String(row.user_email ?? ""),
+		userPhone: String(row.user_phone ?? ""),
+		registrationStatus: String(row.registration_status ?? ""),
 		checkedIn: row.checked_in === 1,
-		checkedInAt: row.checked_in_at ?? null,
-		ticketId: row.ticket_id ?? "",
-		registrationDate: row.registration_date ?? "",
-		createdAt: row.created_at ?? "",
-		registrationSource: row.registration_source ?? "",
-		programmeCode: row.programme_code ?? "",
-		programme: row.programme_code ?? "",
-		semester: row.semester ?? "",
+		checkedInAt: typeof row.checked_in_at === "string" ? row.checked_in_at : null,
+		ticketId: String(row.ticket_id ?? ""),
+		registrationDate: String(row.registration_date ?? ""),
+		createdAt: String(row.created_at ?? ""),
+		registrationSource: String(row.registration_source ?? ""),
+		programmeCode: String(row.programme_code ?? ""),
+		programme: String(row.programme_code ?? ""),
+		semester: String(row.semester ?? ""),
 		studyYear: null,
 		ieeeMember: row.ieee_member === 1,
-		ieeeMemberId: row.ieee_member_id ?? "",
-		formResponses: row.form_responses ? JSON.parse(String(row.form_responses)) : null,
+		ieeeMemberId: String(row.ieee_member_id ?? ""),
+		formResponses: row.form_responses ? (JSON.parse(String(row.form_responses)) as Record<string, unknown>) : null,
 	};
 
 	if (!includeFinance) return base;
@@ -198,23 +248,23 @@ function registrationProjection(
 	};
 	return {
 		...base,
-		paymentStatus: row.payment_status ?? "",
+		paymentStatus: String(row.payment_status ?? ""),
 		amount: num(row.amount),
 		collectedAmount: collectedAmount(projectionRow),
 		refundedAmount: refundedAmount(projectionRow),
 		netCollectedAmount: collectedAmount(projectionRow) - refundedAmount(projectionRow),
 		paymentMethod: paymentMethodOf(projectionRow),
-		couponCode: row.coupon_code ?? "",
-		discountSource: row.discount_source ?? "",
+		couponCode: String(row.coupon_code ?? ""),
+		discountSource: String(row.discount_source ?? ""),
 		discountAmount: discountPaise(row) / 100,
-		paymentData,
-		paymentTicketId: row.payment_ticket_id ?? "",
-		provider: paymentData?.provider ?? "",
-		providerStatus: paymentData?.providerStatus ?? "",
+		paymentData: paymentData as Record<string, unknown> | null,
+		paymentTicketId: String(row.payment_ticket_id ?? ""),
+		provider: String(paymentData?.provider ?? ""),
+		providerStatus: String(paymentData?.providerStatus ?? ""),
 		manualReview: paymentData?.manualReview === true,
-		reviewReason: paymentData?.reviewReason ?? "",
-		manualConfirmation: paymentData?.manualConfirmation ?? null,
-		internalNotes: row.internal_notes ?? "",
+		reviewReason: String(paymentData?.reviewReason ?? ""),
+		manualConfirmation: (paymentData?.manualConfirmation as Record<string, unknown> | null) ?? null,
+		internalNotes: String(row.internal_notes ?? ""),
 	};
 }
 

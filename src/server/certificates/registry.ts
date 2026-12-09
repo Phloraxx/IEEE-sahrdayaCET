@@ -21,6 +21,35 @@ function clampInt(value: unknown, fallback: number, min: number, max: number): n
 	return Math.min(max, Math.max(min, Math.trunc(parsed)));
 }
 
+/** One credential row, typed once for the registry page and its export. */
+export interface CertificateRegistryRow {
+	id: string;
+	eventId: string;
+	eventTitle: string;
+	registrationId: string;
+	volunteerId: string | null;
+	batchId: string;
+	templateId: string;
+	certificateType: string;
+	credentialId: string;
+	recipientName: string;
+	recipientEmail: string;
+	issuedAt: string;
+	status: string;
+	revokedAt: string;
+	revocationReason: string;
+	supersedesId: string;
+	supersededById: string;
+	deliveryStatus: string;
+	deliveryAttempts: number;
+	deliveryError: string;
+	verificationUrl: string;
+	issuerName: string;
+	attempts: number;
+	sentAt: string;
+	lastError: string;
+}
+
 export interface RegistryQuery {
 	eventId?: string;
 	status?: string;
@@ -151,36 +180,36 @@ export async function registry(actor: Actor, input: RegistryQuery) {
 	const totalCount = total.rows[0]?.count ?? 0;
 
 	return {
-		certificates: rows.rows.map((row) => ({
-			id: row.id,
-			eventId: row.event_id,
-			eventTitle: row.event_title ?? row.event_title_snapshot ?? "",
-			registrationId: row.registration_id,
-			volunteerId: row.volunteer_id ?? null,
-			batchId: row.batch_id,
-			templateId: row.template_id,
-			certificateType: row.certificate_type ?? "",
-			credentialId: row.credential_id ?? "",
-			recipientName: row.recipient_name_snapshot ?? "",
-			recipientEmail: row.recipient_email_snapshot ?? "",
-			issuedAt: row.issued_at ?? "",
-			status: row.status ?? "active",
-			revokedAt: row.revoked_at ?? "",
-			revocationReason: row.revocation_reason ?? "",
-			supersedesId: row.supersedes ?? "",
-			supersededById: row.superseded_by ?? "",
-			deliveryStatus: row.delivery_status ?? "not_queued",
-			deliveryAttempts: row.delivery_attempts ?? 0,
-			deliveryError: row.delivery_error ?? "",
+		certificates: rows.rows.map((row): CertificateRegistryRow => ({
+			id: String(row.id),
+			eventId: String(row.event_id ?? ""),
+			eventTitle: String(row.event_title ?? row.event_title_snapshot ?? ""),
+			registrationId: String(row.registration_id ?? ""),
+			volunteerId: row.volunteer_id ? String(row.volunteer_id) : null,
+			batchId: String(row.batch_id ?? ""),
+			templateId: String(row.template_id ?? ""),
+			certificateType: String(row.certificate_type ?? ""),
+			credentialId: String(row.credential_id ?? ""),
+			recipientName: String(row.recipient_name_snapshot ?? ""),
+			recipientEmail: String(row.recipient_email_snapshot ?? ""),
+			issuedAt: String(row.issued_at ?? ""),
+			status: String(row.status ?? "active"),
+			revokedAt: String(row.revoked_at ?? ""),
+			revocationReason: String(row.revocation_reason ?? ""),
+			supersedesId: String(row.supersedes ?? ""),
+			supersededById: String(row.superseded_by ?? ""),
+			deliveryStatus: String(row.delivery_status ?? "not_queued"),
+			deliveryAttempts: Number(row.delivery_attempts ?? 0),
+			deliveryError: String(row.delivery_error ?? ""),
 			// The client renders a "Verify" action for every row. Without this the
 			// anchor had no href and the registry offered no way to open a credential.
 			verificationUrl: String(row.verification_token ?? "").length
 				? certificateVerificationUrl(String(row.verification_token))
 				: "",
-			issuerName: row.issuer_name_snapshot ?? "",
-			attempts: row.delivery_attempts ?? 0,
+			issuerName: String(row.issuer_name_snapshot ?? ""),
+			attempts: Number(row.delivery_attempts ?? 0),
 			sentAt: "",
-			lastError: row.delivery_error ?? "",
+			lastError: String(row.delivery_error ?? ""),
 		})),
 		total: totalCount,
 		page,

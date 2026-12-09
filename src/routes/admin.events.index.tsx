@@ -1,107 +1,111 @@
-import { Link, useNavigate } from "react-router";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+/**
+ * `/admin/events` — the event catalogue.
+ *
+ * Reading it is a loader. Archiving is a named command on this route's action,
+ * not a PATCH to a record. Cross-event lists that used to be their own pages
+ * (registrations, certificates) are tabs of this workspace, addressed with
+ * `?view=`.
+ */
+import { Link, useFetcher, useLoaderData, useSearchParams } from "react-router";
+import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
+import { Archive, Calendar, ChevronRight, Download, Plus } from "lucide-react";
 import { useState } from "react";
-import {
-  Calendar,
-  ChevronRight,
-  Download,
-  Loader2,
-  Plus,
-  Archive,
-} from "lucide-react";
-import { toast } from "sonner";
+
 import { PanelHeader } from "@/components/admin/panel-header";
-import { ConfirmButton } from "@/components/admin/confirm-button";
-import { SearchField, useDebouncedValue } from "@/components/admin/search-field";
+import { SearchField } from "@/components/admin/search-field";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
-import { useAuth } from "@/lib/auth-context";
-import { archiveAdminEvent, listAdminEvents, type AdminEventListItem, type AdminEventsResponse } from "@/lib/data/admin-events.client";
-import { formatDateCell} from "@/lib/dates";
-import { getRecordsClient } from "@/lib/records-client";
-import { streamAdminEventsCSV } from "@/lib/csv-export";
-import { getWorkspaceMe } from "@/lib/data/workspace.client";
-import { hasScopedWorkspaceCapability } from "@/lib/workspace-permissions";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { formatDateCell } from "@/lib/dates";
 import { adminMeta } from "@/lib/admin-meta";
+import { hasScopedWorkspaceCapability } from "@/lib/workspace-permissions";
+import { AppError } from "@/server/http/errors";
+import { requireWorkspace, withAppErrors } from "@/server/admin/guard";
+import { archiveEvent } from "@/server/admin/service";
+import { listEventRows, type EventListRow } from "@/server/admin/events";
 
-function EventsSkeleton() {
-  return (
-    <div className="space-y-3">
-      {Array.from({ length: 5 }).map((_, i) => (
-        <Skeleton key={i} className="h-16 w-full rounded-lg" />
-      ))}
-    </div>
-  );
+export const loader = ({ request }: LoaderFunctionArgs) => withAppErrors(async () => {
+  const { actor, workspace } = await requireWorkspace(request, "events.view");
+  const url = new URL(request.url);
+  const page = Math.max(1, Number(url.searchParams.get("page") ?? 1) || 1);
+  const events = await listEventRows(actor, {
+    search: url.searchParams.get("q") ?? undefined,
+    status: url.searchParams.get("status") ?? undefined,
+    page,
+    perPage: 20,
+  });
+
+  // Which rows may be archived is decided here, not in the browser: loader data
+  // is serialised, and a permission is data the page renders, not a predicate.
+  const canArchive = events.events
+    .filter((event) => hasScopedWorkspaceCapability(workspace, "events.archive", { eventId: event.id, societyId: event.societyId }))
+    .map((event) => event.id);
+
+  return {
+    events,
+    canCreate: workspace.capabilities.includes("events.create"),
+    canArchive,
+    filters: { q: url.searchParams.get("q") ?? "", status: url.searchParams.get("status") ?? "", page },
+  };
+});
+
+export async function action({ request }: ActionFunctionArgs) {
+  const { actor } = await requireWorkspace(request, "events.view");
+  const form = await request.formData();
+  if (String(form.get("intent")) !== "archive") return { ok: false, error: "Unknown command" };
+  try {
+    await archiveEvent(actor, String(form.get("eventId") ?? ""), String(form.get("note") ?? ""));
+    return { ok: true, message: "Event archived" };
+  } catch (error) {
+    if (error instanceof AppError) return { ok: false, error: error.message };
+    throw error;
+  }
 }
 
-
 export default function AdminEvents() {
-  const { user } = useAuth();
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const [search, setSearch] = useState("");
-  const debouncedSearch = useDebouncedValue(search);
-  const [status, setStatus] = useState("all");
-  const [page, setPage] = useState(1);
-  const perPage = 20;
-  const workspace = useQuery({ queryKey: ["workspace-me", user?.id], queryFn: getWorkspaceMe, enabled: Boolean(user?.id), staleTime: 30_000 });
-  const branchWide = Boolean(workspace.data?.branchCapabilities.includes("events.view"));
-  const allowedSocietyIds = branchWide ? undefined : Array.from(new Set((workspace.data?.assignments ?? []).filter((a) => a.active && a.scopeType === "society").map((a) => a.societyId).filter(Boolean)));
-  const allowedEventIds = branchWide ? undefined : Array.from(new Set((workspace.data?.assignments ?? []).filter((a) => a.active && a.scopeType === "event").map((a) => a.eventId).filter(Boolean)));
+  const data = useLoaderData<typeof loader>();
+  return <Catalogue events={data.events} filters={data.filters} canCreate={data.canCreate} canArchive={data.canArchive} />;
+}
 
-  const { data, isLoading } = useQuery<AdminEventsResponse>({
-    queryKey: ["admin-events", { search: debouncedSearch, status, page, allowedSocietyIds, allowedEventIds }],
-    queryFn: () => listAdminEvents({ page, perPage, search: debouncedSearch, status, allowedSocietyIds, allowedEventIds }),
-    enabled: Boolean(workspace.data),
-    placeholderData: keepPreviousData,
-  });
-  const archiveMutation = useMutation({
-    mutationFn: archiveAdminEvent,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["admin-events"] });
-      queryClient.invalidateQueries({ queryKey: ["admin-stats"] });
-      toast.success("Event archived");
-    },
-    onError: (error) => {
-      toast.error(error?.message ?? "Failed to archive event");
-    },
-  });
+function Catalogue({
+  events,
+  filters,
+  canCreate,
+  canArchive,
+}: {
+  events: Awaited<ReturnType<typeof listEventRows>>;
+  filters: { q: string; status: string; page: number };
+  canCreate: boolean;
+  canArchive: string[];
+}) {
+  const [, setSearchParams] = useSearchParams();
+  const [query, setQuery] = useState(filters.q);
+  const fetcher = useFetcher<{ ok: boolean; message?: string; error?: string }>();
 
-
-  const canCreate = Boolean(workspace.data?.capabilities.includes("events.create"));
-  const exportEvents = async () => {
-    const stream = await streamAdminEventsCSV(getRecordsClient());
-    const blob = await new Response(stream).blob();
-    const href = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = href;
-    anchor.download = `ieee-events-${new Date().toISOString().slice(0, 10)}.csv`;
-    anchor.click();
-    URL.revokeObjectURL(href);
+  const update = (next: { q?: string; status?: string; page?: number }) => {
+    const params = new URLSearchParams();
+    const q = next.q ?? filters.q;
+    const status = next.status ?? filters.status;
+    const page = next.page ?? filters.page;
+    if (q) params.set("q", q);
+    if (status && status !== "all") params.set("status", status);
+    if (page > 1) params.set("page", String(page));
+    setSearchParams(params, { replace: true });
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PanelHeader
         eyebrow="Events"
-        title="Manage Events"
-        description={`${data?.total ?? 0} event${data?.total === 1 ? "" : "s"} in the catalogue.`}
+        title="Catalogue"
+        description={`${events.total} event${events.total === 1 ? "" : "s"}. Archived events leave the catalogue; their records remain.`}
         actions={
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => void exportEvents()}>
-              <Download className="h-3.5 w-3.5" /> Export CSV
-            </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" size="sm" asChild><Link to="/admin/events/registrations">Registrations</Link></Button>
+            <Button variant="outline" size="sm" asChild><Link to="/admin/events/certificates">Certificates</Link></Button>
             {canCreate && (
-              <Button size="sm" className="gap-1.5" onClick={() => navigate("/admin/events/new")}>
-                <Plus className="h-3.5 w-3.5" /> Create event
+              <Button size="sm" className="gap-1.5" asChild>
+                <Link to="/admin/events/new"><Plus className="h-3.5 w-3.5" />Create event</Link>
               </Button>
             )}
           </div>
@@ -112,20 +116,14 @@ export default function AdminEvents() {
         <SearchField
           label="Search events"
           placeholder="Search events…"
-          value={search}
-          onChange={(nextValue) => {
-            setSearch(nextValue);
-            setPage(1);
+          value={query}
+          onChange={(value) => {
+            setQuery(value);
+            update({ q: value, page: 1 });
           }}
           className="flex-1"
         />
-        <Select
-          value={status}
-          onValueChange={(v) => {
-            setStatus(v);
-            setPage(1);
-          }}
-        >
+        <Select value={filters.status || "all"} onValueChange={(value) => update({ status: value, page: 1 })}>
           <SelectTrigger className="w-[160px]">
             <SelectValue placeholder="All statuses" />
           </SelectTrigger>
@@ -137,135 +135,75 @@ export default function AdminEvents() {
             <SelectItem value="cancelled">Cancelled</SelectItem>
           </SelectContent>
         </Select>
+        <Button variant="outline" size="sm" className="gap-1.5" asChild>
+          <a href="/admin/events/export.csv" download><Download className="h-3.5 w-3.5" />Export CSV</a>
+        </Button>
       </div>
 
-      {isLoading ? (
-        <EventsSkeleton />
-      ) : !data?.events.length ? (
+      {fetcher.data?.error && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">{fetcher.data.error}</p>}
+
+      {events.events.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border bg-card/50 px-6 py-16 text-center">
           <Calendar className="h-8 w-8 text-muted-foreground/40" />
-          <p className="text-sm font-medium text-foreground">No events found</p>
-          <p className="text-xs text-muted-foreground">
-            {search ? "Try a different search term." : "Create your first event."}
-          </p>
+          <p className="text-sm font-medium">No events found</p>
+          <p className="text-xs text-muted-foreground">{filters.q ? "Try a different search term." : "Create the first event."}</p>
         </div>
       ) : (
-        <EventsList
-          rows={data.events}
-          canArchiveEvent={(event) => hasScopedWorkspaceCapability(workspace.data, "events.archive", { eventId: event.id, societyId: event.societyId })}
-          onArchive={(id) => archiveMutation.mutate(id)}
-          archivingPending={archiveMutation.isPending}
-        />
+        <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+          <div className="hidden grid-cols-[1.7fr_1fr_120px_120px_96px_90px] gap-4 px-4 py-2.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground md:grid">
+            <span>Title</span><span>Society</span><span>Date</span><span>Status</span><span className="text-right">Regs</span><span className="sr-only">Actions</span>
+          </div>
+          {events.events.map((event) => (
+            <EventRow key={event.id} event={event} canArchive={canArchive.includes(event.id) && ["draft", "completed", "cancelled"].includes(event.status)} pending={fetcher.state !== "idle"} />
+          ))}
+        </div>
       )}
 
-      {data && data.total > perPage && (
+      {events.total > events.perPage && (
         <div className="flex items-center justify-between">
-          <p className="text-xs text-muted-foreground">
-            Page {data.page} of {Math.ceil(data.total / perPage)}
-          </p>
+          <p className="text-xs text-muted-foreground">Page {events.page} of {Math.ceil(events.total / events.perPage)}</p>
           <div className="flex gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => p - 1)}
-            >
-              Previous
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={!data.hasMore}
-              onClick={() => setPage((p) => p + 1)}
-            >
-              Next
-            </Button>
+            <Button variant="outline" size="sm" disabled={events.page <= 1} onClick={() => update({ page: events.page - 1 })}>Previous</Button>
+            <Button variant="outline" size="sm" disabled={!events.hasMore} onClick={() => update({ page: events.page + 1 })}>Next</Button>
           </div>
         </div>
       )}
-      {archiveMutation.isPending && (
-        <div className="fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-lg bg-card border border-border px-4 py-2 shadow-lg">
-          <Loader2 className="h-4 w-4 animate-spin text-primary" />
-          <span className="text-sm text-muted-foreground">Archiving…</span>
-        </div>
-      )}
-
     </div>
   );
 }
 
-interface EventsListProps {
-  rows: AdminEventListItem[];
-  canArchiveEvent: (event: AdminEventListItem) => boolean;
-  onArchive: (id: string) => void;
-  archivingPending: boolean;
-}
+function EventRow({ event, canArchive, pending }: { event: EventListRow; canArchive: boolean; pending: boolean }) {
+  const [confirming, setConfirming] = useState(false);
+  const fetcher = useFetcher<{ ok: boolean; error?: string }>();
 
-function EventsList({
-  rows,
-  canArchiveEvent,
-  onArchive,
-  archivingPending,
-}: EventsListProps) {
   return (
-    <div className="overflow-hidden rounded-lg border border-border bg-card divide-y divide-border">
-      <div className="hidden grid-cols-[1.7fr_1fr_120px_120px_96px_72px] gap-4 px-4 py-2.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground md:grid">
-        <span>Title</span>
-        <span>Society</span>
-        <span>Date</span>
-        <span>Status</span>
-        <span className="text-right">Regs</span>
-        <span className="sr-only">Actions</span>
+    <div className="grid gap-3 px-4 py-3 transition-colors hover:bg-muted/40 md:grid-cols-[1.7fr_1fr_120px_120px_96px_90px] md:items-center md:gap-4">
+      <div className="min-w-0">
+        <Link to={`/admin/events/${event.id}`} className="truncate text-sm font-medium hover:underline">{event.title}</Link>
+        <p className="mt-0.5 truncate text-xs text-muted-foreground md:hidden">{event.societyName || "—"} · {formatDateCell(event.date)}</p>
       </div>
-      {rows.map((event) => (
-        <div
-          key={event.id}
-          className="grid grid-cols-1 gap-3 px-4 py-3 transition-colors hover:bg-muted/40 md:grid-cols-[1.7fr_1fr_120px_120px_96px_72px] md:items-center md:gap-4"
-        >
-          <div className="min-w-0">
-            <Link
-              to={`/admin/events/${event.id}`}
-              className="text-sm font-medium text-foreground hover:underline line-clamp-1"
-            >
-              {event.title}
-            </Link>
-            <p className="mt-0.5 text-xs text-muted-foreground md:hidden">
-              {event.societyName || "—"} · {formatDateCell(event.date)}
-            </p>
-          </div>
-          <div className="text-xs text-muted-foreground line-clamp-1">
-            {event.societyName || "—"}
-          </div>
-          <div className="font-mono text-xs tabular-nums text-muted-foreground">
-            {formatDateCell(event.date)}
-          </div>
-          <div>
-            <StatusBadge status={event.status} kind="event" />
-          </div>
-          <div className="font-mono text-sm tabular-nums md:text-right">
-            <span className="md:hidden text-[10px] font-medium uppercase tracking-wider text-muted-foreground/70">
-              Regs ·{" "}
-            </span>
-            {event.registeredCount}
-            {event.maxCapacity > 0 && (
-              <span className="text-muted-foreground">/{event.maxCapacity}</span>
-            )}
-          </div>
-          <div className="flex items-center justify-end gap-1">
-            <Link to={`/admin/events/${event.id}`} className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground">Open<ChevronRight className="h-3 w-3" /></Link>
-            {canArchiveEvent(event) && ["draft", "completed", "cancelled"].includes(event.status) && <ConfirmButton
-              label=""
-              ariaLabel={`Archive ${event.title}`}
-              confirmMessage="Archive this event? It will be hidden from public listings but its historical records remain available."
-              variant="destructive"
-              icon={<Archive className="h-3.5 w-3.5" />}
-              onConfirm={() => { onArchive(event.id); return true; }}
-              disabled={archivingPending}
-              className="h-8 w-8 p-0"
-            />}
-          </div>
-        </div>
-      ))}
+      <div className="truncate text-xs text-muted-foreground">{event.societyName || "—"}</div>
+      <div className="font-mono text-xs tabular-nums text-muted-foreground">{formatDateCell(event.date)}</div>
+      <div><StatusBadge status={event.status} kind="event" /></div>
+      <div className="font-mono text-sm tabular-nums md:text-right">
+        {event.registeredCount}{event.maxCapacity > 0 && <span className="text-muted-foreground">/{event.maxCapacity}</span>}
+      </div>
+      <div className="flex items-center justify-end gap-1">
+        <Link to={`/admin/events/${event.id}`} className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground">Open<ChevronRight className="h-3 w-3" /></Link>
+        {canArchive && !confirming && (
+          <Button type="button" variant="ghost" size="icon" aria-label={`Archive ${event.title}`} onClick={() => setConfirming(true)} className="h-8 w-8">
+            <Archive className="h-3.5 w-3.5" />
+          </Button>
+        )}
+        {confirming && (
+          <fetcher.Form method="post" className="flex items-center gap-1">
+            <input type="hidden" name="intent" value="archive" />
+            <input type="hidden" name="eventId" value={event.id} />
+            <Button type="submit" variant="destructive" size="sm" disabled={pending || fetcher.state !== "idle"}>Archive</Button>
+            <Button type="button" variant="ghost" size="sm" onClick={() => setConfirming(false)}>Cancel</Button>
+          </fetcher.Form>
+        )}
+      </div>
     </div>
   );
 }

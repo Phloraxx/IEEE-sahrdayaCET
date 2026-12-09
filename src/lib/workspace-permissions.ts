@@ -48,6 +48,7 @@ export interface WorkspaceAssignment {
   endsAt: string;
   active: boolean;
   source: string;
+  createdBy?: string;
   notes: string;
   capabilities: WorkspaceCapability[];
   userName?: string;

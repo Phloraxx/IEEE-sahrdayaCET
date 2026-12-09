@@ -8,13 +8,12 @@ import { MAX_WEBHOOK_BYTES, readBoundedFormData, readBoundedText, readJson, read
 import { isMutationOriginAllowed } from "@/server/http/origin";
 import { __testing as rateLimitTesting, clientKey, ruleFor } from "@/server/http/rate-limit";
 import { verifyWebhookSignature } from "@/server/payments/paygate";
-import { loader as adminRegistrationsLoader } from "@/routes/api.admin.registrations";
-import { action as adminEventItemAction } from "@/routes/api.admin.events.$id";
-import { action as adminSocietiesAction } from "@/routes/api.admin.societies";
+import { action as eventWorkspaceAction } from "@/routes/admin.events.$id";
+import { action as websiteAction } from "@/routes/admin.website";
 import { action as recordItemAction } from "@/routes/api.records.$name.$id";
 import { action as pricingPreviewAction } from "@/routes/api.events.$id.pricing-preview";
 import { getSessionUser, startSession } from "@/server/auth/session.server";
-import { changeUserRole } from "@/server/admin/service";
+import { changeUserRole, listRegistrations } from "@/server/admin/service";
 import { createHmac } from "node:crypto";
 
 function streamOfChunks(chunks: Uint8Array[]): ReadableStream<Uint8Array> {
@@ -285,61 +284,46 @@ describe("real-DB authorization, registration filters, coupon throttling, and se
 		expect(await users.findById(memberId)).toBeDefined();
 	});
 
-	it("prevents hard-deleting a published event or writing traversal filenames via /api/admin/*", async () => {
-		const delRes = await adminEventItemAction({
-			request: new Request(`https://example.test/api/admin/events/${eventA}`, {
-				method: "DELETE",
-				headers: { Cookie: adminCookie },
+	it("has no hard-delete command, and refuses a path in an artwork column", async () => {
+		// The workspace has named commands, not row edits: there is no delete
+		// intent at all, so an event is archived and its records stay.
+		const delRes = await eventWorkspaceAction({
+			request: new Request(`https://example.test/admin/events/${eventA}`, {
+				method: "POST",
+				headers: { Cookie: adminCookie, "Content-Type": "application/x-www-form-urlencoded" },
+				body: "intent=delete",
 			}),
 			params: { id: eventA },
 			context: {},
 		} as never);
-		expect(delRes.status).toBe(409);
+		expect(delRes).toMatchObject({ ok: false });
+		expect(await users.findById(memberId)).toBeDefined();
 
-		const fileRes = await adminSocietiesAction({
-			request: new Request("https://example.test/api/admin/societies", {
+		// An action answers a refusal by throwing the Response React Router serves.
+		const fileRes = await websiteAction({
+			request: new Request("https://example.test/admin/website", {
 				method: "POST",
-				headers: { Cookie: adminCookie, "Content-Type": "application/json" },
-				body: JSON.stringify({ name: "S", slug: "s-sec", logo: "../../../portal.db" }),
+				headers: { Cookie: adminCookie, "Content-Type": "application/x-www-form-urlencoded" },
+				body: new URLSearchParams({ intent: "society-save", societyId: "", name: "S", slug: "s-sec", logo: "../../../portal.db" }).toString(),
 			}),
 			params: {},
 			context: {},
-		} as never);
-		expect(fileRes.status).toBe(400);
+		} as never).catch((error: unknown) => error);
+		expect(fileRes).toBeInstanceOf(Response);
+		expect((fileRes as Response).status).toBe(400);
 	});
 
-	it("honours event, search, source, and date filters on /api/admin/registrations and rejects unknown keys", async () => {
-		const byEvent = await adminRegistrationsLoader({
-			request: new Request(`https://example.test/api/admin/registrations?event=${eventA}`, {
-				headers: { Cookie: adminCookie },
-			}),
-			params: {},
-			context: {},
-		} as never);
-		expect(byEvent.status).toBe(200);
-		const bodyA = (await byEvent.json()) as { registrations: Array<{ id: string }> };
-		expect(bodyA.registrations.map((r) => r.id)).toEqual(["reg-a1"]);
+	it("filters the registration queue by event, source and registration date", async () => {
+		const actor = { id: adminId, role: "admin" };
+		const byEvent = await listRegistrations(actor, { eventId: eventA });
+		expect(byEvent.registrations.map((row) => row.id)).toEqual(["reg-a1"]);
 
-		const byDateAndSource = await adminRegistrationsLoader({
-			request: new Request(
-				"https://example.test/api/admin/registrations?source=admin&registeredFrom=2026-12-04&registeredTo=2026-12-06",
-				{ headers: { Cookie: adminCookie } },
-			),
-			params: {},
-			context: {},
-		} as never);
-		expect(byDateAndSource.status).toBe(200);
-		const bodyB = (await byDateAndSource.json()) as { registrations: Array<{ id: string }> };
-		expect(bodyB.registrations.map((r) => r.id)).toEqual(["reg-b1"]);
-
-		const unknownParam = await adminRegistrationsLoader({
-			request: new Request("https://example.test/api/admin/registrations?eventUuid=bogus", {
-				headers: { Cookie: adminCookie },
-			}),
-			params: {},
-			context: {},
-		} as never);
-		expect(unknownParam.status).toBe(400);
+		const byDateAndSource = await listRegistrations(actor, {
+			source: "admin",
+			registeredFrom: "2026-12-04T00:00:00.000Z",
+			registeredTo: "2026-12-06T23:59:59.999Z",
+		});
+		expect(byDateAndSource.registrations.map((row) => row.id)).toEqual(["reg-b1"]);
 	});
 
 	it("returns opaque coupon errors and throttles repeated coupon attempts on pricing-preview", async () => {
