@@ -281,7 +281,7 @@ const societyId = societyRows[0]?.id || "";
 check("admin creates society", createdSociety.status < 400 && Boolean(societyId), `${createdSociety.status}`);
 if (societyId) {
   const edit = await actionPost("/admin/website", {
-    intent: "society-save", societyId, name: "Staging Audit Society", slug: TEST_SLUG, bio: "Updated by the staging audit.",
+    intent: "society-save", societyId, name: "Staging Audit Society", slug: TEST_SLUG, bio: "Updated by the staging audit.", isHidden: "false",
   });
   const edited = dbRows(`SELECT bio FROM societies WHERE id = '${societyId}'`)[0];
   check("admin edits society", edit.status < 400 && edited?.bio === "Updated by the staging audit.", `${edit.status} ${edited?.bio ?? ""}`);
@@ -299,12 +299,11 @@ if (societyId) {
   check("admin hides society", hide.status < 400 && Number(hiddenRow?.is_hidden) === 1, `${hide.status}`);
   check("hidden society not public", (await req(`/societies/${TEST_SLUG}`)).status === 404, "");
   // No hard delete exists as a command; the audit cleanup removes the row by slug.
-  const societyAudit = json(await req(`/api/records/admin_audit_log?filter=${encodeURIComponent(`entity_id = '${societyId}'`)}&sort=-created&perPage=20`, { cookie: admin.cookie }));
-  const societyActions = (societyAudit?.items ?? []).map((row) => row.action);
+  const societyActions = dbRows(`SELECT action FROM admin_audit_log WHERE entity_id = '${societyId}' ORDER BY created_at DESC`).map((row) => row.action);
   check("society writes are audited", societyActions.includes("society.create") && societyActions.includes("society.update"), societyActions.join(","));
-  const updateRow = (societyAudit?.items ?? []).find((row) => row.action === "society.update");
-  check("society update audit keeps before/after", Boolean(updateRow?.before) && Boolean(updateRow?.after), `${updateRow?.before ?? ""} → ${updateRow?.after ?? ""}`);
-  check("logo upload is audited", (societyAudit?.items ?? []).some((row) => row.action === "society.update" && String(row.after).includes('"logo"')), societyActions.join(","));
+  const auditRows = dbRows(`SELECT action, "before" AS b, "after" AS a FROM admin_audit_log WHERE entity_id = '${societyId}' AND action = 'society.update'`);
+  check("society update audit keeps before/after", auditRows.some((row) => row.b && row.b !== "{}" && row.a && row.a !== "{}"), auditRows.map((row) => `${row.b} → ${row.a}`).join(" | ").slice(0, 160));
+  check("logo upload is audited", auditRows.some((row) => String(row.a).includes('"logo"')), societyActions.join(","));
 }
 const createdExecom = await actionPost("/admin/people", {
   intent: "execom-save", memberId: "", name: TEST_EXECOM, position: "Audit", department: "Quality", batch: "2026", section: "A", order: "999",

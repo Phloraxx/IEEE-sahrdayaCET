@@ -13,26 +13,45 @@
  * anything further out is the CDN, whose headers we do not take instructions
  * from beyond the hop Caddy already sanitises.
  *
- * Logging and compression match what `react-router-serve` provided, so the
- * container log format downstream tooling reads does not change.
+ * Everything else — static assets, compression, the morgan log format — matches
+ * what `react-router-serve`'s CLI sets up, so the served surface does not change.
  */
+import { join, posix } from "node:path";
 import compression from "compression";
 import express from "express";
 import morgan from "morgan";
 import { createRequestHandler } from "@react-router/express";
 
+const buildModule = await import("./build/server/index.js");
+const build = buildModule.default;
+
 const app = express();
 app.set("trust proxy", 1);
-app.use(morgan("tiny"));
 app.use(compression());
+app.use(
+  posix.join(build.publicPath, "assets"),
+  express.static(join(build.assetsBuildDirectory, "assets"), {
+    immutable: true,
+    maxAge: "1y",
+  }),
+);
+app.use(build.publicPath, express.static(build.assetsBuildDirectory));
+app.use(express.static("public", { maxAge: "1h" }));
+app.use(morgan("tiny"));
 app.all(
   "*",
   createRequestHandler({
-    build: await import("./build/server/index.js"),
+    build: buildModule,
+    mode: process.env.NODE_ENV,
   }),
 );
 
 const port = Number(process.env.PORT || 3000);
-app.listen(port, () => {
-  console.log(`[server] listening on ${port}`);
+const server = process.env.HOST ? app.listen(port, process.env.HOST, onListen) : app.listen(port, onListen);
+["SIGTERM", "SIGINT"].forEach((signal) => {
+  process.once(signal, () => server?.close(console.error));
 });
+
+function onListen() {
+  console.log(`[server] listening on ${port}`);
+}
