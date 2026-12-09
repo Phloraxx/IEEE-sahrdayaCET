@@ -3,6 +3,20 @@ import { APP_URL } from "@/lib/constants";
 import { fetchEvents } from "@/server/public/events.server";
 import { fetchSocieties } from "@/server/public/societies.server";
 
+/**
+ * A modification time worth asserting, or undefined.
+ *
+ * Most rows imported at the PocketBase cutover share one `updated_at` (the
+ * import instant), which is not a modification time. Emit `lastmod` only when
+ * the row was actually modified after it was created.
+ */
+function modifiedAfterCreation(createdAt: string | undefined, updatedAt: string | undefined): string | undefined {
+  if (!createdAt || !updatedAt) return undefined;
+  const created = Date.parse(createdAt);
+  const updated = Date.parse(updatedAt);
+  return Number.isFinite(created) && Number.isFinite(updated) && updated > created ? updatedAt : undefined;
+}
+
 function xmlEscape(value: string): string {
   return value
     .replace(/&/g, "&amp;")
@@ -51,8 +65,8 @@ export async function loader() {
     urlEntry("/terms-and-conditions"),
     urlEntry("/privacy-policy"),
     urlEntry("/refund-and-cancellation-policy"),
-    ...events.filter((event) => event.slug).map((event) => urlEntry(`/events/${encodeURIComponent(event.slug)}`, event.updatedAt)),
-    ...societies.filter((society) => society.slug).map((society) => urlEntry(`/societies/${encodeURIComponent(society.slug)}`, society.updatedAt)),
+    ...events.filter((event) => event.slug).map((event) => urlEntry(`/events/${encodeURIComponent(event.slug)}`, modifiedAfterCreation(event.createdAt, event.updatedAt))),
+    ...societies.filter((society) => society.slug).map((society) => urlEntry(`/societies/${encodeURIComponent(society.slug)}`, modifiedAfterCreation(society.createdAt, society.updatedAt))),
   ];
 
   const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${entries.join("")}</urlset>`;

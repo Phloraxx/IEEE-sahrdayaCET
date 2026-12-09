@@ -233,7 +233,66 @@ async function publicCacheMiddleware(
 	return response;
 }
 
-export const middleware = [nosniffMiddleware, originGuardMiddleware, rateLimitMiddleware, publicCacheMiddleware];
+
+/** Static first segments whose canonical spelling is lowercase. */
+const CANONICAL_FIRST_SEGMENTS = new Set([
+	"events", "societies", "infinia", "flagships", "about", "contact", "pricing",
+	"full-execom", "my-events", "verify", "admin", "register", "payment", "ticket",
+	"terms-and-conditions", "privacy-policy", "refund-and-cancellation-policy",
+	"shipping-and-delivery-policy",
+]);
+
+/**
+ * One canonical spelling per public document.
+ *
+ * React Router matches static segments case-insensitively, so `/EVENTS` and
+ * `/About` used to answer 200 with the same document, `/Events` redirected to
+ * the wrong-case trailing-slash URL, and every trailing-slash variant
+ * duplicated its page. Canonicalise before routing: strip trailing slashes
+ * and lowercase known static segments, preserving the query string and the
+ * `.data` suffix data requests carry. Dynamic segments (slugs, tokens, ids)
+ * are case-sensitive data and are never touched here; slug casing is handled
+ * by the slug loaders, which can check the database.
+ */
+async function canonicalPathMiddleware(
+	{ request }: { request: Request },
+	next: () => Promise<Response>,
+): Promise<Response> {
+	const method = request.method.toUpperCase();
+	if (method !== "GET" && method !== "HEAD") return next();
+
+	const url = new URL(request.url);
+	const { pathname } = url;
+	if (
+		pathname.startsWith("/api/") ||
+		pathname.startsWith("/files/") ||
+		pathname.startsWith("/auth/")
+	) {
+		return next();
+	}
+
+	const isData = pathname.endsWith(".data");
+	const basePath = isData ? pathname.slice(0, -".data".length) : pathname;
+	const segments = basePath.split("/").filter(Boolean);
+
+	const first = segments[0]?.toLowerCase();
+	if (first && CANONICAL_FIRST_SEGMENTS.has(first)) segments[0] = first;
+	if (segments[0] === "societies" && segments[1]?.toLowerCase() === "wie") segments[1] = "wie";
+	if (segments[0] === "flagships" && segments[1]) segments[1] = segments[1].toLowerCase();
+
+	const canonical = `/${segments.join("/")}${isData ? ".data" : ""}`;
+	if (canonical === pathname) return next();
+
+	return new Response(null, {
+		status: 301,
+		headers: {
+			Location: `${canonical}${url.search}`,
+			"Cache-Control": "public, max-age=86400, immutable",
+		},
+	});
+}
+
+export const middleware = [canonicalPathMiddleware, nosniffMiddleware, originGuardMiddleware, rateLimitMiddleware, publicCacheMiddleware];
 
 export function headers() {
   // The Content-Security-Policy is set in `entry.server.tsx`, not here: it needs
