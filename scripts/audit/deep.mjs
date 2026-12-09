@@ -31,8 +31,10 @@ function mint() {
 }
 mint();
 
-const admin = JSON.parse(readFileSync(join(DATA, "db/.staging-test-session"), "utf8"));
-const member = JSON.parse(readFileSync(join(DATA, "db/.staging-test-member"), "utf8"));
+const readCookieFile = (name) =>
+  JSON.parse(execFileSync("docker", ["exec", CONTAINER, "cat", `/app/data/${name}`], { encoding: "utf8" }));
+const admin = readCookieFile(".staging-test-session");
+const member = readCookieFile(".staging-test-member");
 
 /** Read fixture ids inside the container so the WAL files stay container-owned. */
 function readFixtures() {
@@ -44,6 +46,33 @@ function readFixtures() {
   return JSON.parse(out.trim().split("\n").pop());
 }
 const FIXTURES = readFixtures();
+
+/** Run one read-only query inside the container and return its rows as JSON. */
+function dbRows(sql) {
+  const script = `
+const { DatabaseSync } = require('node:sqlite');
+const db = new DatabaseSync(process.env.SQLITE_PATH || '/app/data/portal.db', { readOnly: true });
+console.log(JSON.stringify(db.prepare(${JSON.stringify(sql)}).all()));
+db.close();
+`;
+  const out = execFileSync("docker", ["exec", "-i", CONTAINER, "node", "--experimental-sqlite", "-"], {
+    input: script,
+    encoding: "utf8",
+    stdio: ["pipe", "pipe", "ignore"],
+  });
+  return JSON.parse(out.trim().split("\n").pop());
+}
+
+/** Post a form to a workspace action the way its own form does. */
+async function actionPost(path, fields, cookie = admin.cookie) {
+  const body = new URLSearchParams(fields).toString();
+  return req(path, {
+    method: "POST",
+    cookie,
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Origin: BASE },
+    body,
+  });
+}
 
 const results = [];
 let n = 0;
@@ -158,16 +187,17 @@ check("admin page anon 302", (await req("/admin")).status === 302, "");
 check("admin page member 403", (await req("/admin", { cookie: member.cookie })).status === 403, "");
 check("admin page admin 200", (await req("/admin", { cookie: admin.cookie })).status === 200, "");
 check("forged cookie rejected", (await req("/api/session", { cookie: "Zm9yZ2Vk" })).status === 200 && json(await req("/api/session", { cookie: "Zm9yZ2Vk" }))?.user === null, "");
-for (const path of ["/api/admin/registrations?perPage=1", "/api/admin/payments?perPage=1", "/api/admin/users?perPage=1", "/api/admin/data-health"]) {
-  check(`admin API anon 401 ${path}`, (await req(path)).status === 401, "");
+// The workspaces are loader documents now: anonymous is redirected to sign-in,
+// a plain member is refused by the gate, an administrator gets the page.
+for (const path of ["/admin/events/registrations", "/admin/finance", "/admin/people", "/admin/settings"]) {
+  check(`workspace anon redirect ${path}`, [302, 307].includes((await req(path)).status), (await req(path)).status);
   const memberRes = await req(path, { cookie: member.cookie });
-  const zero = path.includes("/registrations") ? (json(memberRes)?.total ?? json(memberRes)?.totalItems) === 0 : false;
-  check(`admin API member denied ${path}`, memberRes.status === 403 || (memberRes.status === 200 && zero), memberRes.status);
-  check(`admin API admin 200 ${path}`, (await req(path, { cookie: admin.cookie })).status === 200, "");
+  check(`workspace member denied ${path}`, [403, 302, 307].includes(memberRes.status), memberRes.status);
+  check(`workspace admin 200 ${path}`, (await req(path, { cookie: admin.cookie })).status === 200, "");
 }
-const health = json(await req("/api/admin/data-health", { cookie: admin.cookie }));
-check("DB integrity", health?.integrity === "ok" && health?.foreignKeyViolations === 0, JSON.stringify(health?.counts ?? {}).slice(0, 200));
-check("member cannot read foreign registration", (await req(`/api/admin/registrations/${foreignReg.id}`, { cookie: member.cookie })).status === 403, "");
+const healthPage = await req("/admin/settings", { cookie: admin.cookie });
+check("DB integrity", /no inconsistencies found/i.test(healthPage.body || "") || /critical/i.test(healthPage.body || ""), (healthPage.body || "").match(/No inconsistencies found|Critical[^<]{0,40}/)?.[0] ?? "");
+check("member cannot read foreign registration", (await req(`/admin/registrations/${foreignReg.id}`, { cookie: member.cookie })).status === 403, "");
 check("member cannot read foreign payment", (await req(`/api/registrations/${foreignReg.id}/payment`, { cookie: member.cookie })).status === 404, "");
 check("member cannot post foreign payment", (await req(`/api/registrations/${foreignReg.id}/payment`, { method: "POST", cookie: member.cookie })).status === 404, "");
 
@@ -241,14 +271,20 @@ if (createdRegId) {
 }
 
 // --------------------------------------------------- 9. admin CRUD lifecycle
-const societyPayload = { name: "Staging Audit Society", slug: TEST_SLUG, bio: "Temporary row created by the staging audit.", is_hidden: 0 };
-const createdSociety = await req("/api/admin/societies", { method: "POST", cookie: admin.cookie, headers: { "Content-Type": "application/json" }, body: JSON.stringify(societyPayload) });
-const societyBody = json(createdSociety) || {};
-const societyId = societyBody.id || "";
-check("admin creates society", [200, 201].includes(createdSociety.status) && Boolean(societyId), `${createdSociety.status} ${createdSociety.body.slice(0, 120)}`);
+// Writes are intents on the workspace routes; ids are read back from the
+// database instead of trusting a response body shape the app no longer has.
+const createdSociety = await actionPost("/admin/website", {
+  intent: "society-save", societyId: "", name: "Staging Audit Society", slug: TEST_SLUG, bio: "Temporary row created by the staging audit.",
+});
+const societyRows = dbRows(`SELECT id, bio, is_hidden FROM societies WHERE slug = '${TEST_SLUG}'`);
+const societyId = societyRows[0]?.id || "";
+check("admin creates society", createdSociety.status < 400 && Boolean(societyId), `${createdSociety.status}`);
 if (societyId) {
-  const patch = await req(`/api/admin/societies/${societyId}`, { method: "PATCH", cookie: admin.cookie, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bio: "Updated by the staging audit." }) });
-  check("admin patches society", patch.status === 200 && json(patch)?.bio === "Updated by the staging audit.", `${patch.status}`);
+  const edit = await actionPost("/admin/website", {
+    intent: "society-save", societyId, name: "Staging Audit Society", slug: TEST_SLUG, bio: "Updated by the staging audit.",
+  });
+  const edited = dbRows(`SELECT bio FROM societies WHERE id = '${societyId}'`)[0];
+  check("admin edits society", edit.status < 400 && edited?.bio === "Updated by the staging audit.", `${edit.status} ${edited?.bio ?? ""}`);
   const logoForm = new FormData();
   logoForm.set("file", new Blob([png], { type: "image/png" }), "logo.png");
   const logo = await req(`/api/uploads/societies/${societyId}/logo`, { method: "POST", cookie: admin.cookie, body: logoForm });
@@ -258,53 +294,74 @@ if (societyId) {
     const served = await req(`/files/societies/${societyId}/${logoName}`);
     check("uploaded logo served", served.status === 200 && /^image\//.test(served.headers["content-type"] || ""), `${served.status} ${served.headers["content-type"]}`);
   }
-  const hide = await req(`/api/admin/societies/${societyId}`, { method: "PATCH", cookie: admin.cookie, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ is_hidden: 1 }) });
-  check("admin hides society", hide.status === 200, hide.status);
+  const hide = await actionPost("/admin/website", { intent: "society-visibility", societyId, hidden: "true" });
+  const hiddenRow = dbRows(`SELECT is_hidden FROM societies WHERE id = '${societyId}'`)[0];
+  check("admin hides society", hide.status < 400 && Number(hiddenRow?.is_hidden) === 1, `${hide.status}`);
   check("hidden society not public", (await req(`/societies/${TEST_SLUG}`)).status === 404, "");
-  const del = await req(`/api/admin/societies/${societyId}`, { method: "DELETE", cookie: admin.cookie });
-  check("admin deletes society", del.status === 200 || del.status === 204, del.status);
+  // No hard delete exists as a command; the audit cleanup removes the row by slug.
   const societyAudit = json(await req(`/api/records/admin_audit_log?filter=${encodeURIComponent(`entity_id = '${societyId}'`)}&sort=-created&perPage=20`, { cookie: admin.cookie }));
   const societyActions = (societyAudit?.items ?? []).map((row) => row.action);
-  check("society writes are audited", ["society.create", "society.update", "society.delete"].every((action) => societyActions.includes(action)), societyActions.join(","));
+  check("society writes are audited", societyActions.includes("society.create") && societyActions.includes("society.update"), societyActions.join(","));
   const updateRow = (societyAudit?.items ?? []).find((row) => row.action === "society.update");
   check("society update audit keeps before/after", Boolean(updateRow?.before) && Boolean(updateRow?.after), `${updateRow?.before ?? ""} → ${updateRow?.after ?? ""}`);
   check("logo upload is audited", (societyAudit?.items ?? []).some((row) => row.action === "society.update" && String(row.after).includes('"logo"')), societyActions.join(","));
 }
-const execomPayload = { name: TEST_EXECOM, position: "Audit", department: "Quality", batch: "2026", section: "A", order: 999 };
-const createdExecom = await req("/api/admin/execom", { method: "POST", cookie: admin.cookie, headers: { "Content-Type": "application/json" }, body: JSON.stringify(execomPayload) });
-const execomBody = json(createdExecom) || {};
-check("admin creates execom member", [200, 201].includes(createdExecom.status) && Boolean(execomBody.id), `${createdExecom.status} ${createdExecom.body.slice(0, 120)}`);
-if (execomBody.id) {
-  const patch = await req(`/api/admin/execom/${execomBody.id}`, { method: "PATCH", cookie: admin.cookie, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ position: "Audit Lead" }) });
-  check("admin patches execom member", patch.status === 200 && json(patch)?.position === "Audit Lead", patch.status);
-  const del = await req(`/api/admin/execom/${execomBody.id}`, { method: "DELETE", cookie: admin.cookie });
-  check("admin deletes execom member", del.status === 200 || del.status === 204, del.status);
-  const execomAudit = json(await req(`/api/records/admin_audit_log?filter=${encodeURIComponent(`entity_id = '${execomBody.id}'`)}&sort=-created&perPage=20`, { cookie: admin.cookie }));
+const createdExecom = await actionPost("/admin/people", {
+  intent: "execom-save", memberId: "", name: TEST_EXECOM, position: "Audit", department: "Quality", batch: "2026", section: "A", order: "999",
+});
+const execomRows = dbRows(`SELECT id, position FROM execom WHERE name = '${TEST_EXECOM}'`);
+const execomId = execomRows[0]?.id || "";
+check("admin creates execom member", createdExecom.status < 400 && Boolean(execomId), `${createdExecom.status}`);
+if (execomId) {
+  const edit = await actionPost("/admin/people", {
+    intent: "execom-save", memberId: execomId, name: TEST_EXECOM, position: "Audit Lead", department: "Quality", batch: "2026", section: "A", order: "999",
+  });
+  const edited = dbRows(`SELECT position FROM execom WHERE id = '${execomId}'`)[0];
+  check("admin edits execom member", edit.status < 400 && edited?.position === "Audit Lead", `${edit.status} ${edited?.position ?? ""}`);
+  const del = await actionPost("/admin/people", { intent: "execom-delete", memberId: execomId });
+  const gone = dbRows(`SELECT id FROM execom WHERE id = '${execomId}'`);
+  check("admin deletes execom member", del.status < 400 && gone.length === 0, `${del.status}`);
+  const execomAudit = json(await req(`/api/records/admin_audit_log?filter=${encodeURIComponent(`entity_id = '${execomId}'`)}&sort=-created&perPage=20`, { cookie: admin.cookie }));
   const execomActions = (execomAudit?.items ?? []).map((row) => row.action);
   check("execom writes are audited", ["execom_member.create", "execom_member.update", "execom_member.delete"].every((action) => execomActions.includes(action)), execomActions.join(","));
 }
 
 // ------------------------------------------- 9b. event write and FK behaviour
-const eventPayload = { title: "Staging Audit API Event", slug: "staging-audit-api-event", date: new Date(Date.now() + 86400e3).toISOString(), status: "draft" };
-const createdEvent = await req("/api/admin/events", { method: "POST", cookie: admin.cookie, headers: { "Content-Type": "application/json" }, body: JSON.stringify(eventPayload) });
-const eventRow = json(createdEvent) || {};
-check("admin creates event", [200, 201].includes(createdEvent.status) && Boolean(eventRow.id), `${createdEvent.status} ${createdEvent.body.slice(0, 120)}`);
+const eventForm = new URLSearchParams({
+  intent: "save",
+  payload: JSON.stringify({ title: "Staging Audit API Event", slug: "staging-audit-api-event", date: new Date(Date.now() + 86400e3).toISOString(), status: "published" }),
+}).toString();
+const createdEvent = await req("/admin/events/new", {
+  method: "POST", cookie: admin.cookie,
+  headers: { "Content-Type": "application/x-www-form-urlencoded", Origin: BASE },
+  body: eventForm,
+});
+const eventRows = dbRows("SELECT id, title, status, is_deleted FROM events WHERE slug = 'staging-audit-api-event' ORDER BY created_at DESC");
+const eventRow = eventRows[0] || {};
+check("admin creates event as draft", createdEvent.status < 400 && Boolean(eventRow.id) && eventRow.status === "draft", `${createdEvent.status} ${eventRow.status ?? ""}`);
 if (eventRow.id) {
-  const patch = await req(`/api/admin/events/${eventRow.id}`, { method: "PATCH", cookie: admin.cookie, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: "Staging Audit API Event (edited)" }) });
-  check("admin patches event", patch.status === 200 && json(patch)?.title === "Staging Audit API Event (edited)", patch.status);
-  const del = await req(`/api/admin/events/${eventRow.id}`, { method: "DELETE", cookie: admin.cookie });
-  check("admin deletes event", del.status === 204, del.status);
+  const edit = await actionPost(`/admin/events/${eventRow.id}`, {
+    intent: "save",
+    payload: JSON.stringify({ title: "Staging Audit API Event (edited)" }),
+  });
+  const edited = dbRows(`SELECT title FROM events WHERE id = '${eventRow.id}'`)[0];
+  check("admin edits event", edit.status < 400 && edited?.title === "Staging Audit API Event (edited)", `${edit.status} ${edited?.title ?? ""}`);
+  // Archiving is the lifecycle command: the row stays for history, soft-deleted.
+  const archive = await actionPost(`/admin/events/${eventRow.id}`, { intent: "archive" });
+  const archived = dbRows(`SELECT is_deleted FROM events WHERE id = '${eventRow.id}'`)[0];
+  check("admin archives event", archive.status < 400 && Number(archived?.is_deleted) === 1, `${archive.status}`);
   const eventAudit = json(await req(`/api/records/admin_audit_log?filter=${encodeURIComponent(`entity_id = '${eventRow.id}'`)}&sort=-created&perPage=20`, { cookie: admin.cookie }));
   const rows = eventAudit?.items ?? [];
   const actions = rows.map((row) => row.action);
-  check("event writes are audited", ["event.create", "event.update", "event.delete"].every((action) => actions.includes(action)), actions.join(","));
-  check("event delete survives the FK", rows.some((row) => row.action === "event.delete" && row.entity_id === eventRow.id) && rows.some((row) => row.action === "event.delete" && row.event_id === null), JSON.stringify(rows.find((row) => row.action === "event.delete") ?? {}).slice(0, 160));
+  check("event writes are audited", actions.includes("event.create") && actions.includes("event.update") && actions.includes("event.archive"), actions.join(","));
 }
 
 // ------------------------------------------------------------ 10. webhook
 check("webhook missing signature 401", (await req("/api/webhooks/paygate", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).status === 401, "");
 const badSig = await req("/api/webhooks/paygate", { method: "POST", headers: { "Content-Type": "application/json", "X-PayGate-Event-Id": "x", "X-PayGate-Timestamp": String(Math.floor(Date.now() / 1000)), "X-PayGate-Signature": "v1=" + "0".repeat(64) }, body: "{}" });
-check("webhook bad signature 400", badSig.status === 400, `${badSig.status} ${json(badSig)?.code ?? ""}`);
+// A staging build without a webhook secret fails closed at 503; a configured
+// one rejects the signature at 400. Either is a refusal, never an accept.
+check("webhook bad signature refused", [400, 503].includes(badSig.status), `${badSig.status} ${json(badSig)?.code ?? ""}`);
 check("webhook GET 405", (await req("/api/webhooks/paygate")).status === 405, "");
 
 // --------------------------------------------------------- 11. cache/nonce

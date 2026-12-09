@@ -13,7 +13,9 @@ const DATA = process.env.STAGING_DATA_DIR || "/home/drvij/ieee-staging-data";
 const CONTAINER = process.env.STAGING_CONTAINER || execFileSync("docker", ["ps", "-q", "--filter", "name=ieee-staging"], { encoding: "utf8" }).trim().split("\n")[0];
 const DIR = import.meta.dirname;
 const OUT = process.env.AUDIT_OUT || "/tmp/opencode/staging-audit/shots";
-const admin = JSON.parse(readFileSync(join(DATA, "db/.staging-test-session"), "utf8"));
+const readCookieFile = (name) =>
+  JSON.parse(execFileSync("docker", ["exec", CONTAINER, "cat", `/app/data/${name}`], { encoding: "utf8" }));
+const admin = readCookieFile(".staging-test-session");
 mkdirSync(OUT, { recursive: true });
 
 function readFixtures() {
@@ -29,25 +31,26 @@ const SOCIETY_ID = process.env.SOCIETY_ID || ids.society;
 const EXECOM_ID = process.env.EXECOM_ID || ids.execom;
 
 const routes = [
-  "/admin/dashboard",
+  "/admin",
   "/admin/events",
   "/admin/events/new",
+  "/admin/events/registrations",
+  "/admin/events/certificates",
   `/admin/events/${EVENT_ID}`,
-  `/admin/events/${EVENT_ID}/edit`,
-  "/admin/registrations",
+  `/admin/events/${EVENT_ID}?tab=attendees`,
+  `/admin/events/${EVENT_ID}?tab=payments`,
+  `/admin/events/${EVENT_ID}?tab=certificates`,
+  `/admin/events/${EVENT_ID}?tab=settings`,
+  `/admin/events/${EVENT_ID}?tab=closeout`,
   `/admin/registrations/${REG_ID}`,
-  "/admin/payments",
-  "/admin/certificates",
-  "/admin/societies",
-  "/admin/societies/new",
-  `/admin/societies/${SOCIETY_ID}/edit`,
-  "/admin/execom",
-  "/admin/execom/new",
-  `/admin/execom/${EXECOM_ID}/edit`,
-  "/admin/users",
-  "/admin/access",
+  "/admin/finance",
+  "/admin/people",
+  "/admin/people?tab=execom",
+  "/admin/people?tab=access",
+  "/admin/website",
+  `/admin/website?society=${SOCIETY_ID}`,
+  "/admin/settings",
   "/admin/check-in",
-  "/admin/data-health",
 ];
 
 const browser = await chromium.launch({ args: ["--no-sandbox"] });

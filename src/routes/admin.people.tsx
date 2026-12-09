@@ -35,6 +35,8 @@ import { listAdminUsers, changeUserRole } from "@/server/admin/service";
 import { setVerifiedMembership } from "@/server/registration/membership";
 import { listAssignments, createAssignment, deactivateAssignment, searchUsers } from "@/server/workspace/service";
 import { listExecom, listSocietyOptions } from "@/server/admin/directory";
+import { createCatalogRecord, deleteCatalogRecord, updateCatalogRecord } from "@/server/admin/catalog";
+import { storeImageUpload } from "@/server/uploads/store";
 
 const TABS = [
   { id: "members", label: "Members" },
@@ -141,6 +143,30 @@ export async function action({ request }: ActionFunctionArgs) {
       case "assignment-deactivate": {
         await deactivateAssignment(actor, String(form.get("assignmentId") ?? ""));
         return { ok: true, message: "Assignment removed" };
+      }
+      case "execom-save": {
+        // The committee directory row. Workspace linkage fields ride along in
+        // the form but the catalog does not write them: appointments are made
+        // on the Access tab, never from a directory entry.
+        const payload: Record<string, unknown> = {};
+        for (const field of ["name", "position", "department", "batch", "section", "sectionId", "order", "linkedin", "instagram", "portfolio", "email", "phone", "society"]) {
+          const value = form.get(field);
+          if (value !== null) payload[field] = String(value);
+        }
+        const memberId = String(form.get("memberId") ?? "");
+        const saved = memberId
+          ? await updateCatalogRecord(actor, "execom", memberId, payload)
+          : await createCatalogRecord(actor, "execom", payload);
+        const id = String(saved.id ?? memberId);
+        const photo = form.get("photo");
+        if (photo instanceof File && photo.size > 0) {
+          await storeImageUpload({ actor, collection: "execom", recordId: id, field: "photo", file: photo });
+        }
+        return { ok: true, message: memberId ? "Committee member saved" : "Committee member added" };
+      }
+      case "execom-delete": {
+        await deleteCatalogRecord(actor, "execom", String(form.get("memberId") ?? ""));
+        return { ok: true, message: "Committee member removed" };
       }
       default:
         return { ok: false, error: `Unknown command: ${intent}`, tab };
