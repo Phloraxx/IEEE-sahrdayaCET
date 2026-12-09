@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { useHydratedReducedMotion as useReducedMotion } from "@/lib/use-hydrated-reduced-motion";
 import { ArrowUpRight, Grid3X3, List, Search, X } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
 import Footer from "@/components/Footer";
@@ -101,15 +101,12 @@ function ReactiveBackdrop({ society, reduceMotion }: { society: Society | null; 
   const accent = societyAccent(society.slug);
   const pattern = BACKDROP_PATTERNS[society.slug.toLowerCase()] ?? "grid";
   return (
-    <motion.div
+    <div
       key={society.id}
       aria-hidden="true"
-      initial={reduceMotion ? false : { opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: reduceMotion ? 0 : 0.45 }}
       data-testid="society-reactive-backdrop"
-      className="pointer-events-none fixed inset-0 z-[1] hidden overflow-hidden lg:block"
+      className={`enter-fade-only pointer-events-none fixed inset-0 z-[1] hidden overflow-hidden lg:block`}
+      style={{ animationDuration: reduceMotion ? "0ms" : "450ms" }}
     >
       <svg viewBox="0 0 800 800" className="absolute -right-[7vw] top-[17vh] h-[58vw] w-[58vw] max-h-[820px] max-w-[820px]" style={{ color: accent.color }}>
         <g fill="none" fillOpacity="0.075" stroke="currentColor" strokeWidth="1.2" strokeOpacity="0.045">
@@ -150,7 +147,7 @@ function ReactiveBackdrop({ society, reduceMotion }: { society: Society | null; 
           </>}
         </g>
       </svg>
-    </motion.div>
+    </div>
   );
 }
 
@@ -462,10 +459,8 @@ export default function SocietiesClient({ societies, activityBySociety, upcoming
       <ReactiveBackdrop society={activeSociety} reduceMotion={Boolean(reduceMotion)} />
       <Navbar />
       {(scrollSocietyId || manualSocietyId) && activeSociety && (
-        <motion.aside
+        <aside
           key={activeSociety.id}
-          initial={reduceMotion ? false : { opacity: 0, x: 8 }}
-          animate={{ opacity: 1, x: 0 }}
           data-testid="society-position-indicator"
           className="pointer-events-none fixed right-4 top-1/2 z-[19] hidden -translate-y-1/2 flex-col items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500 xl:flex"
           aria-hidden="true"
@@ -474,16 +469,13 @@ export default function SocietiesClient({ societies, activityBySociety, upcoming
           <span className="h-10 w-px bg-slate-200" />
           <span>{String(societies.length).padStart(2, "0")}</span>
           <span className="mt-1" style={{ color: societyAccent(activeSociety.slug).color }}>{activeSociety.slug.toUpperCase()}</span>
-        </motion.aside>
+        </aside>
       )}
 
       <main className="relative z-10 px-5 pb-0 pt-8 sm:px-6 sm:pt-20 md:pt-32">
         <div className="mx-auto max-w-7xl">
-          <motion.section
+          <section
             data-testid="society-antihero"
-            initial={false}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.48, ease: [0.22, 1, 0.36, 1] }}
             className="border-b border-slate-200 pb-7 sm:pb-8 lg:pb-9"
           >
             <div className="flex items-center justify-between gap-6 font-mono text-[10px] font-semibold uppercase tracking-[0.19em] text-slate-500 sm:text-[10px]">
@@ -520,55 +512,46 @@ export default function SocietiesClient({ societies, activityBySociety, upcoming
               <span>{String(societies.length).padStart(2, "0")} communities · Thrissur · Kerala</span>
               <span className="hidden text-slate-600 sm:block">Search · switch views · jump by index ↓</span>
             </div>
-          </motion.section>
+          </section>
 
           <div id="society-directory" data-testid="society-directory-controls" className="sticky top-0 z-20 md:top-24 scroll-mt-24 bg-white/94 backdrop-blur-xl">
           {societies.length > 0 && <section data-testid="society-network" className="hidden border-b border-slate-200 py-4 md:block" aria-label="Society network status">
             <div className="flex items-center justify-between gap-6 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
-              <motion.p
+              <p
                 key={activeSociety?.id ?? "network-idle"}
-                initial={reduceMotion ? false : { opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.22 }}
-                className="truncate"
+                className="enter-fade-only truncate"
+                style={{ animationDuration: reduceMotion ? "0ms" : "220ms" }}
               >
                 {activeSociety
                   ? `${String(activeIndex + 1).padStart(2, "0")} / ${String(societies.length).padStart(2, "0")} · ${activeSociety.slug.toUpperCase()} · ${activeSociety.name}`
                   : `${String(societies.length).padStart(2, "0")} NODES · ONE STUDENT BRANCH`}
-              </motion.p>
-              <motion.p
+              </p>
+              <p
                 key={activeActivity?.nextEvent?.slug ?? "activity-idle"}
-                initial={reduceMotion ? false : { opacity: 0 }}
-                animate={{ opacity: 1 }}
-                className="shrink-0 text-right"
+                className="enter-fade-only shrink-0 text-right"
+                style={{ animationDuration: reduceMotion ? "0ms" : "220ms" }}
               >
                 {activeActivity?.nextEvent
                   ? `NEXT / ${formatSignalDate(activeActivity.nextEvent.date)}`
                   : upcomingEventCount > 0
                     ? `${String(upcomingEventCount).padStart(2, "0")} UPCOMING EVENTS`
                     : "DISCOVER · CONNECT · BUILD"}
-              </motion.p>
+              </p>
             </div>
             <div className="relative mt-4 py-2">
-              <motion.div
+              <div
                 aria-hidden="true"
-                className="absolute inset-x-0 top-1/2 h-px origin-left bg-slate-200"
-                initial={reduceMotion ? false : { scaleX: 0 }}
-                animate={{ scaleX: 1 }}
-                transition={{ duration: reduceMotion ? 0 : 0.9, delay: reduceMotion ? 0 : 0.15, ease: [0.22, 1, 0.36, 1] }}
+                className={`absolute inset-x-0 top-1/2 h-px origin-left bg-slate-200 ${reduceMotion ? "" : "enter-grow-x"}`}
               />
               <div className="relative grid" style={{ gridTemplateColumns: `repeat(${societies.length}, minmax(0, 1fr))` }}>
-                {societies.map((society, index) => {
+                {societies.map((society) => {
                   const active = society.id === activeSocietyId;
                   const accent = societyAccent(society.slug);
                   const eventCount = activityBySociety[society.id]?.eventCount ?? 0;
                   return (
-                    <motion.button
+                    <button
                       key={society.id}
                       type="button"
-                      initial={false}
-                      animate={{ opacity: 1, scale: 1 }}
-                      transition={{ duration: reduceMotion ? 0 : 0.3, delay: reduceMotion ? 0 : 0.2 + index * 0.035 }}
                       onPointerDown={(event) => {
                         event.preventDefault();
                         scrollToSociety(society.id);
@@ -591,7 +574,7 @@ export default function SocietiesClient({ societies, activityBySociety, upcoming
                         {eventCount === 1 && !active && <span className={`absolute inset-[-3px] rounded-full opacity-20 ${accent.line}`} />}
                       </span>
                       <span className="w-full truncate px-1 text-[10px] text-slate-600">{society.slug === "ieee-student-branch" ? "SB" : society.slug.toUpperCase()}</span>
-                    </motion.button>
+                    </button>
                   );
                 })}
               </div>

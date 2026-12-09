@@ -704,3 +704,83 @@
     animation: none;
   }
 }
+
+/* ── CSS entrances (replacing framer-motion on public pages) ──
+   Mount animations: content animates in from the first frame, and with no
+   JavaScript the end state is simply what renders. */
+@keyframes enter-rise {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
+}
+
+.enter-fade {
+  animation: enter-rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Execom marquee strip: same 8s linear loop the motion version ran. */
+@keyframes execom-marquee {
+  to { transform: translateX(-50%); }
+}
+
+.execom-marquee-track {
+  animation: execom-marquee 8s linear infinite;
+}
+
+/* Desktop mascot walk bob + head bob (the dock mascot has its own above). */
+@keyframes mascot-walk-bob {
+  0% { transform: translateY(0); }
+  25% { transform: translateY(-0.5px); }
+  50% { transform: translateY(0); }
+  75% { transform: translateY(0.5px); }
+  100% { transform: translateY(0); }
+}
+
+.mascot-walk-bob {
+  animation: mascot-walk-bob 300ms linear infinite;
+}
+
+@keyframes mascot-desktop-head-bob {
+  0% { transform: rotate(0deg); }
+  25% { transform: rotate(-6deg); }
+  55% { transform: rotate(6deg); }
+  80% { transform: rotate(-4deg); }
+  100% { transform: rotate(0deg); }
+}
+
+.mascot-desktop-head-bob {
+  animation: mascot-desktop-head-bob 1s ease-in-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .enter-fade,
+  .execom-marquee-track,
+  .mascot-walk-bob,
+  .mascot-desktop-head-bob {
+    animation: none !important;
+  }
+}
+
+@keyframes enter-opacity {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.enter-fade-only {
+  animation: enter-opacity 0.3s ease-out both;
+}
+
+@keyframes enter-grow-x {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+.enter-grow-x {
+  animation: enter-grow-x 0.9s cubic-bezier(0.22, 1, 0.36, 1) 150ms both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .enter-fade-only,
+  .enter-grow-x {
+    animation: none !important;
+  }
+}

@@ -36,7 +36,9 @@ describe("public motion architecture", () => {
     expect(hero).not.toContain("useScroll");
     expect(hero).toContain("useHydratedReducedMotion");
     expect(read("src/components/EventsShowcase.tsx")).toContain("const stopped = reduceMotion || paused;");
-    expect(chrome).toContain("duration: reduceMotion ? 0 : 0.45");
+    // Chrome entrances are CSS now; reduced motion disables them in globals.css.
+    expect(chrome).not.toContain("framer-motion");
+    expect(read("src/features/globals.css")).toContain(".enter-fade");
     // The navbar used to wrap its desktop pill in a `motion.div` with
     // `initial={false}`, which starts at the animate target and therefore never
     // animated anything. It is a plain div now, and that is what keeps
