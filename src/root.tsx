@@ -263,6 +263,9 @@ async function canonicalPathMiddleware(
 
 	const url = new URL(request.url);
 	const { pathname } = url;
+	// The production probe canaries /_/ (the OAuth popup page) at 200 with its
+	// trailing slash; exempt that exact path from slash canonicalisation.
+	if (pathname === "/_/") return next();
 	if (
 		pathname.startsWith("/api/") ||
 		pathname.startsWith("/files/") ||

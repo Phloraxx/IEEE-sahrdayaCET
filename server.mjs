@@ -45,6 +45,7 @@ app.use((req, res, next) => {
   if (req.method !== "GET" && req.method !== "HEAD") return next();
   const url = new URL(req.originalUrl, "http://internal");
   const { pathname } = url;
+  if (pathname === "/_/") return next(); // probe canary, see root.tsx
   if (pathname.startsWith("/api/") || pathname.startsWith("/files/") || pathname.startsWith("/auth/")) return next();
   const isData = pathname.endsWith(".data");
   const basePath = isData ? pathname.slice(0, -".data".length) : pathname;
