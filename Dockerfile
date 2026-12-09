@@ -115,8 +115,9 @@ COPY --from=build /app/build ./build
 # db.server.ts reads sqlite/schema.sql at boot (schema ensure/migrate path).
 COPY sqlite/ ./sqlite/
 COPY package.json ./package.json
+COPY server.mjs ./server.mjs
 EXPOSE 3000
 USER node
 # Inspect a running deployment without opening its data:
 #   docker exec <container> cat /app/build/git-commit
-CMD ["node", "./node_modules/@react-router/serve/bin.js", "./build/server/index.js"]
+CMD ["node", "server.mjs"]

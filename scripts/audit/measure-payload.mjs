@@ -84,7 +84,7 @@ try {
 	await child(process.execPath, ["tests/ci/seed.mjs"], { RELEASE_GATE_DATA_DIR: dataDir }, true).done;
 	const dbPath = join(dataDir, "release-gate.sqlite");
 	provider = await startFakeProviders({ port: 0 });
-	app = child("node", ["--import", "./tests/ci/release-gate-preload.mjs", "./node_modules/@react-router/serve/bin.js", "./build/server/index.js"], {
+	app = child("node", ["--import", "./tests/ci/release-gate-preload.mjs", "./server.mjs"], {
 		PORT: String(port),
 		NODE_ENV: "test",
 		DEPLOY_ENV: "test",

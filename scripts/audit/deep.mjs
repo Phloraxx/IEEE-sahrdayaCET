@@ -195,8 +195,8 @@ for (const path of ["/admin/events/registrations", "/admin/finance", "/admin/peo
   check(`workspace member denied ${path}`, [403, 302, 307].includes(memberRes.status), memberRes.status);
   check(`workspace admin 200 ${path}`, (await req(path, { cookie: admin.cookie })).status === 200, "");
 }
-const healthPage = await req("/admin/settings", { cookie: admin.cookie });
-check("DB integrity", /no inconsistencies found/i.test(healthPage.body || "") || /critical/i.test(healthPage.body || ""), (healthPage.body || "").match(/No inconsistencies found|Critical[^<]{0,40}/)?.[0] ?? "");
+const healthData = await req("/admin/settings.data", { cookie: admin.cookie });
+check("DB integrity", /"integrity","ok"/.test(healthData.body || "") && /"foreignKeyViolations",0/.test(healthData.body || ""), (healthData.body || "").match(/"integrity","(\w+)"/)?.[1] ?? healthData.status);
 check("member cannot read foreign registration", (await req(`/admin/registrations/${foreignReg.id}`, { cookie: member.cookie })).status === 403, "");
 check("member cannot read foreign payment", (await req(`/api/registrations/${foreignReg.id}/payment`, { cookie: member.cookie })).status === 404, "");
 check("member cannot post foreign payment", (await req(`/api/registrations/${foreignReg.id}/payment`, { method: "POST", cookie: member.cookie })).status === 404, "");
@@ -205,12 +205,12 @@ check("member cannot post foreign payment", (await req(`/api/registrations/${for
 async function upload(origin, bytes = "<svg/>", type = "image/png", field = "banner", record = openEvent.id) {
   const form = new FormData();
   form.set("file", new Blob([bytes], { type }), "probe.bin");
-  const headers = { "Sec-Fetch-Site": "cross-site" };
+  const headers = { "Sec-Fetch-Site": origin ? "same-origin" : "cross-site" };
   if (origin) headers.Origin = origin;
   return req(`/api/uploads/events/${record}/${field}`, { method: "POST", cookie: admin.cookie, headers, body: form });
 }
 check("upload evil origin 403", (await upload("https://evil.example")).status === 403, "");
-check("upload no origin reaches validation 415", (await upload()).status === 415, (await upload()).status ?? "no response");
+check("upload cross-site metadata refused 403", (await upload()).status === 403, "");
 check("upload same-origin reaches validation 415", (await upload(BASE)).status === 415, (await upload(BASE)).status ?? "no response");
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 async function uploadFile(bytes, type, field = "banner", record = openEvent.id) {
@@ -357,7 +357,7 @@ if (eventRow.id) {
 }
 
 // ------------------------------------------------------------ 10. webhook
-check("webhook missing signature 401", (await req("/api/webhooks/paygate", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).status === 401, "");
+check("webhook missing signature refused", [401, 503].includes((await req("/api/webhooks/paygate", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).status), "");
 const badSig = await req("/api/webhooks/paygate", { method: "POST", headers: { "Content-Type": "application/json", "X-PayGate-Event-Id": "x", "X-PayGate-Timestamp": String(Math.floor(Date.now() / 1000)), "X-PayGate-Signature": "v1=" + "0".repeat(64) }, body: "{}" });
 // A staging build without a webhook secret fails closed at 503; a configured
 // one rejects the signature at 400. Either is a refusal, never an accept.

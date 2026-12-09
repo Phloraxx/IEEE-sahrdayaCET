@@ -137,7 +137,7 @@ try {
 	log(`starting the compiled app on ${appUrl} (provenance: ${buildInfoPath})`);
 	app = child(
 		process.env.RELEASE_GATE_NODE || "node",
-		["--import", "./tests/ci/release-gate-preload.mjs", "./node_modules/@react-router/serve/bin.js", "./build/server/index.js"],
+		["--import", "./tests/ci/release-gate-preload.mjs", "./server.mjs"],
 		env,
 	);
 	app.proc.on("exit", (code, signal) => {

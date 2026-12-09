@@ -49,7 +49,7 @@ db.prepare(
 db.close();
 
 const provider = await startFakeProviders({ port: 0 });
-const app = spawn("node", ["--import", "./tests/ci/release-gate-preload.mjs", "./node_modules/@react-router/serve/bin.js", "./build/server/index.js"], {
+const app = spawn("node", ["--import", "./tests/ci/release-gate-preload.mjs", "./server.mjs"], {
 	cwd: root,
 	stdio: ["ignore", "ignore", "inherit"],
 	env: {
