@@ -19,7 +19,7 @@ and `/etc/dokploy` metadata were removed; recovery archives remain under
 
 The web image installs and builds with Bun 1.4.5. The final SSR runtime is Node 22 Alpine.
 
-Node is intentional: runtime smoke testing showed that serving React Router SSR under Bun selected React DOM's Bun server build, which did not provide the stream API expected by `@react-router/serve`.
+Node is intentional: runtime smoke testing showed that serving React Router SSR under Bun selected React DOM's Bun server build, which did not provide the stream API the Express server entrypoint expects.
 
 ### Retired backend
 

@@ -89,7 +89,7 @@ export default defineConfig({
         // does not need Vite's `.env` loading. Node, not Bun: the host Bun
         // crashes on this better-sqlite3 NAPI build.
         command:
-          'node --import ./tests/ci/release-gate-preload.mjs ./node_modules/@react-router/serve/bin.js ./build/server/index.js',
+          'node --import ./tests/ci/release-gate-preload.mjs ./server.mjs',
         url: `${origin}/healthz`,
         reuseExistingServer: false,
         timeout: 120_000,
