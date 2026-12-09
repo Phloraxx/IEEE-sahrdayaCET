@@ -267,8 +267,8 @@ try {
 		check(result.error === undefined, "a populated unmarked v2 database boots", storageError(result)?.code);
 		check(result.readiness?.action === "review", "and is reported as a review", result.readiness?.action);
 		check(result.readiness?.reviewed === true, "with `reviewed: true`", result.readiness);
-		check(result.readiness?.to === 4, "landing on the current version", result.readiness?.to);
-		check(result.readiness?.tables === 27, "with the full table set", result.readiness?.tables);
+		check(result.readiness?.to === 5, "landing on the current version", result.readiness?.to);
+		check(result.readiness?.tables === 25, "with the full table set", result.readiness?.tables);
 
 		const after = (() => {
 			const db = new Database(populated, { readonly: true });
@@ -283,7 +283,7 @@ try {
 				db.close();
 			}
 		})();
-		check(after.version === 4, "the marker is now 4", after.version);
+		check(after.version === 5, "the marker is now 5", after.version);
 		check(after.users === 2, "both rows survived", after.users);
 		check(after.role === "chair", "row contents are intact", after.role);
 		check(after.integrity === "ok", "the file is intact", after.integrity);
@@ -330,7 +330,7 @@ try {
 			schemaSql: readSchemaSql(),
 			log: () => undefined,
 		});
-		check(created.version === 4, "provisioning creates a current database", created.version);
+		check(created.version === 5, "provisioning creates a current database", created.version);
 		check(created.location === "missing-file", "from a missing file", created.location);
 		check(existsSync(provisioned), "the file exists afterwards");
 

@@ -153,7 +153,7 @@ try {
 			.prepare("SELECT count(*) AS n FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")
 			.get().n;
 		// The fixture starts short of this: the upgrade has to add the rest.
-		check(tables === 27, "the upgraded database has 27 tables", tables);
+		check(tables === 25, "the upgraded database has 25 tables", tables);
 
 		const integrity = raw.pragma("integrity_check", { simple: true });
 		check(integrity === "ok", "integrity_check", integrity);

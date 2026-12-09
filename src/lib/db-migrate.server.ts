@@ -25,12 +25,13 @@
  *
  * ```text
  * user_version 0, no tables           -> fresh          create the baseline
- * user_version 0, shipped v1 shape    -> (review)       v1 -> v4
- * user_version 1, shipped v1 shape    -> 1 -> 4
- * user_version 2, shipped v2 shape    -> 2 -> 4
- * user_version 3, shipped v3 shape    -> 3 -> 4
- * user_version 4, current v4 shape    -> up to date
- * user_version N > 4                  -> refuse (newer build wrote it)
+ * user_version 0, shipped v1 shape    -> (review)       v1 -> v5
+ * user_version 1, shipped v1 shape    -> 1 -> 5
+ * user_version 2, shipped v2 shape    -> 2 -> 5
+ * user_version 3, shipped v3 shape    -> 3 -> 5
+ * user_version 4, shipped v4 shape    -> 4 -> 5
+ * user_version 5, current v5 shape    -> up to date
+ * user_version N > 5                  -> refuse (newer build wrote it)
  * anything else                       -> refuse (unknown shape)
  * ```
  *
@@ -66,7 +67,7 @@ import {
 type Database = BetterSqlite3.Database;
 
 /** Schema version this build expects and writes. */
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 /**
  * Oldest database shape this build can still bring forward.
@@ -196,7 +197,7 @@ export interface ObjectRequirement {
  * integration suite builds all three shapes from this repository and walks
  * them, so an entry that drifts fails there rather than at someone's startup.
  */
-export const LEGACY_SHAPE_MARKERS: Record<1 | 2 | 3, ObjectRequirement[]> = {
+export const LEGACY_SHAPE_MARKERS: Record<1 | 2 | 3 | 4, ObjectRequirement[]> = {
 	1: [
 		{ type: "table", name: "users" },
 		{ type: "table", name: "sessions" },
@@ -271,6 +272,12 @@ export const LEGACY_SHAPE_MARKERS: Record<1 | 2 | 3, ObjectRequirement[]> = {
 		{ type: "index", name: "oa_user_idx" },
 		{ type: "index", name: "oa_scope_idx" },
 	],
+	// v4 is the invariant release: its refund-sum triggers are the one shape
+	// feature no earlier version carries.
+	4: [
+		{ type: "trigger", name: "payment_refunds_sum_bound_insert" },
+		{ type: "trigger", name: "payment_refunds_sum_bound_update" },
+	],
 };
 
 /**
@@ -281,8 +288,14 @@ export const LEGACY_SHAPE_MARKERS: Record<1 | 2 | 3, ObjectRequirement[]> = {
  * table's columns are read from `pragma_table_info` instead. An index or trigger
  * has no such pragma and is matched on the text of its definition.
  */
-function satisfiesLegacy(database: Database, inspection: Inspection, version: 1 | 2 | 3): boolean {
+function satisfiesLegacy(database: Database, inspection: Inspection, version: 1 | 2 | 3 | 4): boolean {
+	// v4 changed one v3 marker's definition (the active-registration index
+	// predicate), so a genuine v4 file does not satisfy the v3 set. Require
+	// the v2 subset plus v4's own markers; the canonical diff after the
+	// migration step still refuses anything else, with the step rolled back.
+	if (version === 4 && !satisfiesLegacy(database, inspection, 2)) return false;
 	if (version === 3 && !satisfiesLegacy(database, inspection, 2)) return false;
+	if (version === 2 && !satisfiesLegacy(database, inspection, 1)) return false;
 	for (const requirement of LEGACY_SHAPE_MARKERS[version]) {
 		if (requirement.type !== "table") {
 			const actual = inspection.objects.get(`${requirement.type}:${requirement.name}`);
@@ -414,8 +427,8 @@ export type SchemaPlan =
 	 * shipped v1 shape, {@link SCHEMA_VERSION} for a current one that lost its
 	 * marker.
 	 */
-	| { action: "review"; from: 1 | 2 | 3 | typeof SCHEMA_VERSION; userVersion: 0 }
-	| { action: "upgrade"; from: 1 | 2 | 3; userVersion: 1 | 2 | 3 }
+	| { action: "review"; from: 1 | 2 | 3 | 4 | typeof SCHEMA_VERSION; userVersion: 0 }
+	| { action: "upgrade"; from: 1 | 2 | 3 | 4; userVersion: 1 | 2 | 3 | 4 }
 	| { action: "none"; from: typeof SCHEMA_VERSION; userVersion: typeof SCHEMA_VERSION };
 
 /**
@@ -470,7 +483,7 @@ export function planSchema(database: Database, schemaSql: string): SchemaPlan {
 			}
 			return { action: "none", from: SCHEMA_VERSION, userVersion: SCHEMA_VERSION };
 		}
-		const from = userVersion as 1 | 2 | 3;
+		const from = userVersion as 1 | 2 | 3 | 4;
 		if (!satisfiesLegacy(database, inspection, from)) {
 			throw new SchemaMigrationError(
 				"DB_SHAPE_INVALID",
@@ -516,6 +529,9 @@ export function planSchema(database: Database, schemaSql: string): SchemaPlan {
 	}
 	if (satisfiesLegacy(database, inspection, 2)) {
 		return { action: "review", from: 2, userVersion: 0 };
+	}
+	if (satisfiesLegacy(database, inspection, 4)) {
+		return { action: "review", from: 4, userVersion: 0 };
 	}
 	if (satisfiesLegacy(database, inspection, 3)) {
 		return { action: "review", from: 3, userVersion: 0 };
@@ -1014,10 +1030,15 @@ function rebuildTableFromBaseline(database: Database, schemaSql: string, table: 
 	}
 	const target = `${table}_v4`;
 	const before = countRows(database, table);
+	database.exec(ddl.replace(`IF NOT EXISTS ${table}`, target));
+	// Copy only columns the target actually has: a later baseline may have
+	// removed columns (v5 dropped `payments.hold_expires_at`), and those are
+	// gone by design, not lost by this rebuild.
+	const targetColumns = new Set(columnsOf(database, target));
 	const columns = columnsOf(database, table)
+		.filter((column) => targetColumns.has(column))
 		.map((column) => `"${column.replaceAll('"', '""')}"`)
 		.join(", ");
-	database.exec(ddl.replace(`IF NOT EXISTS ${table}`, target));
 	database.exec(`INSERT INTO ${target} (${columns}) SELECT ${columns} FROM ${table}`);
 	const after = countRows(database, target);
 	if (after !== before) {
@@ -1055,6 +1076,49 @@ function migrateV3ToV4(database: Database, schemaSql: string): void {
 	rebuildTableFromBaseline(database, schemaSql, "registrations");
 	database.exec(schemaSql);
 	database.pragma("user_version = 4");
+}
+
+
+/**
+ * Columns v5 removes: every one is either all-NULL in production or was never
+ * referenced by application code in any form (verified by a full-corpus scan
+ * before this step was written). Populated legacy columns that are merely
+ * unread (the approval trail) are deliberately kept.
+ */
+const V5_DROPPED_COLUMNS: Array<[string, string]> = [
+	["events", "approval_note"],
+	["events", "finance_approval_note"],
+	["events", "coupons"],
+	["execom", "assignment_id"],
+	["payments", "hold_expires_at"],
+	["payment_attempts", "error_code"],
+	["payment_attempts", "error_description"],
+	["payment_attempts", "provider_created_at"],
+	["payment_webhook_events", "provider_created_at"],
+	["payment_webhook_events", "received_at"],
+	["organization_assignments", "source_execom"],
+	["community_profiles", "verified_by"],
+];
+
+/**
+ * v4 -> v5: retire the blog tables and the dead columns above.
+ *
+ * The public blog was removed by product decision in 2026-11; its tables were
+ * still created, verified and migrated on every boot. Dropping them here is
+ * safe against the pre-migration backup, which retains the rows.
+ */
+function migrateV4ToV5(database: Database, schemaSql: string): void {
+	database.exec(`
+		DROP TABLE IF EXISTS blog_authors;
+		DROP TABLE IF EXISTS blogs;
+	`);
+	for (const [table, column] of V5_DROPPED_COLUMNS) {
+		if (columnsOf(database, table).includes(column)) {
+			database.exec(`ALTER TABLE "${table}" DROP COLUMN "${column}"`);
+		}
+	}
+	database.exec(schemaSql);
+	database.pragma("user_version = 5");
 }
 
 // ---------------------------------------------------------------------------
@@ -1196,7 +1260,11 @@ export function migrateSchema(
 			inStep(database, "review", () => {
 				if (plan.from === 1) migrateV1ToV2(database, schemaSql);
 				if (plan.from <= 2) migrateV2ToV3(database, schemaSql);
-				migrateV3ToV4(database, schemaSql);
+				if (plan.from <= 3) migrateV3ToV4(database, schemaSql);
+				if (plan.from <= 4) migrateV4ToV5(database, schemaSql);
+				// An unmarked file that already proves the current shape needs
+				// only the marker; no step runs for it.
+				if (plan.from === SCHEMA_VERSION) database.pragma(`user_version = ${SCHEMA_VERSION}`);
 				verifyBaseline(database, { expectVersion: SCHEMA_VERSION, schemaSql });
 			});
 			log(
@@ -1210,7 +1278,8 @@ export function migrateSchema(
 				try {
 					if (plan.from === 1) migrateV1ToV2(database, schemaSql);
 					if (plan.from <= 2) migrateV2ToV3(database, schemaSql);
-					migrateV3ToV4(database, schemaSql);
+					if (plan.from <= 3) migrateV3ToV4(database, schemaSql);
+					if (plan.from <= 4) migrateV4ToV5(database, schemaSql);
 				} catch (err) {
 					if (err instanceof SchemaMigrationError) throw err;
 					throw new SchemaMigrationError(
