@@ -1353,7 +1353,7 @@ try {
 	// phase 4 — collection policy and admin/workspace authorization
 	// -----------------------------------------------------------------------
 	{
-		const policy = await import("../src/server/records/policy.ts");
+		const policy = await import("../src/server/admin/catalog-policy.ts");
 		const admin = await import("../src/server/admin/service.ts");
 		const workspace = await import("../src/server/workspace/service.ts");
 
@@ -1361,56 +1361,18 @@ try {
 		check(columns.has("title") && columns.has("society_id"),
 			"tableColumns reads the live schema");
 
-		// --- filter translation: the grammar is small and fails closed ---------
-		const translated = policy.translateFilter("status = 'published' && is_deleted = 0", columns);
-		check(translated.sql.includes('"status" = ?') && translated.sql.includes('"is_deleted" = ?'),
-			"a valid filter compiles to bound parameters", translated.sql);
-		check(translated.params.length === 2 && translated.params[0] === "published",
-			"filter values are bound, never interpolated", translated.params);
-
-		// camelCase is normalised to snake_case, matching the schema.
-		const camel = policy.translateFilter("societyId = 'abc'", columns);
-		check(camel.sql.includes('"society_id" = ?'),
-			"filter fields are normalised to snake_case", camel.sql);
-
-		// The admin event and society searches emit the filter grammar's `~` operator.
-		const contains = policy.translateFilter("title ~ 'work'", columns);
-		check(contains.sql.includes("instr(lower(") && contains.params[0] === "work",
-			"~ compiles to a bound contains match", contains.sql);
-		const notContains = policy.translateFilter("title !~ 'draft'", columns);
-		check(notContains.sql.includes("= 0") && notContains.params[0] === "draft",
-			"!~ compiles to a bound not-contains match", notContains.sql);
-		const literalWildcard = policy.translateFilter("title ~ '50%_off'", columns);
-		check(literalWildcard.params[0] === "50%_off",
-			"contains keeps % and _ literal", literalWildcard.params[0]);
-
-		let rejected = null;
-		try {
-			policy.translateFilter("title = 'x'; DROP TABLE events; --", columns);
-		} catch (err) {
-			rejected = err.message;
-		}
-		check(rejected !== null, "a filter carrying SQL is rejected, not executed", rejected);
-
-		let unknownField = null;
-		try {
-			policy.translateFilter("secret_column = 'x'", columns);
-		} catch (err) {
-			unknownField = err.message;
-		}
-		check(unknownField !== null, "an unknown filter field is rejected", unknownField);
-
-		let badSort = null;
-		try {
-			policy.translateSort("-not_a_column", columns);
-		} catch (err) {
-			badSort = err.message;
-		}
-		check(badSort !== null, "an unknown sort field is rejected", badSort);
-
-		const sort = policy.translateSort("-created_at,title", columns);
-		check(sort.includes('"created_at" DESC') && sort.includes('"title" ASC'),
-			"a valid sort compiles with direction", sort);
+		// --- catalog field resolution: camelCase in, snake_case columns only ---
+		// The generic filter grammar is retired with the records endpoint. What
+		// remains is field-name resolution for catalog writes, and it fails
+		// closed: an unknown field resolves to null, never to SQL text.
+		check(policy.resolveColumn("societyId", columns, {}) === "society_id",
+			"camelCase field names resolve to snake_case columns");
+		check(policy.resolveColumn("maxCapacity", columns, {}) === "max_capacity",
+			"multi-word field names resolve");
+		check(policy.resolveColumn("secret_column", columns, {}) === null,
+			"an unknown field resolves to null, not to SQL");
+		check(policy.translateFilter === undefined && policy.translateSort === undefined,
+			"no filter grammar reaches SQL any more");
 
 		// --- admin: capability gates ------------------------------------------
 		const plainUser = { id: "u-plain", role: "user" };

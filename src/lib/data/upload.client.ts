@@ -7,7 +7,7 @@
  * the column and the image type, and writes a generated filename onto the row.
  */
 
-import { getRecordsClient } from "@/lib/records-client";
+import { apiFetch } from "@/lib/api-fetch";
 
 /** Split a `FormData` into a JSON payload and the files it carried. */
 export function splitFormData(form: FormData): {
@@ -40,7 +40,7 @@ export async function uploadFile(
 ): Promise<string> {
 	const body = new FormData();
 	body.append("file", file);
-	const result = await getRecordsClient().send<{ filename: string }>(
+	const result = await apiFetch<{ filename: string }>(
 		`/api/uploads/${encodeURIComponent(collection)}/${encodeURIComponent(recordId)}/${encodeURIComponent(field)}`,
 		{ method: "POST", body },
 	);

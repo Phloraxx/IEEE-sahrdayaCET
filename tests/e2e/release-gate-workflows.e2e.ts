@@ -618,10 +618,11 @@ test.describe("release gate — domain workflows", () => {
 		const admin = await mintSession(ADMIN_EMAIL);
 		const headers = { cookie: cookieHeader(admin), origin: appUrl() };
 
-		// The exact read the event editor performs.
-		const loaded = await request.get(`/api/records/events/${eventId}?expand=society`, { headers });
+		// The exact read the event editor performs: its loader, via .data.
+		const loaded = await request.get(`/admin/events/${eventId}.data?tab=settings`, { headers });
 		expect(loaded.status()).toBe(200);
-		const event = (await loaded.json()) as Record<string, unknown>;
+		const decodedRoot = decodeData(await loaded.text()) as unknown as Record<string, { data?: { editor?: { event?: Record<string, unknown> } } }>;
+		const event = (decodedRoot["routes/admin.events.$id"]?.data?.editor?.event ?? {}) as Record<string, unknown>;
 
 		// Every field the editor hydrates from must arrive under the name it reads,
 		// and carry the stored value rather than a missing key.
@@ -629,14 +630,14 @@ test.describe("release gate — domain workflows", () => {
 			id: eventId,
 			title: "Round Trip Workshop",
 			maxCapacity: 71,
-			registrationOpen: 0,
+			registrationOpen: false,
 			registrationDeadline: deadline,
 			registrationMode: "internal",
-			checkInEnabled: 1,
+			checkInEnabled: true,
 			societyId: "ci-society",
-			collectIeeeMember: 1,
+			collectIeeeMember: true,
 			ieeeMemberDiscountPercent: 20,
-			waitlistEnabled: 1,
+			waitlistEnabled: true,
 			waitlistOfferMinutes: 120,
 			eligibleSemesters: ["S5", "S6"],
 			eligibleProgrammes: ["S5", "S6"],
@@ -645,14 +646,6 @@ test.describe("release gate — domain workflows", () => {
 		expect(event.formTemplate).toEqual(questions);
 		expect(event).not.toHaveProperty("max_capacity");
 		expect(event).not.toHaveProperty("registration_open");
-		// The single-record read carries the foreign key; `expand` is a list-only option.
-
-		// The editor's own filter grammar resolves the same names.
-		const filtered = await request.get(
-			`/api/records/events?filter=${encodeURIComponent(`id = '${eventId}' && maxCapacity = 71`)}`,
-			{ headers },
-		);
-		expect(((await filtered.json()) as { totalItems: number }).totalItems).toBe(1);
 
 		// Save the form's full payload built from that read — the path that used to
 		// replace capacity, registration state and the custom questions with defaults.
@@ -733,7 +726,7 @@ test.describe("release gate — domain workflows", () => {
 		}
 	});
 
-	test("enforces upload path containment and read-only /api/records boundary", async ({ request }) => {
+	test("enforces upload path containment and the retired /api/records boundary", async ({ request }) => {
 		const admin = await mintSession(ADMIN_EMAIL);
 
 		// Generic writes retired -> 405
@@ -741,7 +734,7 @@ test.describe("release gate — domain workflows", () => {
 			headers: { cookie: cookieHeader(admin), origin: appUrl() },
 			data: { name: "Blocked", slug: "blocked" },
 		});
-		expect(genericPost.status()).toBe(405);
+		expect(genericPost.status()).toBe(404);
 
 		// A path is never a stored filename: the artwork column accepts a file, and a
 		// text value naming a path is refused by the catalog's field rules.

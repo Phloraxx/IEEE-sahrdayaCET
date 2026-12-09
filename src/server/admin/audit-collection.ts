@@ -1,14 +1,10 @@
 /**
- * Audit rows for the generic collection surface.
+ * Audit rows for catalog writes.
  *
- * `/api/records/:name` is how the admin UI saves societies, execom members,
- * events and coupons. Those writes used to leave no trace, so "Recent admin
- * activity" only showed workflow, certificate, check-in and role actions. This
- * maps a collection write onto the same `admin_audit_log` shape, with only the
- * changed columns in `before`/`after` for an edit.
- *
- * The mapping is pure so it can be unit-tested; `auditCollectionWrite` is the
- * thin database call the routes use inside their transaction.
+ * Society, execom, event and coupon saves used to leave no trace, so "Recent
+ * admin activity" only showed workflow, certificate, check-in and role actions.
+ * This maps a catalog write onto the same `admin_audit_log` shape, with only
+ * the changed columns in `before`/`after` for an edit.
  */
 
 import { audit, type AuditInput } from "@/server/audit";

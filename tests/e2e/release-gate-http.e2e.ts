@@ -99,12 +99,11 @@ test.describe("release gate — HTTP contract", () => {
 		const draft = await anonymous(request, "/events/ci-draft-should-not-list");
 		expect(draft.status()).toBe(404);
 
-		const events = await anonymous(request, "/api/records/events?perPage=50");
-		expect(events.status()).toBe(200);
-		const body = (await events.json()) as { items: Array<{ slug: string }> };
-		const slugs = body.items.map((item) => item.slug);
-		expect(slugs).toContain("ci-release-gate-demo");
-		expect(slugs).not.toContain("ci-draft-should-not-list");
+		const eventsPage = await anonymous(request, "/events");
+		expect(eventsPage.status()).toBe(200);
+		const eventsHtml = await eventsPage.text();
+		expect(eventsHtml).toContain("ci-release-gate-demo");
+		expect(eventsHtml).not.toContain("ci-draft-should-not-list");
 
 		// Only production serves a sitemap; the gate is a test build.
 		const sitemap = await anonymous(request, "/sitemap.xml");
@@ -161,27 +160,24 @@ test.describe("release gate — HTTP contract", () => {
 		expect(session.cookieValue).not.toBe(session.token);
 	});
 
-	test("the collection surface answers filters and refuses SQL", async ({ request }) => {
+	test("the generic collection surface is retired", async ({ request }) => {
 		const session = await mintSession(ADMIN_EMAIL);
 		const headers = { cookie: cookieHeader(session), origin: appUrl() };
 
-		const bySlug = await request.get(`/api/records/events?filter=${  encodeURIComponent("slug='ci-release-gate-demo'")}`, {
-			headers,
-		});
-		expect(bySlug.status()).toBe(200);
-		const bySlugBody = (await bySlug.json()) as { totalItems: number; items: Array<{ title: string }> };
-		expect(bySlugBody.totalItems).toBe(1);
-		expect(bySlugBody.items[0]?.title).toBe("CI Release Gate Demo Event");
-
-		for (const filter of ["1=1;DROP TABLE users", "status='draft'||1=1", "title=1''; --"]) {
-			const rejected = await request.get(`/api/records/events?filter=${  encodeURIComponent(filter)}`, { headers });
-			expect(rejected.status(), `filter ${filter}`).toBe(400);
+		// No filter grammar reaches SQL because there is no grammar: every
+		// /api/records path is a plain 404, whatever the query says.
+		for (const path of [
+			"/api/records/events?perPage=50",
+			`/api/records/events?filter=${encodeURIComponent("slug='ci-release-gate-demo'")}`,
+			`/api/records/events?filter=${encodeURIComponent("1=1;DROP TABLE users")}`,
+			"/api/records/not-a-collection",
+			"/api/records/events/no-such-event",
+			"/api/records/users?perPage=1",
+			"/api/records/notification_outbox?perPage=1",
+		]) {
+			const res = await request.get(path, { headers });
+			expect(res.status(), path).toBe(404);
 		}
-
-		const unknown = await request.get("/api/records/not-a-collection", { headers });
-		expect(unknown.status()).toBe(404);
-		const missing = await request.get("/api/records/events/no-such-event", { headers });
-		expect(missing.status()).toBe(404);
 	});
 
 	/** Decode a React Router turbo-stream (.data) response body. */
