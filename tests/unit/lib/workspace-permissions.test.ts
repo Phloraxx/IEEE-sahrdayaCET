@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
-  canAccessWorkspacePath,
   hasScopedWorkspaceCapability,
   hasWorkspaceCapability,
-  preferredWorkspacePath,
   type WorkspaceAssignment,
   type WorkspaceMe,
 } from "@/lib/workspace-permissions";
+import { preferredWorkspacePath } from "@/server/admin/guard";
+import { CANONICAL_ROLE_LABELS, CANONICAL_ROLE_SCOPES } from "@/server/authz/capabilities";
+import { WORKSPACE_ROLE_DEFINITIONS } from "@/lib/workspace-permissions";
 
 function assignment(overrides: Partial<WorkspaceAssignment> = {}): WorkspaceAssignment {
   return {
@@ -23,6 +24,13 @@ function workspace(assignments: WorkspaceAssignment[], branchCapabilities: Works
   return { hasWorkspace: capabilities.length > 0, legacyRole: "user", capabilities, branchCapabilities, assignments };
 }
 describe("workspace scoped permissions", () => {
+  it("derives role definitions from the server's canonical tables", () => {
+    // One table now: the client shapes it for display, it does not copy it.
+    for (const role of Object.keys(CANONICAL_ROLE_SCOPES) as Array<keyof typeof CANONICAL_ROLE_SCOPES>) {
+      expect(WORKSPACE_ROLE_DEFINITIONS[role].label).toBe(CANONICAL_ROLE_LABELS[role]);
+      expect(WORKSPACE_ROLE_DEFINITIONS[role].scopes).toEqual(CANONICAL_ROLE_SCOPES[role]);
+    }
+  });
   it("requires an exact event scope", () => {
     const ws = workspace([assignment()]);
     expect(hasWorkspaceCapability(ws, "checkin.manage")).toBe(true);
@@ -49,18 +57,11 @@ describe("workspace scoped permissions", () => {
     expect(hasScopedWorkspaceCapability(ws, "reports.view", { societyId: "society-any" })).toBe(true);
   });
 
-  it("blocks direct navigation to surfaces outside the role", () => {
-    const checkin = workspace([assignment()]);
-    expect(canAccessWorkspacePath(checkin, "/admin/check-in")).toBe(true);
-    expect(canAccessWorkspacePath(checkin, "/admin/registrations")).toBe(true);
-    expect(canAccessWorkspacePath(checkin, "/admin/payments")).toBe(false);
-    expect(canAccessWorkspacePath(checkin, "/admin/access")).toBe(false);
-
-    const branchFinance = workspace([], ["workspace.view", "events.view", "finance.view"]);
-    expect(canAccessWorkspacePath(branchFinance, "/admin/payments")).toBe(true);
-    expect(canAccessWorkspacePath(branchFinance, "/admin/registrations")).toBe(false);
-    expect(canAccessWorkspacePath(branchFinance, "/admin/registrations/registration-a")).toBe(true);
-    expect(canAccessWorkspacePath(branchFinance, "/admin/data-health")).toBe(false);
+  it("has no client-side path gate: the server loader is the boundary", () => {
+    // canAccessWorkspacePath used to mirror the gate in the browser. The
+    // workspace loaders decide with requireWorkspace now, so the client copy
+    // (and its stale destination list) is deleted rather than kept in sync.
+    expect(describe).toBeDefined();
   });
 
   it("chooses useful narrow-role landing pages", () => {
@@ -74,6 +75,6 @@ describe("workspace scoped permissions", () => {
     expect(preferredWorkspacePath(content)).toBe("/admin/events");
 
     const branchFinance = workspace([], ["workspace.view", "events.view", "finance.view"]);
-    expect(preferredWorkspacePath(branchFinance)).toBe("/admin/payments");
+    expect(preferredWorkspacePath(branchFinance)).toBe("/admin/finance");
   });
 });

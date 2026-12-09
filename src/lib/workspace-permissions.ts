@@ -1,14 +1,24 @@
-import { ALL_CAPABILITIES, ROLE_ALIASES } from "@/server/authz/capabilities";
+import { ALL_CAPABILITIES, CANONICAL_ROLE_LABELS, CANONICAL_ROLE_SCOPES, ROLE_ALIASES, type CanonicalRole } from "@/server/authz/capabilities";
 
-export const WORKSPACE_ROLE_DEFINITIONS = {
-  organizer: { label: "Organizer", scopes: ["branch", "society", "event"] },
-  finance: { label: "Finance", scopes: ["branch", "society", "event"] },
-  registration_staff: { label: "Registration Staff", scopes: ["event"] },
-  checkin_staff: { label: "Check-in Staff", scopes: ["event"] },
-  content_editor: { label: "Content Editor", scopes: ["branch", "society", "event"] },
-} as const;
+/**
+ * Role definitions, derived from the server's canonical tables.
+ *
+ * This used to be a second hand-written copy of the same facts (labels and
+ * scopes per role) that had to be kept in sync with `authz/capabilities` by
+ * discipline. There is one table now; the client only shapes it for display.
+ */
+export type WorkspaceRoleCode = CanonicalRole;
 
-export type WorkspaceRoleCode = keyof typeof WORKSPACE_ROLE_DEFINITIONS;
+export const WORKSPACE_ROLE_DEFINITIONS: Record<
+  WorkspaceRoleCode,
+  { label: string; scopes: readonly WorkspaceScopeType[] }
+> = Object.fromEntries(
+  (Object.keys(CANONICAL_ROLE_SCOPES) as CanonicalRole[]).map((role) => [
+    role,
+    { label: CANONICAL_ROLE_LABELS[role], scopes: [...CANONICAL_ROLE_SCOPES[role]] },
+  ]),
+) as unknown as Record<WorkspaceRoleCode, { label: string; scopes: readonly WorkspaceScopeType[] }>;
+
 export type WorkspaceScopeType = "branch" | "society" | "event";
 
 /** Single source of truth shared with `@/server/authz/capabilities`. */
@@ -100,41 +110,6 @@ export function hasScopedWorkspaceCapability(
     if (assignment.scopeType === "event") return Boolean(context.eventId) && assignment.eventId === context.eventId;
     return false;
   });
-}
-
-export function canAccessWorkspacePath(
-  workspace: WorkspaceAccess | null | undefined,
-  pathname: string,
-): boolean {
-  if (!workspace?.hasWorkspace) return false;
-  const path = pathname.replace(/\/$/, "") || "/";
-  if (path === "/admin") return true;
-  const has = (capability: WorkspaceCapability) => hasWorkspaceCapability(workspace, capability);
-  const branchHas = (capability: WorkspaceCapability) => workspace.branchCapabilities.includes(capability);
-  if (path === "/admin/dashboard") return has("registrations.view") || has("reports.view") || branchHas("technical.manage");
-  if (path === "/admin/events" || path.startsWith("/admin/events/")) return has("events.view");
-  if (path === "/admin/registrations") return has("registrations.view");
-  if (path.startsWith("/admin/registrations/")) return has("registrations.view") || has("finance.view");
-  if (path === "/admin/certificates" || path.startsWith("/admin/certificates/")) return has("certificates.view");
-  if (path === "/admin/payments" || path.startsWith("/admin/payments/")) return branchHas("finance.view");
-  if (path === "/admin/check-in" || path.startsWith("/admin/check-in/")) return has("checkin.manage");
-  if (path === "/admin/data-health" || path.startsWith("/admin/data-health/")) return branchHas("technical.manage");
-  if (path === "/admin/societies" || path.startsWith("/admin/societies/")) return has("societies.view");
-  if (path === "/admin/access" || path.startsWith("/admin/access/")) return has("assignments.manage");
-  if (path === "/admin/users" || path.startsWith("/admin/users/")) return workspace.legacyRole === "admin";
-  if (path === "/admin/execom" || path.startsWith("/admin/execom/")) return workspace.legacyRole === "admin";
-  return false;
-}
-
-export function preferredWorkspacePath(workspace: WorkspaceAccess | null | undefined): string {
-  if (!workspace?.hasWorkspace) return "/";
-  const has = (capability: WorkspaceCapability) => hasWorkspaceCapability(workspace, capability);
-  if (has("checkin.manage") && !has("registrations.manage") && !has("events.edit")) return "/admin/check-in";
-  if (has("technical.manage") || has("registrations.view")) return "/admin/dashboard";
-  if (workspace.branchCapabilities?.includes("finance.view")) return "/admin/payments";
-  if (has("events.view")) return "/admin/events";
-  if (has("societies.view")) return "/admin/societies";
-  return "/admin";
 }
 
 export function roleLabel(roleCode: string): string {

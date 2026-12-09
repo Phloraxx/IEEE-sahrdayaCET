@@ -4,8 +4,7 @@ import { AlertTriangle, ArrowRight, BellRing, CalendarDays, CircleDollarSign, Cl
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { redirect } from "react-router";
-import { requireWorkspace, withAppErrors } from "@/server/admin/guard";
-import { preferredWorkspacePath } from "@/lib/workspace-permissions";
+import { preferredWorkspacePath, requireWorkspace, withAppErrors } from "@/server/admin/guard";
 import { dashboardStats, type DashboardStats } from "@/server/admin/dashboard";
 import { formatDateTime } from "@/lib/dates";
 import { adminMeta } from "@/lib/admin-meta";

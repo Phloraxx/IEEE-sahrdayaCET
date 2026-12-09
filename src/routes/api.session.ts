@@ -12,8 +12,8 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { getSessionUser } from "@/server/auth/session.server";
 import { getWorkspaceMe } from "@/server/workspace/service";
-import { preferredWorkspacePath } from "@/lib/workspace-permissions";
 import { json } from "@/server/http/api";
+import { preferredWorkspacePath } from "@/server/admin/guard";
 
 export async function loader({ request }: LoaderFunctionArgs) {
 	const context = await getSessionUser(request);
