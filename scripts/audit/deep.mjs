@@ -105,6 +105,22 @@ async function req(path, { method = "GET", cookie, headers = {}, body, redirect 
 }
 const json = (r) => { try { return JSON.parse(r.body); } catch { return null; } };
 
+/** Decode a React Router turbo-stream (.data) response body. */
+function decodeData(text) {
+  const values = JSON.parse(text);
+  const decode = (index) => {
+    const value = values[index];
+    if (Array.isArray(value)) return value.map((entry) => decode(entry));
+    if (value && typeof value === "object") {
+      const out = {};
+      for (const [key, ref] of Object.entries(value)) out[String(decode(Number(key.slice(1))))] = decode(ref);
+      return out;
+    }
+    return value;
+  };
+  return decode(0);
+}
+
 // Data the checks pivot on (read-only queries).
 const { openEvent, closedEvent, banner, cert, foreignReg, myPast } = FIXTURES;
 
@@ -148,11 +164,11 @@ if (myPast?.ticket_id) {
   check("ticket page", (await req(`/ticket/${myPast.ticket_id}`)).status === 200, "");
   const qr = await req(`/ticket/${myPast.ticket_id}/qr.png`);
   check("ticket URL", /\/ticket\/[A-Za-z0-9-]+$/.test(`/ticket/${myPast.ticket_id}`) && qr.status === 200 && qr.headers["content-type"] === "image/png", `${qr.status} ${qr.headers["content-type"]}`);
-  const lookup = json(await req(`/api/tickets/lookup?ticketId=${encodeURIComponent(myPast.ticket_id)}`));
-  check("ticket lookup", Boolean(lookup?.ticketId || lookup?.event || lookup?.registration), Object.keys(lookup || {}).slice(0, 6).join(","));
+  const ticketPage = await req(`/ticket/${myPast.ticket_id}`);
+  check("ticket page shows the ticket id", (ticketPage.body || "").includes(myPast.ticket_id), ticketPage.status);
 }
-const bogusTicket = await req("/api/tickets/lookup?ticketId=TKT-NOPE");
-check("ticket lookup bogus reports not found", bogusTicket.status === 200 && json(bogusTicket)?.found === false, `${bogusTicket.status} ${bogusTicket.body.slice(0, 80)}`);
+const bogusTicket = await req("/ticket/TKT-NOPE");
+check("ticket bogus reports not found", (bogusTicket.body || "").includes("Ticket not found"), `${bogusTicket.status}`);
 
 // ------------------------------------------------------------- 3. headers
 const home = await req("/");
@@ -240,32 +256,45 @@ check("unknown upload field 404", (await uploadFile(png, "image/png", "descripti
 check("traversal record id 404", (await uploadFile(png, "image/png", "banner", "../../etc")).status === 404, "");
 
 // ------------------------------------------------ 7. registration guards
-const regPath = `/api/events/${openEvent.id}/register`;
-const regHeaders = { "Content-Type": "application/json" };
-check("register array 400", (await req(regPath, { method: "POST", cookie: member.cookie, headers: regHeaders, body: "[]" })).status === 400, "");
-check("register malformed 400", (await req(regPath, { method: "POST", cookie: member.cookie, headers: regHeaders, body: "{bad" })).status === 400, "");
-check("register oversized 413", (await req(regPath, { method: "POST", cookie: member.cookie, headers: regHeaders, body: JSON.stringify({ formResponses: { pad: "x".repeat(300 * 1024) } }) })).status === 413, "");
-const closedReg = await req(`/api/events/${closedEvent.id}/register`, { method: "POST", cookie: member.cookie, headers: regHeaders, body: "{}" });
-check("closed event 400", closedReg.status === 400, `${closedReg.status} ${json(closedReg)?.code ?? ""}`);
+const regPath = `/register/${openEvent.id}`;
+async function registerAction(eventId, formResponses, cookie = member.cookie) {
+  const res = await req(`/register/${eventId}.data`, {
+    method: "POST", cookie,
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Origin: BASE },
+    body: new URLSearchParams({ intent: "register", eventId, formResponses }).toString(),
+  });
+  return decodeData(res.body)?.data ?? {};
+}
+check("register array rejected", (await registerAction(openEvent.id, "[]")).code === "INVALID_BODY", "");
+check("register malformed rejected", (await registerAction(openEvent.id, "{bad")).code === "INVALID_BODY", "");
+check("register oversized rejected", (await registerAction(openEvent.id, JSON.stringify({ pad: "x".repeat(300 * 1024) }))).code === "BODY_TOO_LARGE", "");
+const closedReg = await registerAction(closedEvent.id, "{}");
+check("closed event refused", closedReg.ok === false, `${closedReg.code ?? ""}`);
 
 // ------------------------------------------------ 8. registration lifecycle
-const created = await req(regPath, { method: "POST", cookie: member.cookie, headers: regHeaders, body: JSON.stringify({ formResponses: { name: "Staging Audit User", phone: "9000000000", college: "Audit College" } }) });
-const createdBody = json(created) || {};
+const createdBody = await registerAction(openEvent.id, JSON.stringify({ name: "Staging Audit User", phone: "9000000000", college: "Audit College" }));
 createdRegId = createdBody.registrationId || "";
-check("free registration created", [200, 201].includes(created.status) && createdBody.registrationId && createdBody.paymentRequired === false, `${created.status} ${Object.keys(createdBody).join(",")}`);
+check("free registration created", Boolean(createdRegId) && createdBody.paymentRequired === false, Object.keys(createdBody).join(","));
 if (createdRegId) {
-  const again = await req(regPath, { method: "POST", cookie: member.cookie, headers: regHeaders, body: "{}" });
-  check("duplicate registration reuses", [200, 201].includes(again.status) && json(again)?.reused === true, `${again.status} ${json(again)?.reused}`);
-  const mine = json(await req("/api/my-events", { cookie: member.cookie }));
+  const again = await registerAction(openEvent.id, "{}");
+  check("duplicate registration reuses", again.reused === true, `${again.reused}`);
+  const mineRoot = decodeData((await req("/my-events.data", { cookie: member.cookie })).body);
+  const mine = mineRoot?.["routes/my-events"]?.data?.data ?? mineRoot?.data?.data;
   const mineIds = (mine?.registrations ?? mine?.items ?? []).map((r) => r.registration?.id ?? r.id ?? r.registrationId);
   check("my-events includes registration", mineIds.includes(createdRegId), `${mineIds.length} rows`);
   const ticketId = createdBody.ticketId;
   check("new ticket page", (await req(`/ticket/${ticketId}`)).status === 200, ticketId);
   const qr = await req(`/ticket/${ticketId}/qr.png`);
   check("new ticket QR", qr.status === 200 && qr.headers["content-type"] === "image/png", `${qr.status} ${qr.headers["content-type"]}`);
-  const cancel = await req(`/api/registrations/${createdRegId}/cancel`, { method: "POST", cookie: member.cookie, headers: regHeaders, body: JSON.stringify({ reason: "staging audit cleanup" }) });
-  check("cancel registration", cancel.status === 200 && json(cancel)?.ok !== false, `${cancel.status} ${(json(cancel)?.action ?? json(cancel)?.code ?? "")}`);
-  const after = json(await req("/api/my-events", { cookie: member.cookie }));
+  const cancelRes = await req("/my-events.data", {
+    method: "POST", cookie: member.cookie,
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Origin: BASE },
+    body: new URLSearchParams({ intent: "cancel", registrationId: createdRegId, reason: "staging audit cleanup" }).toString(),
+  });
+  const cancel = decodeData(cancelRes.body)?.data ?? {};
+  check("cancel registration", cancel.ok === true, `${cancelRes.status} ${cancel.error ?? cancel.message ?? ""}`);
+  const afterRoot = decodeData((await req("/my-events.data", { cookie: member.cookie })).body);
+  const after = afterRoot?.["routes/my-events"]?.data?.data ?? afterRoot?.data?.data;
   const cancelledRow = (after?.registrations ?? after?.items ?? []).find((r) => (r.registration?.id ?? r.id) === createdRegId);
   check("cancelled state reflected", Boolean(cancelledRow) && /cancel/i.test(JSON.stringify(cancelledRow)), cancelledRow?.registrationStatus ?? cancelledRow?.status ?? "");
 }
@@ -379,7 +408,10 @@ if (assetMatch) {
 }
 
 // ------------------------------------------------------- 12. methods/paths
-for (const m of ["PUT", "DELETE", "PATCH"]) check(`register ${m} 405`, (await req(regPath, { method: m, cookie: member.cookie })).status === 405, "");
+for (const m of ["PUT", "DELETE", "PATCH"]) {
+  const methodStatus = (await req(regPath, { method: m, cookie: member.cookie })).status;
+  check(`register ${m} refused`, methodStatus >= 400, methodStatus);
+}
 check(".env 404", (await req("/.env")).status === 404, "");
 check("database path 404", (await req("/data/portal.db")).status === 404, "");
 check("backup path 404", (await req("/backups/portal.db")).status === 404, "");

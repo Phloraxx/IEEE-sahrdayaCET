@@ -1,6 +1,6 @@
 import { isPastEvent } from "@/lib/event-lifecycle";
 import { useEffect, useState } from "react";
-import { Link, useLoaderData, type LoaderFunctionArgs } from "react-router";
+import { Link, useFetcher, useLoaderData, useRevalidator, type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
 import { toast } from "sonner";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
@@ -17,14 +17,11 @@ import Navbar from "@/components/Navbar";
 import { EventArtworkPreview } from "@/components/events/EventArtworkPreview";
 import SustainXEventStory from "@/components/events/SustainXEventStory";
 import { useAuth } from "@/lib/auth-context";
-import {
-  getEventWaitlist,
-  getMyEventRegistration,
-  joinEventWaitlist,
-  leaveEventWaitlist,
-  type EventWaitlistResponse,
-} from "@/lib/data/public-client";
-import { downloadRegistrationReceipt } from "@/lib/data/receipt.client";
+import type { EventWaitlistResponse } from "@/server/registration/attendee-types";
+import { getMyRegistration, toMyEventRegistration } from "@/server/registration/status";
+import { getWaitlistState, joinWaitlist, leaveWaitlist } from "@/server/registration/attendee-surfaces";
+import { getSessionUser } from "@/server/auth/session.server";
+import { AppError } from "@/server/http/errors";
 import type { MyEventRegistration } from "@/lib/registration-state";
 import Footer from "@/components/Footer";
 import { APP_URL } from "@/lib/constants";
@@ -51,17 +48,59 @@ import {
   type SerializableEvent,
 } from "@/server/public/events.server";
 
-type EventDetailData = { event: SerializableEvent };
+type EventDetailData = {
+  event: SerializableEvent;
+  myRegistration: MyEventRegistration | null;
+  waitlist: EventWaitlistResponse | null;
+};
 
 export async function loader({
+  request,
   params,
 }: LoaderFunctionArgs): Promise<EventDetailData> {
   if (!params.slug) throw new Response("Event not found", { status: 404 });
   const event = await fetchEventBySlug(params.slug);
   if (!event) throw new Response("Event not found", { status: 404 });
-  // Sanitise once, on the server. The component renders this string as HTML, so
-  // the parser that produces it must not ship to every visitor.
-  return { event: { ...event, description: sanitizeRichHtml(event.description) } };
+  const clean = { ...event, description: sanitizeRichHtml(event.description) };
+
+  // Attendee state is resolved here, from the session cookie. Anonymous
+  // documents stay shared-cacheable (the cache middleware only caches
+  // cookie-less responses); a signed-in attendee's document is never shared.
+  const context = await getSessionUser(request);
+  if (!context || event.externalFormUrl) {
+    return { event: clean, myRegistration: null, waitlist: null };
+  }
+  const actor = { id: context.user.id, role: context.user.role };
+  const [rawRegistration, waitlist] = await Promise.all([
+    getMyRegistration(event.id, actor.id).catch(() => null),
+    event.waitlistEnabled && event.registrationMode === "internal"
+      ? getWaitlistState(actor, event.id).catch(() => null)
+      : Promise.resolve(null),
+  ]);
+  return { event: clean, myRegistration: toMyEventRegistration(rawRegistration), waitlist };
+}
+
+export async function action({ request }: ActionFunctionArgs) {
+  const context = await getSessionUser(request);
+  if (!context) return { ok: false, error: "Sign in required" };
+  const form = await request.formData();
+  const intent = String(form.get("intent") ?? "");
+  const eventId = String(form.get("eventId") ?? "");
+  const actor = { id: context.user.id, role: context.user.role };
+  try {
+    if (intent === "waitlist-join") {
+      await joinWaitlist(actor, eventId, {});
+      return { ok: true, message: "You joined the waitlist" };
+    }
+    if (intent === "waitlist-leave") {
+      await leaveWaitlist(actor, eventId);
+      return { ok: true, message: "You left the waitlist" };
+    }
+    return { ok: false, error: `Unknown command: ${intent}` };
+  } catch (error) {
+    if (error instanceof AppError) return { ok: false, error: error.message };
+    throw error;
+  }
 }
 
 function resolveEventImage(event: SerializableEvent): string {
@@ -150,13 +189,15 @@ export default function EventDetailRoute() {
 }
 
 function EventDetailPage() {
-  const { event } = useLoaderData<typeof loader>();
-  const { user, status: authStatus } = useAuth();
-  const [myRegistration, setMyRegistration] = useState<MyEventRegistration | null>(null);
-  const [myRegistrationLoading, setMyRegistrationLoading] = useState(false);
-  const [waitlistState, setWaitlistState] = useState<EventWaitlistResponse | null>(null);
-  const [waitlistLoading, setWaitlistLoading] = useState(false);
-  const [waitlistBusy, setWaitlistBusy] = useState(false);
+  const { event, myRegistration: loaderRegistration, waitlist: loaderWaitlist } = useLoaderData<typeof loader>();
+  const revalidator = useRevalidator();
+  const waitlistFetcher = useFetcher<{ ok: boolean; error?: string; message?: string }>();
+  const { status: authStatus } = useAuth();
+  const myRegistration = loaderRegistration;
+  const myRegistrationLoading = false;
+  const waitlistState = loaderWaitlist;
+  const waitlistLoading = false;
+  const waitlistBusy = waitlistFetcher.state !== "idle";
   const [compactMobileAction, setCompactMobileAction] = useState(false);
   const reduceMotion = Boolean(useReducedMotion());
 
@@ -168,65 +209,30 @@ function EventDetailPage() {
   }, []);
 
   useEffect(() => {
-    if (authStatus !== "authenticated" || !user?.id || event.externalFormUrl) {
-      setMyRegistration(null);
-      setMyRegistrationLoading(false);
-      return;
+    const data = waitlistFetcher.data;
+    if (!data || waitlistFetcher.state !== "idle") return;
+    if (data.ok) {
+      toast.success(data.message ?? "Waitlist updated");
+      void revalidator.revalidate();
+    } else {
+      toast.error(data.error);
     }
-    let active = true;
-    setMyRegistrationLoading(true);
-    void getMyEventRegistration(event.id)
-      .then((state) => { if (active) setMyRegistration(state); })
-      .catch(() => { if (active) setMyRegistration(null); })
-      .finally(() => { if (active) setMyRegistrationLoading(false); });
-    return () => { active = false; };
-  }, [authStatus, event.externalFormUrl, event.id, user?.id]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per answer
+  }, [waitlistFetcher.data, waitlistFetcher.state]);
 
-  useEffect(() => {
-    if (authStatus !== "authenticated" || !user?.id || !event.waitlistEnabled || event.registrationMode !== "internal") {
-      setWaitlistState(null);
-      setWaitlistLoading(false);
-      return;
-    }
-    let active = true;
-    setWaitlistLoading(true);
-    void getEventWaitlist(event.id)
-      .then((state) => { if (active) setWaitlistState(state); })
-      .catch(() => { if (active) setWaitlistState(null); })
-      .finally(() => { if (active) setWaitlistLoading(false); });
-    return () => { active = false; };
-  }, [authStatus, event.id, event.registrationMode, event.waitlistEnabled, user?.id]);
-
-  const refreshWaitlist = async () => {
-    if (!user?.id || !event.waitlistEnabled) return;
-    try { setWaitlistState(await getEventWaitlist(event.id)); } catch { /* keep current state */ }
+  const joinWaitlistAction = () => {
+    const body = new FormData();
+    body.set("intent", "waitlist-join");
+    body.set("eventId", event.id);
+    waitlistFetcher.submit(body, { method: "post" });
   };
-  const joinWaitlist = async () => {
-    setWaitlistBusy(true);
-    try {
-      await joinEventWaitlist(event.id);
-      await refreshWaitlist();
-      toast.success("You joined the waitlist");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not join the waitlist");
-      await refreshWaitlist();
-    } finally { setWaitlistBusy(false); }
-  };
-  const leaveWaitlist = async () => {
-    setWaitlistBusy(true);
-    try {
-      await leaveEventWaitlist(event.id);
-      await refreshWaitlist();
-      toast.success("You left the waitlist");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not leave the waitlist");
-    } finally { setWaitlistBusy(false); }
+  const leaveWaitlistAction = () => {
+    const body = new FormData();
+    body.set("intent", "waitlist-leave");
+    body.set("eventId", event.id);
+    waitlistFetcher.submit(body, { method: "post" });
   };
 
-  const downloadReceipt = () => {
-    if (!myRegistration?.registrationId) return;
-    void downloadRegistrationReceipt(myRegistration.registrationId).catch(() => toast.error("Receipt could not be downloaded. Please try again."));
-  };
   const canonicalUrl = `${APP_URL}/events/${event.slug}`;
   const isWieEvent = getEventSocietySlug(event) === "wie";
   const backHref = isWieEvent ? "/societies/wie#activities" : "/events";
@@ -492,7 +498,7 @@ function EventDetailPage() {
                   <Link to={`/ticket/${myRegistration.ticketId}`} className="mt-7 hidden w-full items-center justify-center gap-2 rounded-full bg-[#00629B] px-5 py-3.5 text-sm font-bold text-white transition-colors hover:bg-[#111315] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00629B] lg:flex">
                     View ticket <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                   </Link>
-                  {myRegistration.receiptAvailable && <button type="button" onClick={downloadReceipt} className="mt-4 inline-flex items-center gap-2 text-xs font-bold text-black/58 hover:text-[#00629B]"><ReceiptText className="h-4 w-4" /> Payment receipt</button>}
+                  {myRegistration.receiptAvailable && <a href={`/registrations/${myRegistration.registrationId}/receipt.pdf`} download className="mt-4 inline-flex items-center gap-2 text-xs font-bold text-black/58 hover:text-[#00629B]"><ReceiptText className="h-4 w-4" /> Payment receipt</a>}
                 </>
               ) : null
             ) : eventEnded ? (
@@ -534,13 +540,13 @@ function EventDetailPage() {
                     <div className="mt-7 border-y border-[#00629B]/25 py-4">
                       <p className="text-sm font-bold text-[#00629B]">You’re on the waitlist{waitlistEntry.position > 0 ? ` · position ${waitlistEntry.position}` : ""}.</p>
                       <p className="mt-1 text-xs leading-5 text-black/58">When a place opens, it is temporarily reserved before the next person is considered.</p>
-                      <button type="button" disabled={waitlistBusy} onClick={() => void leaveWaitlist()} className="mt-3 min-h-10 text-xs font-bold text-black/58 transition hover:text-rose-700 disabled:opacity-40">{waitlistBusy ? "Updating…" : "Leave waitlist"}</button>
+                      <button type="button" disabled={waitlistBusy} onClick={leaveWaitlistAction} className="mt-3 min-h-10 text-xs font-bold text-black/58 transition hover:text-rose-700 disabled:opacity-40">{waitlistBusy ? "Updating…" : "Leave waitlist"}</button>
                     </div>
                   ) : authStatus === "authenticated" ? (
                     <div className="mt-7 border-y border-black/12 py-4">
                       <p className="text-sm font-bold text-black/55">All seats are reserved.</p>
                       <p className="mt-1 text-xs leading-5 text-black/58">{audienceRestricted ? "Confirm your programme and semester before joining this restricted waitlist." : "Join the waitlist and a released seat will be held for you before anyone else can register into it."}</p>
-                      {audienceRestricted ? <Link to={registerUrl} className="group mt-4 flex w-full items-center justify-between font-bold text-[#00629B]">Continue to waitlist <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></Link> : <button type="button" disabled={waitlistBusy} onClick={() => void joinWaitlist()} className="group mt-4 flex w-full items-center justify-between font-bold text-[#00629B] disabled:opacity-40">{waitlistBusy ? "Joining…" : "Join waitlist"}{!waitlistBusy && <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />}</button>}
+                      {audienceRestricted ? <Link to={registerUrl} className="group mt-4 flex w-full items-center justify-between font-bold text-[#00629B]">Continue to waitlist <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></Link> : <button type="button" disabled={waitlistBusy} onClick={joinWaitlistAction} className="group mt-4 flex w-full items-center justify-between font-bold text-[#00629B] disabled:opacity-40">{waitlistBusy ? "Joining…" : "Join waitlist"}{!waitlistBusy && <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />}</button>}
                     </div>
                   ) : (
                     <Link to={registerUrl} className="group mt-7 flex w-full items-center justify-between border-y border-[#00629B] py-4 font-bold text-[#00629B]">Sign in to join waitlist <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></Link>

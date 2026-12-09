@@ -1,74 +1,56 @@
-import { useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
-import { useNavigate, useParams } from "react-router";
+/**
+ * `/ticket/:ticketId` — read on the server.
+ *
+ * The ticket id is a public capability for the public half of the ticket; the
+ * owner half (registration details, join links) is only in the document when the
+ * caller is signed in as the holder. Redirects that used to happen in an effect
+ * after hydration happen here, before anything renders.
+ */
+import { redirect, useLoaderData } from "react-router";
+import type { LoaderFunctionArgs } from "react-router";
 
 import TicketPage from "@/features/ticket/TicketPage";
-import { Toaster } from "@/components/ui/sonner";
-import { useAuth } from "@/lib/auth-context";
-import { getTicket } from "@/lib/data/public-client";
+import { getSessionUser } from "@/server/auth/session.server";
+import { getJoinDetails, lookupTicketForClient, toTicketPageData } from "@/server/registration/attendee-surfaces";
+import { AppError } from "@/server/http/errors";
 
-export default function RouteTicket() {
-  const { ticketId = "" } = useParams();
-  const navigate = useNavigate();
-  const { status: authStatus } = useAuth();
-  const [ready, setReady] = useState(false);
+export async function loader({ request, params }: LoaderFunctionArgs) {
+  const ticketId = params.ticketId ?? "";
+  const context = await getSessionUser(request);
+  const actor = context ? { id: context.user.id, role: context.user.role } : null;
 
-  useEffect(() => {
-    if (authStatus === "loading") return;
-    if (authStatus !== "authenticated" || !ticketId) {
-      setReady(true);
-      return;
-    }
+  const lookup = await lookupTicketForClient(ticketId, actor).catch((error: unknown) => {
+    if (error instanceof AppError && error.status === 400) return null;
+    throw error;
+  });
+  const data = lookup ? toTicketPageData(lookup) : { found: false, isOwner: false, ticket: null, event: null, registration: null };
 
-    let active = true;
-    void getTicket(ticketId)
-      .then((data) => {
-        if (!active || !data.found || !data.ticket) return;
-
-        if (
-          data.registration?.id &&
-          data.ticket.registrationStatus === "pending" &&
-          data.ticket.paymentStatus === "pending"
-        ) {
-          navigate(`/payment/${data.registration.id}`, { replace: true });
-          return;
-        }
-
-        // If the attendee revisits the temporary payment recovery URL after a
-        // successful payment, canonicalize it to the real TKT-* URL so the QR
-        // can never be generated from a payment identifier.
-        if (
-          data.registration?.id &&
-          data.ticket.registrationStatus === "confirmed" &&
-          data.ticket.id &&
-          data.ticket.id !== ticketId
-        ) {
-          navigate(`/ticket/${data.ticket.id}`, { replace: true });
-          return;
-        }
-      })
-      .catch(() => undefined)
-      .finally(() => {
-        if (active) setReady(true);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [authStatus, navigate, ticketId]);
-
-  if (!ready) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <Loader2 className="w-10 h-10 animate-spin text-ieee-blue" />
-      </div>
-    );
+  if (data.registration?.id && data.ticket?.registrationStatus === "pending" && data.ticket?.paymentStatus === "pending") {
+    throw redirect(`/payment/${data.registration.id}`, 302);
+  }
+  if (
+    data.registration?.id &&
+    data.ticket?.registrationStatus === "confirmed" &&
+    data.ticket.id &&
+    data.ticket.id !== ticketId
+  ) {
+    throw redirect(`/ticket/${data.ticket.id}`, 302);
   }
 
-  return (
-    <>
-      <TicketPage ticketId={ticketId} />
-      <Toaster />
-    </>
-  );
+  let joinDetails: Awaited<ReturnType<typeof getJoinDetails>> | null = null;
+  let joinError = false;
+  if (actor && data.isOwner && data.event?.id && data.ticket?.registrationStatus === "confirmed") {
+    try {
+      joinDetails = await getJoinDetails(actor, data.event.id);
+    } catch {
+      joinError = true;
+    }
+  }
+
+  return { data, joinDetails, joinError };
+}
+
+export default function RouteTicket() {
+  const { data, joinDetails, joinError } = useLoaderData<typeof loader>();
+  return <TicketPage ticketData={data} joinDetails={joinDetails} joinError={joinError} />;
 }

@@ -668,3 +668,98 @@ export async function canManageRegistration(actor: Actor, registrationId: string
 	if (!allowed) fail(403, "FORBIDDEN", "Forbidden");
 	return { registration, event };
 }
+
+// ---------------------------------------------------------------------------
+// ticket page projection
+// ---------------------------------------------------------------------------
+
+export interface TicketPageData {
+	found: boolean;
+	ticket: {
+		id: string;
+		paymentStatus: string;
+		registrationStatus: string;
+		createdAt: string;
+	} | null;
+	isOwner: boolean;
+	event: {
+		id: string;
+		title: string;
+		slug: string;
+		status: string;
+		isArchived: boolean;
+		date: string;
+		endDate: string;
+		timeTbc: boolean;
+		checkInEnabled: boolean;
+		venue: string;
+		bannerUrl: string;
+		time: string;
+		requirements: string[];
+		attendeeNote: string;
+		externalLink: string;
+	} | null;
+	registration: {
+		id: string;
+		name: string;
+		email: string;
+		phone: string;
+		registrationStatus: string;
+		paymentStatus: string;
+		registrationDate: string;
+		amount: number;
+	} | null;
+}
+
+/**
+ * The shape the ticket page renders, normalised once on the server.
+ *
+ * This mapping lived in the browser client between the lookup response and the
+ * component; nothing about it is client-specific, so it moved to the module
+ * that already produces the lookup.
+ */
+export function toTicketPageData(lookup: TicketLookup): TicketPageData {
+	if (!lookup.found || !lookup.ticket) {
+		return { found: false, isOwner: false, ticket: null, event: null, registration: null };
+	}
+	const ticket = {
+		id: String(lookup.ticket.id || ""),
+		paymentStatus: String(lookup.ticket.paymentStatus || ""),
+		registrationStatus: String(lookup.ticket.registrationStatus || ""),
+		createdAt: String(lookup.ticket.createdAt || ""),
+	};
+	const rawEvent = (lookup.event ?? null) as Record<string, unknown> | null;
+	const event = rawEvent
+		? {
+				id: String(rawEvent.id || ""),
+				title: String(rawEvent.title || ""),
+				slug: String(rawEvent.slug || ""),
+				status: String(rawEvent.status || ""),
+				isArchived: rawEvent.isArchived === true,
+				date: String(rawEvent.date || ""),
+				endDate: String(rawEvent.endDate || ""),
+				timeTbc: rawEvent.timeTbc === true,
+				checkInEnabled: rawEvent.checkInEnabled === true,
+				venue: String(rawEvent.venue || ""),
+				bannerUrl: String(rawEvent.bannerUrl || ""),
+				time: String(rawEvent.time || ""),
+				requirements: normalizeEventRequirements(rawEvent.requirements),
+				attendeeNote: String(rawEvent.attendeeNote || "").trim(),
+				externalLink: String(rawEvent.externalLink || ""),
+			}
+		: null;
+	const rawRegistration = (lookup.registration ?? null) as Record<string, unknown> | null;
+	const registration = rawRegistration
+		? {
+				id: String(rawRegistration.id || lookup.registrationId || ""),
+				name: String(rawRegistration.userName || ""),
+				email: String(rawRegistration.userEmail || ""),
+				phone: String(rawRegistration.userPhone || ""),
+				registrationStatus: String(rawRegistration.registrationStatus || ""),
+				paymentStatus: String(rawRegistration.paymentStatus || ""),
+				registrationDate: String(rawRegistration.registrationDate || ticket.createdAt),
+				amount: Number(rawRegistration.amount) || 0,
+			}
+		: null;
+	return { found: true, isOwner: lookup.isOwner === true, ticket, event, registration };
+}

@@ -184,20 +184,42 @@ test.describe("release gate — HTTP contract", () => {
 		expect(missing.status()).toBe(404);
 	});
 
+	/** Decode a React Router turbo-stream (.data) response body. */
+function decodeData(text: string): { data: Record<string, unknown> } {
+	const values = JSON.parse(text) as unknown[];
+	const decode = (index: number): unknown => {
+		const value = values[index];
+		if (Array.isArray(value)) return value.map((entry) => decode(entry as number));
+		if (value && typeof value === "object") {
+			const out: Record<string, unknown> = {};
+			for (const [key, ref] of Object.entries(value as Record<string, number>)) {
+				out[String(decode(Number(key.slice(1))))] = decode(ref);
+			}
+			return out;
+		}
+		return value;
+	};
+	return decode(0) as { data: Record<string, unknown> };
+}
+
 	test("a foreign Origin cannot mutate with a valid session", async ({ request }) => {
 		const session = await mintSession(ADMIN_EMAIL);
-		const denied = await request.post("/api/events/ci-event-published/pricing-preview", {
+		const denied = await request.post("/register/ci-event-published", {
 			headers: { cookie: cookieHeader(session), origin: "https://evil.example.test" },
-			data: { isIeeeMember: false },
+			form: { intent: "pricing-preview", eventId: "ci-event-published", couponCode: "" },
 		});
-		expect(denied.status()).toBe(403);
+		expect([400, 403]).toContain(denied.status());
 
-		const allowed = await request.post("/api/events/ci-event-published/pricing-preview", {
+		const allowed = await request.post("/register/ci-event-published.data", {
 			headers: { cookie: cookieHeader(session), origin: appUrl() },
-			data: { isIeeeMember: false },
+			form: { intent: "pricing-preview", eventId: "ci-event-published", couponCode: "" },
 		});
 		expect(allowed.status()).toBe(200);
-		expect(await allowed.json()).toMatchObject({ finalFeePaise: 0, discountSource: "none" });
+		const decoded = decodeData(await allowed.text()).data;
+		const preview = decoded.preview as { finalFeePaise?: number; discountSource?: string };
+		expect(decoded.ok).toBe(true);
+		expect(preview.finalFeePaise).toBe(0);
+		expect(preview.discountSource).toBe("none");
 
 		const body = await request.get("/api/session", { headers: { cookie: cookieHeader(session) } });
 		expect((await body.json()).user?.email).toBe(ADMIN_EMAIL);

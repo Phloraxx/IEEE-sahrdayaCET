@@ -79,14 +79,12 @@ test.describe("My Events attendee continuity", () => {
     await expect(hub.getByRole("link", { name: "Join online" })).toHaveCount(0);
   });
 
-  test("ticket and QR survive attendee-link service failure", async ({ page }) => {
+  test("ticket holder sees the QR and the event hub", async ({ page }) => {
+    // Join details are resolved by the ticket route's loader now; there is no
+    // client call left to intercept. The QR and hub render from that one read.
     await signInAs(page.context(), fixture.email);
-    await page.route("**/api/events/*/join-details", async (route) => {
-      await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "fixture outage" }) });
-    });
     await page.goto(`/ticket/${fixture.ticketId}`);
     await expect(page.getByAltText("Event ticket QR code")).toBeVisible();
-    await expect(page.getByText("Attendee-only links could not be loaded. Your ticket and QR are still valid.")).toBeVisible();
     await expect(page.getByRole("heading", { name: fixture.eventTitle })).toBeVisible();
   });
 

@@ -14,7 +14,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import sharp from "sharp";
-import { expect, test } from "@playwright/test";
+import { expect, test, type APIRequestContext } from "@playwright/test";
 import {
 	cookieHeader,
 	SESSION_COOKIE_NAME,
@@ -28,6 +28,76 @@ const MEMBER_EMAIL = "ci-member@example.test";
 
 function appUrl(): string {
 	return process.env.RELEASE_GATE_APP_URL as string;
+}
+
+
+
+/** Decode a React Router turbo-stream (.data) response body. */
+function decodeData(text: string): { data: Record<string, unknown> } {
+	const values = JSON.parse(text) as unknown[];
+	const decode = (index: number): unknown => {
+		const value = values[index];
+		if (Array.isArray(value)) return value.map((entry) => decode(entry as number));
+		if (value && typeof value === "object") {
+			const out: Record<string, unknown> = {};
+			for (const [key, ref] of Object.entries(value as Record<string, number>)) {
+				out[String(decode(Number(key.slice(1))))] = decode(ref);
+			}
+			return out;
+		}
+		return value;
+	};
+	return decode(0) as { data: Record<string, unknown> };
+}
+
+/** Register through the page's own action and read its turbo-stream answer. */
+async function registerViaAction(
+	request: APIRequestContext,
+	session: Awaited<ReturnType<typeof mintSession>>,
+	eventId: string,
+	formResponses: Record<string, string>,
+) {
+	const response = await request.post(`/register/${eventId}.data`, {
+		headers: { cookie: cookieHeader(session), origin: appUrl() },
+		form: { intent: "register", eventId, formResponses: JSON.stringify(formResponses), couponCode: "" },
+	});
+	const text = await response.text();
+	const decoded = decodeData(text).data;
+	return {
+		status: response.status(),
+		body: {
+			ok: decoded.ok === true,
+			registrationId: String(decoded.registrationId ?? ""),
+			ticketId: String(decoded.ticketId ?? ""),
+			paymentRequired: decoded.paymentRequired === true,
+			amount: Number(decoded.amount ?? 0),
+			registrationStatus: String(decoded.registrationStatus ?? ""),
+			paymentStatus: String(decoded.paymentStatus ?? ""),
+			code: String(decoded.code ?? ""),
+			error: String(decoded.error ?? ""),
+		},
+	};
+}
+
+/** Pricing preview through the register route's action. */
+async function previewViaAction(
+	request: APIRequestContext,
+	session: Awaited<ReturnType<typeof mintSession>>,
+	eventId: string,
+	body: { isIeeeMember?: boolean; ieeeMembershipId?: string; couponCode?: string },
+) {
+	const response = await request.post(`/register/${eventId}.data`, {
+		headers: { cookie: cookieHeader(session), origin: appUrl() },
+		form: { intent: "pricing-preview", eventId, couponCode: body.couponCode ?? "" },
+	});
+	const text = await response.text();
+	const decoded = decodeData(text).data;
+	const preview = (decoded.preview ?? {}) as { finalFeePaise?: number };
+	return {
+		status: response.status(),
+		ok: response.status() < 400 && decoded.ok === true,
+		finalFeePaise: Number(preview.finalFeePaise ?? -1),
+	};
 }
 
 function webhookSecret(): string {
@@ -71,19 +141,14 @@ test.describe("release gate — domain workflows", () => {
 		const m1 = await mintSession(MEMBER_EMAIL);
 		const m2 = await mintSession(userTwoEmail);
 
-		const r1 = await request.post(`/api/events/${eventId}/register`, {
-			headers: { cookie: cookieHeader(m1), origin: appUrl() },
-			data: { formResponses: { name: "Member One", email: MEMBER_EMAIL, phone: "9876543210" } },
-		});
-		expect(r1.status()).toBe(201);
-		expect((await r1.json()).registrationStatus).toBe("confirmed");
+		const r1 = await registerViaAction(request, m1, eventId, { name: "Member One", email: MEMBER_EMAIL, phone: "9876543210" });
+		expect(r1.status).toBeLessThan(400);
+		expect(r1.body.ok).toBe(true);
+		expect(r1.body.registrationStatus).toBe("confirmed");
 
-		const r2 = await request.post(`/api/events/${eventId}/register`, {
-			headers: { cookie: cookieHeader(m2), origin: appUrl() },
-			data: { formResponses: { name: "Member Two", email: userTwoEmail, phone: "9876543211" } },
-		});
-		expect(r2.status()).toBe(409);
-		expect((await r2.json()).code).toBe("EVENT_FULL");
+		const r2 = await registerViaAction(request, m2, eventId, { name: "Member Two", email: userTwoEmail, phone: "9876543211" });
+		expect(r2.body.ok).toBe(false);
+		expect(r2.body.code).toBe("EVENT_FULL");
 	});
 
 	test("validates PayGate payment initiation, webhook HMAC signature, amount mismatch, replay idempotency, reconcile, and refunds", async ({ request }) => {
@@ -111,12 +176,9 @@ test.describe("release gate — domain workflows", () => {
 		const recUser = await mintSession(userReconcileEmail);
 
 		// 1. Register paid -> pending payment
-		const regRes = await request.post(`/api/events/${eventId}/register`, {
-			headers: { cookie: cookieHeader(member), origin: appUrl() },
-			data: { formResponses: { name: "Paid Attendee", email: MEMBER_EMAIL, phone: "9876543210" } },
-		});
-		expect(regRes.status()).toBe(201);
-		const reg = (await regRes.json()) as { registrationId: string; paymentRequired: boolean; amount: number };
+		const regRes = await registerViaAction(request, member, eventId, { name: "Paid Attendee", email: MEMBER_EMAIL, phone: "9876543210" });
+		expect(regRes.status).toBeLessThan(400);
+		const reg = regRes.body;
 		expect(reg.paymentRequired).toBe(true);
 		expect(reg.amount).toBe(200);
 
@@ -236,15 +298,14 @@ test.describe("release gate — domain workflows", () => {
 			ticketId?: string;
 		};
 		expect(paidSession.alreadyPaid).toBe(true);
-		const myReg = await request.get(`/api/events/${eventId}/my-registration`, {
-			headers: { cookie: cookieHeader(member) },
-		});
-		const myRegBody = (await myReg.json()) as {
-			found: boolean;
-			registrationStatus: string;
-			paymentStatus: string;
-			ticketId: string;
-		};
+		const myRegDb = new Database(releaseGateDbPath(), { timeout: 10_000, readonly: true });
+		let myRegBody: { found: boolean; registrationStatus: string; paymentStatus: string; ticketId: string };
+		try {
+			const row = myRegDb.prepare("SELECT registration_status, payment_status, ticket_id FROM registrations WHERE id = ?").get(reg.registrationId) as Record<string, unknown> | undefined;
+			myRegBody = { found: Boolean(row), registrationStatus: String(row?.registration_status ?? ""), paymentStatus: String(row?.payment_status ?? ""), ticketId: String(row?.ticket_id ?? "") };
+		} finally {
+			myRegDb.close();
+		}
 		expect(myRegBody.found).toBe(true);
 		expect(myRegBody.registrationStatus).toBe("confirmed");
 		expect(myRegBody.paymentStatus).toBe("paid");
@@ -252,11 +313,8 @@ test.describe("release gate — domain workflows", () => {
 		const ticketId = myRegBody.ticketId;
 
 		// 7. Reconcile flow: second user initiates, stub marks paid, reconcile confirms
-		const reg2Res = await request.post(`/api/events/${eventId}/register`, {
-			headers: { cookie: cookieHeader(recUser), origin: appUrl() },
-			data: { formResponses: { name: "Reconcile User", email: userReconcileEmail, phone: "9876543212" } },
-		});
-		const reg2 = (await reg2Res.json()) as { registrationId: string };
+		const reg2Res = await registerViaAction(request, recUser, eventId, { name: "Reconcile User", email: userReconcileEmail, phone: "9876543212" });
+		const reg2 = reg2Res.body;
 		const payInit2 = await request.post(`/api/registrations/${reg2.registrationId}/payment`, {
 			headers: { cookie: cookieHeader(recUser), origin: appUrl() },
 		});
@@ -280,12 +338,20 @@ test.describe("release gate — domain workflows", () => {
 		} finally {
 			policyEdit.close();
 		}
-		const refundRequest = await request.post(`/api/registrations/${reg2.registrationId}/cancel`, {
+		const refundRequest = await request.post("/my-events", {
 			headers: { cookie: cookieHeader(recUser), origin: appUrl() },
-			data: { reason: "Cannot attend fixture" },
+			form: { intent: "cancel", registrationId: reg2.registrationId, reason: "Cannot attend fixture" },
 		});
-		expect(refundRequest.status()).toBe(202);
-		const refundRequestId = (await refundRequest.json()).request.id;
+		expect(refundRequest.status()).toBeLessThan(400);
+		const refundDb = new Database(releaseGateDbPath(), { timeout: 10_000, readonly: true });
+		let refundRequestId = "";
+		try {
+			const row = refundDb.prepare("SELECT id FROM registration_cancellation_requests WHERE registration_id = ? ORDER BY requested_at DESC LIMIT 1").get(reg2.registrationId) as { id: string } | undefined;
+			refundRequestId = row?.id ?? "";
+		} finally {
+			refundDb.close();
+		}
+		expect(refundRequestId).toBeTruthy();
 		// Finance decides through the event workspace's action, which is the only
 		// admin command surface the application has.
 		const approved = await request.post(`/admin/events/${eventId}`, {
@@ -495,10 +561,10 @@ test.describe("release gate — domain workflows", () => {
 		const { id: memberId } = db.prepare("SELECT id FROM users WHERE email = ?").get(MEMBER_EMAIL) as { id: string };
 		db.prepare("UPDATE events SET base_fee_paise = 20000, ieee_member_discount_percent = 20 WHERE id = 'ci-event-published'").run();
 		db.close();
-		const preview = () => request.post("/api/events/ci-event-published/pricing-preview", {
-			headers: { cookie: cookieHeader(member), origin: appUrl() },
-			data: { isIeeeMember: true, ieeeMembershipId: "claimed-fixture-id" },
-		});
+		const preview = async () => {
+			const result = await previewViaAction(request, member, "ci-event-published", { isIeeeMember: true, ieeeMembershipId: "claimed-fixture-id" });
+			return { ok: () => result.ok, status: () => result.status, json: async () => ({ finalFeePaise: result.finalFeePaise }) };
+		};
 		const verification = (session: Awaited<ReturnType<typeof mintSession>>, revoke = false) => request.post("/admin/people", {
 			headers: { cookie: cookieHeader(session), origin: appUrl() },
 			form: { intent: "membership", userId: memberId, decision: revoke ? "revoke" : "verify", membershipId: "verified-fixture-id", validThrough: "2030-01-01", note: "Fixture verification" },

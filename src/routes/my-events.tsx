@@ -1,8 +1,6 @@
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "react-router";
-import { toast } from "sonner";
-import { AppProviders } from "@/components/app-providers";
+import { Link, useFetcher, useLoaderData } from "react-router";
+import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import {
   AlertTriangle,
   ArrowRight,
@@ -17,13 +15,56 @@ import {
 } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import { useAuth } from "@/lib/auth-context";
-import { cancelMyRegistration, listMyEvents, type MyEventItem, type MyEventWaitlistItem } from "@/lib/data/my-events.client";
-import { leaveEventWaitlist } from "@/lib/data/public-client";
+import { getSessionUser } from "@/server/auth/session.server";
+import { listMyEvents as listMyEventsServer, type MyEventItem, type MyEventsResponse } from "@/server/registration/status";
+import { cancelRegistration } from "@/server/registration/cancel";
+import { leaveWaitlist } from "@/server/registration/attendee-surfaces";
+import { AppError } from "@/server/http/errors";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { downloadRegistrationReceipt } from "@/lib/data/receipt.client";
 import { formatDate, formatDateTime, formatEventTime } from "@/lib/dates";
+
+/**
+ * The attendee record, read on the server.
+ *
+ * Anonymous callers get the sign-in prompt from the same loader (no redirect:
+ * the page explains itself), signed-in callers get their registrations. Writes
+ * are intents on this route: cancel and leave-waitlist.
+ */
+export async function loader({ request }: LoaderFunctionArgs) {
+  const context = await getSessionUser(request);
+  if (!context) return { authenticated: false as const, data: null };
+  const data = await listMyEventsServer(context.user.id);
+  return { authenticated: true as const, data };
+}
+
+export async function action({ request }: ActionFunctionArgs) {
+  const context = await getSessionUser(request);
+  if (!context) return { ok: false, error: "Sign in required" };
+  const form = await request.formData();
+  const intent = String(form.get("intent") ?? "");
+  try {
+    if (intent === "cancel") {
+      const result = await cancelRegistration({
+        registrationId: String(form.get("registrationId") ?? ""),
+        userId: context.user.id,
+        reason: String(form.get("reason") ?? ""),
+      });
+      if (!result.ok) return { ok: false, error: result.error };
+      return { ok: true, message: result.action === "refund_requested" ? "Refund request sent" : "Registration cancelled" };
+    }
+    if (intent === "leave-waitlist") {
+      await leaveWaitlist({ id: context.user.id, role: context.user.role }, String(form.get("eventId") ?? ""));
+      return { ok: true, message: "Left the waitlist" };
+    }
+    return { ok: false, error: `Unknown command: ${intent}` };
+  } catch (error) {
+    if (error instanceof AppError) return { ok: false, error: error.message };
+    throw error;
+  }
+}
+
+type MyEventWaitlistItem = MyEventsResponse["waitlist"][number];
 
 export const meta = () => [
   { title: "My Events | IEEE Sahrdaya" },
@@ -251,9 +292,9 @@ function EventCard({ item, onManageCancellation }: { item: MyEventItem; onManage
             </Link>
           )}
           {item.registration.receiptAvailable && (
-            <button type="button" onClick={() => void downloadRegistrationReceipt(item.registration.id).catch(() => toast.error("Receipt could not be downloaded. Please try again."))} className="inline-flex min-h-11 items-center gap-1.5 px-1 text-xs font-bold text-black/48 transition hover:text-[#00629B]">
+            <a href={`/registrations/${item.registration.id}/receipt.pdf`} download className="inline-flex min-h-11 items-center gap-1.5 px-1 text-xs font-bold text-black/48 transition hover:text-[#00629B]">
               Receipt <ReceiptText className="h-3.5 w-3.5" />
-            </button>
+            </a>
           )}
           {item.cancellation.allowed && !item.cancellation.request && !cancelled && (
             <button type="button" onClick={() => onManageCancellation(item)} className="inline-flex min-h-11 items-center gap-1.5 px-1 text-xs font-bold text-black/58 transition hover:text-rose-700">
@@ -276,51 +317,25 @@ function EventSection({ title, eyebrow, items, onManageCancellation }: { title: 
     </section>
   );
 }
-export default function MyEventsRoute() {
-  return (
-    <AppProviders>
-      <MyEventsPage />
-    </AppProviders>
-  );
-}
-
-function MyEventsPage() {
-  const { user, status } = useAuth();
-  const queryClient = useQueryClient();
+export default function MyEventsPage() {
+  const { authenticated, data } = useLoaderData<typeof loader>();
+  const fetcher = useFetcher<{ ok: boolean; message?: string; error?: string }>();
   const [cancellationItem, setCancellationItem] = useState<MyEventItem | null>(null);
-  const query = useQuery({
-    queryKey: ["my-events", user?.id],
-    queryFn: listMyEvents,
-    enabled: status === "authenticated" && Boolean(user?.id),
-    staleTime: 30_000,
-    retry: 1,
-  });
+  const pending = fetcher.state !== "idle";
 
-  const cancelMutation = useMutation({
-    mutationFn: ({ registrationId, reason }: { registrationId: string; reason: string }) => cancelMyRegistration(registrationId, reason),
-    onSuccess: (result) => {
-      setCancellationItem(null);
-      void queryClient.invalidateQueries({ queryKey: ["my-events", user?.id] });
-      toast.success(result.action === "refund_requested" ? "Refund request sent" : "Registration cancelled");
-    },
-    onError: (error: Error) => toast.error(error.message || "Could not update registration"),
-  });
-  const leaveMutation = useMutation({
-    mutationFn: (eventId: string) => leaveEventWaitlist(eventId),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["my-events", user?.id] });
-      toast.success("Left the waitlist");
-    },
-    onError: (error: Error) => toast.error(error.message || "Could not leave the waitlist"),
-  });
-
-  const items = query.data?.items || [];
-  const waitlist = query.data?.waitlist || [];
+  const items = data?.items || [];
+  const waitlist = data?.waitlist || [];
   const offeredWaitlist = waitlist.filter((item) => item.entry.status === "offered");
   const action = items.filter(needsAction);
   const actionIds = new Set(action.map((item) => item.registration.id));
   const upcoming = items.filter((item) => !item.ended && !item.event.isArchived && item.event.status !== "completed" && item.event.status !== "cancelled" && item.registration.status !== "cancelled" && !actionIds.has(item.registration.id));
   const past = items.filter((item) => (item.ended || item.event.isArchived || item.event.status === "completed" || item.event.status === "cancelled" || item.registration.status === "cancelled") && !actionIds.has(item.registration.id));
+
+  const submit = (fields: Record<string, string>) => {
+    const body = new FormData();
+    for (const [key, value] of Object.entries(fields)) body.set(key, value);
+    fetcher.submit(body, { method: "post" });
+  };
 
   return (
     <>
@@ -334,20 +349,17 @@ function MyEventsPage() {
         </div>
       </section>
       <div className="mx-auto max-w-[1200px] px-5 py-10 sm:px-8 lg:px-12 lg:py-14">
-        {status === "loading" ? (
-          <p className="py-16 text-sm font-semibold text-black/58">Loading your account…</p>
-        ) : status !== "authenticated" ? (
+        {fetcher.data?.error && (
+          <p role="alert" className="mb-6 border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800">{fetcher.data.error}</p>
+        )}
+        {fetcher.data?.ok && fetcher.data.message && (
+          <p className="mb-6 border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900">{fetcher.data.message}</p>
+        )}
+        {!authenticated ? (
           <div className="border-y border-black/15 py-14">
             <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-[#00629B]">Sign in required</p>
             <h2 className="mt-3 max-w-2xl text-4xl font-semibold tracking-[-0.055em]">Use your Sahrdaya account to open your attendee record.</h2>
             <p className="mt-4 max-w-xl text-sm leading-6 text-black/58">Sign in from the navigation above. Only registrations linked to your account are shown here.</p>
-          </div>
-        ) : query.isLoading ? (
-          <p className="py-16 text-sm font-semibold text-black/58">Loading your registrations…</p>
-        ) : query.isError ? (
-          <div className="border-y border-rose-200 py-10 text-rose-800">
-            <p className="font-semibold">Your event record could not be loaded.</p>
-            <button type="button" onClick={() => void query.refetch()} className="mt-4 min-h-11 text-sm font-bold underline underline-offset-4">Try again</button>
           </div>
         ) : items.length === 0 && waitlist.length === 0 ? (
           <div className="border-y border-black/15 py-14">
@@ -363,7 +375,7 @@ function MyEventsPage() {
               <div><p className="text-[9px] font-bold uppercase tracking-[0.18em] text-black/58">Upcoming</p><p className="mt-2 text-3xl font-semibold tracking-[-0.05em]">{upcoming.length}</p></div>
               <div><p className="text-[9px] font-bold uppercase tracking-[0.18em] text-black/58">Past</p><p className="mt-2 text-3xl font-semibold tracking-[-0.05em]">{past.length}</p></div>
             </div>
-            <WaitlistSection items={waitlist} leavingId={leaveMutation.isPending ? leaveMutation.variables || "" : ""} onLeave={(eventId) => leaveMutation.mutate(eventId)} />
+            <WaitlistSection items={waitlist} leavingId={pending ? "" : ""} onLeave={(eventId) => submit({ intent: "leave-waitlist", eventId })} />
             <EventSection eyebrow="Needs your attention" title="Action needed." items={action} onManageCancellation={setCancellationItem} />
             <EventSection eyebrow="What’s ahead" title="Upcoming." items={upcoming} onManageCancellation={setCancellationItem} />
             <EventSection eyebrow="Your history" title="Past events." items={past} onManageCancellation={setCancellationItem} />
@@ -372,11 +384,12 @@ function MyEventsPage() {
       </div>
       <CancellationDialog
         item={cancellationItem}
-        pending={cancelMutation.isPending}
+        pending={pending}
         onClose={() => setCancellationItem(null)}
         onSubmit={(reason) => {
           if (!cancellationItem) return;
-          cancelMutation.mutate({ registrationId: cancellationItem.registration.id, reason });
+          submit({ intent: "cancel", registrationId: cancellationItem.registration.id, reason });
+          setCancellationItem(null);
         }}
       />
       </main>

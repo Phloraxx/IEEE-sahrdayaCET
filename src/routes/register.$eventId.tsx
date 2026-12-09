@@ -1,8 +1,30 @@
-import { isMissingRecord, publicDataUnavailable } from "@/server/public/errors.server";
-import { useLoaderData, useParams, type LoaderFunctionArgs } from "react-router";
+/**
+ * `/register/:eventId` — the attendee registration form, server-first.
+ *
+ * The loader resolves the event and, for a signed-in attendee, everything the
+ * form used to fetch after hydration: their existing registration, their
+ * waitlist place and their remembered profile. Writes are intents on this
+ * route: `pricing-preview` (a read with a coupon-attempt budget, so it stays a
+ * POST), `register`, `waitlist-join` and `waitlist-leave`.
+ */
+import { useLoaderData, useParams } from "react-router";
+import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
+
 import RegisterPage from "@/features/register/RegisterPage";
 import { Toaster } from "@/components/ui/sonner";
+import { isMissingRecord, publicDataUnavailable } from "@/server/public/errors.server";
 import { fetchEventForRegistration } from "@/server/public/registration.server";
+import { getSessionUser } from "@/server/auth/session.server";
+import { query } from "@/lib/db.server";
+import { allowCouponAttempt, couponLookup, couponNotApplicable, couponRateLimited } from "@/server/registration/coupons";
+import { createRegistration, parseRegistrationBody } from "@/server/registration/create";
+import { verifiedMembership } from "@/server/registration/membership";
+import { calculate } from "@/server/registration/pricing";
+import { getMyRegistration, getRegistrationMemory, toMyEventRegistration } from "@/server/registration/status";
+import { getWaitlistState, joinWaitlist, leaveWaitlist } from "@/server/registration/attendee-surfaces";
+import { registrationMode, registrationWindowOpen, type EventRow } from "@/server/registration/waitlist";
+import { AppError } from "@/server/http/errors";
+import type { PricingPreview, EventWaitlistResponse, PublicRegistrationEvent } from "@/server/registration/attendee-types";
 
 export const meta = () => [
   { title: "Register | IEEE Sahrdaya Student Branch" },
@@ -10,18 +32,165 @@ export const meta = () => [
   { name: "robots", content: "noindex, nofollow" },
 ];
 
-export async function loader({ params }: LoaderFunctionArgs) {
+export async function loader({ request, params }: LoaderFunctionArgs) {
   if (!params.eventId) throw new Response("Event not found", { status: 404 });
-  try { return await fetchEventForRegistration(params.eventId); }
-  catch (error) { if (isMissingRecord(error)) throw new Response("Event not found", { status: 404 }); publicDataUnavailable("register-loader", error); }
+  let event: PublicRegistrationEvent;
+  try {
+    event = (await fetchEventForRegistration(params.eventId)).event as unknown as PublicRegistrationEvent;
+  } catch (error) {
+    if (isMissingRecord(error)) throw new Response("Event not found", { status: 404 });
+    publicDataUnavailable("register-loader", error);
+  }
+
+  const context = await getSessionUser(request);
+  if (!context) {
+    return { event, user: null, myRegistration: null, waitlist: null, memory: null };
+  }
+
+  const user = { id: context.user.id, email: context.user.email, name: context.user.name ?? context.user.display_name ?? "" };
+  const [rawRegistration, memory] = await Promise.all([
+    getMyRegistration(event.id, user.id).catch(() => null),
+    getRegistrationMemory(user.id).catch(() => null),
+  ]);
+
+  const myRegistration = toMyEventRegistration(rawRegistration);
+
+  let waitlist: EventWaitlistResponse | null = null;
+  if (event.waitlistEnabled && event.maxCapacity > 0) {
+    waitlist = await getWaitlistState({ id: user.id, role: context.user.role }, event.id).catch(() => null);
+  }
+
+  return { event, user, myRegistration, waitlist, memory };
+}
+
+export async function action({ request }: ActionFunctionArgs) {
+  const context = await getSessionUser(request);
+  if (!context) return { ok: false, error: "Sign in required", code: "UNAUTHORIZED", status: 401 };
+  const actor = { id: context.user.id, role: context.user.role };
+  const form = await request.formData();
+  const intent = String(form.get("intent") ?? "");
+  const eventId = String(form.get("eventId") ?? "");
+
+  try {
+    if (intent === "pricing-preview") {
+      return await pricingPreview(actor, eventId, String(form.get("couponCode") ?? ""));
+    }
+    if (intent === "register") {
+      let formResponses: Record<string, unknown> = {};
+      try {
+        formResponses = JSON.parse(String(form.get("formResponses") ?? "{}")) as Record<string, unknown>;
+      } catch {
+        return { ok: false, error: "formResponses must be an object", code: "INVALID_BODY", status: 400 };
+      }
+      const parsed = parseRegistrationBody({ formResponses, couponCode: String(form.get("couponCode") ?? "") });
+      if (!parsed.ok) return { ok: false, error: parsed.error, code: parsed.code, status: 400 };
+      if (!allowCouponAttempt(actor.id, eventId, parsed.couponCode)) {
+        return { ok: false, error: couponRateLimited.error, code: couponRateLimited.code, status: 429 };
+      }
+      const result = await createRegistration({ eventId, userId: actor.id, formResponses: parsed.formResponses, couponCode: parsed.couponCode });
+      if (!result.ok) {
+        if (result.code === "INVALID_COUPON" || result.code === "COUPON_EXHAUSTED") {
+          return { ok: false, error: couponNotApplicable.error, code: couponNotApplicable.code, status: 400 };
+        }
+        return { ok: false, error: result.error, code: result.code, status: result.status };
+      }
+      return {
+        ok: true,
+        registrationId: result.registrationId,
+        ticketId: result.ticketId,
+        paymentRequired: result.paymentRequired,
+        amount: result.amount,
+        registrationStatus: result.registrationStatus,
+        paymentStatus: result.paymentStatus,
+        reused: result.reused,
+      };
+    }
+    if (intent === "waitlist-join") {
+      const state = await joinWaitlist(actor, eventId, {
+        programmeCode: String(form.get("programmeCode") ?? ""),
+        branch: String(form.get("branch") ?? ""),
+        semester: String(form.get("semester") ?? ""),
+      });
+      return { ok: true, state };
+    }
+    if (intent === "waitlist-leave") {
+      await leaveWaitlist(actor, eventId);
+      return { ok: true };
+    }
+    return { ok: false, error: `Unknown command: ${intent}`, code: "UNKNOWN_INTENT", status: 400 };
+  } catch (error) {
+    if (error instanceof AppError) return { ok: false, error: error.message, code: error.code, status: error.status };
+    throw error;
+  }
+}
+
+/**
+ * Read-only price computation with the coupon-attempt budget applied.
+ *
+ * The membership discount is decided from the verified membership on the
+ * account, never from what the form claims; the preview is not an oracle for
+ * invalid versus exhausted coupons.
+ */
+async function pricingPreview(actor: { id: string }, eventId: string, couponCode: string) {
+  const found = await query<EventRow>("SELECT * FROM events WHERE id = ?", [eventId]);
+  const event = found.rows[0];
+  if (!event) return { ok: false, error: "Event not found", code: "EVENT_NOT_FOUND", status: 404 };
+  if (event.is_deleted === 1 || event.status !== "published") {
+    return { ok: false, error: "Event is not available for registration", code: "EVENT_UNAVAILABLE", status: 400 };
+  }
+  if (registrationMode(event) !== "internal" || !registrationWindowOpen(event, Date.now())) {
+    return { ok: false, error: "Registration is closed for this event", code: "REGISTRATION_CLOSED", status: 400 };
+  }
+  const coupon = couponCode.trim().toUpperCase();
+  if (!allowCouponAttempt(actor.id, event.id, coupon || undefined)) {
+    return { ok: false, error: couponRateLimited.error, code: couponRateLimited.code, status: 429 };
+  }
+
+  const membershipId = await verifiedMembership(actor.id);
+  const result = await calculate(
+    { id: event.id, base_fee_paise: event.base_fee_paise, price: event.price, ieee_member_discount_percent: event.ieee_member_discount_percent },
+    { isIeeeMember: Boolean(membershipId), ieeeMembershipId: membershipId, couponCode: coupon || undefined },
+    couponLookup,
+  );
+  if (!result.ok) {
+    if (result.code === "INVALID_COUPON" || result.code === "COUPON_EXHAUSTED") {
+      console.warn(`[pricing-preview] coupon rejected user=${actor.id} event=${event.id} reason=${result.code}`);
+      return { ok: false, error: couponNotApplicable.error, code: couponNotApplicable.code, status: 400 };
+    }
+    return { ok: false, error: result.error, code: result.code, status: result.status };
+  }
+
+  const preview: PricingPreview = {
+    baseFeePaise: result.baseFeePaise,
+    ieeeDiscountPercent: result.ieeeDiscountPercent,
+    ieeeDiscountPaise: result.ieeeDiscountPaise,
+    couponDiscountPercent: result.couponDiscountPercent,
+    couponDiscountPaise: result.couponDiscountPaise,
+    appliedDiscountPaise: result.appliedDiscountPaise,
+    finalFeePaise: result.finalFeePaise,
+    baseAmount: result.baseFeePaise / 100,
+    discountAmount: result.appliedDiscountPaise / 100,
+    amount: result.finalFeePaise / 100,
+    discountSource: result.discountSource,
+    requestedCouponCode: result.requestedCouponCode,
+    appliedCouponCode: result.appliedCouponCode,
+    label: result.label,
+  };
+  return { ok: true, preview };
 }
 
 export default function RouteRegister() {
-  const { event } = useLoaderData<typeof loader>();
+  const data = useLoaderData<typeof loader>();
   const { eventId = "" } = useParams();
   return (
     <>
-      <RegisterPage eventId={eventId} initialEvent={event} />
+      <RegisterPage
+        eventId={eventId}
+        initialEvent={data.event}
+        initialRegistrationState={data.myRegistration}
+        initialWaitlist={data.waitlist}
+        registrationMemory={data.memory}
+      />
       <Toaster />
     </>
   );
