@@ -3,6 +3,7 @@ import { Loader2 } from "lucide-react";
 import { useNavigate, useParams } from "react-router";
 
 import TicketPage from "@/features/ticket/TicketPage";
+import { Toaster } from "@/components/ui/sonner";
 import { useAuth } from "@/lib/auth-context";
 import { getTicket } from "@/lib/data/public-client";
 
@@ -64,5 +65,10 @@ export default function RouteTicket() {
     );
   }
 
-  return <TicketPage ticketId={ticketId} />;
+  return (
+    <>
+      <TicketPage ticketId={ticketId} />
+      <Toaster />
+    </>
+  );
 }

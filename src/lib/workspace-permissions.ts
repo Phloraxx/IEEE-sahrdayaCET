@@ -64,8 +64,21 @@ export interface WorkspaceMe {
   assignments: WorkspaceAssignment[];
 }
 
+/**
+ * The permission facts the workspace helpers read.
+ *
+ * Deliberately narrower than `WorkspaceMe`: `/api/session` answers these four
+ * fields without loading the assignment list, and both shapes satisfy it.
+ */
+export interface WorkspaceAccess {
+  hasWorkspace: boolean;
+  legacyRole: string;
+  capabilities: readonly WorkspaceCapability[];
+  branchCapabilities: readonly WorkspaceCapability[];
+}
+
 export function hasWorkspaceCapability(
-  workspace: WorkspaceMe | null | undefined,
+  workspace: WorkspaceAccess | null | undefined,
   capability: WorkspaceCapability,
 ): boolean {
   return Boolean(workspace?.capabilities.includes(capability));
@@ -89,7 +102,7 @@ export function hasScopedWorkspaceCapability(
 }
 
 export function canAccessWorkspacePath(
-  workspace: WorkspaceMe | null | undefined,
+  workspace: WorkspaceAccess | null | undefined,
   pathname: string,
 ): boolean {
   if (!workspace?.hasWorkspace) return false;
@@ -112,7 +125,7 @@ export function canAccessWorkspacePath(
   return false;
 }
 
-export function preferredWorkspacePath(workspace: WorkspaceMe | null | undefined): string {
+export function preferredWorkspacePath(workspace: WorkspaceAccess | null | undefined): string {
   if (!workspace?.hasWorkspace) return "/";
   const has = (capability: WorkspaceCapability) => hasWorkspaceCapability(workspace, capability);
   if (has("checkin.manage") && !has("registrations.manage") && !has("events.edit")) return "/admin/check-in";

@@ -4,6 +4,7 @@ import { hasWorkspaceAccess } from "@/server/authz/capabilities";
 import { loadAssignments } from "@/server/workspace/service";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AppProviders } from "@/components/app-providers";
 import { AdminGuard } from "@/components/admin/admin-guard";
 import { AdminSidebar } from "@/components/admin/admin-sidebar";
 import { AdminTopbar } from "@/components/admin/admin-topbar";
@@ -73,7 +74,16 @@ function useTheme() {
   return { theme, toggle };
 }
 
-export default function AdminLayout() {
+export default function AdminLayoutRoute() {
+  // The provider must be above the component that queries, not inside it.
+  return (
+    <AppProviders>
+      <AdminLayout />
+    </AppProviders>
+  );
+}
+
+function AdminLayout() {
   const { user } = useAuth();
   const workspace = useQuery({
     queryKey: ["workspace-me", user?.id],

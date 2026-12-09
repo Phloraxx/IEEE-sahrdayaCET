@@ -2,6 +2,7 @@ import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
 import { CanonicalLink } from "@/components/CanonicalLink";
 import { SocietyDetailView } from "@/components/societies/SocietyDetailView";
+import { AppProviders } from "@/components/app-providers";
 import { htmlToPlainText } from "@/lib/rich-text";
 import { APP_URL } from "@/lib/constants";
 import { fetchSocieties } from "@/server/public/societies.server";
@@ -62,7 +63,9 @@ export default function SocietyPage() {
     <>
       <CanonicalLink path={`/societies/${society.slug}`} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationSchema).replace(/</g, "\\u003c") }} />
-      <SocietyDetailView page={data.page} directory={data.directory} />
+      <AppProviders toaster={false}>
+        <SocietyDetailView page={data.page} directory={data.directory} />
+      </AppProviders>
     </>
   );
 }

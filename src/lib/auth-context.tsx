@@ -10,7 +10,6 @@
  */
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import type { AuthUser } from "@/types";
 import { USER_ROLES, type UserRole } from "@/lib/constants";
 import { logError } from "./logger";
@@ -18,6 +17,10 @@ import { logError } from "./logger";
 interface AuthContextValue {
 	user: AuthUser | null;
 	status: "loading" | "authenticated" | "unauthenticated";
+	/** True when the signed-in account holds at least one workspace capability. */
+	hasWorkspace: boolean;
+	/** The first administrative destination this account may open. */
+	workspacePath: string;
 	signIn: () => Promise<void>;
 	signInError: string | null;
 	signOut: () => void;
@@ -28,6 +31,8 @@ const noop = () => undefined;
 const AuthContext = createContext<AuthContextValue>({
 	user: null,
 	status: "loading",
+	hasWorkspace: false,
+	workspacePath: "/",
 	signIn: async () => undefined,
 	signInError: null,
 	signOut: noop,
@@ -42,7 +47,8 @@ interface SessionPayload {
 		role?: string;
 		avatar?: string;
 	} | null;
-	capabilities?: string[];
+	hasWorkspace?: boolean;
+	workspacePath?: string;
 }
 
 function mapUser(payload: SessionPayload["user"]): AuthUser | null {
@@ -60,9 +66,10 @@ function mapUser(payload: SessionPayload["user"]): AuthUser | null {
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-	const queryClient = useQueryClient();
 	const [signInError, setSignInError] = useState<string | null>(null);
 	const [user, setUser] = useState<AuthUser | null>(null);
+	const [hasWorkspace, setHasWorkspace] = useState(false);
+	const [workspacePath, setWorkspacePath] = useState("/");
 	const [status, setStatus] = useState<AuthContextValue["status"]>("loading");
 
 	useEffect(() => {
@@ -79,11 +86,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 				if (!active) return;
 				const next = mapUser(payload.user);
 				setUser(next);
+				setHasWorkspace(Boolean(payload.hasWorkspace));
+				setWorkspacePath(payload.workspacePath || "/");
 				setStatus(next ? "authenticated" : "unauthenticated");
 			} catch (error) {
 				if (!active) return;
 				logError("auth-session", error);
 				setUser(null);
+				setHasWorkspace(false);
 				setStatus("unauthenticated");
 			}
 		}
@@ -108,13 +118,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 		};
 	}, []);
 
-	useEffect(() => {
-		// Keys include the account id, so a switch cannot read another account's
-		// cached capabilities. Revalidate whenever an identity or role is present;
-		// the unauthenticated key is never used to render capabilities.
-		if (user?.id) void queryClient.invalidateQueries({ queryKey: ["workspace-me"] });
-	}, [user?.id, user?.role, queryClient]);
-
 	const signIn = useCallback(async () => {
 		setSignInError(null);
 		// Full navigation: the server owns the OAuth code exchange and the cookie.
@@ -131,7 +134,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 	}, []);
 
 	return (
-		<AuthContext.Provider value={{ user, status, signIn, signInError, signOut }}>
+		<AuthContext.Provider value={{ user, status, hasWorkspace, workspacePath, signIn, signInError, signOut }}>
 			{children}
 		</AuthContext.Provider>
 	);

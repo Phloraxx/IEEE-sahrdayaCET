@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import {
   isRouteErrorResponse,
   Link,
@@ -8,14 +8,12 @@ import {
   Scripts,
   ScrollRestoration,
 } from "react-router";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AuthProvider } from "@/lib/auth-context";
 import { allow, clientKey, ruleFor } from "@/server/http/rate-limit";
 import {
 	isCacheablePublicDocument,
 	PUBLIC_DOCUMENT_CACHE_CONTROL,
 } from "@/server/http/cache";
-import { Toaster } from "@/components/ui/sonner";
 import { APP_URL } from "@/lib/constants";
 import { securityHeaders } from "@/lib/security-headers";
 import { isMutationOriginAllowed } from "@/server/http/origin";
@@ -254,15 +252,6 @@ export default function App() {
     document.documentElement.dataset.hydrated = "true";
   }, []);
 
-  const [queryClient] = useState(
-    () =>
-      new QueryClient({
-        defaultOptions: {
-          queries: { staleTime: 30_000, refetchOnWindowFocus: false },
-        },
-      }),
-  );
-
   // No `MotionConfig` here on purpose. It pulled framer-motion into the root
   // chunk, so every route — including `/about` and the legal pages, which
   // animate nothing — downloaded ~40 KB gzipped of animation runtime.
@@ -270,13 +259,14 @@ export default function App() {
   // Reduced motion is still honoured everywhere: `globals.css` zeroes CSS
   // animations and transitions under `prefers-reduced-motion`, and the
   // components that actually animate call `useReducedMotion()` themselves.
+  // The root carries only what every document needs: the session. Query
+  // caching, the toast host and the animation runtime belong to the routes that
+  // use them (see `components/app-providers.tsx`), because a public content
+  // page that ships them pays for features it never runs.
   return (
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <Outlet />
-        <Toaster />
-      </AuthProvider>
-    </QueryClientProvider>
+    <AuthProvider>
+      <Outlet />
+    </AuthProvider>
   );
 }
 
