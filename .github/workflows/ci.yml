@@ -294,14 +294,18 @@ jobs:
             echo "installing libasound2t64 (only missing browser library)"
             # Fast path: apt-get install refreshes every package index first
             # (~35s measured; the runner image ships with stripped lists).
-            # Fetch the exact noble-updates .deb apt would install and dpkg
-            # it directly. Any failure — a superseded pin upstream, or the
-            # libasound2-data dependency being absent — falls back to the
-            # apt path, then to Playwright's full dependency set.
-            deb="libasound2t64_1.2.11-1ubuntu0.3_amd64.deb"
+            # Fetch the exact noble-updates .debs apt would install (lib +
+            # its libasound2-data dependency, both absent here) and dpkg
+            # them directly. Any failure — a superseded pin upstream —
+            # falls back to the apt path, then to Playwright's full set.
+            # Bump the pin when the fallback path shows up in job logs.
+            deb="libasound2t64_1.2.11-1ubuntu0.6_amd64.deb"
+            data="libasound2-data_1.2.11-1ubuntu0.6_all.deb"
             if curl -fsSL --retry 2 -o "$RUNNER_TEMP/$deb" \
                  "http://us-east-1.ec2.archive.ubuntu.com/ubuntu/pool/main/a/alsa-lib/$deb" \
-               && sudo dpkg -i "$RUNNER_TEMP/$deb"; then
+               && curl -fsSL --retry 2 -o "$RUNNER_TEMP/$data" \
+                 "http://us-east-1.ec2.archive.ubuntu.com/ubuntu/pool/main/a/alsa-lib/$data" \
+               && sudo dpkg -i "$RUNNER_TEMP/$data" "$RUNNER_TEMP/$deb"; then
               :
             else
               sudo apt-get install -y --no-install-recommends libasound2t64 \
