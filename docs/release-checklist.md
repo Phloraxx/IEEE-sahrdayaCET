@@ -47,16 +47,12 @@ Verify from `https://staging.ieeesahrdaya.com`, not only localhost:
 - `/healthz`;
 - `/robots.txt`.
 
-Faster and wider than clicking through by hand: deploy staging, then run
-
-```bash
-scripts/audit/run-staging-audit.sh
-```
-
-It checks all of the above plus every admin route, the audit rows, registration/
-ticket/certificate flows, both home rails, mobile navigation and axe. Expected
-baseline: 137/137 deep, 19/19 admin routes, 22/22 UI, 15/15 accessibility. See
-`.opencode/skill/staging-audit/SKILL.md`.
+Faster and wider than clicking through by hand: the seeded CI lanes
+(`release-gate` and `browser-extended`, green on the release candidate)
+check all of the above plus every admin route, the audit rows,
+registration/ticket/certificate flows, both home rails, mobile navigation
+and axe against a synthetic database. Deploy the same digest to staging
+and confirm `/healthz` is all-ok with the release tree's build fingerprint.
 
 ## 4. Authentication and admin acceptance
 
