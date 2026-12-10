@@ -5,7 +5,7 @@ import { isPublicDisplayEvent } from "@/lib/public-event-filter";
 import { fetchExecomData } from "./execom.server";
 import { logError } from "@/lib/logger";
 import { countPastPublicEvents, listPublicSocieties, listUpcomingEvents, type EventRow } from "./repo.server";
-import type { ExecomMemberDoc } from "@/features/execom/ExecomClient";
+import type { ExecomMemberDoc } from "@/types/execom";
 import type { Society } from "@/types";
 
 export interface HomeEventSummary {

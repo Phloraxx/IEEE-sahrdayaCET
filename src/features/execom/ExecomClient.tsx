@@ -14,26 +14,11 @@ import {
 } from "lucide-react";
 import { Instagram, Linkedin } from "@/components/icons";
 import { buildSrcSet } from "@/lib/image-srcset";
+import type { ExecomMemberDoc } from "@/types/execom";
 import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
 import { TechnicalDetails } from "@/components/TechnicalDetails";
 import { StarsBackground } from "@/components/ui/stars-background";
-
-export interface ExecomMemberDoc {
-  id: string;
-  order: number;
-  slNo: number;
-  name: string;
-  department: string;
-  semester: string;
-  position: string;
-  section: string;
-  sectionId: string;
-  photoUrl?: string;
-  linkedin?: string;
-  instagram?: string;
-  portfolio?: string;
-}
 
 type ViewMode = "grid" | "roster";
 

@@ -4,7 +4,7 @@ import { useHydratedReducedMotion } from "@/lib/use-hydrated-reduced-motion";
 import { Link } from "react-router";
 import { ArrowUpRight, ChevronLeft, ChevronRight, Globe2, Users } from "lucide-react";
 import { Linkedin } from "@/components/icons";
-import type { ExecomMemberDoc } from "@/features/execom/ExecomClient";
+import type { ExecomMemberDoc } from "@/types/execom";
 import { RAIL_PX_PER_SECOND } from "@/lib/marquee";
 import { buildSrcSet } from "@/lib/image-srcset";
 
