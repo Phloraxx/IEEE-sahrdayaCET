@@ -28,7 +28,10 @@ jobs:
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
       github.event.workflow_run.head_branch == 'main'
-    runs-on: ubuntu-latest
+    # The published image is built natively on ARM (web-image) for the ARM
+    # production host, and the migration gate below pulls and runs it — an
+    # amd64 runner cannot pull an arm64-only manifest.
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 25
     environment: production
     permissions:
