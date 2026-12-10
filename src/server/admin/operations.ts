@@ -16,6 +16,7 @@
  *     probe cannot tell "exists but forbidden" from "does not exist".
  */
 
+import { logError } from "@/lib/logger";
 import { query, withTransaction } from "@/lib/db.server";
 import { parseJsonArray, parseJsonObject, parseJsonStringArray } from "@/lib/json";
 import { audit } from "@/server/audit";
@@ -816,7 +817,7 @@ export async function createManualRegistration(
 		try {
 			await enqueueForRegistration(registrationId);
 		} catch (error) {
-			console.error("[admin-ops] manual registration notification queue failed:", error);
+			logError("admin-ops-manual-registration-notify", error);
 		}
 	}
 

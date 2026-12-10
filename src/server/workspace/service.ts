@@ -9,6 +9,7 @@
  * database. Nothing trusts a client-supplied scope.
  */
 
+import { logError } from "@/lib/logger";
 import { query, withTransaction } from "@/lib/db.server";
 import { audit } from "@/server/audit";
 import {
@@ -749,7 +750,7 @@ export async function runEventWorkflow(
 		try {
 			await reconcileEventWaitlist(event.id, new Date().toISOString());
 		} catch (error) {
-			console.error("[workspace] waitlist closeout failed:", error);
+			logError("workspace-waitlist-closeout", error);
 		}
 	}
 

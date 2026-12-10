@@ -50,6 +50,17 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   return { data, joinDetails, joinError };
 }
 
+export const meta = () => [
+  { title: "Ticket | IEEE Sahrdaya" },
+  { name: "robots", content: "noindex, nofollow" },
+];
+
+export function headers({ parentHeaders }: { parentHeaders: Headers }) {
+  const responseHeaders = new Headers(parentHeaders);
+  responseHeaders.set("X-Robots-Tag", "noindex, nofollow");
+  return responseHeaders;
+}
+
 export default function RouteTicket() {
   const { data, joinDetails, joinError } = useLoaderData<typeof loader>();
   return <TicketPage ticketData={data} joinDetails={joinDetails} joinError={joinError} />;

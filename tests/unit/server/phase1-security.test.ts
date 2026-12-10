@@ -177,10 +177,19 @@ describe("Fetch Metadata, trusted proxy, and lookup rate limits", () => {
 		).toBe(false);
 	});
 
-	it("uses CF-Connecting-IP or the rightmost X-Forwarded-For hop unless TRUST_PROXY=0", () => {
+	it("trusts CF-Connecting-IP or the rightmost X-Forwarded-For hop only on explicit TRUST_PROXY opt-in (fail closed when unset)", () => {
 		const prev = process.env.TRUST_PROXY;
 		try {
+			// Unset: fail closed, forwarded headers ignored (S-02).
 			delete process.env.TRUST_PROXY;
+			expect(
+				clientKey(
+					new Request("http://x/", {
+						headers: { "CF-Connecting-IP": "9.9.9.9", "X-Forwarded-For": "1.1.1.1, 2.2.2.2" },
+					}),
+				),
+			).toBe("direct");
+			process.env.TRUST_PROXY = "1";
 			expect(
 				clientKey(
 					new Request("http://x/", {

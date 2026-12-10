@@ -46,4 +46,17 @@ describe("public motion architecture", () => {
     expect(nav).not.toContain('from "framer-motion"');
     expect(nav).not.toContain("<motion.");
   });
+
+  it("keeps the SustainX story and framer-motion off ordinary event pages", () => {
+    const detail = read("src/routes/events.$slug.tsx");
+    const routes = read("src/routes.ts");
+    // The story renders for exactly one slug, so it lives on its own static
+    // route (like societies/wie): its chunk is only fetched for /events/sustainx.
+    // The generic detail page must not import it, nor framer-motion for its
+    // own mobile bar — that pulled both into every event page.
+    expect(detail).not.toContain("SustainXEventStory");
+    expect(detail).not.toContain('from "framer-motion"');
+    expect(routes).toContain('route("events/sustainx", "routes/events_.sustainx.tsx")');
+    expect(read("src/routes/events_.sustainx.tsx")).toContain("SustainXEventStory");
+  });
 });
