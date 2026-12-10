@@ -398,7 +398,7 @@
 .dark .vh-admin {
   --background: #0b1220;
   --foreground: #e8eef6;
-  --card: #101a2e;
+  --card: #142136;
   --card-foreground: #f1f5f9;
   --popover: #16233c;
   --popover-foreground: #f1f5f9;
@@ -412,8 +412,8 @@
   --accent-foreground: #f1f5f9;
   --destructive: #ef4444;
   --destructive-foreground: #ffffff;
-  --border: #263449;
-  --input: #263449;
+  --border: #2b3f5c;
+  --input: #2b3f5c;
   --ring: #38bdf8;
   --sidebar: #0f172a;
   --sidebar-foreground: #e2e8f0;
@@ -431,6 +431,26 @@
   --info-foreground: #082f49;
   --danger: #f87171;
   --danger-foreground: #450a0a;
+}
+
+/* Brand depth inside admin: gradient wash on the sidebar, gradient
+   active pill (IEEE blue -> light blue, the public site's strip),
+   and a soft lift under ui cards. Scoped to .vh-admin only. */
+.vh-admin #primary-sidebar {
+  background-image: linear-gradient(180deg, color-mix(in oklch, var(--sidebar-primary) 26%, var(--sidebar)), var(--sidebar) 65%);
+}
+.vh-admin #primary-sidebar a[aria-current="page"] {
+  background-image: linear-gradient(90deg, #00629b, #0099d6);
+  color: #ffffff;
+}
+.vh-admin #primary-sidebar a[aria-current="page"] svg {
+  color: #ffffff;
+}
+.vh-admin [data-slot="card"] {
+  box-shadow: 0 1px 3px rgb(15 23 42 / 0.08), 0 4px 12px rgb(15 23 42 / 0.05);
+}
+.dark .vh-admin [data-slot="card"] {
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
 }
 
 /* ═══════════════════════════════════════════════════════════
