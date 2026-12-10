@@ -294,15 +294,15 @@ export function CertificateTemplatePanel({
                   onClick={() => chooseTemplate(template.id)}
                   className={`w-full rounded-xl border p-3 text-left transition-colors ${selected.id === template.id ? "border-primary/40 bg-primary/5" : "border-border hover:bg-muted/40"}`}
                 >
-                  <div className="flex items-start justify-between gap-2"><p className="line-clamp-2 text-sm font-semibold">{template.name}</p><span className="font-mono text-[10px] text-muted-foreground">v{template.version}</span></div>
-                  <div className="mt-2 flex items-center justify-between gap-2"><span className="text-[10px] uppercase tracking-wider text-muted-foreground">{template.certificateType}</span><span className={`h-2 w-2 rounded-full ${template.status === "published" ? "bg-emerald-500" : template.status === "archived" ? "bg-slate-400" : "bg-amber-500"}`} aria-label={template.status} /></div>
+                  <div className="flex items-start justify-between gap-2"><p className="line-clamp-2 text-sm font-semibold">{template.name}</p><span className="font-mono text-xs text-muted-foreground">v{template.version}</span></div>
+                  <div className="mt-2 flex items-center justify-between gap-2"><span className="text-xs uppercase tracking-wider text-muted-foreground">{template.certificateType}</span><span className={`h-2 w-2 rounded-full ${template.status === "published" ? "bg-emerald-500" : template.status === "archived" ? "bg-slate-400" : "bg-amber-500"}`} aria-label={template.status} /></div>
                 </button>
               ))}
             </aside>
 
             <div className="min-w-0 space-y-6">
               <div className="flex flex-col gap-4 border-b border-border pb-5 md:flex-row md:items-start md:justify-between">
-                <div><div className="flex flex-wrap items-center gap-2"><TemplateStatus template={selected} />{dirty && <span className="rounded-full bg-blue-500/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-300">Unsaved changes</span>}</div><h3 className="mt-3 text-2xl font-semibold tracking-tight">{selected.name}</h3><p className="mt-1 text-sm text-muted-foreground">{CERTIFICATE_TYPES.find((item) => item.value === selected.certificateType)?.label} certificate · {selected.canvasWidth && selected.canvasHeight ? `${selected.canvasWidth}×${selected.canvasHeight}` : "canvas pending"}</p></div>
+                <div><div className="flex flex-wrap items-center gap-2"><TemplateStatus template={selected} />{dirty && <span className="rounded-full bg-blue-500/10 px-2.5 py-1 text-xs font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-300">Unsaved changes</span>}</div><h3 className="mt-3 text-2xl font-semibold tracking-tight">{selected.name}</h3><p className="mt-1 text-sm text-muted-foreground">{CERTIFICATE_TYPES.find((item) => item.value === selected.certificateType)?.label} certificate · {selected.canvasWidth && selected.canvasHeight ? `${selected.canvasWidth}×${selected.canvasHeight}` : "canvas pending"}</p></div>
                 <div className="flex flex-wrap gap-2">
                   {editable && <Button size="sm" className="gap-2" disabled={busy || !dirty} onClick={() => saveMutation.mutate()}><Save className="h-4 w-4" />Save draft</Button>}
                   {editable && <Button size="sm" variant="outline" className="gap-2" disabled={busy || dirty} onClick={() => publishMutation.mutate()}><BadgeCheck className="h-4 w-4" />Publish</Button>}
@@ -349,7 +349,7 @@ export function CertificateTemplatePanel({
                     <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Upload the finished certificate artwork once. Anything identical for every recipient—including logos, signatures, certificate wording and decorative elements—belongs in this image.</p>
                     <div className="mt-5 grid gap-3">
                       <AssetInput id="cert-render-base" label="Certificate artwork (PNG)" accept="image/png" currentName={renderBase?.name || selected.files.renderBase?.name} disabled={!editable} onFiles={(files) => setRenderBase(files[0] ?? null)} />
-                      <p className="text-[11px] leading-relaxed text-muted-foreground">Recommended: export the final design at 2400×1350 or another landscape size above 1000×700. Do not leave blank signature/logo areas for the website to assemble later.</p>
+                      <p className="text-xs leading-relaxed text-muted-foreground">Recommended: export the final design at 2400×1350 or another landscape size above 1000×700. Do not leave blank signature/logo areas for the website to assemble later.</p>
                     </div>
                   </CardContent>
                 </Card>
@@ -361,11 +361,11 @@ export function CertificateTemplatePanel({
                     <div className="mt-5 grid gap-4">
                       <div className="grid gap-1.5"><Label htmlFor="cert-email-subject">Subject</Label><Input id="cert-email-subject" value={emailSubject} disabled={!editable} onChange={(event) => setEmailSubject(event.target.value)} /></div>
                       <div className="grid gap-1.5"><Label htmlFor="cert-email-body">Body</Label><Textarea id="cert-email-body" rows={8} value={emailText} disabled={!editable} onChange={(event) => setEmailText(event.target.value)} className="font-mono text-xs leading-relaxed" /></div>
-                      <p className="text-[11px] leading-relaxed text-muted-foreground">Supported variables: <code>{"{{name}}"}</code>, <code>{"{{firstName}}"}</code>, <code>{"{{eventTitle}}"}</code>, <code>{"{{credentialId}}"}</code>, <code>{"{{verificationUrl}}"}</code>, <code>{"{{certificateType}}"}</code>, <code>{"{{issueDate}}"}</code>.</p>
+                      <p className="text-xs leading-relaxed text-muted-foreground">Supported variables: <code>{"{{name}}"}</code>, <code>{"{{firstName}}"}</code>, <code>{"{{eventTitle}}"}</code>, <code>{"{{credentialId}}"}</code>, <code>{"{{verificationUrl}}"}</code>, <code>{"{{certificateType}}"}</code>, <code>{"{{issueDate}}"}</code>.</p>
                       {canManage && selected.status !== "archived" && (
                         <div className="rounded-xl border border-border bg-muted/15 p-3">
                           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                            <p className="text-[11px] leading-relaxed text-muted-foreground">Sends SAMPLE data only to your signed-in account. The message is visibly marked <span className="font-semibold text-foreground">TEST / NOT VALID</span>, creates no credential or outbox job, and still obeys the central staging mail guard.</p>
+                            <p className="text-xs leading-relaxed text-muted-foreground">Sends SAMPLE data only to your signed-in account. The message is visibly marked <span className="font-semibold text-foreground">TEST / NOT VALID</span>, creates no credential or outbox job, and still obeys the central staging mail guard.</p>
                             <Button
                               type="button"
                               size="sm"
@@ -378,7 +378,7 @@ export function CertificateTemplatePanel({
                               Send test email
                             </Button>
                           </div>
-                          {dirty && <p className="mt-2 text-[10px] font-medium text-amber-600">Save the current draft first so the test matches persisted email copy.</p>}
+                          {dirty && <p className="mt-2 text-xs font-medium text-amber-600">Save the current draft first so the test matches persisted email copy.</p>}
                         </div>
                       )}
                     </div>
@@ -388,7 +388,7 @@ export function CertificateTemplatePanel({
 
               <div className="rounded-2xl border border-border bg-muted/15 p-5">
                 <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-                  <div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Version integrity</p><p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">Publishing freezes this exact artwork, layout and email copy. Future corrections must use a new version so already-issued credentials always retain their original design.</p>{selected.contentHash && <p className="mt-2 break-all font-mono text-[10px] text-muted-foreground">SHA-256 {selected.contentHash}</p>}</div>
+                  <div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Version integrity</p><p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">Publishing freezes this exact artwork, layout and email copy. Future corrections must use a new version so already-issued credentials always retain their original design.</p>{selected.contentHash && <p className="mt-2 break-all font-mono text-xs text-muted-foreground">SHA-256 {selected.contentHash}</p>}</div>
                   {editable && <Button variant="destructive" size="sm" className="shrink-0 gap-2" disabled={busy} onClick={() => { if (window.confirm("Delete this unpublished certificate draft?")) deleteMutation.mutate(); }}><Trash2 className="h-4 w-4" />Delete draft</Button>}
                 </div>
               </div>

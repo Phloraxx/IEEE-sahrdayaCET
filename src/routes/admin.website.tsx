@@ -159,7 +159,7 @@ function SocietyDirectory({ societies, canEdit, canCreate }: { societies: Societ
       <SearchField label="Search societies" placeholder="Search by name or slug…" value={search} onChange={setSearch} />
 
       <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
-        <div className="hidden grid-cols-[1.4fr_1fr_90px_90px_110px] gap-4 px-4 py-2.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground md:grid">
+        <div className="hidden grid-cols-[1.4fr_1fr_90px_90px_110px] gap-4 px-4 py-2.5 text-xs font-medium uppercase tracking-wider text-muted-foreground md:grid">
           <span>Society</span><span>Slug</span><span>Officers</span><span>Events</span><span className="text-right">State</span>
         </div>
         {filtered.length === 0 ? (
@@ -224,7 +224,7 @@ function SocietyForm({ society, canPublish }: { society?: Society; canPublish: b
               <div className="grid gap-1.5">
                 <Label htmlFor="soc-slug">Slug *</Label>
                 <Input id="soc-slug" name="slug" defaultValue={society?.slug ?? ""} maxLength={80} required />
-                <p className="text-[11px] text-muted-foreground">The public address is /societies/&lt;slug&gt;. Changing it breaks existing links.</p>
+                <p className="text-xs text-muted-foreground">The public address is /societies/&lt;slug&gt;. Changing it breaks existing links.</p>
               </div>
             </div>
 

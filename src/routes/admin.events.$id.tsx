@@ -257,11 +257,11 @@ export default function EventWorkspace() {
               <div className="flex flex-wrap items-center gap-2">
                 <StatusBadge status={eventStatus} kind="event" />
                 {canViewFinance && (
-                  <span className="rounded-full border border-border bg-background/60 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <span className="rounded-full border border-border bg-background/60 px-2.5 py-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     {Number(event.price ?? 0) > 0 ? `${money(Number(event.price))} · PayGate UPI` : "Free event"}
                   </span>
                 )}
-                <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider ${event.registrationOpen ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"}`}>
+                <span className={`rounded-full px-2.5 py-1 text-xs font-semibold uppercase tracking-wider ${event.registrationOpen ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"}`}>
                   Registration {event.registrationOpen ? "open" : "closed"}
                 </span>
               </div>
@@ -617,7 +617,7 @@ function PaymentsTab({ eventId, summary, attention, requests, canManage, permiss
                   <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className={`rounded-full px-2 py-1 text-[10px] font-semibold uppercase tracking-wider ${accepted ? "bg-emerald-500/10 text-emerald-700" : "bg-amber-500/10 text-amber-700"}`}>{accepted ? "Approved · awaiting repayment" : "Needs decision"}</span>
+                        <span className={`rounded-full px-2 py-1 text-xs font-semibold uppercase tracking-wider ${accepted ? "bg-emerald-500/10 text-emerald-700" : "bg-amber-500/10 text-amber-700"}`}>{accepted ? "Approved · awaiting repayment" : "Needs decision"}</span>
                         {row && <ProviderPill provider={row.provider ?? "unknown"} />}
                         <span className="text-xs text-muted-foreground">Requested {formatDateTime(request.requestedAt)}</span>
                       </div>
@@ -749,7 +749,7 @@ function ActivityTab({ audit }: { audit: AuditShape[] }) {
                   <span className="text-xs text-muted-foreground">{formatDateTime(entry.created)}</span>
                 </div>
                 {entry.note && <p className="mt-1 text-sm text-muted-foreground">{entry.note}</p>}
-                <p className="mt-1 font-mono text-[10px] text-muted-foreground">actor {entry.actor || "system"}{entry.registration ? ` · registration ${entry.registration}` : ""}</p>
+                <p className="mt-1 font-mono text-xs text-muted-foreground">actor {entry.actor || "system"}{entry.registration ? ` · registration ${entry.registration}` : ""}</p>
               </div>
             </div>
           ))}

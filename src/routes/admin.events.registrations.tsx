@@ -205,7 +205,7 @@ function QueueRow({ row, workspace }: { row: Row; workspace: WorkspaceMe }) {
       <fetcher.Form method="post" className="flex items-center gap-1">
         <input type="hidden" name="command" value={name} />
         <input type="hidden" name="registrationId" value={row.id} />
-        <span className="text-[11px] text-muted-foreground">{message}</span>
+        <span className="text-xs text-muted-foreground">{message}</span>
         <Button type="submit" size="sm" className="h-8 text-xs" disabled={busy}>{busy ? "Working…" : "Confirm"}</Button>
         <Button type="button" variant="ghost" size="sm" className="h-8 text-xs" onClick={() => setConfirming(null)}>Cancel</Button>
       </fetcher.Form>
@@ -218,10 +218,10 @@ function QueueRow({ row, workspace }: { row: Row; workspace: WorkspaceMe }) {
         <div className="min-w-0">
           <Link to={`/admin/events/${row.eventId}?tab=attendees&registration=${row.id}`} className="truncate text-sm font-semibold hover:underline">{row.userName || "Unnamed attendee"}</Link>
           <p className="mt-0.5 truncate text-xs text-muted-foreground">{row.userEmail || "No email"}</p>
-          {(row.programmeCode || row.programme || row.semester) && <p className="mt-1 truncate text-[11px] text-muted-foreground">{[row.programmeCode || row.programme, row.semester].filter(Boolean).join(" · ")}</p>}
+          {(row.programmeCode || row.programme || row.semester) && <p className="mt-1 truncate text-xs text-muted-foreground">{[row.programmeCode || row.programme, row.semester].filter(Boolean).join(" · ")}</p>}
           <div className="mt-2 flex flex-wrap gap-1.5">
-            {row.registrationSource === "admin" && <span className="rounded-full bg-primary/10 px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-primary">Manual entry</span>}
-            {hasFinanceFields && row.provider !== undefined && <span className="rounded-full border border-border bg-muted/40 px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{row.provider || "legacy"}</span>}
+            {row.registrationSource === "admin" && <span className="rounded-full bg-primary/10 px-2 py-1 text-xs font-semibold uppercase tracking-wider text-primary">Manual entry</span>}
+            {hasFinanceFields && row.provider !== undefined && <span className="rounded-full border border-border bg-muted/40 px-2 py-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{row.provider || "legacy"}</span>}
           </div>
         </div>
         <div className="min-w-0">
@@ -235,7 +235,7 @@ function QueueRow({ row, workspace }: { row: Row; workspace: WorkspaceMe }) {
         {hasFinanceFields && (
           <div>
             <p className="font-mono text-sm font-semibold tabular-nums">{(row.amount ?? 0) > 0 ? money(row.amount ?? 0) : "Free"}</p>
-            {row.discountSource && row.discountSource !== "none" && <p className="mt-0.5 text-[10px] text-muted-foreground">{row.discountSource === "ieee_member" ? "IEEE member discount" : `Coupon ${row.couponCode || "discount"}`}</p>}
+            {row.discountSource && row.discountSource !== "none" && <p className="mt-0.5 text-xs text-muted-foreground">{row.discountSource === "ieee_member" ? "IEEE member discount" : `Coupon ${row.couponCode || "discount"}`}</p>}
           </div>
         )}
         <div className="flex flex-wrap items-center justify-start gap-1 lg:justify-end">
