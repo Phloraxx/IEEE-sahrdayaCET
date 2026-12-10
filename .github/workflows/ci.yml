@@ -292,8 +292,21 @@ jobs:
             # ~21 MB of fonts and extra libraries; this is a single small
             # package. If apt cannot install it, fall back to the full set.
             echo "installing libasound2t64 (only missing browser library)"
-            sudo apt-get install -y --no-install-recommends libasound2t64 \
-              || bunx playwright install-deps chromium
+            # Fast path: apt-get install refreshes every package index first
+            # (~35s measured; the runner image ships with stripped lists).
+            # Fetch the exact noble-updates .deb apt would install and dpkg
+            # it directly. Any failure — a superseded pin upstream, or the
+            # libasound2-data dependency being absent — falls back to the
+            # apt path, then to Playwright's full dependency set.
+            deb="libasound2t64_1.2.11-1ubuntu0.3_amd64.deb"
+            if curl -fsSL --retry 2 -o "$RUNNER_TEMP/$deb" \
+                 "http://us-east-1.ec2.archive.ubuntu.com/ubuntu/pool/main/a/alsa-lib/$deb" \
+               && sudo dpkg -i "$RUNNER_TEMP/$deb"; then
+              :
+            else
+              sudo apt-get install -y --no-install-recommends libasound2t64 \
+                || bunx playwright install-deps chromium
+            fi
           elif (( ${#missing[@]} )); then
             echo "browser libraries not on this runner: ${missing[*]}"
             bunx playwright install-deps chromium
