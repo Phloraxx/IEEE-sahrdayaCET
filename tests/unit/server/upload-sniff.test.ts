@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
 	imageDimensions,
+	imageExceedsDimensionLimit,
+	MAX_IMAGE_DIMENSION,
 	normalizeDeclaredImageType,
 	sniffImageMime,
 } from "../../../src/server/uploads/sniff";
@@ -92,5 +94,25 @@ describe("image dimensions", () => {
 	it("returns null for bytes that are not a supported image", () => {
 		expect(imageDimensions(Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'/>"))).toBeNull();
 		expect(imageDimensions(Buffer.alloc(0))).toBeNull();
+	});
+});
+
+describe("general-upload dimension limit (S-09)", () => {
+	it("flags a header claiming more than MAX_IMAGE_DIMENSION on either side", () => {
+		expect(imageExceedsDimensionLimit(pngOf(MAX_IMAGE_DIMENSION + 1, 10))).toBe(true);
+		expect(imageExceedsDimensionLimit(pngOf(10, MAX_IMAGE_DIMENSION + 1))).toBe(true);
+		expect(imageExceedsDimensionLimit(jpegOf(MAX_IMAGE_DIMENSION + 5000, 10))).toBe(true);
+	});
+
+	it("allows images at or under the limit, mirroring the artwork cap", () => {
+		expect(MAX_IMAGE_DIMENSION).toBe(10_000);
+		expect(imageExceedsDimensionLimit(pngOf(MAX_IMAGE_DIMENSION, MAX_IMAGE_DIMENSION))).toBe(false);
+		expect(imageExceedsDimensionLimit(pngOf(2000, 1400))).toBe(false);
+		expect(imageExceedsDimensionLimit(jpegOf(1800, 1200))).toBe(false);
+	});
+
+	it("does not reject bytes whose dimensions cannot be read (sniff decides type)", () => {
+		expect(imageExceedsDimensionLimit(Buffer.from("not an image"))).toBe(false);
+		expect(imageExceedsDimensionLimit(Buffer.alloc(0))).toBe(false);
 	});
 });

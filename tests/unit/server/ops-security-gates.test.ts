@@ -1,5 +1,5 @@
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, writeFileSync, chmodSync, rmSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, writeFileSync, chmodSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -117,6 +117,14 @@ describe("S-02 proxy trust gating (fail closed)", () => {
 });
 
 describe("F6 graceful shutdown wiring", () => {
+	it("server.mjs guards SHUTDOWN_TIMEOUT_MS against non-numeric values", () => {
+		// Number("soon") is NaN, and setTimeout(fn, NaN) fires immediately —
+		// a garbage env value must fall back to the default, not force-close.
+		const src = readFileSync("server.mjs", "utf8");
+		expect(src).toMatch(/Number\.isFinite\(parsedShutdownTimeout\)/);
+		expect(src).not.toMatch(/const SHUTDOWN_TIMEOUT_MS =\s*Number\(/);
+	});
+
 	it("stopScheduler resolves, disables the runner, and publishes a server shutdown hook", async () => {
 		const prev = process.env.JOBS_ENABLED;
 		process.env.JOBS_ENABLED = "1";
@@ -162,6 +170,48 @@ describe("F3 migration rehearsal script", () => {
 		} finally {
 			rmSync(dir, { recursive: true, force: true });
 		}
+	});
+
+	it("rejects a vacuous rehearsal (--from-version not below --expect-version)", () => {
+		const dir = mkdtempSync(join(tmpdir(), "ieee-mig-"));
+		try {
+			const schema = join(dir, "prev-schema.sql");
+			writeFileSync(schema, "CREATE TABLE t (id INTEGER);\n", "utf8");
+			const run = (extra: string[]) =>
+				spawnSync("bash", ["scripts/migration-rehearsal.sh", "--dry-run", "--from-schema", schema, ...extra], {
+					encoding: "utf8",
+				});
+			// Equal or greater "from" versions would rehearse nothing.
+			expect(run(["--from-version", "6", "--expect-version", "6"]).status).not.toBe(0);
+			expect(run(["--from-version", "7", "--expect-version", "6"]).status).not.toBe(0);
+			expect(run(["--from-version", "six", "--expect-version", "6"]).status).not.toBe(0);
+			// A real one-step jump is accepted and says it will stamp the marker.
+			const ok = run(["--from-version", "5", "--expect-version", "6"]);
+			expect(ok.status).toBe(0);
+			expect(ok.stdout).toMatch(/user_version=5/);
+			// Leading zeros must not be read as octal by the comparisons.
+			expect(run(["--from-version", "05", "--expect-version", "06"]).status).toBe(0);
+			expect(run(["--from-version", "06", "--expect-version", "06"]).status).not.toBe(0);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
+	it("fails with a named error, not an unbound-variable abort, when a flag value is missing", () => {
+		const run = spawnSync("bash", ["scripts/migration-rehearsal.sh", "--dry-run", "--from-schema"], {
+			encoding: "utf8",
+		});
+		expect(run.status).not.toBe(0);
+		expect(run.stderr).toMatch(/--from-schema requires a value/);
+	});
+});
+
+describe("production-health probe diagnostics", () => {
+	it("names the failing assert instead of exiting silently on a bare grep", () => {
+		const yml = readFileSync(".github/workflows/production-health.yml", "utf8");
+		expect(yml).toMatch(/::error::missing security header/);
+		expect(yml).toMatch(/::error::TLS certificate/);
+		expect(yml).not.toMatch(/Dokploy/);
 	});
 });
 

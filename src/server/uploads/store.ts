@@ -17,7 +17,7 @@ import { auditCollectionWrite } from "@/server/admin/audit-collection";
 import { hasCapability, hasEventCapability, type Actor } from "@/server/authz/capabilities";
 import { loadAssignments, WorkspaceError } from "@/server/workspace/service";
 import { resolveContainedUploadPath, safeUnlinkUpload } from "@/server/uploads/paths";
-import { normalizeDeclaredImageType, sniffImageMime } from "@/server/uploads/sniff";
+import { imageExceedsDimensionLimit, MAX_IMAGE_DIMENSION, normalizeDeclaredImageType, sniffImageMime } from "@/server/uploads/sniff";
 
 /** Collection -> uploads subdirectory + the file columns it exposes. */
 export const UPLOADABLE = {
@@ -128,6 +128,11 @@ export async function storeImageUpload({ actor, collection, recordId, field, fil
   const declared = normalizeDeclaredImageType(file.type);
   if (!sniffed) fail(415, "UNSUPPORTED_IMAGE", "The file is not a PNG, JPEG, WebP or GIF image");
   if (declared && declared !== sniffed) fail(415, "MIME_MISMATCH", "The file content does not match its declared type");
+  // Header-claimed dimensions, mirroring the certificate-artwork cap: a
+  // small file can claim a huge canvas and burn CPU in the resize path.
+  if (imageExceedsDimensionLimit(buffer)) {
+    fail(413, "IMAGE_TOO_LARGE", `The image is larger than ${MAX_IMAGE_DIMENSION}px on a side`);
+  }
 
   const extension = EXTENSIONS[sniffed];
   const filename = `${randomUUID()}${extension}`;
