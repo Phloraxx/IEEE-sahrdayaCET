@@ -80,7 +80,7 @@ export function AdminSidebar({ open, onClose, userRole, userEmail, workspace, th
     )}>
       <div className="flex h-16 items-center justify-between border-b border-sidebar-border px-4 vh-safe-top">
         <Link to="/" onClick={onClose} className="inline-flex items-center gap-2.5" aria-label="IEEE Sahrdaya home">
-          <img src="/emblem.png" alt="" aria-hidden="true" className="h-7 w-7 shrink-0 object-contain" />
+          <img src="/emblem.png" alt="" aria-hidden="true" className="h-7 w-7 shrink-0 object-contain invert" />
           <div className="leading-tight"><div className="font-pixel text-sm tracking-wide">IEEE Sahrdaya</div><div className="text-xs text-sidebar-foreground/70">Workspace</div></div>
         </Link>
         <button type="button" className="vh-touch flex h-9 w-9 items-center justify-center rounded-lg text-sidebar-foreground/60 hover:bg-sidebar-accent lg:hidden" onClick={onClose} aria-label="Close sidebar"><X className="h-4 w-4" /></button>
