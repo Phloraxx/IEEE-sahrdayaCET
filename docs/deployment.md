@@ -64,6 +64,7 @@ GOOGLE_CLIENT_ID
 GOOGLE_CLIENT_SECRET
 APP_URL=https://<same host as SITE_HOST>
 ALLOWED_ORIGINS=https://<same host as SITE_HOST>
+TRUST_PROXY=1   # only behind Cloudflare -> Caddy; unset fails closed (rate limiting)
 SQLITE_PATH=/app/data/portal.db
 UPLOADS_DIR=/app/data/uploads
 ```
@@ -115,7 +116,7 @@ this repository cannot reach.
 changed, rotated or probed while writing this):
 
 1. Staging has its own PayGate sandbox merchant, API key and webhook secret in
-   `/etc/dokploy/compose/ieee-dev-staging/code/.env`, and `PAYGATE_SANDBOX=true`
+   the Levelrail `ieee-staging` app environment, and `PAYGATE_SANDBOX=true`
    referring to it. Until then staging simply has no paid flow.
 2. Staging has a disposable SMTP relay and credentials of its own, with
    `MAIL_DELIVERY_MODE` set to `disabled` or `allowlist` (one or two operator

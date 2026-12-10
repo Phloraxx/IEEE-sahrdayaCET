@@ -17,8 +17,9 @@ backups. Keep discussion constructive and focused on the work.
 
 ## Open a pull request
 
-1. Start from `dev` and target `dev` for ordinary changes. Maintainers promote
-   releases to `main` through a separate pull request.
+1. Start from `main` and target `main` for ordinary changes. There is no
+   long-lived `dev` branch: work lands by squash-merged pull request, and
+   CD deploys `main` after CI passes.
 2. Follow the [local setup](./README.md#run-locally) and [repository contract](./AGENTS.md).
    Include relevant behavioral coverage when fixing a regression.
 3. Run the [checks](./README.md#checks) for the affected code. Changes to the
