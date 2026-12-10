@@ -61,8 +61,8 @@ scripts/ieee-backup-export.sh     database + uploads backup and restore
 scripts/backup-offsite-verify.sh  verified-offsite-copy marker (watchdog reads it)
 scripts/levelrail-restore-drill.sh weekly remote read-back, decrypt and SQLite check
 scripts/ieee-ops-watchdog.sh      host watchdog: disk, containers, backups, offsite, drill
-scripts/audit/                    staging audit harness (fixtures, HTTP/API, UI, axe)
-.opencode/skill/                  project skills (staging-audit, ops-watchdog, repo-docs)
+scripts/audit/                    docs checker + payload measurement (CI / release gate)
+.opencode/skill/                  project skills (ops-watchdog, repo-docs)
 src/features/                 feature UI
 src/components/               shared UI
 src/server/readiness.server.ts  what /healthz reports; fail = 503
@@ -192,7 +192,6 @@ bun run build
 node scripts/generate-gallery-derivatives.mjs --check
 scripts/check-no-runtime-data.sh
 bun run test:e2e
-scripts/audit/run-staging-audit.sh
 ```
 
 Local backend/web:
@@ -329,7 +328,7 @@ Before future production releases:
 2. review the PR diff against `main`;
 3. resolve any conflicts intentionally in the production PR;
 4. get full CI green on the exact release candidate;
-5. deploy staging and run `scripts/audit/run-staging-audit.sh` (HTTP/API, every admin route, UI/rails/mobile, axe) plus any authenticated acceptance the change specifically needs;
+5. deploy staging and verify it serves the new digest healthy (`/healthz` build fingerprint matches the release tree) plus any authenticated acceptance the change specifically needs — HTTP/API, every admin route, UI/rails/mobile and axe coverage lives in the seeded CI lanes (`release-gate`, `browser-extended`);
 6. verify enabled production integrations and OAuth configuration;
 7. take a fresh production backup with `scripts/ieee-backup-export.sh` and confirm it restores, and confirm the newest offsite verification marker is fresh (`.opencode/skill/ops-watchdog/SKILL.md`);
 8. merge to `main` and let CI-gated CD deploy;

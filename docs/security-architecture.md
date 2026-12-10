@@ -293,8 +293,9 @@ Before production, complete the security-relevant items in
 `docs/release-checklist.md`:
 
 - exact release-candidate CI success;
-- `scripts/audit/run-staging-audit.sh` green on staging (HTTP/API, admin routes,
-  UI and axe), including the audit-row checks;
+- seeded CI lanes green (`release-gate` + `browser-extended`: HTTP/API,
+  admin routes, UI and axe against a synthetic database, including the
+  audit-row checks), and staging `/healthz` all-ok on the release digest;
 - production OAuth/integration configuration review;
 - a fresh database + uploads backup with `scripts/ieee-backup-export.sh`, and a
   confirmed restore;

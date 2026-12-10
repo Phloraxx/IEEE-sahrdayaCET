@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync, chmodSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -212,44 +212,5 @@ describe("production-health probe diagnostics", () => {
 		expect(yml).toMatch(/::error::missing security header/);
 		expect(yml).toMatch(/::error::TLS certificate/);
 		expect(yml).not.toMatch(/Dokploy/);
-	});
-});
-
-describe("F1 staging audit shell propagates failures", () => {
-	function runWithFakeNode(failOn: string | null): number {
-		const dir = mkdtempSync(join(tmpdir(), "ieee-audit-"));
-		try {
-			writeFileSync(
-				join(dir, "docker"),
-				`#!/usr/bin/env bash\nif [ "$1" = "ps" ]; then echo fakecontainer; exit 0; fi\ncat >/dev/null\necho touched >> "${dir}/docker-exec.log"\nexit 0\n`,
-			);
-			writeFileSync(
-				join(dir, "node"),
-				failOn
-					? `#!/usr/bin/env bash\necho "fake node $@"\ncase "$*" in *"${failOn}"*) echo FAIL; exit 1;; esac\nexit 0\n`
-					: `#!/usr/bin/env bash\nexit 0\n`,
-			);
-			chmodSync(join(dir, "docker"), 0o755);
-			chmodSync(join(dir, "node"), 0o755);
-			try {
-				execFileSync("bash", ["scripts/audit/run-staging-audit.sh"], {
-					env: { ...process.env, PATH: `${dir}:${process.env.PATH}` },
-					stdio: "pipe",
-				});
-				return 0;
-			} catch (e) {
-				return (e as { status?: number }).status ?? 1;
-			}
-		} finally {
-			rmSync(dir, { recursive: true, force: true });
-		}
-	}
-
-	it("exits nonzero when a pass fails", () => {
-		expect(runWithFakeNode("deep.mjs")).not.toBe(0);
-	});
-
-	it("exits zero when every pass succeeds", () => {
-		expect(runWithFakeNode(null)).toBe(0);
 	});
 });
