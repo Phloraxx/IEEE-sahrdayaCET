@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { type NavItem } from "@/types";
 import { useAuth } from "@/lib/auth-context";
+import { trapDialogTab } from "@/lib/dialog-focus-trap";
 import LoginModal from "./LoginModal";
 import { IeeeMark } from "./IeeeMark";
 import { DockEvents, DockHome, DockSocieties } from "./MobileDockGlyphs";
@@ -388,13 +389,14 @@ export default function Navbar() {
         </div>
 
         {mobileMenuOpen && (
-          /* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- backdrop click is a pointer enhancement; Esc (cancel) and the labelled close button are the keyboard paths */
+          /* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- backdrop click is a pointer enhancement; Esc (cancel) and the labelled close button are the keyboard paths */
           <dialog
             ref={mobileDialogRef}
             id="mobile-site-navigation"
             aria-labelledby="mobile-site-navigation-title"
             aria-describedby="mobile-site-navigation-description"
             onClose={handleMobileDialogClose}
+            onKeyDown={trapDialogTab}
             onClick={(event) => { if (event.target === event.currentTarget) event.currentTarget.close(); }}
             className="mobile-nav-sheet m-0 fixed left-[calc(0.75rem+env(safe-area-inset-left,0px))] right-[calc(0.75rem+env(safe-area-inset-right,0px))] bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] top-auto z-[102] max-h-[calc(100dvh-1.5rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] overflow-y-auto rounded-[28px] border border-black/10 bg-white/[0.96] p-0 shadow-2xl shadow-black/20 backdrop-blur-2xl backdrop:bg-[#06111d]/35 backdrop:backdrop-blur-[2px] md:hidden"
           >
