@@ -17,6 +17,7 @@ import {
 	renderCacheStore,
 } from "@/server/http/render-cache.server";
 import { startScheduler } from "@/server/jobs/scheduler.server";
+import { describeRateLimitPosture } from "@/server/http/rate-limit";
 import { resolveBuildIdentity } from "@/server/build-identity.server";
 import { applyIntegrationGuard, describeIntegrations } from "@/server/integrations.server";
 
@@ -114,6 +115,7 @@ console.log(`[boot] build identity: ${knownCommit ? "commit known" : "source bui
  */
 const integrations = applyIntegrationGuard();
 console.log(`[boot] integrations: ${describeIntegrations(integrations)}`);
+console.log(`[boot] ${describeRateLimitPosture()}`);
 
 export const streamTimeout = 5_000;
 

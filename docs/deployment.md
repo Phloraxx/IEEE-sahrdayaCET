@@ -1015,10 +1015,30 @@ sudo /home/drvij/bin/levelrail-backup.sh --verify
 The last run's log is `/home/drvij/backups/levelrail/backup.log`; the archives
 are in `/home/drvij/backups/levelrail/`.
 
-**Encryption-key escrow is still outstanding.** `~/.config/backup/enc.key` is the
-only copy; losing it makes every archive unrecoverable. Put it in a password
-manager or offline safe. Its fingerprint is recorded in the migration report and
-in `important-backup.py`'s manifest. Do not copy it into the bucket it decrypts.
+**Encryption-key escrow is still outstanding — runbook.** `~/.config/backup/enc.key`
+is currently the **only copy**. Plainly: if that one file (or the VM holding it)
+is lost, every sealed offsite archive becomes permanently unrecoverable, no
+matter how healthy the backup jobs look. This is a single-point human/host
+failure sitting under an otherwise automated chain, and it cannot be fixed in
+code. Required operator actions, in order:
+
+1. Copy `enc.key` into a second, independent location that does not share the
+   VM's fate — a password manager's secure note / vault entry and/or an
+   offline safe (sealed media). Do not store it in the bucket it decrypts, in
+   the repository, or anywhere reachable from the backup host alone.
+2. Verify the escrowed copy, not just its existence: decrypt a sealed archive
+   *using only the escrowed copy* (in a scratch host/session where the original
+   is unavailable) and confirm the restore-drill read-back passes
+   (`scripts/levelrail-restore-drill.sh` against the escrowed key). Record the
+   date, the key fingerprint, and who verified it here (and in
+   `important-backup.py`'s manifest) so the next operator can see the escrow is
+   proven, not assumed. The fingerprint is already recorded in the migration
+   report and that manifest — the escrowed secret itself goes in neither.
+3. Re-verify on every custodian/handover change and at least annually; a key
+   in a password manager whose vault nobody else can open is still one copy.
+
+Until steps 1–2 are done and recorded, treat the offsite chain as
+single-copy at rest regardless of drill freshness.
 
 ### Application-level export (secondary)
 
