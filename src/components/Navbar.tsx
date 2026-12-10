@@ -120,8 +120,16 @@ export default function Navbar() {
   // closed sheet leaves no hidden dialog in the accessibility tree, matching
   // the old Radix unmount), promoted with showModal on mount.
   useEffect(() => {
+    if (!mobileMenuOpen) return;
     const dialog = mobileDialogRef.current;
-    if (mobileMenuOpen && dialog && !dialog.open) dialog.showModal();
+    if (dialog && !dialog.open) dialog.showModal();
+    // Native <dialog> does not lock body scroll the way Radix did; the
+    // sheet is a modal surface, so lock the background while it is open.
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
   }, [mobileMenuOpen]);
 
   const closeUserMenu = () => {
