@@ -6,6 +6,7 @@ import { fail } from "@/server/http/errors";
 import { registrationSettlementColumns, registrationSnapshot } from "@/server/registration/projection";
 import { eventHasSessions } from "@/server/attendance/service";
 import { buildEventCloseout } from "@/server/admin/closeout";
+import type { AdminEventOperations } from "./operations-types";
 import {
 	addToSummary,
 	emptySummary,
@@ -26,7 +27,7 @@ import {
 // the operations feed
 // ---------------------------------------------------------------------------
 
-export async function getEventOperations(actor: Actor, eventId: string) {
+export async function getEventOperations(actor: Actor, eventId: string): Promise<AdminEventOperations> {
 	const event = await loadEvent(eventId);
 	const permissions = await eventPermissions(actor, event);
 
@@ -178,5 +179,8 @@ export async function getEventOperations(actor: Actor, eventId: string) {
 		response.closeout = await buildEventCloseout(eventId);
 	}
 
-	return response;
+	// The projections above strip finance/edit fields per caller; the DTO
+	// type is the contract the workspace renders against (absent fields are
+	// optional on it), so the assembled snapshot is claimed once, here.
+	return response as unknown as AdminEventOperations;
 }

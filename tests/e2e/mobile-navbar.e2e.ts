@@ -59,6 +59,17 @@ test.describe("mobile public navigation", () => {
       ).toBeVisible();
     }
     await expect(dialog.getByRole("button", { name: "Sign in" })).toBeVisible();
+    // Deterministic settle: the sheet entrance animation shifts geometry
+    // for ~240ms; measure only the settled state (slower CI runners lag).
+    await page.evaluate(async () => {
+      const finite = document
+        .getAnimations()
+        .filter((a) => a.playState === "running" && a.effect?.getTiming().iterations !== Infinity);
+      await Promise.race([
+        Promise.allSettled(finite.map((a) => a.finished)),
+        new Promise((resolve) => setTimeout(resolve, 3000)),
+      ]);
+    });
 
     const geometry = await dialog.evaluate((element) => {
       const rect = element.getBoundingClientRect();

@@ -16,9 +16,12 @@
  *
  * What each test proves
  * ---------------------
- * - fresh        an empty file becomes v5 with all 25 tables and no data
- * - upgrade      a v1 file with real rows becomes v5 without losing a row
- * - review       a v1 file whose marker was lost is detected and upgraded
+ * - fresh        an empty file becomes v6 with all 26 tables and no data
+ * - upgrade      a v4 file with real rows becomes v6 without losing a row
+ * - refused      a pre-v4 file (marked or unmarked) is refused with no write:
+ *                the v1->v2->v3->v4 upgrade steps were removed once every
+ *                live database was confirmed at v4 or later
+ * - review       a v5 file whose marker was lost is detected and upgraded
  * - newer/unknown/edited shapes are refused, and refused *without a write*
  * - a failing step rolls back and leaves `user_version` alone
  * - the raw repository path (`users`, `sessions`) waits for another request's
@@ -133,11 +136,25 @@ function v3Sql() {
 			/-- Cross-row invariant the CHECK above cannot express:[\s\S]*?END;\n\n/,
 			"",
 		],
+		// rate_buckets arrived in v6; a v3 file must not carry it.
+		[/CREATE TABLE IF NOT EXISTS rate_buckets \([\s\S]*?\);\n\nCREATE INDEX IF NOT EXISTS rate_buckets_reset_idx[^\n]*\n/, ""],
 	]) {
 		if (!block.test(sql)) throw new Error(`v3 fixture block anchor is missing: ${block}`);
 		sql = sql.replace(block, replacement);
 	}
 	return sql;
+}
+
+/**
+ * The shipped v5 shape: the current baseline minus the v6 `rate_buckets`
+ * table. Derived by stripping that one block, with a throw if the anchor
+ * moved, so the v5 fixture cannot silently drift from the real schema.
+ */
+function v5Sql() {
+	const block =
+		/CREATE TABLE IF NOT EXISTS rate_buckets \([\s\S]*?\);\n\nCREATE INDEX IF NOT EXISTS rate_buckets_reset_idx[^\n]*\n/;
+	if (!block.test(SCHEMA_SQL)) throw new Error("v5 fixture anchor is missing: rate_buckets block");
+	return SCHEMA_SQL.replace(block, "");
 }
 
 /**
@@ -151,7 +168,7 @@ function buildCurrentFile(name, { version = SCHEMA_VERSION } = {}) {
 	db.exec("BEGIN IMMEDIATE");
 	let schema;
 	if (version >= 3) {
-		schema = version === 3 ? v3Sql() : SCHEMA_SQL;
+		schema = version === 3 ? v3Sql() : version === 5 ? v5Sql() : SCHEMA_SQL;
 	} else {
 		schema = v3Sql()
 			.replace(", 'event_cancelled'", "")
@@ -162,6 +179,23 @@ function buildCurrentFile(name, { version = SCHEMA_VERSION } = {}) {
 	db.exec(V2_SEED);
 	db.pragma(`user_version = ${version}`);
 	db.exec("COMMIT");
+	db.close();
+	return path;
+}
+
+/**
+ * A shipped v4 database: the current baseline plus the two things v4 -> v5
+ * removes (the retired blog tables and a since-dropped payments column),
+ * stamped 4.
+ */
+function buildV4File(name) {
+	const path = buildCurrentFile(name, { version: 4 });
+	const db = open(path);
+	db.exec(
+		"CREATE TABLE IF NOT EXISTS blog_authors (id TEXT PRIMARY KEY);" +
+			"CREATE TABLE IF NOT EXISTS blogs (id TEXT PRIMARY KEY, title TEXT);" +
+			"ALTER TABLE payments ADD COLUMN hold_expires_at TEXT;",
+	);
 	db.close();
 	return path;
 }
@@ -253,7 +287,7 @@ try {
 			columns(baseline, "certificates").includes("volunteer_id"),
 			"baseline certificates has volunteer_id",
 		);
-		check(tableNames(baseline).length === 25, "baseline creates 25 tables", tableNames(baseline).length);
+		check(tableNames(baseline).length === 26, "baseline creates 26 tables", tableNames(baseline).length);
 		check(
 			tableNames(baseline).includes("event_volunteers"),
 			"baseline creates event_volunteers",
@@ -269,7 +303,7 @@ try {
 		check(result.action === "create", "fresh file takes the create path", result);
 		check(result.to === SCHEMA_VERSION, "fresh file lands on this build's version", result.to);
 		check(db.pragma("user_version", { simple: true }) === SCHEMA_VERSION, "user_version is written");
-		check(tableNames(db).length === 25, "fresh file has 25 tables", tableNames(db).length);
+		check(tableNames(db).length === 26, "fresh file has 26 tables", tableNames(db).length);
 		verifyBaseline(db, { expectVersion: SCHEMA_VERSION });
 		db.close();
 
@@ -280,138 +314,39 @@ try {
 		again.close();
 	}
 
-	section("shipped v1 -> current upgrade");
+	section("shipped v1 is refused: the pre-v4 upgrade steps are gone");
 	{
 		const path = buildV1File("v1");
 		const before = snapshot(path);
-		check(before.userVersion === 1, "fixture starts at v1", before.userVersion);
-		check(!before.counts.event_volunteers, "fixture has no event_volunteers yet");
-
 		const db = open(path);
-		const result = migrateSchema(db, { schemaSql: SCHEMA_SQL });
-		check(result.action === "upgrade", "v1 takes the upgrade path", result.action);
-		check(result.from === 1 && result.to === SCHEMA_VERSION, "v1 -> v4", result);
-		check(db.pragma("user_version", { simple: true }) === SCHEMA_VERSION, "current marker after upgrade");
-		verifyBaseline(db, { expectVersion: SCHEMA_VERSION });
-
-		// Data. Every seeded row, same id, same values.
-		const cert = db.prepare("SELECT * FROM certificates WHERE id = 'c-1'").get();
-		check(cert !== undefined, "the certificate survived the rebuild", cert?.id);
-		check(cert?.registration_id === "r-1", "registration_id value preserved", cert?.registration_id);
-		check(cert?.volunteer_id === null, "volunteer_id is NULL for a registration certificate");
-		check(
-			cert?.verification_token === "fixture-token-000000000000000000000001",
-			"the public verification token is unchanged — old credentials keep verifying",
-			cert?.verification_token,
-		);
-		check(cert?.credential_id === "IEEESB-2026-FIXTURE0001", "credential id unchanged");
-
-		const outbox = db
-			.prepare("SELECT id, registration_id, status, sent_at FROM notification_outbox ORDER BY id")
-			.all();
-		check(outbox.length === 2, "both outbox rows survived", outbox.length);
-		check(outbox[0]?.sent_at === "2026-01-01T00:00:00.000Z", "sent_at preserved on the sent row");
-		check(outbox[1]?.status === "pending", "pending status preserved", outbox[1]?.status);
-
-		check(db.prepare("SELECT count(*) AS n FROM users").get().n === 2, "users untouched");
-		check(
-			db.prepare("SELECT count(*) AS n FROM attendance_records").get().n === 1,
-			"attendance untouched",
-		);
-		check(db.prepare("SELECT count(*) AS n FROM admin_audit_log").get().n === 1, "audit log untouched");
-
-		// Shape. The whole point of v2.
-		check(columns(db, "certificates").includes("volunteer_id"), "certificates has volunteer_id");
-		check(
-			db.prepare("SELECT name FROM sqlite_master WHERE name = 'event_volunteers'").get() !== undefined,
-			"event_volunteers created",
-		);
-		check(
-			db.prepare("SELECT name FROM sqlite_master WHERE name = 'certificates_volunteer_batch_uq'").get() !==
-				undefined,
-			"volunteer certificate uniqueness index created",
-		);
-		const regBatchSql = db
-			.prepare("SELECT sql FROM sqlite_master WHERE name = 'certificates_reg_batch_uq'")
-			.get().sql;
-		check(!/NOT NULL/.test(regBatchSql), "certificates_reg_batch_uq rebuilt without NOT NULL columns");
-
-		// The new invariants really are enforced after the upgrade.
-		let volunteerAccepted = true;
+		let error = null;
 		try {
-			db.prepare(
-				`INSERT INTO event_volunteers (id, event_id, name) VALUES ('v-1', 'e-1', 'Fixture Volunteer')`,
-			).run();
-			db.prepare(
-				`INSERT INTO certificates (
-					id, event_id, volunteer_id, batch_id, template_id, certificate_type,
-					credential_id, verification_token, recipient_name_snapshot, event_title_snapshot,
-					issued_at, status
-				 ) VALUES ('c-vol', 'e-1', 'v-1', 'b-1', 't-1', 'volunteer',
-				           'IEEESB-2026-FIXTURE0002', 'fixture-token-000000000000000000000002',
-				           'Fixture Volunteer', 'Fixture Event', '2026-01-02T00:00:00.000Z', 'active')`,
-			).run();
+			migrateSchema(db, { schemaSql: SCHEMA_SQL });
 		} catch (err) {
-			volunteerAccepted = false;
-			console.log("    volunteer insert failed:", err.message);
+			error = err;
 		}
-		check(volunteerAccepted, "a volunteer certificate (no registration) is accepted after the upgrade");
-
-		// And a certificate with neither owner is refused: the invariant v2 adds.
-		let ownerlessRefused = false;
-		try {
-			db.prepare(
-				`INSERT INTO certificates (
-					id, event_id, registration_id, volunteer_id, batch_id, template_id, certificate_type,
-					credential_id, verification_token, recipient_name_snapshot, event_title_snapshot,
-					issued_at, status
-				 ) VALUES ('c-none', 'e-1', NULL, NULL, 'b-1', 't-1', 'participation',
-				           'IEEESB-2026-FIXTURE0003', 'fixture-token-000000000000000000000003',
-				           'Nobody', 'Fixture Event', '2026-01-02T00:00:00.000Z', 'active')`,
-			).run();
-		} catch (err) {
-			ownerlessRefused = /CHECK/i.test(err.code ?? err.message);
-		}
-		check(ownerlessRefused, "the one-of CHECK refuses an owner-less certificate after the upgrade");
-
-		// A volunteer certificate can be queued for email now that outbox
-		// registration_id is nullable — the reason v2 rebuilt that table at all.
-		let outboxAccepted = true;
-		try {
-			db.prepare(
-				`INSERT INTO notification_outbox (id, registration_id, kind, status, recipient, dedupe_key, certificate_id)
-				 VALUES ('n-3', NULL, 'certificate', 'pending', 'volunteer@example.test', 'certificate:c-vol', 'c-vol')`,
-			).run();
-		} catch (err) {
-			outboxAccepted = false;
-			console.log("    volunteer outbox insert failed:", err.message);
-		}
-		check(outboxAccepted, "a volunteer certificate email needs no registration");
-
-		// Foreign keys still agree after a restart.
+		check(error instanceof SchemaMigrationError, "a v1 database throws SchemaMigrationError", error?.code);
+		check(error?.code === "DB_TOO_OLD", "a v1 database is refused as too old", error?.code);
+		check(/restore/i.test(error?.message ?? ""), "the refusal names the restore path", error?.message);
+		check(db.pragma("user_version", { simple: true }) === 1, "user_version is still 1 after the refusal");
+		check(
+			JSON.stringify(snapshot(path).counts) === JSON.stringify(before.counts),
+			"every v1 row is untouched by the refusal",
+		);
 		db.close();
-		const reopened = open(path, { readonly: true });
-		check(reopened.pragma("foreign_key_check").length === 0, "foreign_key_check clean after the upgrade");
-		reopened.close();
+		check(
+			JSON.stringify(snapshot(path).objects) === JSON.stringify(before.objects),
+			"no object was created, dropped or rewritten",
+		);
 
-		// And a second boot of the upgraded file is a no-op with the same data.
-		const second = open(path);
-		const rerun = migrateSchema(second, { schemaSql: SCHEMA_SQL });
-		check(rerun.action === "none", "the upgraded database is current on the next boot", rerun.action);
-		second.close();
-
-		// No table's CREATE text was rewritten except the rebuilt ones
-		// (`certificates`, `notification_outbox` in v2, `payments` and
-		// `registrations` in v4, and the v5 column drops on `events` and
-		// `community_profiles`).
-		const after = snapshot(path);
-		const untouched = ["users", "attendance_records"];
-		const rewritten = untouched.filter((table) => {
-			const a = before.objects.find((o) => o.type === "table" && o.name === table)?.sql;
-			const b = after.objects.find((o) => o.type === "table" && o.name === table)?.sql;
-			return a !== b;
-		});
-		check(rewritten.length === 0, "tables the migration does not need to touch keep their definition", rewritten);
+		// Pre-flight identifies the same file as unsupported, read-only.
+		let inspectError = null;
+		try {
+			migrate.inspectDatabaseFile(path, { schemaSql: SCHEMA_SQL });
+		} catch (err) {
+			inspectError = err;
+		}
+		check(inspectError?.code === "DB_TOO_OLD", "pre-flight reports the v1 file as unsupported", inspectError?.code);
 	}
 
 	section("current database is left exactly as it is");
@@ -444,165 +379,10 @@ try {
 		check(after.userVersion === SCHEMA_VERSION, "user_version is current");
 	}
 
-	section("shipped v2 to current outbox migration");
+	section("shipped v2 is refused: the pre-v4 upgrade steps are gone");
 	{
 		const path = buildCurrentFile("actual-v2", { version: 2 });
 		const before = snapshot(path);
-		const db = open(path);
-		check(!columns(db, "notification_outbox").includes("event_id"), "v2 has no event notice target");
-		const plan = planSchema(db, SCHEMA_SQL);
-		check(plan.action === "upgrade" && plan.from === 2, "v2 requires an upgrade", plan);
-		const result = migrateSchema(db, { schemaSql: SCHEMA_SQL });
-		check(result.from === 2 && result.to === SCHEMA_VERSION, "v2 migrates in place", result);
-		check(columns(db, "notification_outbox").includes("event_id"), "v3 notices have an event target");
-		verifyBaseline(db, { expectVersion: SCHEMA_VERSION });
-		db.close();
-		check(JSON.stringify(before.counts) === JSON.stringify(snapshot(path).counts), "all v2 data rows are preserved");
-	}
-
-	section("shipped v3 -> v4: money and registration invariants become the schema");
-	{
-		const path = buildCurrentFile("actual-v3", { version: 3 });
-		{
-			const db = open(path);
-			// A representative money surface: a discounted paid registration, a
-			// partially refunded payment, a failed attempt, a free registration and a
-			// cancelled one. Written raw because a v3 database allows each state.
-			db.exec(`
-				INSERT INTO events (id, title, slug, date, society_id, status) VALUES
-					('e-paid', 'Paid Event', 'paid-event', '2026-02-01T00:00:00.000Z', 's-1', 'completed'),
-					('e-free', 'Free Event', 'free-event', '2026-02-02T00:00:00.000Z', 's-1', 'completed');
-				INSERT INTO registrations
-					(id, user_id, event_id, registration_status, payment_status, base_fee_paise,
-					 discount_paise, final_fee_paise, amount, discount_amount)
-				VALUES
-					('r-paid', 'u-2', 'e-paid', 'confirmed', 'paid', 10000, 2000, 8000, 80, 20),
-					('r-free', 'u-2', 'e-free', 'confirmed', 'not_required', 0, 0, 0, 0, 0),
-					('r-cancelled', NULL, 'e-free', 'cancelled', 'failed', 5000, 0, 5000, 50, 0);
-				INSERT INTO payments
-					(id, registration_id, event_id, provider, status, base_fee_paise, discount_paise,
-					 final_fee_paise, collected_paise, refunded_paise, confirmation_source, captured_at)
-				VALUES
-					('p-paid', 'r-paid', 'e-paid', 'paygate', 'captured', 10000, 2000, 8000, 8098, 0,
-					 'paygate', '2026-02-01T10:00:00.000Z'),
-					('p-refunded', 'r-paid', 'e-paid', 'manual', 'partially_refunded', 5000, 0, 5000, 5000, 2000,
-					 'admin', '2026-02-01T11:00:00.000Z'),
-					('p-failed', 'r-cancelled', 'e-free', 'paygate', 'failed', 5000, 0, 5000, 0, 0,
-					 'paygate', NULL);
-			`);
-			db.close();
-		}
-
-		const beforeSnapshot = snapshot(path);
-		const beforeMoney = (() => {
-			const db = open(path, { readonly: true });
-			try {
-				return moneyFingerprint(db);
-			} finally {
-				db.close();
-			}
-		})();
-		check(beforeSnapshot.userVersion === 3, "fixture starts at v3", beforeSnapshot.userVersion);
-		check(beforeMoney.payments === 3 && beforeMoney.registrations === 4, "the fixture has money rows", beforeMoney);
-
-		const db = open(path);
-		const plan = planSchema(db, SCHEMA_SQL);
-		check(plan.action === "upgrade" && plan.from === 3, "v3 is planned as an upgrade", plan);
-		const result = migrateSchema(db, { schemaSql: SCHEMA_SQL });
-		check(result.from === 3 && result.to === SCHEMA_VERSION, "v3 migrates in place", result);
-		check(db.pragma("user_version", { simple: true }) === 5, "user_version is 5");
-		check(db.pragma("integrity_check", { simple: true }) === "ok", "integrity_check after the rebuild");
-		check(db.pragma("foreign_key_check").length === 0, "foreign_key_check after the rebuild");
-		const verified = verifyBaseline(db, { expectVersion: 5, schemaSql: SCHEMA_SQL });
-		check(verified.tolerated.length === 0, "no tolerated drift after the rebuild", verified.tolerated);
-
-		// No value moved. A rebuild that coerced money changes one of these sums.
-		const afterMoney = moneyFingerprint(db);
-		check(afterMoney.digest === beforeMoney.digest, "every id and money value is unchanged", {
-			before: beforeMoney.digest,
-			after: afterMoney.digest,
-		});
-		check(afterMoney.sums.collected === beforeMoney.sums.collected, "collected total preserved", afterMoney.sums);
-		check(afterMoney.sums.refunded === beforeMoney.sums.refunded, "refunded total preserved", afterMoney.sums);
-		check(
-			afterMoney.sums.registration_final === beforeMoney.sums.registration_final,
-			"registration fee total preserved",
-			afterMoney.sums,
-		);
-
-		// The constraints are live, not just declared.
-		const reject = (sql, params, code) => {
-			let error = null;
-			try {
-				db.prepare(sql).run(...params);
-			} catch (err) {
-				error = err;
-			}
-			check(error !== null && String(error.code).includes(code), `rejected: ${sql.slice(0, 70)}`, error?.code);
-		};
-		reject("UPDATE payments SET refunded_paise = collected_paise + 1 WHERE id = 'p-paid'", [], "SQLITE_CONSTRAINT_CHECK");
-		reject("UPDATE payments SET collected_paise = 1.5 WHERE id = 'p-paid'", [], "SQLITE_CONSTRAINT_CHECK");
-		reject("UPDATE registrations SET final_fee_paise = base_fee_paise - 1 WHERE id = 'r-paid'", [], "SQLITE_CONSTRAINT_CHECK");
-
-		// The admin override above the list price must still be legal.
-		db.prepare(
-			"UPDATE registrations SET final_fee_paise = base_fee_paise + 500, discount_paise = 0 WHERE id = 'r-paid'",
-		).run();
-		check(
-			db.prepare("SELECT final_fee_paise FROM registrations WHERE id = 'r-paid'").get().final_fee_paise === 10500,
-			"an admin override above the list price is accepted",
-		);
-
-		const triggers = db
-			.prepare(
-				"SELECT count(*) AS n FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'payment_refunds_sum_bound%'",
-			)
-			.get().n;
-		check(triggers === 2, "both refund-sum triggers exist after the upgrade", triggers);
-		db.close();
-
-		check(
-			JSON.stringify(beforeSnapshot.counts) === JSON.stringify(snapshot(path).counts),
-			"every row still exists after the rebuild",
-		);
-		const onDisk = open(path, { readonly: true });
-		try {
-			check(verifyBaseline(onDisk, { expectVersion: 5 }).tolerated.length === 0, "the migrated file re-verifies");
-		} finally {
-			onDisk.close();
-		}
-	}
-
-	section("v3 -> v4 refuses to coerce a violating legacy row");
-	{
-		// A refund above the collection. v3 accepted it; v4 must refuse the file
-		// and leave it exactly as it was, naming the row.
-		const path = buildCurrentFile("v3-bad-refund", { version: 3 });
-		{
-			const db = open(path);
-			db.exec(`
-				INSERT INTO events (id, title, slug, date, society_id, status)
-					VALUES ('e-bad', 'Bad Event', 'bad-event', '2026-02-01T00:00:00.000Z', 's-1', 'completed');
-				INSERT INTO registrations (id, user_id, event_id, registration_status, payment_status)
-					VALUES ('r-bad', 'u-2', 'e-bad', 'confirmed', 'paid');
-				INSERT INTO payments
-					(id, registration_id, event_id, provider, status, base_fee_paise, discount_paise,
-					 final_fee_paise, collected_paise, refunded_paise, confirmation_source)
-					VALUES ('p-bad', 'r-bad', 'e-bad', 'manual', 'captured', 10000, 0, 10000, 10000, 10001,
-					        'admin');
-			`);
-			db.close();
-		}
-		const before = snapshot(path);
-		const beforeMoney = (() => {
-			const db = open(path, { readonly: true });
-			try {
-				return moneyFingerprint(db);
-			} finally {
-				db.close();
-			}
-		})();
-
 		const db = open(path);
 		let error = null;
 		try {
@@ -610,60 +390,113 @@ try {
 		} catch (err) {
 			error = err;
 		}
-		check(error instanceof SchemaMigrationError, "a violating payment refuses the migration");
-		check(error?.code === "MIGRATION_FAILED", "the refusal is MIGRATION_FAILED", error?.code);
-		check(error?.detail?.violations?.[0]?.ids?.includes("p-bad"), "the row is named by id", error?.detail);
-		check(db.pragma("user_version", { simple: true }) === 3, "user_version is still 3");
-		const after = snapshot(path);
-		check(JSON.stringify(after.objects) === JSON.stringify(before.objects), "no object was created or rewritten");
-		check(
-			moneyFingerprint(db).digest === beforeMoney.digest,
-			"the refused file keeps its money values",
-		);
+		check(error?.code === "DB_TOO_OLD", "a v2 database is refused as too old", error?.code);
+		check(/restore/i.test(error?.message ?? ""), "the v2 refusal names the restore path", error?.message);
+		check(db.pragma("user_version", { simple: true }) === 2, "user_version is still 2 after the refusal");
 		db.close();
-
-		// A NULL registration status: the hole this closes. v3 accepted it, v4
-		// refuses the file instead of guessing a status.
-		const nullPath = buildCurrentFile("v3-null-status", { version: 3 });
-		{
-			const nullDb = open(nullPath);
-			nullDb.exec(`
-				INSERT INTO events (id, title, slug, date, society_id, status)
-					VALUES ('e-null', 'Null Event', 'null-event', '2026-02-01T00:00:00.000Z', 's-1', 'completed');
-				INSERT INTO registrations (id, user_id, event_id, registration_status, payment_status)
-					VALUES ('r-null', 'u-2', 'e-null', NULL, 'pending');
-			`);
-			nullDb.close();
-		}
-		const nullBefore = snapshot(nullPath);
-		const nullDb = open(nullPath);
-		let nullError = null;
-		try {
-			migrateSchema(nullDb, { schemaSql: SCHEMA_SQL });
-		} catch (err) {
-			nullError = err;
-		}
-		check(nullError?.code === "MIGRATION_FAILED", "a NULL registration status refuses the migration", nullError?.code);
-		check(nullError?.detail?.violations?.[0]?.ids?.includes("r-null"), "the NULL row is named", nullError?.detail);
-		check(nullDb.pragma("user_version", { simple: true }) === 3, "the NULL file is still v3");
-		nullDb.close();
-		check(
-			JSON.stringify(snapshot(nullPath).objects) === JSON.stringify(nullBefore.objects),
-			"the refused NULL file is structurally unchanged",
-		);
+		const after = snapshot(path);
+		check(JSON.stringify(after.objects) === JSON.stringify(before.objects), "the refused v2 file is unchanged");
+		check(JSON.stringify(after.counts) === JSON.stringify(before.counts), "all v2 rows are untouched");
 	}
 
-	section("unmarked v1 (marker lost) is reviewed, not trusted blindly");
+	section("shipped v3 is refused: the pre-v4 upgrade steps are gone");
+	{
+		const path = buildCurrentFile("actual-v3", { version: 3 });
+		const before = snapshot(path);
+		const db = open(path);
+		let error = null;
+		try {
+			migrateSchema(db, { schemaSql: SCHEMA_SQL });
+		} catch (err) {
+			error = err;
+		}
+		check(error?.code === "DB_TOO_OLD", "a v3 database is refused as too old", error?.code);
+		check(/restore/i.test(error?.message ?? ""), "the v3 refusal names the restore path", error?.message);
+		check(db.pragma("user_version", { simple: true }) === 3, "user_version is still 3 after the refusal");
+		db.close();
+		const after = snapshot(path);
+		check(JSON.stringify(after.objects) === JSON.stringify(before.objects), "the refused v3 file is unchanged");
+		check(JSON.stringify(after.counts) === JSON.stringify(before.counts), "all v3 rows are untouched");
+	}
+
+	section("shipped v4 -> current upgrade");
+	{
+		const path = buildV4File("actual-v4");
+		const db = open(path);
+		// The same representative money surface the old v3 section seeded: a
+		// discounted paid registration, a partially refunded payment, a failed
+		// attempt, a free registration and a cancelled one.
+		db.exec(`
+			INSERT INTO events (id, title, slug, date, society_id, status) VALUES
+				('e-paid', 'Paid Event', 'paid-event', '2026-02-01T00:00:00.000Z', 's-1', 'completed'),
+				('e-free', 'Free Event', 'free-event', '2026-02-02T00:00:00.000Z', 's-1', 'completed');
+			INSERT INTO registrations
+				(id, user_id, event_id, registration_status, payment_status, base_fee_paise,
+				 discount_paise, final_fee_paise, amount, discount_amount)
+			VALUES
+				('r-paid', 'u-2', 'e-paid', 'confirmed', 'paid', 10000, 2000, 8000, 80, 20),
+				('r-free', 'u-2', 'e-free', 'confirmed', 'not_required', 0, 0, 0, 0, 0),
+				('r-cancelled', NULL, 'e-free', 'cancelled', 'failed', 5000, 0, 5000, 50, 0);
+			INSERT INTO payments
+				(id, registration_id, event_id, provider, status, base_fee_paise, discount_paise,
+				 final_fee_paise, collected_paise, refunded_paise, confirmation_source, captured_at)
+			VALUES
+				('p-paid', 'r-paid', 'e-paid', 'paygate', 'captured', 10000, 2000, 8000, 8098, 0,
+				 'paygate', '2026-02-01T10:00:00.000Z'),
+				('p-refunded', 'r-paid', 'e-paid', 'manual', 'partially_refunded', 5000, 0, 5000, 5000, 2000,
+				 'admin', '2026-02-01T11:00:00.000Z'),
+				('p-failed', 'r-cancelled', 'e-free', 'paygate', 'failed', 5000, 0, 5000, 0, 0,
+				 'paygate', NULL);
+		`);
+		const beforeMoney = moneyFingerprint(db);
+		const beforeCounts = snapshot(path).counts;
+		check(beforeMoney.payments === 3 && beforeMoney.registrations === 4, "the fixture has money rows", beforeMoney);
+		check(tableNames(db).includes("blogs"), "the v4 fixture carries the retired blog table");
+
+		const plan = planSchema(db, SCHEMA_SQL);
+		check(plan.action === "upgrade" && plan.from === 4, "v4 is planned as an upgrade", plan);
+		const result = migrateSchema(db, { schemaSql: SCHEMA_SQL });
+		check(result.action === "upgrade" && result.from === 4 && result.to === SCHEMA_VERSION, "v4 migrates in place", result);
+		check(db.pragma("user_version", { simple: true }) === SCHEMA_VERSION, "user_version is current");
+		check(!tableNames(db).includes("blogs") && !tableNames(db).includes("blog_authors"), "the retired blog tables are dropped");
+		check(!columns(db, "payments").includes("hold_expires_at"), "the dropped v5 column is gone");
+		check(db.pragma("integrity_check", { simple: true }) === "ok", "integrity_check after the upgrade");
+		check(db.pragma("foreign_key_check").length === 0, "foreign_key_check after the upgrade");
+		check(moneyFingerprint(db).digest === beforeMoney.digest, "every id and money value is unchanged");
+		check(db.prepare("SELECT count(*) AS n FROM users").get().n === beforeCounts.users, "users untouched");
+		check(db.prepare("SELECT count(*) AS n FROM certificates").get().n === 2, "certificates untouched");
+		verifyBaseline(db, { expectVersion: SCHEMA_VERSION });
+		db.close();
+
+		const rerun = migrateSchema(open(path), { schemaSql: SCHEMA_SQL });
+		check(rerun.action === "none", "the upgraded database is current on the next boot", rerun.action);
+	}
+
+	section("unmarked v1 (marker lost) is refused, not upgraded");
 	{
 		const path = buildV1File("unmarked", { marker: 0 });
+		const before = snapshot(path);
 		const db = open(path);
-		const plan = planSchema(db, SCHEMA_SQL);
-		check(plan.action === "review", "an unmarked v1 shape is planned as review", plan.action);
-		const result = migrateSchema(db, { schemaSql: SCHEMA_SQL });
-		check(result.action === "review" && result.reviewed, "the boot reports the review", result);
-		check(db.pragma("user_version", { simple: true }) === SCHEMA_VERSION, "the marker is set after a successful review");
-		check(db.prepare("SELECT count(*) AS n FROM certificates").get().n === 1, "the row survived the review");
+		let planError = null;
+		try {
+			planSchema(db, SCHEMA_SQL);
+		} catch (err) {
+			planError = err;
+		}
+		check(planError?.code === "DB_UNRECOGNISED", "an unmarked v1 shape is refused at planning", planError?.code);
+		let error = null;
+		try {
+			migrateSchema(db, { schemaSql: SCHEMA_SQL });
+		} catch (err) {
+			error = err;
+		}
+		check(error?.code === "DB_UNRECOGNISED", "an unmarked v1 shape is refused as unsupported", error?.code);
+		check(/restore/i.test(error?.message ?? ""), "the unmarked refusal names the restore path", error?.message);
+		check(db.pragma("user_version", { simple: true }) === 0, "the refused file is not stamped");
 		db.close();
+		const after = snapshot(path);
+		check(JSON.stringify(after.objects) === JSON.stringify(before.objects), "the unmarked v1 file is unchanged");
+		check(JSON.stringify(after.counts) === JSON.stringify(before.counts), "no rows were written");
 	}
 
 	section("refusals, with no write");
@@ -675,7 +508,7 @@ try {
 			// What a newer build leaves behind: a schema this build cannot know,
 			// stamped above it. A marker-only test would let a re-apply run here.
 			db.exec("ALTER TABLE users ADD COLUMN future_only TEXT");
-			db.pragma("user_version = 6");
+			db.pragma("user_version = 7");
 			db.close();
 		}
 		const before = snapshot(newerPath);
@@ -713,7 +546,7 @@ try {
 				return err;
 			}
 		})();
-		check(lyingPlan?.code === "DB_SHAPE_INVALID", "a v2 marker on a v1 shape is refused", lyingPlan?.code);
+		check(lyingPlan?.code === "DB_TOO_OLD", "a v2 marker on a v1 shape is refused as pre-v4", lyingPlan?.code);
 		lyingDb.close();
 		const lyingAfter = snapshot(lyingPath);
 		check(
@@ -740,7 +573,7 @@ try {
 				return err;
 			}
 		})();
-		check(lyingV3Error?.code === "DB_SHAPE_INVALID", "a v3 marker on a v1 shape is refused", lyingV3Error?.code);
+		check(lyingV3Error?.code === "DB_TOO_OLD", "a v3 marker on a v1 shape is refused as pre-v4", lyingV3Error?.code);
 		lyingV3Db.close();
 		check(
 			JSON.stringify(snapshot(lyingV3Path).objects) === JSON.stringify(lyingV3Before.objects),
@@ -897,16 +730,17 @@ try {
 
 	section("a failing step rolls back");
 	{
-		const path = buildV1File("rollback");
+		const path = buildV4File("rollback-v4");
+		// Break the v4 -> v5 step halfway through: the blog tables are dropped
+		// first, then dropping `payments.hold_expires_at` fails because this
+		// view reads it. The whole step must roll back, blog tables included.
+		{
+			const breaker = open(path);
+			breaker.exec("CREATE VIEW v4_step_breaker AS SELECT hold_expires_at FROM payments;");
+			breaker.close();
+		}
 		const before = snapshot(path);
 		const db = open(path);
-
-		// Break the step halfway through: the outbox rebuild is done, and then the
-		// certificates copy hits a table that does not have the v1 column set.
-		// (`ALTER TABLE` drops the column the copy SELECTs.)
-		db.exec("ALTER TABLE certificates RENAME TO certificates_old");
-		db.exec("CREATE TABLE certificates AS SELECT id, event_id FROM certificates_old");
-		const shapesBefore = snapshot(path);
 
 		let failed = null;
 		try {
@@ -915,18 +749,14 @@ try {
 			failed = err;
 		}
 		check(failed instanceof SchemaMigrationError, "a broken step throws SchemaMigrationError", failed?.code);
-		check(
-			["MIGRATION_FAILED", "DB_SHAPE_INVALID", "MIGRATION_VERIFY_FAILED"].includes(failed?.code),
-			"the failure is classified",
-			failed?.code,
-		);
-		check(db.pragma("user_version", { simple: true }) === 1, "user_version is still 1 after the failure");
+		check(failed?.code === "MIGRATION_FAILED", "the failure is classified", failed?.code);
+		check(db.pragma("user_version", { simple: true }) === 4, "user_version is still 4 after the failure");
 		const afterFailed = snapshot(path);
 		check(
-			JSON.stringify(afterFailed.objects) === JSON.stringify(shapesBefore.objects),
-			"every intermediate object the step created was rolled back",
+			JSON.stringify(afterFailed.objects) === JSON.stringify(before.objects),
+			"every intermediate object the step created or dropped was rolled back",
 		);
-		check(!afterFailed.counts.event_volunteers, "no partially-created table is left behind");
+		check(afterFailed.counts.blogs === before.counts.blogs, "the dropped blog table is restored by the rollback");
 
 		// The connection is still usable: a refused migration is not a dead one.
 		check(db.prepare("SELECT count(*) AS n FROM users").get().n === before.counts.users, "queries still work");
@@ -935,13 +765,25 @@ try {
 
 	section("pre-flight is read-only");
 	{
-		const path = buildV1File("preflight");
+		const path = buildV4File("preflight-v4");
 		const before = snapshot(path);
 		const { plan, exists } = migrate.inspectDatabaseFile(path, { schemaSql: SCHEMA_SQL });
 		check(exists, "the file is reported present");
-		check(plan.action === "upgrade", "the pre-flight says it would upgrade", plan.action);
+		check(plan.action === "upgrade" && plan.from === 4, "the pre-flight says it would upgrade v4", plan);
 		const after = snapshot(path);
 		check(after.userVersion === before.userVersion, "the pre-flight changed no version");
+		check(JSON.stringify(after.objects) === JSON.stringify(before.objects), "the pre-flight changed no object");
+
+		// A pre-v4 file is identified as unsupported by pre-flight, not
+		// silently misclassified as fresh or current.
+		const oldPath = buildCurrentFile("preflight-v3", { version: 3 });
+		let oldError = null;
+		try {
+			migrate.inspectDatabaseFile(oldPath, { schemaSql: SCHEMA_SQL });
+		} catch (err) {
+			oldError = err;
+		}
+		check(oldError?.code === "DB_TOO_OLD", "pre-flight reports a v3 file as unsupported", oldError?.code);
 
 		const missing = migrate.inspectDatabaseFile(pathFor("does-not-exist"), { schemaSql: SCHEMA_SQL });
 		check(missing.exists === false && missing.plan.action === "create", "an absent file plans a create");
@@ -1052,6 +894,150 @@ try {
 		check(onDisk.pragma("user_version", { simple: true }) === SCHEMA_VERSION, "the app file is v4");
 		check(onDisk.pragma("integrity_check", { simple: true }) === "ok", "the app file is intact");
 		onDisk.close();
+	}
+
+	section("shipped v5 -> v6: rate_buckets added, every other row preserved");
+	{
+		// The v5 shape is the current baseline without rate_buckets. Seed it
+		// with the shared rows, stamp 5, and prove the step is purely
+		// additive: same counts everywhere else, empty buckets, version 6.
+		const path = pathFor("actual-v5");
+		{
+			const seed = open(path);
+			seed.pragma("journal_mode = WAL");
+			seed.exec("BEGIN IMMEDIATE");
+			seed.exec(v5Sql());
+			seed.exec(V2_SEED);
+			seed.pragma("user_version = 5");
+			seed.exec("COMMIT");
+			seed.close();
+		}
+		const before = snapshot(path);
+		check(before.userVersion === 5, "fixture starts at v5", before.userVersion);
+		check(!("rate_buckets" in before.counts), "v5 fixture has no rate_buckets table");
+
+		const db = open(path);
+		const plan = planSchema(db, SCHEMA_SQL);
+		check(plan.action === "upgrade" && plan.from === 5, "v5 is planned as an upgrade", plan);
+		const result = migrateSchema(db, { schemaSql: SCHEMA_SQL });
+		check(result.action === "upgrade" && result.from === 5, "v5 takes the upgrade path", result);
+		check(result.to === SCHEMA_VERSION && SCHEMA_VERSION === 6, "v5 lands on v6", result);
+		check(db.pragma("user_version", { simple: true }) === 6, "user_version is 6");
+		check(
+			db.prepare("SELECT count(*) AS n FROM rate_buckets").get().n === 0,
+			"rate_buckets starts empty on a migrated v5 database",
+		);
+		check(
+			db
+				.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'rate_buckets_reset_idx'")
+				.get() !== undefined,
+			"the reset_at_ms prune index exists",
+		);
+		verifyBaseline(db, { expectVersion: 6, schemaSql: SCHEMA_SQL });
+		db.close();
+
+		const after = snapshot(path);
+		for (const [table, count] of Object.entries(before.counts)) {
+			check(after.counts[table] === count, `v5->v6 preserved ${table} rows`, after.counts[table]);
+		}
+		check(after.counts.rate_buckets === 0, "the new table is the only addition");
+
+		// A v5-shaped file whose marker was lost reviews as v5 (not v4: the
+		// blog tables are gone) and still lands on v6 with rows intact.
+		const markerlessPath = pathFor("v5-markerless");
+		{
+			const seed = open(markerlessPath);
+			seed.exec("BEGIN IMMEDIATE");
+			seed.exec(v5Sql());
+			seed.exec(V2_SEED);
+			seed.exec("COMMIT");
+			seed.close();
+		}
+		const markerlessDb = open(markerlessPath);
+		const markerlessPlan = planSchema(markerlessDb, SCHEMA_SQL);
+		check(
+			markerlessPlan.action === "review" && markerlessPlan.from === 5,
+			"an unmarked v5 file reviews as v5",
+			markerlessPlan,
+		);
+		const markerlessResult = migrateSchema(markerlessDb, { schemaSql: SCHEMA_SQL });
+		check(markerlessResult.to === 6, "the unmarked v5 file lands on v6", markerlessResult);
+		check(
+			markerlessDb.prepare("SELECT count(*) AS n FROM certificates").get().n === 2,
+			"certificates survived the v5 review",
+		);
+		markerlessDb.close();
+
+		// Refusal cases for the new rung: a database newer than this build,
+		// and a v6-stamped file whose shape is really v5 (missing the table),
+		// are both refused without a write.
+		const futurePath = buildCurrentFile("future-v7", { version: 7 });
+		const futureDb = open(futurePath);
+		let futureError = null;
+		try {
+			migrateSchema(futureDb, { schemaSql: SCHEMA_SQL });
+		} catch (err) {
+			futureError = err;
+		}
+		check(futureError?.code === "DB_NEWER_THAN_BUILD", "a v7 database is refused by the v6 build", futureError?.code);
+		futureDb.close();
+		check(snapshot(futurePath).userVersion === 7, "the refused future database is untouched");
+
+		const lyingPath = pathFor("v5-stamped-v6");
+		{
+			const seed = open(lyingPath);
+			seed.exec("BEGIN IMMEDIATE");
+			seed.exec(v5Sql());
+			seed.exec(V2_SEED);
+			seed.pragma("user_version = 6");
+			seed.exec("COMMIT");
+			seed.close();
+		}
+		const lyingDb = open(lyingPath);
+		let lyingError = null;
+		try {
+			migrateSchema(lyingDb, { schemaSql: SCHEMA_SQL });
+		} catch (err) {
+			lyingError = err;
+		}
+		check(
+			lyingError?.code === "DB_SHAPE_INVALID",
+			"a v6 stamp on a v5 shape (no rate_buckets) is refused, not trusted",
+			lyingError?.code,
+		);
+		lyingDb.close();
+
+		// A v4 shape mis-stamped as v5: the blog tables v5 dropped are still
+		// there, so the file is not v5 whatever its marker claims. Refuse
+		// rather than skipping migrateV4ToV5 and landing on v6 with them.
+		const misStampedPath = pathFor("v4-stamped-v5");
+		{
+			const seed = open(misStampedPath);
+			seed.exec("BEGIN IMMEDIATE");
+			seed.exec(v5Sql());
+			seed.exec("CREATE TABLE blogs (id TEXT PRIMARY KEY); CREATE TABLE blog_authors (id TEXT PRIMARY KEY);");
+			seed.exec(V2_SEED);
+			seed.pragma("user_version = 5");
+			seed.exec("COMMIT");
+			seed.close();
+		}
+		const misStampedDb = open(misStampedPath);
+		let misStampedError = null;
+		try {
+			migrateSchema(misStampedDb, { schemaSql: SCHEMA_SQL });
+		} catch (err) {
+			misStampedError = err;
+		}
+		check(
+			misStampedError?.code === "DB_SHAPE_INVALID",
+			"a v4 shape (blog tables present) stamped v5 is refused, not upgraded past the v5 step",
+			misStampedError?.code,
+		);
+		misStampedDb.close();
+		check(
+			snapshot(misStampedPath).userVersion === 5,
+			"the refused mis-stamped database is not stamped v6",
+		);
 	}
 } finally {
 	rmSync(workDir, { recursive: true, force: true });

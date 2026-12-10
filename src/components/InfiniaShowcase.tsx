@@ -1,6 +1,5 @@
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ArrowUpRight, Maximize2, X } from "lucide-react";
-import { Dialog } from "radix-ui";
 import { Link } from "react-router";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -19,25 +18,36 @@ function Photo({ photo, priority = false, decorative = false }: { photo: Flagshi
 }
 function MediaView({ photo, poster = false, compact = false }: { photo: FlagshipImage; poster?: boolean; compact?: boolean }) {
   const [open, setOpen] = useState(false);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const triggerRef = useRef<HTMLAnchorElement>(null);
+  const titleId = useId();
+  // Native <dialog> (same pattern as Navbar/LoginModal): it keeps the Radix
+  // Dialog chunk — and the shared primitives chunk behind it — off this
+  // route, which the native navbar no longer pulls them into either.
+  useEffect(() => {
+    if (open && dialogRef.current && !dialogRef.current.open) dialogRef.current.showModal();
+  }, [open]);
   return <figure className={`${poster ? "infinia-poster" : "infinia-photo"}${compact ? " infinia-poster-compact" : ""}`}>
-    <Dialog.Root open={open} onOpenChange={setOpen}>
-      <Dialog.Trigger asChild>
-        <a href={photo.src} onClick={event => { event.preventDefault(); setOpen(true); }} aria-label={compact ? `View original poster — ${photo.caption}` : `View ${photo.caption}`} className="infinia-media-trigger">
-          <Photo photo={photo} decorative />{compact ? <span className="infinia-poster-label" aria-hidden="true">Original poster <ArrowUpRight size={16} /></span> : <span className="infinia-expand" aria-hidden="true"><Maximize2 size={16} /></span>}
-        </a>
-      </Dialog.Trigger>
-      <Dialog.Portal>
-        <Dialog.Overlay className="infinia-viewer-overlay" />
-        <Dialog.Content className="infinia-viewer">
-          <div className="infinia-viewer-top">
-            <Dialog.Title>{photo.caption}</Dialog.Title>
-            <Dialog.Close className="infinia-viewer-close" aria-label="Close image"><X size={22} /></Dialog.Close>
-          </div>
-          <Dialog.Description className="sr-only">{photo.alt}</Dialog.Description>
-          <img src={photo.src} alt={photo.alt} width={photo.width} height={photo.height} />
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <a ref={triggerRef} href={photo.src} onClick={event => { event.preventDefault(); setOpen(true); }} aria-label={compact ? `View original poster — ${photo.caption}` : `View ${photo.caption}`} className="infinia-media-trigger">
+      <Photo photo={photo} decorative />{compact ? <span className="infinia-poster-label" aria-hidden="true">Original poster <ArrowUpRight size={16} /></span> : <span className="infinia-expand" aria-hidden="true"><Maximize2 size={16} /></span>}
+    </a>
+    {open && (
+      /* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- backdrop click is a pointer enhancement; Esc (cancel) and the labelled close button are the keyboard paths */
+      <dialog
+        ref={dialogRef}
+        className="infinia-viewer"
+        aria-labelledby={titleId}
+        onClose={() => { setOpen(false); triggerRef.current?.focus(); }}
+        onClick={event => { if (event.target === event.currentTarget) event.currentTarget.close(); }}
+      >
+        <div className="infinia-viewer-top">
+          <h2 id={titleId}>{photo.caption}</h2>
+          <button type="button" className="infinia-viewer-close" aria-label="Close image" onClick={() => dialogRef.current?.close()}><X size={22} /></button>
+        </div>
+        <p className="sr-only">{photo.alt}</p>
+        <img src={photo.src} alt={photo.alt} width={photo.width} height={photo.height} />
+      </dialog>
+    )}
     <figcaption>{photo.caption}</figcaption>
   </figure>;
 }

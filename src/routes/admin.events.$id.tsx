@@ -44,6 +44,11 @@ import { runEventWorkflow } from "@/server/workspace/service";
 import { saveEventFromEditor } from "@/server/admin/events";
 import { getEventForEditor } from "@/server/admin/events";
 import { getPrivateDetails } from "@/server/registration/attendee-surfaces";
+import type { Coupon } from "@/types";
+import type {
+  AdminCancellationRequest, AdminEventOperations, AdminRegistrationOperationRow, EventCloseoutSummary, EventFinanceSummary,
+} from "@/server/admin/operations-types";
+import { parseEventPrivateDetails, parseEventSavePayload } from "@/server/admin/boundary-schemas";
 import { listSocietyOptions } from "@/server/admin/directory";
 
 const TABS = [
@@ -87,8 +92,8 @@ export const loader = ({ request, params }: LoaderFunctionArgs) => withAppErrors
     throw error;
   }
 
-  const permissions = (operations.permissions ?? {}) as Record<string, boolean>;
-  const closeout = operations.closeout as { applicable?: boolean } | undefined;
+  const permissions = operations.permissions;
+  const closeout = operations.closeout;
   const tabs = allowedTabs(permissions, Boolean(closeout?.applicable));
   const requested = url.searchParams.get("tab");
   const tab: Tab = tabs.includes(requested as Tab) ? (requested as Tab) : "overview";
@@ -103,7 +108,7 @@ export const loader = ({ request, params }: LoaderFunctionArgs) => withAppErrors
 
   const extra: {
     attendees?: Awaited<ReturnType<typeof listRegistrations>>;
-    editor?: { event: NonNullable<Awaited<ReturnType<typeof getEventForEditor>>>; coupons: unknown[]; privateDetails: unknown; societies: Awaited<ReturnType<typeof listSocietyOptions>> };
+    editor?: { event: NonNullable<Awaited<ReturnType<typeof getEventForEditor>>>; coupons: Coupon[]; privateDetails: Awaited<ReturnType<typeof getPrivateDetails>>; societies: Awaited<ReturnType<typeof listSocietyOptions>> };
     filters?: { q: string; status: string; payment: string; page: number };
     registration?: string;
   } = { registration: url.searchParams.get("registration") ?? "" };
@@ -130,7 +135,12 @@ export const loader = ({ request, params }: LoaderFunctionArgs) => withAppErrors
     const editor = await getEventForEditor(eventId);
     if (!editor) throw new Response("Event not found", { status: 404 });
     const [privateDetails, societies] = await Promise.all([getPrivateDetails(actor, eventId), listSocietyOptions()]);
-    extra.editor = { event: editor, coupons: (operations.coupons ?? []) as unknown[], privateDetails, societies };
+    extra.editor = {
+      event: editor,
+      coupons: (operations.coupons ?? []).map((coupon) => ({ ...coupon, event: eventId })),
+      privateDetails,
+      societies,
+    };
   }
 
   return { event: operations, tabs, tab, ...extra };
@@ -150,7 +160,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   try {
     switch (intent) {
       case "save": {
-        const payload = json("payload");
+        const payload = parseEventSavePayload(json("payload"));
         const banner = form.get("banner");
         const privateDetails = form.get("privateDetails");
         const saved = await saveEventFromEditor(actor, {
@@ -158,7 +168,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
           payload,
           banner: banner instanceof File ? banner : null,
           removeBanner: form.get("removeBanner") === "1",
-          privateDetails: typeof privateDetails === "string" ? (JSON.parse(privateDetails) as Record<string, unknown>) : null,
+          privateDetails: typeof privateDetails === "string" ? { ...parseEventPrivateDetails(JSON.parse(privateDetails)) } : null,
         });
         return { ok: true, id: saved.id };
       }
@@ -187,7 +197,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
         return { ok: true, message: "Registration updated" };
       }
       case "manual": {
-        const input = json("payload") as unknown as ManualRegistrationInputShape;
+        const input = json("payload");
         return { ok: true, ...(await createManualRegistration(actor, eventId, input)) };
       }
       case "cancellation-decision":
@@ -206,24 +216,22 @@ export async function action({ request, params }: ActionFunctionArgs) {
   }
 }
 
-type ManualRegistrationInputShape = Parameters<typeof createManualRegistration>[2];
-
 export default function EventWorkspace() {
   const data = useLoaderData<typeof loader>();
   const { id = "" } = useParams();
   const [, setSearchParams] = useSearchParams();
   const operations = data.event;
-  const permissions = (operations.permissions ?? {}) as Record<string, boolean>;
-  const event = operations.event as Record<string, unknown>;
-  const summary = operations.summary as Record<string, number | Record<string, { count: number; paidCount: number; amount: number }>>;
+  const permissions = operations.permissions;
+  const event = operations.event;
+  const summary = operations.summary;
   const canViewFinance = Boolean(permissions["finance.view"] || permissions["finance.manage"]);
-  const closeout = operations.closeout as { applicable?: boolean; blockers: unknown[] } | undefined;
-  const waitlist = (operations.waitlist ?? { waiting: 0, offered: 0, reserved: 0 }) as { waiting: number; offered: number; reserved: number };
-  const attendance = operations.attendance as { mode?: string; sessionCount?: number } | undefined;
-  const attention = (canViewFinance ? operations.attention ?? [] : []) as OperationRowShape[];
-  const cancellationRequests = (canViewFinance ? operations.cancellationRequests ?? [] : []) as CancellationRequestShape[];
-  const coupons = (operations.coupons ?? []) as CouponShape[];
-  const audit = (operations.audit ?? []) as AuditShape[];
+  const closeout = operations.closeout;
+  const waitlist = operations.waitlist ?? { waiting: 0, offered: 0, reserved: 0 };
+  const attendance = operations.attendance;
+  const attention: AdminRegistrationOperationRow[] = canViewFinance ? operations.attention ?? [] : [];
+  const cancellationRequests: AdminCancellationRequest[] = canViewFinance ? operations.cancellationRequests ?? [] : [];
+  const coupons = operations.coupons ?? [];
+  const audit = operations.audit ?? [];
   const sessionAttendanceActive = attendance?.mode === "sessions";
   const eventStatus = String(event.status ?? "");
   const eventCheckInActive = eventStatus === "published" && Boolean(event.checkInEnabled);
@@ -291,7 +299,7 @@ export default function EventWorkspace() {
       </div>
 
       <div className="space-y-6">
-        {data.tab === "overview" && <Overview eventId={id} event={event} summary={summary} permissions={permissions} canViewFinance={canViewFinance} attention={attention} waitlist={waitlist} />}
+        {data.tab === "overview" && <Overview eventId={id} event={event} summary={summary} permissions={permissions} canViewFinance={canViewFinance} attention={attention} waitlist={waitlist} financeDisclaimer={operations.financeDisclaimer} />}
         {data.tab === "closeout" && closeout && (
           <CloseoutTab closeout={closeout} canArchive={Boolean(permissions["events.archive"])} />
         )}
@@ -307,7 +315,7 @@ export default function EventWorkspace() {
         {data.tab === "team" && <EventTeamPanel eventId={id} societyId={String(event.society ?? "")} canManage={Boolean(permissions["assignments.manage"])} />}
         {data.tab === "activity" && <ActivityTab audit={audit} />}
         {data.tab === "settings" && data.editor && (
-          <EventForm mode="edit" eventId={id} initial={data.editor.event} bannerUrl={data.editor.event.banner ? `/files/events/${id}/${data.editor.event.banner}` : undefined} societies={data.editor.societies} coupons={data.editor.coupons as never} privateDetails={data.editor.privateDetails as never} allowSocietyTransfer={Boolean(permissions["events.edit"])} />
+          <EventForm mode="edit" eventId={id} initial={data.editor.event} bannerUrl={data.editor.event.banner ? `/files/events/${id}/${data.editor.event.banner}` : undefined} societies={data.editor.societies} coupons={data.editor.coupons} privateDetails={data.editor.privateDetails} allowSocietyTransfer={Boolean(permissions["events.edit"])} />
         )}
       </div>
 
@@ -317,19 +325,19 @@ export default function EventWorkspace() {
   );
 }
 
-type OperationRowShape = Parameters<typeof OperationRow>[0]["row"];
-type CancellationRequestShape = Parameters<typeof CancellationDecisionDialog>[0]["state"] extends infer T ? T extends { item: infer I } ? I : never : never;
-type CouponShape = { id: string; code: string; discountPercent: number; maxUsed?: number; maxUses: number; usedCount: number; expiresAt?: string; isActive: boolean };
-type AuditShape = { id: string; action: string; note: string; actor: string; registration: string; created: string };
+type OperationRowShape = AdminRegistrationOperationRow;
+type CancellationRequestShape = AdminCancellationRequest;
+type AuditShape = NonNullable<AdminEventOperations["audit"]>[number];
 
-function Overview({ eventId, event, summary, permissions, canViewFinance, attention, waitlist }: {
+function Overview({ eventId, event, summary, permissions, canViewFinance, attention, waitlist, financeDisclaimer }: {
   eventId: string;
-  event: Record<string, unknown>;
-  summary: Record<string, number | Record<string, { count: number; paidCount: number; amount: number }>>;
+  event: AdminEventOperations["event"];
+  summary: EventFinanceSummary;
   permissions: Record<string, boolean>;
   canViewFinance: boolean;
   attention: OperationRowShape[];
   waitlist: { waiting: number; offered: number; reserved: number };
+  financeDisclaimer?: string;
 }) {
   const [resolution, setResolution] = useState<ResolutionState | null>(null);
   const fetcher = useFetcher<{ ok: boolean; error?: string }>();
@@ -364,7 +372,7 @@ function Overview({ eventId, event, summary, permissions, canViewFinance, attent
                 {attention.length === 0 ? (
                   <div className="rounded-xl border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground">No unresolved registration or payment states.</div>
                 ) : attention.slice(0, 8).map((row) => (
-                  <OperationRow key={row.id} row={row} permissions={permissions as never} canViewFinance={canViewFinance} compact pending={fetcher.state !== "idle"} sessionAttendanceActive={false} eventCheckInActive eventRegistrationActive onAction={(action, title) => setResolution({ row, action, title })} onImmediate={(action) => run(row, action)} />
+                  <OperationRow key={row.id} row={row} permissions={permissions} canViewFinance={canViewFinance} compact pending={fetcher.state !== "idle"} sessionAttendanceActive={false} eventCheckInActive eventRegistrationActive onAction={(action, title) => setResolution({ row, action, title })} onImmediate={(action) => run(row, action)} />
                 ))}
               </div>
             </CardContent>
@@ -380,7 +388,7 @@ function Overview({ eventId, event, summary, permissions, canViewFinance, attent
               <Button variant="outline" className="justify-start gap-3" asChild><a href={`/admin/events/registrations.csv?event=${eventId}`} download><Download className="h-4 w-4" />Export registrations CSV</a></Button>
               <RecomputeButton eventId={eventId} />
             </div>
-            {canViewFinance && <p className="mt-5 rounded-xl bg-muted/40 p-3 text-xs leading-relaxed text-muted-foreground">{String(event.financeDisclaimer ?? "Recorded collections are an application ledger, not a live bank balance.")}</p>}
+            {canViewFinance && <p className="mt-5 rounded-xl bg-muted/40 p-3 text-xs leading-relaxed text-muted-foreground">{financeDisclaimer ?? "Recorded collections are an application ledger, not a live bank balance."}</p>}
           </CardContent>
         </Card>
       </div>
@@ -420,7 +428,7 @@ function RecomputeButton({ eventId: _eventId }: { eventId: string }) {
   );
 }
 
-function WorkflowPanel({ eventId, event, permissions }: { eventId: string; event: Record<string, unknown>; permissions: Record<string, boolean> }) {
+function WorkflowPanel({ eventId, event, permissions }: { eventId: string; event: AdminEventOperations["event"]; permissions: Record<string, boolean> }) {
   const fetcher = useFetcher<{ ok: boolean; error?: string }>();
   const canView = Boolean(permissions["events.edit"] || permissions["events.publish"] || permissions["events.cancel"] || permissions["events.archive"] || permissions["events.complete"]);
   if (!canView) return null;
@@ -428,8 +436,8 @@ function WorkflowPanel({ eventId, event, permissions }: { eventId: string; event
     <div>
       <input type="hidden" value={eventId} readOnly />
       <EventWorkflowPanel
-        event={event as never}
-        permissions={permissions as never}
+        event={event}
+        permissions={permissions}
         pending={fetcher.state !== "idle"}
         onAction={(action) => {
           const body = new FormData();
@@ -461,13 +469,13 @@ function CancelEvent({ title, canCancel }: { title: string; canCancel: boolean }
   );
 }
 
-function CloseoutTab({ closeout, canArchive }: { closeout: { applicable?: boolean; blockers: unknown[] }; canArchive: boolean }) {
+function CloseoutTab({ closeout, canArchive }: { closeout: EventCloseoutSummary; canArchive: boolean }) {
   const fetcher = useFetcher<{ ok: boolean; error?: string }>();
   const [, setSearchParams] = useSearchParams();
   return (
     <>
       <EventCloseoutPanel
-        closeout={closeout as never}
+        closeout={closeout}
         canArchive={canArchive}
         archivePending={fetcher.state !== "idle"}
         onOpenArea={(area) => setSearchParams({ tab: area }, { replace: true })}
@@ -571,7 +579,7 @@ function AttendeesTab({ eventId, page, filters, eventStatus, sessionAttendanceAc
 
 function PaymentsTab({ eventId, summary, attention, requests, canManage, permissions }: {
   eventId: string;
-  summary: Record<string, number | Record<string, { count: number; paidCount: number; amount: number }>>;
+  summary: EventFinanceSummary;
   attention: OperationRowShape[];
   requests: CancellationRequestShape[];
   canManage: boolean;
@@ -583,7 +591,7 @@ function PaymentsTab({ eventId, summary, attention, requests, canManage, permiss
   const fetcher = useFetcher<{ ok: boolean; error?: string }>();
   const [resolution, setResolution] = useState<ResolutionState | null>(null);
   const [decision, setDecision] = useState<CancellationDecisionState | null>(null);
-  const providers = (summary.providers ?? {}) as Record<string, { count: number; paidCount: number; amount: number }>;
+  const providers = summary.providers ?? {};
 
   return (
     <div className="space-y-6">
@@ -601,8 +609,8 @@ function PaymentsTab({ eventId, summary, attention, requests, canManage, permiss
             {requests.length === 0 ? (
               <div className="rounded-xl border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground">No active attendee refund requests.</div>
             ) : requests.map((item) => {
-              const row = item.registration as OperationRowShape | null;
-              const request = item.request as { id: string; status: string; reason: string; requestedAt: string };
+              const row = item.registration;
+              const request = item.request;
               const accepted = request.status === "accepted";
               return (
                 <div key={request.id} className={`rounded-xl border p-4 ${accepted ? "border-emerald-500/25 bg-emerald-500/5" : "border-amber-500/25 bg-amber-500/5"}`}>
@@ -644,7 +652,7 @@ function PaymentsTab({ eventId, summary, attention, requests, canManage, permiss
             {attention.filter((row) => (row.amount ?? 0) > 0).length === 0 ? (
               <div className="rounded-xl border border-dashed border-border px-4 py-12 text-center text-sm text-muted-foreground">No payment exceptions.</div>
             ) : attention.filter((row) => (row.amount ?? 0) > 0).map((row) => (
-              <OperationRow key={row.id} row={row} permissions={permissions as never} canViewFinance pending={fetcher.state !== "idle"} sessionAttendanceActive={false} eventCheckInActive eventRegistrationActive onAction={(action, title) => setResolution({ row, action, title })} onImmediate={(action) => {
+              <OperationRow key={row.id} row={row} permissions={permissions} canViewFinance pending={fetcher.state !== "idle"} sessionAttendanceActive={false} eventCheckInActive eventRegistrationActive onAction={(action, title) => setResolution({ row, action, title })} onImmediate={(action) => {
                 const body = new FormData();
                 body.set("intent", "command");
                 body.set("registrationId", row.id);
@@ -701,7 +709,7 @@ function PaymentsTab({ eventId, summary, attention, requests, canManage, permiss
   );
 }
 
-function CouponsTab({ eventId, coupons, canManage }: { eventId: string; coupons: CouponShape[]; canManage: boolean }) {
+function CouponsTab({ eventId, coupons, canManage }: { eventId: string; coupons: NonNullable<AdminEventOperations["coupons"]>; canManage: boolean }) {
   return (
     <Card>
       <CardContent className="p-6">
@@ -752,7 +760,7 @@ function ActivityTab({ audit }: { audit: AuditShape[] }) {
 }
 
 /** Manual registration is a command, available from the overview. */
-function ManualAdd({ eventId, event, eventFull, canManage, eventRegistrationActive }: { eventId: string; event: Record<string, unknown>; eventFull: boolean; canManage: boolean; eventRegistrationActive: boolean }) {
+function ManualAdd({ eventId, event, eventFull, canManage, eventRegistrationActive }: { eventId: string; event: AdminEventOperations["event"]; eventFull: boolean; canManage: boolean; eventRegistrationActive: boolean }) {
   const fetcher = useFetcher<{ ok: boolean; error?: string }>();
   const [open, setOpen] = useState(false);
   if (!canManage || !eventRegistrationActive) return null;
@@ -764,8 +772,8 @@ function ManualAdd({ eventId, event, eventFull, canManage, eventRegistrationActi
         onOpenChange={setOpen}
         eventPrice={Number(event.price ?? 0)}
         eventFull={eventFull}
-        eligibleSemesters={(event.eligibleSemesters as string[] | undefined) ?? []}
-        eligibleProgrammes={(event.eligibleProgrammes as string[] | undefined) ?? []}
+        eligibleSemesters={event.eligibleSemesters ?? []}
+        eligibleProgrammes={event.eligibleProgrammes ?? []}
         pending={fetcher.state !== "idle"}
         onSubmit={(form: ManualFormState) => {
           const body = new FormData();

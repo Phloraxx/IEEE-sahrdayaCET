@@ -99,9 +99,12 @@ describe("SustainX event story", () => {
 
   it("uses a modal primitive for the mobile navigation sheet", () => {
     const navbar = read("src/components/Navbar.tsx");
-    expect(navbar).toContain("DialogPrimitive.Root");
-    expect(navbar).toContain("DialogPrimitive.Overlay");
-    expect(navbar).toContain("DialogPrimitive.Content");
+    // Native <dialog> replaces the Radix primitives (see
+    // public-radix-architecture.test.ts): showModal supplies the modal
+    // layer, ::backdrop the overlay, conditional render the unmount-on-close.
+    expect(navbar).toContain("<dialog");
+    expect(navbar).toContain("showModal");
+    expect(navbar).toContain("backdrop:bg-[#06111d]/35");
     expect(navbar).toContain('id="mobile-site-navigation"');
   });
 

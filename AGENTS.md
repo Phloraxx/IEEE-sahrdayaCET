@@ -49,6 +49,7 @@ src/routes/admin.*            the seven administrative workspaces and their sub-
 src/server/admin/guard.ts     the one administrative gate and AppError→HTTP mapping
 src/server/admin/catalog.ts   field allow-lists and audit for catalog rows
 src/server/admin/operations.ts barrel re-exporting operations-{read,manual,commands,cancellation,shared}.ts (event feed, manual registration, registration/waitlist/refund commands, cancellation decisions); DTOs in operations-types.ts
+src/server/admin/service.ts    barrel re-exporting service-{registrations,payments,health,users,events,shared}.ts (admin read/write services)
 src/server/                   application server: auth, authz, registration, payments,
                               attendance, certificates, notifications, collections
 src/server/public/            public credential-free SSR readers (direct SQLite)
@@ -104,9 +105,9 @@ Boot verifies more than `user_version`: a current database must match
 against a reference built from the schema file — every table, column, index
 (including partial/unique predicates), trigger, foreign key and `CHECK`
 expression — and refuses a mismatch as `DB_SHAPE_INVALID`. Extra objects and
-columns are tolerated, not fatal. `LEGACY_SHAPE_MARKERS` only classifies which
-historical version (v1–v3) wrote a file so the forward ladder can run; do not
-extend it to describe the current shape.
+columns are tolerated, not fatal. `LEGACY_SHAPE_MARKERS` only classifies shipped v4/v5 shapes so the
+forward ladder (v4 → v5 → v6) can run; pre-v4 files are refused
+(`DB_TOO_OLD`/`DB_UNRECOGNISED`). Do not extend it to describe the current shape.
 
 Current transactional/privileged command areas include event registration, coupon sync, user role changes, payment confirmation, ticket/check-in operations, attendance, certificates, and payment reconciliation.
 
