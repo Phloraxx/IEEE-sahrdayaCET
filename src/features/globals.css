@@ -395,9 +395,10 @@
 }
 
 /* Admin dark mode — derived navy ramp in Stripe order: canvas #0a1526,
-   card #101d33, blurple lifted to #7a6cff for contrast. Semantic hues
-   stay semantic (amber warning / rose error / green success), lifted
-   for the dark ground. */
+   card #101d33, blurple held at #635bff (passes AA with white text in
+   both modes; primary-as-text on dark uses the #9d94ff tint instead).
+   Semantic hues stay semantic (amber warning / rose error / green
+   success), lifted for the dark ground. */
 .dark .vh-admin {
   --background: #0a1526;
   --foreground: #e8edf5;
@@ -405,7 +406,7 @@
   --card-foreground: #e8edf5;
   --popover: #101d33;
   --popover-foreground: #e8edf5;
-  --primary: #7a6cff;
+  --primary: #635bff;
   --primary-foreground: #ffffff;
   --secondary: #16263f;
   --secondary-foreground: #e8edf5;
@@ -417,20 +418,20 @@
   --destructive-foreground: #ffffff;
   --border: #22314d;
   --input: #324864;
-  --ring: #7a6cff;
+  --ring: #635bff;
   --sidebar: #0a1526;
   --sidebar-foreground: #a3b3c9;
-  --sidebar-primary: #7a6cff;
+  --sidebar-primary: #635bff;
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #101d33;
   --sidebar-accent-foreground: #e8edf5;
   --sidebar-border: #22314d;
-  --sidebar-ring: #7a6cff;
+  --sidebar-ring: #635bff;
   --success: #2fbf8f;
   --success-foreground: #ffffff;
   --warning: #e0aa1e;
   --warning-foreground: #0a1526;
-  --info: #7a6cff;
+  --info: #635bff;
   --info-foreground: #ffffff;
   --danger: #e85d84;
   --danger-foreground: #ffffff;
