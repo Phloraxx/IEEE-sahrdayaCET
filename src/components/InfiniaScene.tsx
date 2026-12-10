@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { motion, useScroll, useTransform } from "framer-motion";
+import { motion, useMotionValue, useTransform } from "framer-motion";
 import { ArrowDown, Pause, Play } from "lucide-react";
 
 type Connection = EventTarget & { saveData?: boolean; effectiveType?: string };
@@ -22,7 +22,11 @@ export function useInfiniaScene(enabled = true) {
   const [ready, setReady] = useState(false);
   const [canPin, setCanPin] = useState(false);
   const [wide, setWide] = useState(false);
-  const { scrollYProgress } = useScroll({ target: section, offset: ["start start", "end end"] });
+  // Scroll progress is measured here, not via framer-motion's useScroll:
+  // useScroll snapshots the section height on mount, before the enhanced
+  // (145svh) height applies, and then reads progress 1 at scroll 0. This
+  // handler already re-measures live rects on scroll/resize (rAF-throttled).
+  const scrollYProgress = useMotionValue(0);
   const reveal = useTransform(scrollYProgress, [0, 1], ["inset(0% round 0px)", "inset(3% round 16px)"]);
 
   useEffect(() => {
@@ -39,6 +43,12 @@ export function useInfiniaScene(enabled = true) {
       const ownsCentre = !!rect && rect.top <= centre && rect.bottom > centre;
       setActive(ownsCentre);
       if (ownsCentre) setEntered(true);
+      const el = section.current;
+      if (el) {
+        const total = el.offsetHeight - window.innerHeight;
+        const passed = -el.getBoundingClientRect().top;
+        scrollYProgress.set(total > 0 ? Math.min(1, Math.max(0, passed / total)) : 0);
+      }
     };
     const queue = () => { if (!pending) pending = requestAnimationFrame(measure); };
     const preferences = () => setAllowed(!motionPreference.matches && !connection?.saveData && !["slow-2g", "2g"].includes(connection?.effectiveType ?? ""));
@@ -57,7 +67,7 @@ export function useInfiniaScene(enabled = true) {
       connection?.removeEventListener("change", preferences);
       document.removeEventListener("visibilitychange", visibility);
     };
-  }, [enabled]);
+  }, [enabled, scrollYProgress]);
 
   const showVideo = enabled && allowed && entered && !failed;
   useEffect(() => {

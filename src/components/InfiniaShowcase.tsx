@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { ArrowUpRight, Maximize2, X } from "lucide-react";
 import { Link } from "react-router";
+import { trapDialogTab } from "@/lib/dialog-focus-trap";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { InfiniaVideoChapters } from "@/components/InfiniaScene";
@@ -25,19 +26,25 @@ function MediaView({ photo, poster = false, compact = false }: { photo: Flagship
   // Dialog chunk — and the shared primitives chunk behind it — off this
   // route, which the native navbar no longer pulls them into either.
   useEffect(() => {
-    if (open && dialogRef.current && !dialogRef.current.open) dialogRef.current.showModal();
+    if (open && dialogRef.current && !dialogRef.current.open) {
+      dialogRef.current.showModal();
+      // Focus the first control explicitly: native modal focus starts on
+      // the dialog element, from where Tab can escape the trap.
+      dialogRef.current.querySelector<HTMLElement>("button, [href], [tabindex]:not([tabindex=\"-1\"])")?.focus();
+    }
   }, [open]);
   return <figure className={`${poster ? "infinia-poster" : "infinia-photo"}${compact ? " infinia-poster-compact" : ""}`}>
     <a ref={triggerRef} href={photo.src} onClick={event => { event.preventDefault(); setOpen(true); }} aria-label={compact ? `View original poster — ${photo.caption}` : `View ${photo.caption}`} className="infinia-media-trigger">
       <Photo photo={photo} decorative />{compact ? <span className="infinia-poster-label" aria-hidden="true">Original poster <ArrowUpRight size={16} /></span> : <span className="infinia-expand" aria-hidden="true"><Maximize2 size={16} /></span>}
     </a>
     {open && (
-      /* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- backdrop click is a pointer enhancement; Esc (cancel) and the labelled close button are the keyboard paths */
+      /* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- backdrop click is a pointer enhancement; Esc (cancel) and the labelled close button are the keyboard paths */
       <dialog
         ref={dialogRef}
         className="infinia-viewer"
         aria-labelledby={titleId}
         onClose={() => { setOpen(false); triggerRef.current?.focus(); }}
+        onKeyDown={trapDialogTab}
         onClick={event => { if (event.target === event.currentTarget) event.currentTarget.close(); }}
       >
         <div className="infinia-viewer-top">

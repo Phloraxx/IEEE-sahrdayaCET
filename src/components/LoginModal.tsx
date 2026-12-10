@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
+import { trapDialogTab } from '@/lib/dialog-focus-trap';
 import GoogleLoginButton from './GoogleLoginButton';
 import { MASCOT_BODY_PEEK, MASCOT_HEAD, PixelGrid } from './mascot';
 interface LoginModalProps { isOpen: boolean; onClose: () => void; message?: string; returnFocus?: () => HTMLElement | null; }
@@ -14,6 +15,10 @@ export default function LoginModal({ isOpen, onClose, message, returnFocus }: Lo
     if (!dialog) return;
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if (!dialog.open) dialog.showModal();
+    // Native modal focus starts on the dialog element itself; a Tab from
+    // there can leave the trap in some engines. Move focus to the first
+    // control explicitly (Radix focused the first focusable descendant).
+    dialog.querySelector<HTMLElement>('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')?.focus();
   }, [isOpen]);
   if (!isOpen) return null;
   const closeWithFocusReturn = () => {
@@ -23,12 +28,13 @@ export default function LoginModal({ isOpen, onClose, message, returnFocus }: Lo
     if (target) target.focus();
   };
   return (
-    /* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- backdrop click is a pointer enhancement; Esc (cancel) and the labelled close button are the keyboard paths */
+    /* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- backdrop click is a pointer enhancement; Esc (cancel) and the labelled close button are the keyboard paths */
     <dialog
       ref={dialogRef}
       aria-labelledby="login-modal-title"
       aria-describedby="login-modal-description"
       onClose={closeWithFocusReturn}
+      onKeyDown={trapDialogTab}
       onClick={(event) => { if (event.target === event.currentTarget) event.currentTarget.close(); }}
       className="fixed left-1/2 top-1/2 z-[131] m-0 max-h-[calc(100dvh-2rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-gray-200 bg-white p-0 shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-xs focus:outline-none"
     >
