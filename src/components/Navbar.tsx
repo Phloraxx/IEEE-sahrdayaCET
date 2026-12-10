@@ -139,6 +139,34 @@ export default function Navbar() {
     setShowUserMenu(false);
   };
 
+  // A popover in the top layer ignores the relative wrapper as its
+  // containing block in Chromium (it resolves to the full-height root,
+  // putting top-[calc(100%+8px)] thousands of pixels down the page), so
+  // absolute offsets from the trigger never land under the chip.
+  // Position the open menu explicitly from the trigger rect instead;
+  // the classes still position the no-popover-API fallback, in-flow.
+  const positionUserMenu = () => {
+    const menu = userMenuRef.current;
+    const trigger = userMenuTriggerRef.current;
+    if (!menu || !trigger || !menu.matches(":popover-open")) return;
+    const rect = trigger.getBoundingClientRect();
+    menu.style.position = "fixed";
+    menu.style.top = `${rect.bottom + 8}px`;
+    menu.style.right = `${Math.max(8, window.innerWidth - rect.right)}px`;
+    menu.style.left = "auto";
+  };
+
+  useEffect(() => {
+    if (!showUserMenu) return;
+    const reposition = () => positionUserMenu();
+    window.addEventListener("resize", reposition);
+    window.addEventListener("scroll", reposition, { passive: true });
+    return () => {
+      window.removeEventListener("resize", reposition);
+      window.removeEventListener("scroll", reposition);
+    };
+  }, [showUserMenu]);
+
   const handleMobileDialogClose = () => {
     setMobileMenuOpen(false);
     if (handoffToLoginRef.current) {
@@ -210,7 +238,11 @@ export default function Navbar() {
           role="menu"
           tabIndex={-1}
           aria-label="Account menu"
-          onToggle={(event) => setShowUserMenu((event as unknown as { newState?: string }).newState === "open")}
+          onToggle={(event) => {
+            const open = (event as unknown as { newState?: string }).newState === "open";
+            setShowUserMenu(open);
+            if (open) positionUserMenu();
+          }}
           onKeyDown={(event) => {
             if (event.key === "Escape") {
               event.preventDefault();
