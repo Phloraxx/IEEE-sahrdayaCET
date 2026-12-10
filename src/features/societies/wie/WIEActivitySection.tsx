@@ -181,9 +181,9 @@ export function WIEActivitySection({
         {featuredEvent ? (
           <motion.article
             initial={
-              reduceMotion ? false : { opacity: 0, y: 30, scale: 0.99 }
+              reduceMotion ? false : { y: 30, scale: 0.99 }
             }
-            whileInView={{ opacity: 1, y: 0, scale: 1 }}
+            whileInView={{ y: 0, scale: 1 }}
             viewport={{ once: true, amount: 0.15 }}
             transition={WIE_REVEAL_TRANSITION}
             className="group overflow-hidden rounded-[2.25rem] border border-[#2c1a31]/12 bg-white shadow-[0_30px_90px_rgba(50,25,58,0.1)] transition-shadow duration-500 hover:shadow-[0_38px_110px_rgba(50,25,58,0.15)] motion-reduce:transition-none"

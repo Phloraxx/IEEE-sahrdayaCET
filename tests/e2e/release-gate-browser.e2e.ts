@@ -200,6 +200,18 @@ test.describe("release gate — browser", () => {
 			const response = await page.goto("/societies/wie");
 			expect(response?.status()).toBe(200);
 			await expect(page.locator("h1").first()).toBeVisible();
+			// Deterministic settle: hero entrances are JS-driven and slower to
+			// finish on CI runners; axe must only ever see the settled state.
+			await page.evaluate(async () => {
+				await document.fonts.ready;
+				const finite = document
+					.getAnimations()
+					.filter((a) => a.playState === "running" && a.effect?.getTiming().iterations !== Infinity);
+				await Promise.race([
+					Promise.allSettled(finite.map((a) => a.finished)),
+					new Promise((resolve) => setTimeout(resolve, 3000)),
+				]);
+			});
 			await assertNoSevereAxe(page, "/societies/wie");
 		} finally {
 			const cleanup = new Database(releaseGateDbPath(), { timeout: 10_000 });
