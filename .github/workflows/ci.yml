@@ -56,6 +56,9 @@ env:
 # integration  every push and PR: the SQLite suites against real databases.
 # release-gate every push and PR: the compiled app over HTTP and in Chromium.
 # container-build PRs into main: validate the arm64 image without publishing.
+# migration-rehearsal PRs into main: when SCHEMA_VERSION or the migration
+#                files changed, boot the candidate image against a database
+#                built from the base branch's schema at the base version.
 # web-image    pushes to main or a manual run on main: publish by commit tree.
 #
 # PocketBase is not built or booted in CI (removed 2026-11-24). Its smoke,
@@ -431,6 +434,85 @@ jobs:
       # it for the public surfaces the release gate asks the runner build for.
       - name: Smoke the image
         run: bash scripts/smoke-web-image.sh "$IMAGE:ci-smoke"
+
+  # Prove the schema ladder in the PR that changes it — not for the first
+  # time inside the production CD run for the bump itself. When the PR
+  # changes SCHEMA_VERSION or any migration file, this builds the candidate
+  # image and boots it against a scratch DB created from the *base branch's*
+  # sqlite/schema.sql stamped with the base SCHEMA_VERSION, expecting the
+  # candidate version afterwards (scripts/migration-rehearsal.sh, the same
+  # gate CD runs). DDL-shape rehearsal only: row preservation across real
+  # data is proven by the integration suite's v1/v3/v5 fixtures. The skip
+  # decision fails closed: anything it cannot positively rule out rehearses.
+  migration-rehearsal:
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    env:
+      DOCKER_BUILD_RECORD_UPLOAD: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Decide whether a rehearsal is required
+        id: decide
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          base="origin/$BASE_REF"
+          git fetch --no-tags origin "$BASE_REF"
+          extract_version() {
+            # $1 = file content on stdin is avoided; $1 = rev:path
+            git show "$1" | sed -n 's/.*export const SCHEMA_VERSION = \([0-9][0-9]*\).*/\1/p' | head -1
+          }
+          candidate_version="$(sed -n 's/.*export const SCHEMA_VERSION = \([0-9][0-9]*\).*/\1/p' src/lib/db-migrate.server.ts | head -1)"
+          base_version="$(extract_version "$base:src/lib/db-migrate.server.ts")"
+          if [ -z "$candidate_version" ] || [ -z "$base_version" ]; then
+            echo "::error::could not read SCHEMA_VERSION from candidate or base; failing closed — the rehearsal must not be skipped on a parse error"
+            exit 1
+          fi
+          echo "base SCHEMA_VERSION=$base_version candidate SCHEMA_VERSION=$candidate_version"
+          git show "$base:sqlite/schema.sql" > "$RUNNER_TEMP/prev-schema.sql"
+          grep -q "CREATE TABLE" "$RUNNER_TEMP/prev-schema.sql" \
+            || { echo "::error::base schema has no CREATE TABLE; refusing to rehearse"; exit 1; }
+          changed="$(git diff --name-only "$base...HEAD")"
+          migration_files='^(sqlite/schema\.sql|src/lib/db-migrate\.server\.ts|src/lib/schema-manifest\.server\.ts|src/lib/db\.server\.ts|scripts/migration-rehearsal\.sh)$'
+          if [ "$candidate_version" != "$base_version" ] || echo "$changed" | grep -Eq "$migration_files"; then
+            echo "required=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::SCHEMA_VERSION unchanged ($candidate_version) and no migration files changed; rehearsal not required"
+            echo "required=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "base_version=$base_version" >> "$GITHUB_OUTPUT"
+          echo "candidate_version=$candidate_version" >> "$GITHUB_OUTPUT"
+      - name: Record the commit tree
+        if: steps.decide.outputs.required == 'true'
+        id: tree
+        run: echo "tree=$(git rev-parse HEAD^{tree})" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+        if: steps.decide.outputs.required == 'true'
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        if: steps.decide.outputs.required == 'true'
+        with:
+          context: .
+          file: Dockerfile
+          push: false
+          load: true
+          tags: ${{ env.IMAGE }}:ci-rehearsal
+          build-args: |
+            GIT_COMMIT=${{ github.sha }}
+            GIT_TREE=${{ steps.tree.outputs.tree }}
+          cache-from: type=gha,scope=web
+      - name: Rehearse the migration (base schema -> candidate)
+        if: steps.decide.outputs.required == 'true'
+        run: |
+          bash scripts/migration-rehearsal.sh \
+            --from-schema "$RUNNER_TEMP/prev-schema.sql" \
+            --from-version "${{ steps.decide.outputs.base_version }}" \
+            --expect-version "${{ steps.decide.outputs.candidate_version }}" \
+            --image "$IMAGE:ci-rehearsal"
 
   # Publish only from main. CD resolves the tested tree's image from GHCR.
   web-image:

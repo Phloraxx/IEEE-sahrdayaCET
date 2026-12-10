@@ -139,7 +139,7 @@ fi
 command -v docker >/dev/null || fail "docker is required for a real rehearsal"
 command -v python3 >/dev/null || fail "python3 is required"
 
-SCRATCH="$(mktemp -d)"
+SCRATCH="$(mktemp -d "${TMPDIR:-/tmp}/ieee-migration-rehearsal.XXXXXX")"
 cleanup() {
   docker rm -f ieee-migration-rehearsal >/dev/null 2>&1 || true
   if [[ "$KEEP_SCRATCH" == "1" ]]; then
@@ -151,6 +151,17 @@ cleanup() {
 trap cleanup EXIT
 
 mkdir -p "$SCRATCH/data"
+# The candidate image runs as the unprivileged `node` user (uid 1000), but
+# the scratch tree is created by the invoking user (mktemp makes it 0700).
+# SQLite needs write access to the directory (WAL sidecars) and the
+# database file, so a rehearsal as shipped could never boot — it only ever
+# passed --dry-run. In --db mode the scratch file is a copy of a real
+# backup: never make it world-readable; the docker chown below (after the
+# copy exists) hands it to the image user instead. Schema mode builds an
+# empty throwaway DB, where relaxing modes is safe.
+if [[ "$MODE" == "schema" ]]; then
+  chmod 0777 "$SCRATCH/data"
+fi
 TARGET="$SCRATCH/data/portal.db"
 if [[ "$MODE" == "schema" ]]; then
   py apply "$SCHEMA" "$TARGET"
@@ -176,6 +187,16 @@ fi
 [[ $((10#$BEFORE_VERSION)) -lt $((10#$EXPECT_VERSION)) ]] \
   || fail "scratch database is already at user_version=$BEFORE_VERSION (expect $EXPECT_VERSION); the rehearsal would prove nothing"
 echo "rehearsal: database at user_version=$BEFORE_VERSION; candidate expects $EXPECT_VERSION"
+if [[ "$MODE" == "schema" ]]; then
+  chmod 0666 "$TARGET"
+else
+  # Hand the backup copy to the image's `node` user (uid 1000) instead of
+  # relaxing its mode: the copy holds real data for the rehearsal's life.
+  docker run --rm --user root --entrypoint chown -v "$SCRATCH/data:/app/data" "$IMAGE" 1000:1000 /app/data /app/data/portal.db \
+    || fail "could not chown the scratch database for the image user"
+  chmod 0700 "$SCRATCH/data"
+  chmod 0600 "$TARGET"
+fi
 
 # Boot the candidate with rehearsal-only placeholder config (never secrets).
 # DEPLOY_ENV=staging keeps the production storage guard out of the way; the

@@ -37,6 +37,7 @@ import { listAssignments, createAssignment, deactivateAssignment, searchUsers } 
 import { listExecom, listSocietyOptions } from "@/server/admin/directory";
 import { createCatalogRecord, deleteCatalogRecord, updateCatalogRecord } from "@/server/admin/catalog";
 import { storeImageUpload } from "@/server/uploads/store";
+import { parseExecomDelete, parseExecomSave } from "@/server/admin/boundary-schemas";
 
 const TABS = [
   { id: "members", label: "Members" },
@@ -148,12 +149,13 @@ export async function action({ request }: ActionFunctionArgs) {
         // The committee directory row. Workspace linkage fields ride along in
         // the form but the catalog does not write them: appointments are made
         // on the Access tab, never from a directory entry.
-        const payload: Record<string, unknown> = {};
-        for (const field of ["name", "position", "department", "batch", "section", "sectionId", "order", "linkedin", "instagram", "portfolio", "email", "phone", "society"]) {
+        const candidate: Record<string, unknown> = {};
+        for (const field of ["name", "position", "department", "batch", "section", "sectionId", "order", "linkedin", "instagram", "portfolio", "email", "phone", "society", "memberId"]) {
           const value = form.get(field);
-          if (value !== null) payload[field] = String(value);
+          if (value !== null) candidate[field] = String(value);
         }
-        const memberId = String(form.get("memberId") ?? "");
+        const { memberId, ...fields } = parseExecomSave(candidate);
+        const payload: Record<string, unknown> = { ...fields };
         const saved = memberId
           ? await updateCatalogRecord(actor, "execom", memberId, payload)
           : await createCatalogRecord(actor, "execom", payload);
@@ -165,7 +167,7 @@ export async function action({ request }: ActionFunctionArgs) {
         return { ok: true, message: memberId ? "Committee member saved" : "Committee member added" };
       }
       case "execom-delete": {
-        await deleteCatalogRecord(actor, "execom", String(form.get("memberId") ?? ""));
+        await deleteCatalogRecord(actor, "execom", parseExecomDelete({ memberId: String(form.get("memberId") ?? "") }).memberId);
         return { ok: true, message: "Committee member removed" };
       }
       default:

@@ -799,6 +799,29 @@ CREATE TABLE IF NOT EXISTS community_profiles (
 );
 
 -- ---------------------------------------------------------------------------
+-- Rate-limit buckets (v6)
+-- ---------------------------------------------------------------------------
+-- Fixed-window counters backing `src/server/http/rate-limit.ts`. One row per
+-- (bucket, client key); `reset_at_ms` is the epoch-ms end of the window that
+-- started at the first hit after the previous window expired (the semantics
+-- the in-memory map had). Rows are ephemeral by design: expiry is lazy (an
+-- expired row reads as absent and is overwritten on the next hit) plus an
+-- opportunistic prune in the store. There is deliberately no updated_at /
+-- created_at pair and no touch trigger: this table is a counter cache, not a
+-- record, and backup/restore of it is best-effort (a restored copy may carry
+-- stale windows, which expire by `reset_at_ms` regardless).
+
+CREATE TABLE IF NOT EXISTS rate_buckets (
+	bucket       TEXT NOT NULL DEFAULT '',
+	client_key   TEXT NOT NULL,
+	count        INTEGER NOT NULL CHECK (count >= 1),
+	reset_at_ms  INTEGER NOT NULL,
+	PRIMARY KEY (bucket, client_key)
+);
+
+CREATE INDEX IF NOT EXISTS rate_buckets_reset_idx ON rate_buckets (reset_at_ms);
+
+-- ---------------------------------------------------------------------------
 -- updated_at triggers
 -- ---------------------------------------------------------------------------
 --

@@ -66,6 +66,8 @@ import { getEnv } from "./env.server";
  * 4 — financial and registration invariants in the schema: `refunded_paise <=
  *     collected_paise`, integer paise, fee arithmetic, non-null statuses, and
  *     the refund-sum triggers.
+ * 5 — blog tables and dead columns dropped.
+ * 6 — `rate_buckets` table for SQLite-backed rate limiting (additive).
  *
  * The number and its forward migrations live in `./db-migrate.server.ts`. This
  * re-export keeps `SCHEMA_VERSION` (and therefore existing tests and docs that
@@ -223,6 +225,27 @@ function getDatabase(): BetterSqliteDatabase {
 		globalForDb.__ieeeSqliteError = err;
 		throw err;
 	}
+}
+
+/**
+ * The shared connection, synchronously.
+ *
+ * For the one hot path that cannot await the connection lock: the rate
+ * limiter (`src/server/http/rate-limit.ts`), whose `allow()` is called
+ * synchronously from middleware and domain code. better-sqlite3 statements
+ * are synchronous, so a statement here still runs atomically against other
+ * JS — but it does not take the async lock, so a call made while another
+ * request's `withTransaction` is open joins that transaction (and rolls
+ * back with it) instead of queueing behind it. For a rate counter that
+ * coupling is acceptable and bounded; repositories must keep using
+ * `query()`/`withTransaction()`.
+ *
+ * Throws the remembered startup refusal when the database cannot be opened —
+ * deliberately: callers on this path fail closed rather than silently
+ * falling back to weaker in-process state.
+ */
+export function getDatabaseSync(): BetterSqliteDatabase {
+	return getDatabase();
 }
 
 /**

@@ -1,16 +1,28 @@
 /**
- * In-process token bucket.
+ * SQLite-backed fixed-window rate limiting (schema v6).
  *
- * There is no rate limiting anywhere else, and the app runs as one Node process
- * behind Traefik, so a per-process bucket is the right size of fix: it stops a
- * single client from hammering `/auth/*`, the webhook or a write endpoint
- * without adding a dependency or a shared store.
+ * There is no rate limiting anywhere else, and the app runs as one Node
+ * process behind Traefik. Buckets were an in-process `Map` until v6; they are
+ * now rows in `rate_buckets` on the application database, so counts survive
+ * a restart and are not silently reset by one.
  *
- * SINGLE-REPLICA ASSUMPTION (S-02): buckets live in this process's memory and
- * reset on restart. Limits are therefore per-replica — running a second
- * replica would multiply every limit by the replica count. The deployment is
- * pinned to one replica (Levelrail stop-first, `deploy.stop_first_default`);
- * do not scale out without first moving buckets to shared (SQLite) storage.
+ * Semantics are preserved exactly from the in-memory version: a window
+ * starts at the first hit after the previous window expired
+ * (`reset_at = firstHit + windowMs`), hits inside the window count up to
+ * `rule.limit`, a refused hit does not consume allowance, and the first hit
+ * at or after `reset_at` opens a fresh window and is allowed. The bucket
+ * name is `rule.bucket` (empty when a rule has none); the client key is the
+ * caller's full key string, which root middleware already prefixes with the
+ * bucket name — redundant, but it keeps keying identical to the Map era.
+ *
+ * DB-DOWN POLICY — fail closed, no memory fallback. App boot already
+ * requires the database (`prepareDatabaseOnBoot` exits the process on a
+ * refusal in production), so a request is only ever served with the DB up.
+ * If the DB becomes unavailable mid-flight, `allow()` throws the startup
+ * refusal instead of degrading to per-process counters: a silent in-memory
+ * fallback would reset every limit on exactly the errors an attacker would
+ * try to induce, and would create a second semantics to reason about. The
+ * cost is a 500 on the rate-limited path rather than an unlimited one.
  *
  * Keyed on the client address Cloudflare already forwards (`CF-Connecting-IP`,
  * falling back to the *last* `X-Forwarded-For` hop) — but only when proxy
@@ -18,19 +30,79 @@
  * usable key degrades to one shared bucket rather than no limit.
  */
 
+import type DatabaseType from "better-sqlite3";
+import { getDatabaseSync } from "@/lib/db.server";
+
 interface Bucket {
 	count: number;
-	resetAt: number;
+	reset_at_ms: number;
 }
 
-const buckets = new Map<string, Bucket>();
+/** A synchronous fixed-window counter store. */
+export interface RateBucketStore {
+	allow(key: string, rule: RateLimitRule, nowMs?: number): boolean;
+	/** Delete rows whose window has expired at `nowMs`. Returns rows deleted. */
+	prune(nowMs: number): number;
+	reset(): void;
+	size(): number;
+}
 
-/** Drop expired buckets so the map cannot grow without bound. */
-function sweep(now: number): void {
-	if (buckets.size < 5_000) return;
-	for (const [key, bucket] of buckets) {
-		if (bucket.resetAt <= now) buckets.delete(key);
-	}
+/** How often `allow()` opportunistically prunes expired rows (ms). */
+const PRUNE_INTERVAL_MS = 60_000;
+
+/**
+ * A bucket store on an open better-sqlite3 connection. The table must
+ * already exist (the app DB is migrated to v6 at boot; tests apply
+ * `sqlite/schema.sql` to their temp DB) — preparing statements here fails
+ * fast if it does not, which is the desired behaviour for a mis-opened DB.
+ *
+ * All statements are synchronous on the one connection, so the
+ * read-check-write sequence in `allow()` cannot interleave with another
+ * request in this process.
+ */
+export function createSqliteRateBucketStore(db: DatabaseType.Database): RateBucketStore {
+	const select = db.prepare("SELECT count, reset_at_ms FROM rate_buckets WHERE bucket = ? AND client_key = ?");
+	const openWindow = db.prepare(
+		`INSERT INTO rate_buckets (bucket, client_key, count, reset_at_ms) VALUES (?, ?, 1, ?)
+		 ON CONFLICT (bucket, client_key)
+		 DO UPDATE SET count = 1, reset_at_ms = excluded.reset_at_ms`,
+	);
+	const increment = db.prepare(
+		"UPDATE rate_buckets SET count = count + 1 WHERE bucket = ? AND client_key = ?",
+	);
+	const removeExpired = db.prepare("DELETE FROM rate_buckets WHERE reset_at_ms <= ?");
+	const clearAll = db.prepare("DELETE FROM rate_buckets");
+	const countAll = db.prepare("SELECT count(*) AS n FROM rate_buckets");
+
+	let lastPruneMs = Number.NEGATIVE_INFINITY;
+
+	const store: RateBucketStore = {
+		allow(key, rule, nowMs = Date.now()) {
+			if (nowMs - lastPruneMs >= PRUNE_INTERVAL_MS) {
+				store.prune(nowMs);
+			}
+			const bucket = rule.bucket ?? "";
+			const row = select.get(bucket, key) as Bucket | undefined;
+			if (!row || row.reset_at_ms <= nowMs) {
+				openWindow.run(bucket, key, nowMs + rule.windowMs);
+				return true;
+			}
+			if (row.count >= rule.limit) return false;
+			increment.run(bucket, key);
+			return true;
+		},
+		prune(nowMs) {
+			lastPruneMs = nowMs;
+			return removeExpired.run(nowMs).changes;
+		},
+		reset() {
+			clearAll.run();
+		},
+		size() {
+			return (countAll.get() as { n: number }).n;
+		},
+	};
+	return store;
 }
 
 export interface RateLimitRule {
@@ -98,17 +170,32 @@ export function clientKey(request: Request): string {
 	return "unknown";
 }
 
-/** True when the caller is inside the allowance. */
-export function allow(key: string, rule: RateLimitRule, nowMs = Date.now()): boolean {
-	sweep(nowMs);
-	const bucket = buckets.get(key);
-	if (!bucket || bucket.resetAt <= nowMs) {
-		buckets.set(key, { count: 1, resetAt: nowMs + rule.windowMs });
-		return true;
+/**
+ * The store `allow()` uses: an injected one (tests) or one built on the
+ * shared application database. The cache is keyed on the connection object
+ * so a `closeDatabase()` + reopen (tests switching files) cannot leave
+ * prepared statements bound to a closed connection.
+ */
+let injectedStore: RateBucketStore | undefined;
+let defaultCache: { db: DatabaseType.Database; store: RateBucketStore } | undefined;
+
+function resolveStore(): RateBucketStore {
+	if (injectedStore) return injectedStore;
+	const db = getDatabaseSync();
+	if (!defaultCache || defaultCache.db !== db) {
+		defaultCache = { db, store: createSqliteRateBucketStore(db) };
 	}
-	if (bucket.count >= rule.limit) return false;
-	bucket.count += 1;
-	return true;
+	return defaultCache.store;
+}
+
+/**
+ * True when the caller is inside the allowance.
+ *
+ * Throws when the database is unavailable — see the DB-down policy at the
+ * top of this module. There is deliberately no in-memory fallback.
+ */
+export function allow(key: string, rule: RateLimitRule, nowMs = Date.now()): boolean {
+	return resolveStore().allow(key, rule, nowMs);
 }
 
 /** Which rule (if any) applies to this request. */
@@ -132,17 +219,30 @@ export function ruleFor(request: Request): RateLimitRule | null {
 	return null;
 }
 
-/** Exported for tests. */
-export const __testing = { buckets, reset: () => buckets.clear() };
+/**
+ * Exported for tests. `useStore` injects a store over a temp DB (pass
+ * `undefined` to restore the application store); `reset` clears whichever
+ * store is active without forcing the application DB open — a test that
+ * has not resolved a store yet resets nothing.
+ */
+export const __testing = {
+	useStore(store: RateBucketStore | undefined): void {
+		injectedStore = store;
+	},
+	reset: () => {
+		if (injectedStore) injectedStore.reset();
+		else defaultCache?.store.reset();
+	},
+};
 
 /**
  * One-line boot description of the rate-limit posture (S-02), logged by the
- * server entry so the single-replica, per-process assumption and the proxy
- * trust state are visible in `docker logs` rather than implicit in env.
+ * server entry so the backed-store and proxy-trust state are visible in
+ * `docker logs` rather than implicit in env.
  */
 export function describeRateLimitPosture(): string {
 	return (
-		`rate limits: per-process buckets (single-replica deployment only; ` +
-		`limits multiply per replica), proxy headers ${proxyTrustEnabled() ? "trusted (TRUST_PROXY set)" : "NOT trusted (fail closed; set TRUST_PROXY=1 behind Cloudflare/Caddy)"}`
+		`rate limits: SQLite-backed buckets (rate_buckets, schema v6; counts survive restart), ` +
+		`DB-down fails closed (no in-memory fallback), proxy headers ${proxyTrustEnabled() ? "trusted (TRUST_PROXY set)" : "NOT trusted (fail closed; set TRUST_PROXY=1 behind Cloudflare/Caddy)"}`
 	);
 }
