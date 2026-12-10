@@ -42,6 +42,7 @@ import {
 	type ProviderRead,
 } from "@/server/payments/paygate";
 import {
+	asObject,
 	releaseReasonFor,
 	shouldReleasePendingRegistration,
 } from "@/server/payments/expiry";
@@ -58,17 +59,6 @@ export interface PendingRegistration {
 	created_at: string;
 	coupon_code: string | null;
 	payment_data: string | null;
-}
-
-function asObject(value: unknown): Record<string, unknown> {
-	if (!value) return {};
-	if (typeof value === "object") return value as Record<string, unknown>;
-	try {
-		const parsed = JSON.parse(String(value)) as unknown;
-		return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {};
-	} catch {
-		return {};
-	}
 }
 
 /** How many provider reads one pass may start. */

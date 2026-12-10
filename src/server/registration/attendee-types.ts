@@ -55,14 +55,6 @@ export interface EventWaitlistResponse {
   state: EventWaitlistState | null;
 }
 
-export interface EventJoinDetails {
-  whatsappGroupUrl: string;
-  virtualJoinUrl: string;
-  joinInstructions: string;
-  contactEmail: string;
-  contactPhone: string;
-}
-
 export interface PricingPreview {
   baseFeePaise: number;
   ieeeDiscountPercent: number;

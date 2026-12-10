@@ -39,9 +39,6 @@ import {
 import { loadAssignments } from "@/server/workspace/service";
 
 export const MAX_JSON_VALUE_BYTES = 16 * 1024;
-import type { ActionFunctionArgs } from "react-router";
-import { requireApiUser } from "@/server/auth/session.server";
-import { json, methodNotAllowed, readJsonBody, toErrorResponse } from "@/server/http/api";
 import { safeUnlinkUpload } from "@/server/uploads/paths";
 import { WorkspaceError } from "@/server/workspace/service";
 
@@ -820,46 +817,3 @@ export async function deleteCatalogRecord(
 	}
 }
 
-export async function catalogCollectionAction(
-	entity: AdminCatalogEntity,
-	{ request }: ActionFunctionArgs,
-): Promise<Response> {
-	if (request.method !== "POST") return methodNotAllowed();
-	try {
-		const { user } = await requireApiUser(request);
-		const parsed = await readJsonBody(request);
-		if (!parsed.ok) return json({ code: parsed.code, error: parsed.error }, parsed.status);
-		const created = await createCatalogRecord({ id: user.id, role: user.role }, entity, parsed.body);
-		return json(created, 201);
-	} catch (error) {
-		return toErrorResponse(error);
-	}
-}
-
-export async function catalogItemAction(
-	entity: AdminCatalogEntity,
-	{ request, params }: ActionFunctionArgs,
-): Promise<Response> {
-	const id = params.id ?? "";
-	if (request.method === "PATCH") {
-		try {
-			const { user } = await requireApiUser(request);
-			const parsed = await readJsonBody(request);
-			if (!parsed.ok) return json({ code: parsed.code, error: parsed.error }, parsed.status);
-			const updated = await updateCatalogRecord({ id: user.id, role: user.role }, entity, id, parsed.body);
-			return json(updated);
-		} catch (error) {
-			return toErrorResponse(error);
-		}
-	}
-	if (request.method === "DELETE") {
-		try {
-			const { user } = await requireApiUser(request);
-			await deleteCatalogRecord({ id: user.id, role: user.role }, entity, id);
-			return new Response(null, { status: 204 });
-		} catch (error) {
-			return toErrorResponse(error);
-		}
-	}
-	return methodNotAllowed();
-}

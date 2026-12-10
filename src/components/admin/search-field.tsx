@@ -1,17 +1,7 @@
 import { Search, X } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useId } from "react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-
-/** Debounce rapidly changing search input before firing server queries. */
-export function useDebouncedValue<T>(value: T, delayMs = 250): T {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), delayMs);
-    return () => clearTimeout(timer);
-  }, [value, delayMs]);
-  return debounced;
-}
 
 interface SearchFieldProps {
   id?: string;

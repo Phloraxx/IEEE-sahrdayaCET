@@ -21,8 +21,6 @@ export type CertificateType = (typeof CERTIFICATE_TYPES)[number];
 
 export const AUDIENCE_TYPES = ["selected", "checked_in", "confirmed", "attendance_qualified"] as const;
 
-export type AudienceType = (typeof AUDIENCE_TYPES)[number];
-
 export const ALLOWED_PLACEHOLDERS = [
 	"name",
 	"firstName",
