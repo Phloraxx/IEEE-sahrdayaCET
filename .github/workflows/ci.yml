@@ -247,10 +247,17 @@ jobs:
         # a different distribution. PLAYWRIGHT_RUNNER is the pinned image name,
         # so the key moves when the pin does.
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        id: pw-cache
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ env.PLAYWRIGHT_CACHE_VERSION }}-${{ env.PLAYWRIGHT_RUNNER }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
       - name: Install Playwright Chromium
+        env:
+          # Exact-key cache hit only: the cached tree is the same Playwright
+          # build on the same runner image/arch this job pinned above, so
+          # re-downloading the shell would only re-verify what the cache
+          # already restored. A miss still installs (and re-saves) normally.
+          PLAYWRIGHT_CACHE_HIT: ${{ steps.pw-cache.outputs.cache-hit }}
         # The pin above is what makes this work: Playwright refuses `--with-deps`
         # on Ubuntu 26.04. Keep Chromium: the gate spec launches a real browser,
         # so dropping it would silently reduce the gate.
@@ -291,7 +298,11 @@ jobs:
             echo "browser libraries not on this runner: ${missing[*]}"
             bunx playwright install-deps chromium
           fi
-          bunx playwright install --only-shell chromium
+          if [ "$PLAYWRIGHT_CACHE_HIT" = "true" ]; then
+            echo "Playwright browsers restored from cache for this exact version; skipping download."
+          else
+            bunx playwright install --only-shell chromium
+          fi
       - name: Build the app
         # No GIT_COMMIT/GIT_TREE here on purpose: the release gate exercises a
         # local-provenance build. The `web-image` job is the one that bakes the
@@ -515,8 +526,13 @@ jobs:
             --image "$IMAGE:ci-rehearsal"
 
   # Publish only from main. CD resolves the tested tree's image from GHCR.
+  # Publishes as soon as checks + integration pass, without waiting for the
+  # release gate: CD promotes the tree image only after the whole CI workflow
+  # succeeds, so a red gate can never ship this image — it sits inert,
+  # tree-tagged, in the registry. Running it in parallel with the gate takes
+  # the image build off the critical path (was ~1 min of main-push wall).
   web-image:
-    needs: [checks, integration, release-gate]
+    needs: [checks, integration]
     if: >-
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
