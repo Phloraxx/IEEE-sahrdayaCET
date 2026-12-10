@@ -40,21 +40,26 @@ can still resign. The decision is made inside the write transaction, after
 re-reading the actor's assignments, so a revocation that commits first cannot
 authorize the grant.
 
-### 2. Read-only collection policy & typed admin catalog
+### 2. Typed public readers & admin catalog (no generic records surface)
 
-`src/server/records/policy.ts` is the read-only allow-list behind `GET /api/records/:name` (mutations return 405 Method Not Allowed):
+The retired generic records endpoint and its former policy modules are gone. The rules they enforced now live at the two remaining
+read/write surfaces:
 
-- only listed collections and live table columns are reachable;
-- `read: "public"` collections carry a predicate and a field projection, so an
-  anonymous caller cannot read drafts or internal approval/finance fields;
-- `read: "self"` is always filtered by the owner column, so
-  an admin capability cannot widen it;
-- `scopedRead` builds a predicate from the caller's own assignments, never from
-  the request;
-- the filter grammar supports `= != > >= < <= ~ !~`, `&&`, `||` and parentheses,
-  compiles to bound parameters, and validates every field against the live
-  schema. There is no SQL text from the client;
-- admin catalog writes (`societies`, `execom`, `events`) go through typed endpoints in `src/server/admin/catalog.ts` (`/api/admin/{societies,execom,events}(/:id)`), and uploads enforce strict directory containment plus symlink checks (`src/server/uploads/paths.ts`) and streamed byte limits (`src/server/http/api.ts`).
+- public and page reads go through typed loaders in `src/server/public/*.server.ts`,
+  which query SQLite directly and carry the publication predicates and field
+  projections (an anonymous caller cannot read drafts or internal
+  approval/finance fields);
+- admin catalog writes (`societies`, `execom`, `events`) go through the workspace
+  route actions into `src/server/admin/catalog.ts`, whose per-collection policy in
+  `src/server/admin/catalog-policy.ts` keeps the field allow-lists, the
+  `publicRead` predicate (`events` are public only when published/completed),
+  `publicOmit`/`publicFields` projections, and `scopedRead` predicates built from
+  the caller's own assignments — never from the request. Every field is validated
+  against the live schema; there is no SQL text from the client;
+- uploads enforce strict directory containment plus symlink checks (`src/server/uploads/paths.ts`) and streamed byte limits (`src/server/http/api.ts`).
+
+There is no endpoint that enumerates a table generically, so a missing field
+allow-list cannot become a read/write bypass.
 
 ### 3. Command routes
 
@@ -76,7 +81,7 @@ transaction as the change:
 
 - command routes call `audit()` (`src/server/audit.ts`);
 - generic collection creates, edits and deletes, and image uploads, call
-  `auditCollectionWrite()` (`src/server/records/audit.ts`), recording `<entity>.<kind>`, the entity
+  `auditCollectionWrite()` (`src/server/admin/audit-collection.ts`), recording `<entity>.<kind>`, the entity
   id, event/registration links, and only the changed columns.
 
 The table is readable only with `reports.view`, scoped by the caller's

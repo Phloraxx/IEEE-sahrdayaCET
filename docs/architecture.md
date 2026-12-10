@@ -92,7 +92,7 @@ Writes are named commands, never row edits: `save`, `workflow`, `cancel`, `archi
 
 ## Collection reads versus commands
 
-`/api/records/:name` is strictly read-only (`GET` only) via `src/server/records/policy.ts` and `src/server/records/expands.ts`. It backs the attendee/payment pages and their coupon and registration-memory helpers; it is no longer an administrative surface.
+There is no generic records endpoint (that surface and its server modules were retired in PR305). Public and page reads are typed SSR loaders over `src/server/public/*.server.ts`, which query SQLite directly and apply the publication/visibility rules there; attendee and payment pages read through the same server modules. Nothing browser-facing can enumerate a table generically.
 
 Administrative writes go through the workspace action into `src/server/admin/catalog.ts` (`createCatalogRecord`, `updateCatalogRecord`, `deleteCatalogRecord`), which keeps the field allow-lists, the branch-wide rules for structural fields, the upload columns and the audit row in one place.
 
@@ -176,7 +176,7 @@ transaction as the change:
 - command routes (publication, registration, payments, certificates, check-in,
   role changes) call `audit()` from `src/server/audit.ts`;
 - admin catalog writes (`src/server/admin/catalog.ts`) and image uploads record `admin_audit_log` rows via
-  `auditCollectionWrite()` (`src/server/records/audit.ts`), which records `<entity>.<kind>`, the
+  `auditCollectionWrite()` (`src/server/admin/audit-collection.ts`), which records `<entity>.<kind>`, the
   entity id, the event/registration links, and only the changed columns in
   `before`/`after`. A delete is audited before the row disappears, because
   `event_id` and `registration_id` are foreign keys with `ON DELETE SET NULL`.
@@ -225,6 +225,31 @@ Account roles are `user`, `chair`, `content`, and `admin`, stored on `users.role
 compatibility. Scoped workspace assignments expose the capability roles
 Organizer, Finance, Registration Staff, Check-in Staff, and Content Editor;
 historical role codes remain readable aliases.
+
+## Architecture decision: Better Auth, Drizzle and Zod deferred
+
+The recorded stack preference names Better Auth, Drizzle and Zod. All three were
+evaluated against this codebase and deliberately deferred; this note exists so
+the decision is not re-litigated (or silently drifted from) on the next pass.
+
+- **Better Auth — deferred.** The custom Google OAuth + opaque-session
+  implementation (`src/server/auth/google.server.ts`,
+  `src/server/auth/session.server.ts`) is competent — PKCE, signed state,
+  sha256-hashed tokens at rest, sliding expiry with an absolute cap — and
+  Better Auth would have to reproduce those semantics, including the test
+  surface, to save a few hundred lines. It would not replace the capability
+  model in `src/lib/capabilities.ts` / `src/server/authz/capabilities.ts`,
+  which is the actual authorization system. Revisit if a second identity
+  provider is ever required.
+- **Drizzle — deferred.** Adopting it means rewriting the raw SQL issued
+  through `src/lib/db.server.ts` across roughly ninety server files — a
+  funded project, not a cleanup. The single-writer better-sqlite3 process
+  makes hand-written SQL safe here, and the migration ladder plus schema
+  verification pin the shape. Revisit only with a rewrite budget.
+- **Zod — may come at HTTP boundaries later.** Field validation is currently
+  hand-rolled per caller. If adopted, it should land only at the HTTP/form
+  boundary (the `api.*` routes and admin actions), replacing per-caller
+  guards route by route; internal domain types stay as they are.
 
 ## Public rendering and SEO
 

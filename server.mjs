@@ -21,6 +21,7 @@ import compression from "compression";
 import express from "express";
 import morgan from "morgan";
 import { createRequestHandler } from "@react-router/express";
+import { canonicalRedirectPath } from "./src/lib/canonical-path.mjs";
 
 const buildModule = await import("./build/server/index.js");
 // The server build's manifest (publicPath, assetsBuildDirectory) is exported
@@ -33,33 +34,13 @@ app.disable("x-powered-by");
 
 // Canonical public paths, before React Router sees the request: its
 // trailing-slash handling redirects /Events to /Events/ before route
-// middleware runs, which would preserve the wrong case. The same rule lives
-// in root.tsx for the dev server; keep the two in step.
-const CANONICAL_FIRST_SEGMENTS = new Set([
-  "events", "societies", "infinia", "flagships", "about", "contact", "pricing",
-  "full-execom", "my-events", "verify", "admin", "register", "payment", "ticket",
-  "terms-and-conditions", "privacy-policy", "refund-and-cancellation-policy",
-  "shipping-and-delivery-policy",
-]);
+// middleware runs, which would preserve the wrong case. The rule lives in
+// src/lib/canonical-path.mjs, shared with root.tsx's dev-server middleware.
 app.use((req, res, next) => {
   if (req.method !== "GET" && req.method !== "HEAD") return next();
   const url = new URL(req.originalUrl, "http://internal");
-  const { pathname } = url;
-  if (pathname === "/_/") return next(); // probe canary, see root.tsx
-  if (pathname.startsWith("/api/") || pathname.startsWith("/files/") || pathname.startsWith("/auth/")) return next();
-  const isData = pathname.endsWith(".data");
-  const basePath = isData ? pathname.slice(0, -".data".length) : pathname;
-  // File-looking paths are assets (/Events/<photo>.jpg is a static public
-  // file), not documents to canonicalise. Mirrors root.tsx; keep in step.
-  const lastSegment = basePath.split("/").filter(Boolean).at(-1) ?? "";
-  if (lastSegment.includes(".")) return next();
-  const segments = basePath.split("/").filter(Boolean);
-  const first = segments[0]?.toLowerCase();
-  if (first && CANONICAL_FIRST_SEGMENTS.has(first)) segments[0] = first;
-  if (segments[0] === "societies" && segments[1]?.toLowerCase() === "wie") segments[1] = "wie";
-  if (segments[0] === "flagships" && segments[1]) segments[1] = segments[1].toLowerCase();
-  const canonical = `/${segments.join("/")}${isData ? ".data" : ""}`;
-  if (canonical === pathname) return next();
+  const canonical = canonicalRedirectPath(url.pathname);
+  if (canonical === null) return next();
   res.redirect(301, `${canonical}${url.search}`);
 });
 app.use(compression());

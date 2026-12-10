@@ -7,6 +7,7 @@
  * route: `pricing-preview` (a read with a coupon-attempt budget, so it stays a
  * POST), `register`, `waitlist-join` and `waitlist-leave`.
  */
+import { logWarn } from "@/lib/logger";
 import { useLoaderData, useParams } from "react-router";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 
@@ -154,7 +155,7 @@ async function pricingPreview(actor: { id: string }, eventId: string, couponCode
   );
   if (!result.ok) {
     if (result.code === "INVALID_COUPON" || result.code === "COUPON_EXHAUSTED") {
-      console.warn(`[pricing-preview] coupon rejected user=${actor.id} event=${event.id} reason=${result.code}`);
+      logWarn("pricing-preview", `coupon rejected user=${actor.id} event=${event.id} reason=${result.code}`);
       return { ok: false, error: couponNotApplicable.error, code: couponNotApplicable.code, status: 400 };
     }
     return { ok: false, error: result.error, code: result.code, status: result.status };

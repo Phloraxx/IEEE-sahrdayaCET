@@ -1,5 +1,6 @@
 /** Shared JSON helpers for the API route modules. */
 
+import { logError } from "@/lib/logger";
 import { AppError } from "@/server/http/errors";
 
 export function json(
@@ -28,7 +29,7 @@ export function toErrorResponse(error: unknown): Response {
 		return json({ error: error.message, code: error.code }, error.status);
 	}
 	if (error instanceof Response) return error;
-	console.error("[api] unhandled error:", error);
+	logError("api-unhandled", error);
 	return json({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
 }
 

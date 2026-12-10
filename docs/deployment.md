@@ -549,7 +549,7 @@ the declared MIME type. PNG, JPEG, WebP and GIF are accepted; SVG and HTML are
 rejected even when declared as `image/png`, so librsvg never sees browser-uploaded
 markup.
 
-**Collection visibility.** `/api/records/*` is read-only (`GET` only; mutations return 405) and applies publication state, not only deletion: events are public only when published/completed, societies only when not hidden, and execom `email`/`phone` are omitted. Staff with the matching capability (or an assignment scoped to the row) see the full set; scoped permissions come from active `organization_assignments`.
+**Collection visibility.** There is no browser-readable records endpoint; public reads are the typed SSR loaders in `src/server/public/*.server.ts`, and they apply publication state, not only deletion: events are public only when published/completed, societies only when not hidden, and execom `email`/`phone` are omitted. Staff with the matching capability (or an assignment scoped to the row) see the full set through the admin catalog (`src/server/admin/catalog-policy.ts`); scoped permissions come from active `organization_assignments`.
 
 **Workspace.** `/admin` requires `workspace.view`, not merely a session: an
 ordinary member gets a 403, not the admin shell.

@@ -116,6 +116,9 @@ COPY --from=build /app/build ./build
 COPY sqlite/ ./sqlite/
 COPY package.json ./package.json
 COPY server.mjs ./server.mjs
+# server.mjs imports the shared canonical-path module at runtime; it is
+# plain ESM precisely so this copy is the same code root.tsx is built with.
+COPY src/lib/canonical-path.mjs ./src/lib/canonical-path.mjs
 EXPOSE 3000
 USER node
 # Inspect a running deployment without opening its data:

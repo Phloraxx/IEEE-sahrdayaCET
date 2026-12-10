@@ -31,6 +31,7 @@
  *     the previous one finishes, aligned to the minute boundary.
  */
 
+import { logError, logInfo } from "@/lib/logger";
 import { isDue, msUntilNextMinute, DAY_MS, HOUR_MS, WEEK_MS } from "./clock";
 import { backupDirectory, latestBackupMs, runBackup } from "./backup";
 import { runOutboxPass } from "@/server/mail/worker";
@@ -95,7 +96,7 @@ export function jobsEnabled(): boolean {
 
 function log(message: string, detail?: Record<string, unknown>): void {
 	const suffix = detail ? ` ${JSON.stringify(detail)}` : "";
-	console.log(`[jobs] ${message}${suffix}`);
+	logInfo("jobs", `${message}${suffix}`);
 }
 
 async function safe(name: string, fn: () => Promise<void>): Promise<void> {
@@ -106,7 +107,7 @@ async function safe(name: string, fn: () => Promise<void>): Promise<void> {
 		const message = error instanceof Error ? error.message : String(error);
 		const current = state();
 		current.lastError = `${name}: ${message}`;
-		console.error(`[jobs] ${name} failed: ${message}`);
+		logError(`jobs-${name}`, new Error(message));
 	}
 }
 
