@@ -24,10 +24,13 @@
  *   - `/events/:slug/calendar.ics` — an ICS resource with its own cache header.
  *   - `/robots.txt`, `/sitemap.xml` — their own cache headers.
  *
- * The 60 second `s-maxage` is a deliberate trade: an admin who publishes an
- * event sees it on the public site within a minute, and a shared cache absorbs
- * the traffic spike that follows a mail-out. `stale-while-revalidate` keeps a
- * visitor from ever waiting on the revalidation.
+ * The 300 second `s-maxage` is a deliberate trade: an admin who publishes an
+ * event sees it on the public site within five minutes at a warm edge node
+ * (immediately at the origin), and a shared cache absorbs the traffic spike
+ * that follows a mail-out. `stale-while-revalidate` keeps a visitor from ever
+ * waiting on the revalidation. (Raised from 60s after edge measurement showed
+ * a 60s window is almost always expired at any given Cloudflare node between
+ * visits, so the edge rarely absorbed anything.)
  */
 
 /**
@@ -39,7 +42,7 @@
  * Cache Rule instead (see docs/deployment.md).
  */
 export const PUBLIC_DOCUMENT_CACHE_CONTROL =
-	"public, s-maxage=60, stale-while-revalidate=300";
+	"public, s-maxage=300, stale-while-revalidate=300";
 
 /**
  * Every cacheable public page, as a matcher on `URL.pathname`.
