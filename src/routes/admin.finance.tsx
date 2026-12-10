@@ -91,7 +91,7 @@ export default function AdminFinance() {
           <div key={metric.label} className={`p-4 ${index < metrics.length - 1 ? "border-b border-border sm:border-r xl:border-b-0" : ""}`}>
             <div className="text-xs text-muted-foreground">{metric.label}</div>
             <div className="mt-1 font-mono text-xl font-semibold tabular-nums">{metric.value}</div>
-            <div className="mt-1 text-[11px] text-muted-foreground">{metric.detail}</div>
+            <div className="mt-1 text-xs text-muted-foreground">{metric.detail}</div>
           </div>
         ))}
       </div>
@@ -162,8 +162,8 @@ function PaymentRow({ row, attention = false }: { row: LedgerRow; attention?: bo
       </div>
       <div className="min-w-0">
         <Link to={`/admin/events/${row.eventId}`} className="truncate text-xs font-medium text-muted-foreground hover:text-foreground">{row.eventTitle || "Unknown event"}</Link>
-        <p className="mt-0.5 truncate font-mono text-[10px] text-muted-foreground">{providerLabel(row.provider)}{row.paymentMethod ? ` · ${row.paymentMethod}` : ""}</p>
-        {(row.capturedPaymentId || row.providerOrderId) && <p className="mt-0.5 truncate font-mono text-[10px] text-muted-foreground">{row.capturedPaymentId || row.providerOrderId}</p>}
+        <p className="mt-0.5 truncate font-mono text-xs text-muted-foreground">{providerLabel(row.provider)}{row.paymentMethod ? ` · ${row.paymentMethod}` : ""}</p>
+        {(row.capturedPaymentId || row.providerOrderId) && <p className="mt-0.5 truncate font-mono text-xs text-muted-foreground">{row.capturedPaymentId || row.providerOrderId}</p>}
       </div>
       <div className="grid grid-cols-3 gap-2 font-mono text-xs tabular-nums">
         <div><p className="text-[9px] uppercase tracking-wide text-muted-foreground">Fee</p><p>{money(row.feeAmount)}</p></div>
@@ -175,7 +175,7 @@ function PaymentRow({ row, attention = false }: { row: LedgerRow; attention?: bo
         {row.registrationStatus && <StatusBadge status={row.registrationStatus} kind="registration" />}
       </div>
       <div className="text-right">
-        <p className="text-[10px] text-muted-foreground">{formatDateTime(row.capturedAt || row.createdAt)}</p>
+        <p className="text-xs text-muted-foreground">{formatDateTime(row.capturedAt || row.createdAt)}</p>
         {attention && (
           <Link to={`/admin/events/${row.eventId}?tab=payments`} className="mt-1 inline-block text-xs font-medium text-primary hover:underline">
             Resolve

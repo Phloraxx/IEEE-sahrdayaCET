@@ -220,7 +220,7 @@ export function TemplatePreview({
           <ScanLine className="h-1/2 w-1/2 text-slate-900" />
         </button>}
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-3 px-1 pb-1 pt-3 text-[11px] text-slate-300">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-1 pb-1 pt-3 text-xs text-slate-300">
         <div className="flex flex-wrap items-center gap-3">
           <span className="font-mono tabular-nums">
             {previewUrl ? `${canvasWidth}×${canvasHeight}${artworkPending ? " · unsaved artwork" : ""}` : "Canvas pending"}
@@ -242,14 +242,14 @@ export function TemplatePreview({
               key={name}
               type="button"
               onClick={() => setPreviewName(name)}
-              className={`rounded-full border px-2.5 py-1 text-[10px] font-medium transition ${previewName === name ? "border-sky-300/60 bg-sky-300/15 text-white" : "border-white/15 text-slate-300 hover:border-white/30 hover:text-white"}`}
+              className={`rounded-full border px-2.5 py-1 text-xs font-medium transition ${previewName === name ? "border-sky-300/60 bg-sky-300/15 text-white" : "border-white/15 text-slate-300 hover:border-white/30 hover:text-white"}`}
               title={name}
             >
               {index === 2 ? "Very long" : index === 3 ? "Hyphen / apostrophe" : index === 5 ? "Accented" : name}
             </button>
           ))}
         </div>
-        <p className="mt-2 text-[10px] leading-relaxed text-slate-400">Stress-preview common name shapes before publishing. This preview mirrors the same deterministic fit heuristic at approximately {Math.round(fittedPreviewFontSize)} px; the production renderer still measures the real font and refuses clipping.</p>
+        <p className="mt-2 text-xs leading-relaxed text-slate-400">Stress-preview common name shapes before publishing. This preview mirrors the same deterministic fit heuristic at approximately {Math.round(fittedPreviewFontSize)} px; the production renderer still measures the real font and refuses clipping.</p>
       </div>
     </div>
   );
@@ -345,14 +345,14 @@ export function AssetInput({
       <Label htmlFor={id} className="flex items-center gap-2"><Upload className="h-3.5 w-3.5" />{label}</Label>
       <Input id={id} type="file" accept={accept} multiple={multiple} disabled={disabled}
         onChange={(event) => onFiles(Array.from(event.target.files ?? []))} className="cursor-pointer file:mr-3 file:border-0 file:bg-transparent file:text-xs file:font-semibold" />
-      <p className="truncate text-[11px] text-muted-foreground">{currentName || "No stored file"}</p>
+      <p className="truncate text-xs text-muted-foreground">{currentName || "No stored file"}</p>
     </div>
   );
 }
 
 export function TemplateStatus({ template }: { template: CertificateTemplate }) {
   return (
-    <span className={`inline-flex rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] ${statusClasses(template.status)}`}>
+    <span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold uppercase tracking-[0.14em] ${statusClasses(template.status)}`}>
       {template.status} · v{template.version}
     </span>
   );

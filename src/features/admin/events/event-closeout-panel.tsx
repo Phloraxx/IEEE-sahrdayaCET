@@ -64,10 +64,10 @@ export function EventCloseoutPanel({
             </div>
           </div>
           <div className="mt-5 grid gap-3 md:grid-cols-4">
-            <div className="rounded-xl border border-border bg-muted/20 p-4"><p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Pending registrations</p><p className="mt-2 font-mono text-2xl font-semibold">{closeout.metrics.pendingRegistrations}</p></div>
-            <div className="rounded-xl border border-border bg-muted/20 p-4"><p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Attendance sessions</p><p className="mt-2 font-mono text-2xl font-semibold">{closeout.metrics.attendanceSessions}</p></div>
-            <div className="rounded-xl border border-border bg-muted/20 p-4"><p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Manual corrections</p><p className="mt-2 font-mono text-2xl font-semibold">{closeout.metrics.attendanceCorrections}</p></div>
-            <div className="rounded-xl border border-border bg-muted/20 p-4"><p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Certificate attendance</p><p className="mt-2 text-sm font-semibold">{closeout.attendanceQualification.locked ? `Locked · v${closeout.attendanceQualification.version}` : closeout.attendanceQualification.sessionCount ? "Needs lock" : "Legacy / none"}</p></div>
+            <div className="rounded-xl border border-border bg-muted/20 p-4"><p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Pending registrations</p><p className="mt-2 font-mono text-2xl font-semibold">{closeout.metrics.pendingRegistrations}</p></div>
+            <div className="rounded-xl border border-border bg-muted/20 p-4"><p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Attendance sessions</p><p className="mt-2 font-mono text-2xl font-semibold">{closeout.metrics.attendanceSessions}</p></div>
+            <div className="rounded-xl border border-border bg-muted/20 p-4"><p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Manual corrections</p><p className="mt-2 font-mono text-2xl font-semibold">{closeout.metrics.attendanceCorrections}</p></div>
+            <div className="rounded-xl border border-border bg-muted/20 p-4"><p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Certificate attendance</p><p className="mt-2 text-sm font-semibold">{closeout.attendanceQualification.locked ? `Locked · v${closeout.attendanceQualification.version}` : closeout.attendanceQualification.sessionCount ? "Needs lock" : "Legacy / none"}</p></div>
           </div>
           {ready && canArchive && (
             <ConfirmButton
@@ -101,21 +101,21 @@ export function EventCloseoutPanel({
           />
           <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <div className="rounded-xl border border-border bg-muted/20 p-4">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Templates</p>
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Templates</p>
               <p className="mt-2 text-sm font-semibold">{certificates.templateCount ? `${certificates.publishedTemplateCount}/${certificates.templateCount} published` : "Not started"}</p>
             </div>
             <div className="rounded-xl border border-border bg-muted/20 p-4">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Issuance</p>
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Issuance</p>
               <p className="mt-2 text-sm font-semibold">{certificates.issuedCertificateCount} issued record{certificates.issuedCertificateCount === 1 ? "" : "s"}</p>
               <p className="mt-1 text-xs text-muted-foreground">{certificates.activeCertificateCount} active · {certificates.issuedBatchCount} batch{certificates.issuedBatchCount === 1 ? "" : "es"}</p>
             </div>
             <div className="rounded-xl border border-border bg-muted/20 p-4">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Mail accepted</p>
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Mail accepted</p>
               <p className="mt-2 text-sm font-semibold">{certificates.emailEligibleCount ? `${certificates.sentCount}/${certificates.emailEligibleCount} SMTP handoffs` : "No eligible mail yet"}</p>
               <p className="mt-1 text-xs text-muted-foreground">{certificates.failedCount} failed · {certificates.missingEmailCount} missing email · inbox delivery is not implied</p>
             </div>
             <div className="rounded-xl border border-border bg-muted/20 p-4">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Attendance basis</p>
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Attendance basis</p>
               <p className="mt-2 text-sm font-semibold">{closeout.attendanceQualification.locked ? `Locked · v${closeout.attendanceQualification.version}` : closeout.attendanceQualification.requiredSessionCount ? "Needs lock" : "Legacy / none"}</p>
             </div>
           </div>

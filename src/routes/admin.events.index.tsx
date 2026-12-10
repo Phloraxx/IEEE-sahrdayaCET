@@ -150,7 +150,7 @@ function Catalogue({
         </div>
       ) : (
         <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
-          <div className="hidden grid-cols-[1.7fr_1fr_120px_120px_96px_90px] gap-4 px-4 py-2.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground md:grid">
+          <div className="hidden grid-cols-[1.7fr_1fr_120px_120px_96px_90px] gap-4 px-4 py-2.5 text-xs font-medium uppercase tracking-wider text-muted-foreground md:grid">
             <span>Title</span><span>Society</span><span>Date</span><span>Status</span><span className="text-right">Regs</span><span className="sr-only">Actions</span>
           </div>
           {events.events.map((event) => (

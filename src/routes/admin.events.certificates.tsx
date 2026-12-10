@@ -155,17 +155,17 @@ export default function AdminCertificates() {
           <div className="hidden overflow-hidden rounded-2xl border border-border bg-card md:block">
             <div className="overflow-x-auto">
               <table className="w-full min-w-[1120px] text-sm">
-                <thead className="border-b border-border bg-muted/20 text-left text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
+                <thead className="border-b border-border bg-muted/20 text-left text-xs uppercase tracking-[0.14em] text-muted-foreground">
                   <tr><th className="px-4 py-3">Recipient</th><th className="px-4 py-3">Credential</th><th className="px-4 py-3">Event</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Delivery</th><th className="px-4 py-3">Issued</th><th className="px-4 py-3 text-right">Open</th></tr>
                 </thead>
                 <tbody>
                   {result.certificates.map((row) => (
                     <tr key={row.id} className="border-b border-border align-top last:border-b-0">
                       <td className="px-4 py-3"><p className="font-medium">{row.recipientName}</p><p className="mt-0.5 text-xs text-muted-foreground">{row.recipientEmail || "No email snapshot"}</p></td>
-                      <td className="px-4 py-3"><p className="font-mono text-xs font-semibold">{row.credentialId}</p><p className="mt-1 text-[10px] uppercase tracking-wider text-muted-foreground">{row.certificateType}</p></td>
+                      <td className="px-4 py-3"><p className="font-mono text-xs font-semibold">{row.credentialId}</p><p className="mt-1 text-xs uppercase tracking-wider text-muted-foreground">{row.certificateType}</p></td>
                       <td className="max-w-[280px] px-4 py-3"><p className="line-clamp-2 font-medium">{row.eventTitle}</p></td>
-                      <td className="px-4 py-3"><span className={`inline-flex rounded-full border px-2 py-1 text-[10px] font-semibold uppercase tracking-wider ${statusClasses(row.status)}`}>{row.status}</span></td>
-                      <td className="px-4 py-3"><p className="font-medium">{deliveryLabel(row.deliveryStatus)}</p>{row.lastError && <p className="mt-1 line-clamp-2 max-w-[220px] text-[10px] text-destructive" title={row.lastError}>{row.lastError}</p>}</td>
+                      <td className="px-4 py-3"><span className={`inline-flex rounded-full border px-2 py-1 text-xs font-semibold uppercase tracking-wider ${statusClasses(row.status)}`}>{row.status}</span></td>
+                      <td className="px-4 py-3"><p className="font-medium">{deliveryLabel(row.deliveryStatus)}</p>{row.lastError && <p className="mt-1 line-clamp-2 max-w-[220px] text-xs text-destructive" title={row.lastError}>{row.lastError}</p>}</td>
                       <td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">{formatDateTime(row.issuedAt)}</td>
                       <td className="px-4 py-3"><div className="flex justify-end gap-1"><Button variant="ghost" size="sm" className="h-8 gap-1.5 text-xs" asChild><a href={row.verificationUrl} target="_blank" rel="noreferrer">Verify <ExternalLink className="h-3.5 w-3.5" /></a></Button><Button variant="outline" size="sm" className="h-8 text-xs" asChild><Link to={`/admin/events/${row.eventId}?tab=certificates`}>Event</Link></Button></div></td>
                     </tr>
@@ -179,7 +179,7 @@ export default function AdminCertificates() {
             {result.certificates.map((row) => (
               <article key={row.id} className="rounded-2xl border border-border bg-card p-4">
                 <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0"><p className="truncate font-medium">{row.recipientName}</p><p className="mt-1 break-all font-mono text-[11px] text-muted-foreground">{row.credentialId}</p></div>
+                  <div className="min-w-0"><p className="truncate font-medium">{row.recipientName}</p><p className="mt-1 break-all font-mono text-xs text-muted-foreground">{row.credentialId}</p></div>
                   <span className={`shrink-0 rounded-full border px-2 py-1 text-[9px] font-semibold uppercase tracking-wider ${statusClasses(row.status)}`}>{row.status}</span>
                 </div>
                 <div className="mt-4 grid gap-3 border-t border-border pt-3 text-xs">
@@ -209,7 +209,7 @@ function Metric({ label, value, icon: Icon }: { label: string; value: number; ic
   return (
     <div className="rounded-xl border border-border bg-card p-4">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{label}</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">{label}</p>
         <Icon className="h-4 w-4 text-muted-foreground/55" />
       </div>
       <p className="mt-3 text-2xl font-semibold tracking-tight">{value.toLocaleString("en-IN")}</p>

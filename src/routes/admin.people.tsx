@@ -302,7 +302,7 @@ function MembersTab({ members }: { members: MembersResult }) {
         <Empty icon={<Users className="h-8 w-8 text-muted-foreground/40" />} title="No accounts match" detail="Try a different search term or role." />
       ) : (
         <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
-          <div className="hidden grid-cols-[1.6fr_1.4fr_130px_120px] gap-4 px-4 py-2.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground md:grid">
+          <div className="hidden grid-cols-[1.6fr_1.4fr_130px_120px] gap-4 px-4 py-2.5 text-xs font-medium uppercase tracking-wider text-muted-foreground md:grid">
             <span>Name</span>
             <span>Email</span>
             <span>Role</span>
@@ -321,19 +321,19 @@ function MembersTab({ members }: { members: MembersResult }) {
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium">{user.name || "—"}</p>
                   <p className="truncate text-xs text-muted-foreground md:hidden">{user.email}</p>
-                  <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{user.registrationsCount} registration{user.registrationsCount === 1 ? "" : "s"}</p>
+                  <p className="mt-0.5 truncate text-xs text-muted-foreground">{user.registrationsCount} registration{user.registrationsCount === 1 ? "" : "s"}</p>
                 </div>
               </div>
               <div className="truncate text-sm text-muted-foreground">{user.email}</div>
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant={user.role === "admin" ? "default" : "outline"}>{user.role}</Badge>
-                <Button type="button" variant="ghost" size="sm" onClick={() => setRoleChange({ user, role: user.role })}>
+                <Button type="button" variant="outline" size="sm" onClick={() => setRoleChange({ user, role: user.role })}>
                   Change
                 </Button>
               </div>
               <div className="font-mono text-xs tabular-nums text-muted-foreground">
                 {formatDateCell(user.createdAt)}
-                <button type="button" className="mt-1 block text-[11px] font-medium text-foreground/70 underline-offset-2 hover:underline" onClick={() => setMembershipUser(user)}>
+                <button type="button" className="mt-1 block text-xs font-medium text-foreground/70 underline-offset-2 hover:underline" onClick={() => setMembershipUser(user)}>
                   Membership
                 </button>
               </div>
@@ -450,7 +450,7 @@ function ExecomTab({ execom, societies, editingId, isAdmin }: { execom: ExecomRo
         <Empty icon={<UserCheck className="h-8 w-8 text-muted-foreground/40" />} title={execom.length ? "No members match" : "No committee members"} detail={execom.length ? "Try a different search term." : "Add the first member to build the directory."} />
       ) : (
         <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
-          <div className="hidden grid-cols-[1.5fr_1fr_88px_72px_1fr_88px] gap-4 px-4 py-2.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground md:grid">
+          <div className="hidden grid-cols-[1.5fr_1fr_88px_72px_1fr_88px] gap-4 px-4 py-2.5 text-xs font-medium uppercase tracking-wider text-muted-foreground md:grid">
             <span>Name</span><span>Position</span><span>Dept</span><span>Batch</span><span>Contact</span><span className="sr-only">Actions</span>
           </div>
           {filtered.map((member) => (
@@ -471,7 +471,7 @@ function ExecomTab({ execom, societies, editingId, isAdmin }: { execom: ExecomRo
               <div className="font-mono text-xs tabular-nums text-muted-foreground">{member.batch || "—"}</div>
               <div className="truncate text-xs text-muted-foreground">
                 {member.email || member.phone || "—"}
-                <span className="ml-2 hidden text-[10px] text-muted-foreground/70 md:inline">{member.societyName}</span>
+                <span className="ml-2 hidden text-xs text-muted-foreground/70 md:inline">{member.societyName}</span>
               </div>
               <div className="flex items-center justify-end gap-1">
                 {isAdmin ? (
@@ -536,7 +536,7 @@ function ExecomForm({ member, societies }: { member?: ExecomRow; societies: Soci
             </div>
             {userId ? (
               <div className="flex items-center justify-between rounded-lg border border-border bg-muted/25 px-3 py-2">
-                <div><p className="text-sm font-medium">Account linked</p><p className="font-mono text-[10px] text-muted-foreground">{userId}</p></div>
+                <div><p className="text-sm font-medium">Account linked</p><p className="font-mono text-xs text-muted-foreground">{userId}</p></div>
                 <Button type="button" variant="ghost" size="sm" onClick={() => setUserId("")}><X className="h-3.5 w-3.5" />Unlink</Button>
               </div>
             ) : (
@@ -585,7 +585,7 @@ function ExecomForm({ member, societies }: { member?: ExecomRow; societies: Soci
           <section className="grid gap-1.5">
             <Label htmlFor="execom-photo">Profile photo</Label>
             <Input id="execom-photo" name="photo" type="file" accept="image/*" />
-            {member?.photo && <p className="text-[11px] text-muted-foreground">Leave empty to keep the current photo.</p>}
+            {member?.photo && <p className="text-xs text-muted-foreground">Leave empty to keep the current photo.</p>}
           </section>
 
           {fetcher.data?.error && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">{fetcher.data.error}</p>}
@@ -708,7 +708,7 @@ function AccessTab({
                 </>
               )}
             </Field>
-            <Field label="Display title"><Input name="title" placeholder={roleLabel(roleCode)} /><p className="text-[11px] text-muted-foreground">Optional human-facing title; it does not change permissions.</p></Field>
+            <Field label="Display title"><Input name="title" placeholder={roleLabel(roleCode)} /><p className="text-xs text-muted-foreground">Optional human-facing title; it does not change permissions.</p></Field>
             <div className="grid gap-3 sm:grid-cols-3">
               <Field label="Term"><Input name="term" placeholder="2026–27" /></Field>
               <Field label="Starts"><Input name="startsAt" type="date" /></Field>
@@ -738,7 +738,7 @@ function AccessTab({
                       <Badge variant={assignment.active ? "secondary" : "outline"}>{assignment.active ? "Active" : "Inactive"}</Badge>
                     </div>
                     <p className="mt-1 text-xs text-muted-foreground">{assignment.title || roleLabel(assignment.accessRole || assignment.roleCode)} · {roleLabel(assignment.accessRole || assignment.roleCode)}</p>
-                    <p className="mt-1 font-mono text-[10px] text-muted-foreground">{assignment.term || "No term"} · {assignmentWindow(assignment.startsAt, assignment.endsAt)}</p>
+                    <p className="mt-1 font-mono text-xs text-muted-foreground">{assignment.term || "No term"} · {assignmentWindow(assignment.startsAt, assignment.endsAt)}</p>
                   </div>
                   {assignment.active && (
                     <FetcherCommand intent="assignment-deactivate" fields={{ assignmentId: assignment.id }} label="Remove" confirmMessage={`Remove ${assignment.userName || assignment.userEmail}'s access?`} variant="destructive" />
