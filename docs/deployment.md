@@ -1055,6 +1055,13 @@ still be in `-wal`, and a copy can capture a torn page mid-checkpoint.
 `VACUUM INTO` opens a read transaction and writes a fully materialised database,
 holding no write lock, so the app keeps serving.
 
+The `uploads/` tree may also contain `<collection>/<record-id>/variants/`
+directories holding write-once sharp resize variants generated on first
+request (see `src/server/uploads/variant-cache.server.ts`). They are
+regenerable derived bytes, keyed by source content hash, width, format and
+quality; including them in backups is harmless, and deleting the whole
+`variants/` tree is safe — variants regenerate lazily.
+
 Every archive is verified before it is published: `PRAGMA integrity_check`, a
 table-count floor, a zip CRC read-back, and a sha256 of both the database and
 the archive. A run that cannot verify its own output exits non-zero and leaves
