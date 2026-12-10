@@ -76,7 +76,7 @@ export function ConfirmButton({
     return (
       <div
         className={cn(
-          "animate-vh-pop-in flex items-center gap-2 rounded-md border border-danger/30 bg-danger/8 p-2",
+          "animate-vh-pop-in flex items-center gap-2 rounded-lg border border-danger/30 bg-danger/8 p-2",
           className,
         )}
         ref={containerRef}
@@ -90,7 +90,7 @@ export function ConfirmButton({
         <button
           type="button"
           disabled={disabled}
-          className="inline-flex h-7 items-center gap-1 rounded-md bg-danger px-2.5 text-xs font-medium text-danger-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex h-7 items-center gap-1 rounded-lg bg-danger px-2.5 text-xs font-medium text-danger-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
           onClick={handleConfirm}
         >
           <Check className="h-3 w-3" />
@@ -100,7 +100,7 @@ export function ConfirmButton({
           ref={cancelRef}
           type="button"
           disabled={disabled}
-          className="inline-flex h-7 items-center gap-1 rounded-md border border-border px-2.5 text-xs font-medium hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex h-7 items-center gap-1 rounded-lg border border-border px-2.5 text-xs font-medium hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
           onClick={handleCancel}
         >
           <X className="h-3 w-3" />
@@ -118,7 +118,7 @@ export function ConfirmButton({
     <button
       type="button"
       className={cn(
-        "inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border bg-background px-3 text-sm font-medium hover:bg-muted disabled:opacity-50",
+        "inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-border bg-background px-3 text-sm font-medium hover:bg-muted disabled:opacity-50",
         variant === "destructive" &&
           "border-danger/30 text-danger hover:bg-danger/8",
         className,

@@ -67,7 +67,7 @@ export function CouponManager({ coupons, onChange }: CouponManagerProps) {
                   })
                 }
                 placeholder="COUPON CODE"
-                className="flex-1 rounded-md border border-input bg-background px-2 py-1.5 text-sm font-mono uppercase outline-none focus:border-ring"
+                className="flex-1 rounded-lg border border-input bg-background px-2 py-1.5 text-sm font-mono uppercase outline-none focus:border-ring"
               />
               <button
                 type="button"
@@ -107,7 +107,7 @@ export function CouponManager({ coupons, onChange }: CouponManagerProps) {
                     })
                   }
                   placeholder="10"
-                  className="w-full rounded-md border border-input bg-background px-2 py-1 text-xs outline-none"
+                  className="w-full rounded-lg border border-input bg-background px-2 py-1 text-xs outline-none"
                 />
               </div>
               <div className="space-y-1">
@@ -126,7 +126,7 @@ export function CouponManager({ coupons, onChange }: CouponManagerProps) {
                     })
                   }
                   placeholder="0 = unlimited"
-                  className="w-full rounded-md border border-input bg-background px-2 py-1 text-xs outline-none"
+                  className="w-full rounded-lg border border-input bg-background px-2 py-1 text-xs outline-none"
                 />
               </div>
               <div className="space-y-1">
@@ -151,7 +151,7 @@ export function CouponManager({ coupons, onChange }: CouponManagerProps) {
                       expiresAt: fromAppDateTimeLocal(e.target.value) || "",
                     });
                   }}
-                  className="w-full rounded-md border border-input bg-background px-2 py-1 text-xs outline-none"
+                  className="w-full rounded-lg border border-input bg-background px-2 py-1 text-xs outline-none"
                 />
               </div>
               <div className="flex items-end">

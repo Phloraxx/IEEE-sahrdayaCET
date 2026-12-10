@@ -8,6 +8,14 @@ import { preferredWorkspacePath, requireWorkspace, withAppErrors } from "@/serve
 import { dashboardStats, type DashboardStats } from "@/server/admin/dashboard";
 import { formatDateTime } from "@/lib/dates";
 import { adminMeta } from "@/lib/admin-meta";
+import { useAuth } from "@/lib/auth-context";
+
+const ROLE_LABELS: Record<string, string> = {
+  admin: "Branch admin",
+  chair: "Chair",
+  content: "Content editor",
+  user: "Member",
+};
 
 function DashboardSkeleton() { return <div className="space-y-6"><Skeleton className="h-20 w-full" /><Skeleton className="h-52 w-full" /><div className="grid gap-4 lg:grid-cols-2"><Skeleton className="h-80" /><Skeleton className="h-80" /></div></div>; }
 function humanAction(value: string) { return value.replace(/[._-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()); }
@@ -27,11 +35,13 @@ export const loader = ({ request }: LoaderFunctionArgs) => withAppErrors(async (
   if (!managesOperations && preferred !== "/admin") throw redirect(preferred, 302);
 
   const stats: DashboardStats = await dashboardStats(actor);
-  return { stats };
+  return { stats, roleLabel: ROLE_LABELS[workspace.legacyRole] ?? "Workspace member" };
 });
 
 export default function AdminDashboard() {
-  const { stats } = useLoaderData<typeof loader>();
+  const { stats, roleLabel } = useLoaderData<typeof loader>();
+  const { user } = useAuth();
+  const firstName = user?.name?.split(" ")[0];
   if (!stats) return <DashboardSkeleton />;
 
   const attention = [
@@ -45,7 +55,7 @@ export default function AdminDashboard() {
 
   return <div className="space-y-7">
     <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-      <div><p className="text-xs font-medium text-muted-foreground">Operations</p><h1 className="mt-1 text-2xl font-semibold tracking-tight">What needs attention now</h1><p className="mt-1 text-sm text-muted-foreground">Exceptions first. Aggregate numbers are secondary.</p></div>
+      <div><p className="text-xs font-medium text-muted-foreground">Operations · {roleLabel}</p><h1 className="mt-1 text-2xl font-semibold tracking-tight">{firstName ? `Welcome back, ${firstName}` : "What needs attention now"}</h1><p className="mt-1 text-sm text-muted-foreground">{firstName ? "Here is what needs attention now." : "Exceptions first. Aggregate numbers are secondary."}</p></div>
       <div className="flex gap-2"><Link to="/admin/check-in" className="inline-flex h-9 items-center gap-1.5 rounded-md border border-border px-3 text-xs font-medium hover:bg-muted"><ScanLine className="h-3.5 w-3.5" />Check-in</Link><Link to="/admin/registrations" className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground"><ClipboardList className="h-3.5 w-3.5" />Registration queue</Link></div>
     </div>
 
