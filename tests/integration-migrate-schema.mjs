@@ -16,11 +16,12 @@
  *
  * What each test proves
  * ---------------------
- * - fresh        an empty file becomes v5 with all 25 tables and no data
- * - upgrade      a v4 file with real rows becomes v5 without losing a row
+ * - fresh        an empty file becomes v6 with all 26 tables and no data
+ * - upgrade      a v4 file with real rows becomes v6 without losing a row
  * - refused      a pre-v4 file (marked or unmarked) is refused with no write:
  *                the v1->v2->v3->v4 upgrade steps were removed once every
  *                live database was confirmed at v4 or later
+ * - review       a v5 file whose marker was lost is detected and upgraded
  * - newer/unknown/edited shapes are refused, and refused *without a write*
  * - a failing step rolls back and leaves `user_version` alone
  * - the raw repository path (`users`, `sessions`) waits for another request's
@@ -135,11 +136,25 @@ function v3Sql() {
 			/-- Cross-row invariant the CHECK above cannot express:[\s\S]*?END;\n\n/,
 			"",
 		],
+		// rate_buckets arrived in v6; a v3 file must not carry it.
+		[/CREATE TABLE IF NOT EXISTS rate_buckets \([\s\S]*?\);\n\nCREATE INDEX IF NOT EXISTS rate_buckets_reset_idx[^\n]*\n/, ""],
 	]) {
 		if (!block.test(sql)) throw new Error(`v3 fixture block anchor is missing: ${block}`);
 		sql = sql.replace(block, replacement);
 	}
 	return sql;
+}
+
+/**
+ * The shipped v5 shape: the current baseline minus the v6 `rate_buckets`
+ * table. Derived by stripping that one block, with a throw if the anchor
+ * moved, so the v5 fixture cannot silently drift from the real schema.
+ */
+function v5Sql() {
+	const block =
+		/CREATE TABLE IF NOT EXISTS rate_buckets \([\s\S]*?\);\n\nCREATE INDEX IF NOT EXISTS rate_buckets_reset_idx[^\n]*\n/;
+	if (!block.test(SCHEMA_SQL)) throw new Error("v5 fixture anchor is missing: rate_buckets block");
+	return SCHEMA_SQL.replace(block, "");
 }
 
 /**
@@ -153,7 +168,7 @@ function buildCurrentFile(name, { version = SCHEMA_VERSION } = {}) {
 	db.exec("BEGIN IMMEDIATE");
 	let schema;
 	if (version >= 3) {
-		schema = version === 3 ? v3Sql() : SCHEMA_SQL;
+		schema = version === 3 ? v3Sql() : version === 5 ? v5Sql() : SCHEMA_SQL;
 	} else {
 		schema = v3Sql()
 			.replace(", 'event_cancelled'", "")
@@ -272,7 +287,7 @@ try {
 			columns(baseline, "certificates").includes("volunteer_id"),
 			"baseline certificates has volunteer_id",
 		);
-		check(tableNames(baseline).length === 25, "baseline creates 25 tables", tableNames(baseline).length);
+		check(tableNames(baseline).length === 26, "baseline creates 26 tables", tableNames(baseline).length);
 		check(
 			tableNames(baseline).includes("event_volunteers"),
 			"baseline creates event_volunteers",
@@ -288,7 +303,7 @@ try {
 		check(result.action === "create", "fresh file takes the create path", result);
 		check(result.to === SCHEMA_VERSION, "fresh file lands on this build's version", result.to);
 		check(db.pragma("user_version", { simple: true }) === SCHEMA_VERSION, "user_version is written");
-		check(tableNames(db).length === 25, "fresh file has 25 tables", tableNames(db).length);
+		check(tableNames(db).length === 26, "fresh file has 26 tables", tableNames(db).length);
 		verifyBaseline(db, { expectVersion: SCHEMA_VERSION });
 		db.close();
 
@@ -493,7 +508,7 @@ try {
 			// What a newer build leaves behind: a schema this build cannot know,
 			// stamped above it. A marker-only test would let a re-apply run here.
 			db.exec("ALTER TABLE users ADD COLUMN future_only TEXT");
-			db.pragma("user_version = 6");
+			db.pragma("user_version = 7");
 			db.close();
 		}
 		const before = snapshot(newerPath);
@@ -879,6 +894,150 @@ try {
 		check(onDisk.pragma("user_version", { simple: true }) === SCHEMA_VERSION, "the app file is v4");
 		check(onDisk.pragma("integrity_check", { simple: true }) === "ok", "the app file is intact");
 		onDisk.close();
+	}
+
+	section("shipped v5 -> v6: rate_buckets added, every other row preserved");
+	{
+		// The v5 shape is the current baseline without rate_buckets. Seed it
+		// with the shared rows, stamp 5, and prove the step is purely
+		// additive: same counts everywhere else, empty buckets, version 6.
+		const path = pathFor("actual-v5");
+		{
+			const seed = open(path);
+			seed.pragma("journal_mode = WAL");
+			seed.exec("BEGIN IMMEDIATE");
+			seed.exec(v5Sql());
+			seed.exec(V2_SEED);
+			seed.pragma("user_version = 5");
+			seed.exec("COMMIT");
+			seed.close();
+		}
+		const before = snapshot(path);
+		check(before.userVersion === 5, "fixture starts at v5", before.userVersion);
+		check(!("rate_buckets" in before.counts), "v5 fixture has no rate_buckets table");
+
+		const db = open(path);
+		const plan = planSchema(db, SCHEMA_SQL);
+		check(plan.action === "upgrade" && plan.from === 5, "v5 is planned as an upgrade", plan);
+		const result = migrateSchema(db, { schemaSql: SCHEMA_SQL });
+		check(result.action === "upgrade" && result.from === 5, "v5 takes the upgrade path", result);
+		check(result.to === SCHEMA_VERSION && SCHEMA_VERSION === 6, "v5 lands on v6", result);
+		check(db.pragma("user_version", { simple: true }) === 6, "user_version is 6");
+		check(
+			db.prepare("SELECT count(*) AS n FROM rate_buckets").get().n === 0,
+			"rate_buckets starts empty on a migrated v5 database",
+		);
+		check(
+			db
+				.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'rate_buckets_reset_idx'")
+				.get() !== undefined,
+			"the reset_at_ms prune index exists",
+		);
+		verifyBaseline(db, { expectVersion: 6, schemaSql: SCHEMA_SQL });
+		db.close();
+
+		const after = snapshot(path);
+		for (const [table, count] of Object.entries(before.counts)) {
+			check(after.counts[table] === count, `v5->v6 preserved ${table} rows`, after.counts[table]);
+		}
+		check(after.counts.rate_buckets === 0, "the new table is the only addition");
+
+		// A v5-shaped file whose marker was lost reviews as v5 (not v4: the
+		// blog tables are gone) and still lands on v6 with rows intact.
+		const markerlessPath = pathFor("v5-markerless");
+		{
+			const seed = open(markerlessPath);
+			seed.exec("BEGIN IMMEDIATE");
+			seed.exec(v5Sql());
+			seed.exec(V2_SEED);
+			seed.exec("COMMIT");
+			seed.close();
+		}
+		const markerlessDb = open(markerlessPath);
+		const markerlessPlan = planSchema(markerlessDb, SCHEMA_SQL);
+		check(
+			markerlessPlan.action === "review" && markerlessPlan.from === 5,
+			"an unmarked v5 file reviews as v5",
+			markerlessPlan,
+		);
+		const markerlessResult = migrateSchema(markerlessDb, { schemaSql: SCHEMA_SQL });
+		check(markerlessResult.to === 6, "the unmarked v5 file lands on v6", markerlessResult);
+		check(
+			markerlessDb.prepare("SELECT count(*) AS n FROM certificates").get().n === 2,
+			"certificates survived the v5 review",
+		);
+		markerlessDb.close();
+
+		// Refusal cases for the new rung: a database newer than this build,
+		// and a v6-stamped file whose shape is really v5 (missing the table),
+		// are both refused without a write.
+		const futurePath = buildCurrentFile("future-v7", { version: 7 });
+		const futureDb = open(futurePath);
+		let futureError = null;
+		try {
+			migrateSchema(futureDb, { schemaSql: SCHEMA_SQL });
+		} catch (err) {
+			futureError = err;
+		}
+		check(futureError?.code === "DB_NEWER_THAN_BUILD", "a v7 database is refused by the v6 build", futureError?.code);
+		futureDb.close();
+		check(snapshot(futurePath).userVersion === 7, "the refused future database is untouched");
+
+		const lyingPath = pathFor("v5-stamped-v6");
+		{
+			const seed = open(lyingPath);
+			seed.exec("BEGIN IMMEDIATE");
+			seed.exec(v5Sql());
+			seed.exec(V2_SEED);
+			seed.pragma("user_version = 6");
+			seed.exec("COMMIT");
+			seed.close();
+		}
+		const lyingDb = open(lyingPath);
+		let lyingError = null;
+		try {
+			migrateSchema(lyingDb, { schemaSql: SCHEMA_SQL });
+		} catch (err) {
+			lyingError = err;
+		}
+		check(
+			lyingError?.code === "DB_SHAPE_INVALID",
+			"a v6 stamp on a v5 shape (no rate_buckets) is refused, not trusted",
+			lyingError?.code,
+		);
+		lyingDb.close();
+
+		// A v4 shape mis-stamped as v5: the blog tables v5 dropped are still
+		// there, so the file is not v5 whatever its marker claims. Refuse
+		// rather than skipping migrateV4ToV5 and landing on v6 with them.
+		const misStampedPath = pathFor("v4-stamped-v5");
+		{
+			const seed = open(misStampedPath);
+			seed.exec("BEGIN IMMEDIATE");
+			seed.exec(v5Sql());
+			seed.exec("CREATE TABLE blogs (id TEXT PRIMARY KEY); CREATE TABLE blog_authors (id TEXT PRIMARY KEY);");
+			seed.exec(V2_SEED);
+			seed.pragma("user_version = 5");
+			seed.exec("COMMIT");
+			seed.close();
+		}
+		const misStampedDb = open(misStampedPath);
+		let misStampedError = null;
+		try {
+			migrateSchema(misStampedDb, { schemaSql: SCHEMA_SQL });
+		} catch (err) {
+			misStampedError = err;
+		}
+		check(
+			misStampedError?.code === "DB_SHAPE_INVALID",
+			"a v4 shape (blog tables present) stamped v5 is refused, not upgraded past the v5 step",
+			misStampedError?.code,
+		);
+		misStampedDb.close();
+		check(
+			snapshot(misStampedPath).userVersion === 5,
+			"the refused mis-stamped database is not stamped v6",
+		);
 	}
 } finally {
 	rmSync(workDir, { recursive: true, force: true });
