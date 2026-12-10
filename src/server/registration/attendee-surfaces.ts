@@ -326,12 +326,18 @@ async function waitlistSnapshot(event: EventRow, userId: string, nowMs: number) 
 	let status = entry.status;
 	let position = 0;
 	if (status === "waiting") {
-		const waiting = await query<{ id: string }>(
-			`SELECT id FROM event_waitlist WHERE event_id = ? AND status = 'waiting'
-			  ORDER BY joined_at ASC, id ASC`,
-			[event.id],
+		// Position is the count of `waiting` rows ahead of this entry under
+		// ORDER BY joined_at ASC, id ASC — the same rule listMyEvents uses —
+		// computed in SQL instead of loading the whole waiting list to
+		// findIndex. Equivalence (incl. joined_at ties) is pinned in
+		// tests/unit/server/perf-db.test.ts.
+		const ahead = await query<{ n: number }>(
+			`SELECT count(*) AS n FROM event_waitlist
+			  WHERE event_id = ? AND status = 'waiting'
+			    AND (joined_at < ? OR (joined_at = ? AND id <= ?))`,
+			[event.id, entry.joined_at, entry.joined_at, entry.id],
 		);
-		position = waiting.rows.findIndex((row) => row.id === entry.id) + 1;
+		position = ahead.rows[0]?.n ?? 0;
 	}
 	if (status === "offered" && Date.parse(entry.offer_expires_at ?? "") <= nowMs) status = "expired";
 

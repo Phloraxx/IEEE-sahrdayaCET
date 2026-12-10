@@ -3,9 +3,8 @@ import { APP_URL } from "@/lib/constants";
 import { fetchExecomData } from "@/server/public/execom.server";
 import { publicDataUnavailable } from "@/server/public/errors.server";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
-import ExecomClient, {
-  type ExecomMemberDoc,
-} from "@/features/execom/ExecomClient";
+import ExecomClient from "@/features/execom/ExecomClient";
+import type { ExecomMemberDoc } from "@/types/execom";
 import { CanonicalLink } from "@/components/CanonicalLink";
 
 const description = "Meet the IEEE Sahrdaya Student Branch executive committee — browse members across IEEE societies.";

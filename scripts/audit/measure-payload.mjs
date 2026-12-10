@@ -12,9 +12,10 @@
  *   node scripts/audit/measure-payload.mjs --check    # fail past .metrics/payload-budgets.json
  *
  * Budgets are per-page total gzip (html+js+css) ceilings, set from a fresh
- * measurement with ~10% headroom. The release gate runs --check, so a chunk
- * regression (e.g. framer-motion creeping back onto a light page) fails the
- * gate instead of a commit message.
+ * measurement with ~5% headroom (tightened from ~10.5% in the v2 perf audit
+ * after re-measurement showed page-to-page variance of only a few bytes).
+ * The release gate runs --check, so a chunk regression (e.g. framer-motion
+ * creeping back onto a light page) fails the gate instead of a commit message.
  *
  * The numbers are lab measurements of one build on one machine. They are
  * comparable with each other, not with field Core Web Vitals.

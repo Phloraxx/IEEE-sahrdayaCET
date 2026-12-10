@@ -27,8 +27,10 @@ import { getEnv } from "@/lib/env.server";
 import { ResizeBusyError, resizeGate } from "@/server/http/resize-gate";
 import { isSafeUploadSegment, resolveContainedUploadPath } from "@/server/uploads/paths";
 import {
+	bucketWidth,
 	readVariantFile,
 	resolveVariantPath,
+	sweepVariantCacheSoon,
 	variantFilenameFor,
 	writeVariantOnce,
 	type VariantFormat,
@@ -199,7 +201,8 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
 	const ext = extname(filename).toLowerCase();
 	const contentType = CONTENT_TYPES[ext] ?? "application/octet-stream";
 
-	const width = parseWidth(new URL(request.url).searchParams.get("w"));
+	const requestedWidth = parseWidth(new URL(request.url).searchParams.get("w"));
+	const width = requestedWidth === null ? null : bucketWidth(requestedWidth);
 	if (width && RESIZABLE.has(ext)) {
 		const acceptsWebp = (request.headers.get("accept") ?? "").includes("image/webp");
 		const enc = resizeSpec(ext, acceptsWebp);
@@ -252,7 +255,11 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
 		try {
 			const resized = await resizeImage(source, ext, width, acceptsWebp);
 			if (resized) {
-				if (variantPath) await writeVariantOnce(variantPath, resized.body);
+				if (variantPath && (await writeVariantOnce(variantPath, resized.body))) {
+					// A newly persisted variant may push the cache over its
+					// byte cap; sweep opportunistically (throttled inside).
+					sweepVariantCacheSoon(uploadsDir);
+				}
 				return new Response(new Uint8Array(resized.body), {
 					headers: resizedHeaders(resized.contentType, resized.body.byteLength),
 				});

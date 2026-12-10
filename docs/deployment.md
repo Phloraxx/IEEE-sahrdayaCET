@@ -440,6 +440,19 @@ This is complementary to the edge cache, not a replacement: `s-maxage=60` still
 lets Cloudflare absorb the traffic spike, and the render cache keeps the origin
 fast on the misses.
 
+### Image variant cache
+
+`GET /files/…?w=` persists sharp derivatives under
+`<uploads>/<collection>/<record>/variants/` write-once. Requested widths snap
+up to a 7-rung ladder (64, 320, 480, 640, 960, 1280, 2048), so one source image
+mints at most 14 variants. The whole cache is capped by
+`VARIANT_CACHE_MAX_BYTES` (default 512 MiB): after a first generation
+publishes, a throttled sweep evicts least-recently-accessed variants (reads
+refresh atime) until the total is within cap. Only files matching the derived
+variant name inside contained, non-symlinked `variants/` directories are ever
+unlinked — source uploads are never swept. The cap is soft by at most one
+minute of gated variant writes between sweeps.
+
 ### Edge cache (Cloudflare)
 
 The zone has one Cache Rule, scoped by host, that marks the public documents

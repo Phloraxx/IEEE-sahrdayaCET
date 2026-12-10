@@ -160,7 +160,7 @@ jobs:
             want=$(printf 'ieee-tree\0%s' "$tree" | sha256sum | cut -c1-16)
             if [[ "$reported_build" != "$want" ]]; then
               echo "::error::Production is serving build '${reported_build:-<none>}', expected $want for tree ${tree:0:12} (commit ${sha:0:12})."
-              echo "The deployment is ready but is not the release that was shipped. Check the Dokploy deployment record for ${sha:0:12}."
+              echo "The deployment is ready but is not the release that was shipped. Check the Levelrail deployment record for ${sha:0:12}."
               exit 1
             fi
             echo "identity: tree ${tree:0:12} (from ${sha:0:12}) -> $want"
@@ -177,21 +177,28 @@ jobs:
           check_unavailable https://db.ieeesahrdaya.com/healthz
 
           headers=$(curl --max-time 15 -fsSI "${BASE_URL}/verify" | tr -d '\r')
-          grep -Eqi '^content-security-policy:' <<<"$headers"
-          grep -Eqi '^strict-transport-security:.*max-age=' <<<"$headers"
-          grep -Eqi '^x-frame-options:[[:space:]]*DENY' <<<"$headers"
-          grep -Eqi '^x-content-type-options:[[:space:]]*nosniff' <<<"$headers"
+          grep -Eqi '^content-security-policy:' <<<"$headers" \
+            || { echo "::error::missing security header: content-security-policy on /verify"; exit 1; }
+          grep -Eqi '^strict-transport-security:.*max-age=' <<<"$headers" \
+            || { echo "::error::missing security header: strict-transport-security (max-age) on /verify"; exit 1; }
+          grep -Eqi '^x-frame-options:[[:space:]]*DENY' <<<"$headers" \
+            || { echo "::error::missing security header: x-frame-options DENY on /verify"; exit 1; }
+          grep -Eqi '^x-content-type-options:[[:space:]]*nosniff' <<<"$headers" \
+            || { echo "::error::missing security header: x-content-type-options nosniff on /verify"; exit 1; }
 
           host=${BASE_URL#https://}
           host=${host%%/*}
           timeout 20 openssl s_client -servername "$host" -connect "$host:443" </dev/null 2>/dev/null \
-            | openssl x509 -noout -checkend 1209600
+            | openssl x509 -noout -checkend 1209600 \
+            || { echo "::error::TLS certificate for $host expires within 14 days or the handshake failed"; exit 1; }
 
           html=$(curl --max-time 15 -fsS "${BASE_URL}/verify")
           text=$(printf '%s' "$html" | sed -E 's/<[^>]+>/ /g' | tr '\n' ' ')
-          grep -Eqi 'Verify[[:space:]]+a[[:space:]]+certificate' <<<"$text"
+          grep -Eqi 'Verify[[:space:]]+a[[:space:]]+certificate' <<<"$text" \
+            || { echo "::error::/verify did not render the certificate verifier heading"; exit 1; }
 
           oauth_landing=$(curl --max-time 15 -fsS "${BASE_URL}/_/")
-          grep -Fq 'data-oauth-popup-result' <<<"$oauth_landing"
+          grep -Fq 'data-oauth-popup-result' <<<"$oauth_landing" \
+            || { echo "::error::/_/ did not render the OAuth popup result marker"; exit 1; }
 
           echo "Production health checks passed."

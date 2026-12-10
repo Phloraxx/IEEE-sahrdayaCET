@@ -1,10 +1,12 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+	bucketWidth,
 	readVariantFile,
 	resolveVariantPath,
+	sweepVariantCache,
 	variantFilenameFor,
 	writeVariantOnce,
 } from "@/server/uploads/variant-cache.server";
@@ -72,6 +74,62 @@ describe("resize variant disk cache", () => {
 		symlinkSync(outside, join(recDir, "variants"));
 		const name = variantFilenameFor({ filename: "poster.png", width: 320, format: "webp", quality: 78, source });
 		expect(resolveVariantPath(uploadsDir, "events", "rec-2", name)).toBeNull();
+	});
+
+	it("buckets arbitrary request widths onto the offered ladder", () => {
+		// srcset offers 320..1280 plus the 64px blur; anything between rungs
+		// snaps UP to the next rung so at most 7 widths per source can ever
+		// mint a persisted variant (was: any integer 16..2048).
+		expect(bucketWidth(16)).toBe(64);
+		expect(bucketWidth(64)).toBe(64);
+		expect(bucketWidth(65)).toBe(320);
+		expect(bucketWidth(319)).toBe(320);
+		expect(bucketWidth(320)).toBe(320);
+		expect(bucketWidth(321)).toBe(480);
+		expect(bucketWidth(1280)).toBe(1280);
+		expect(bucketWidth(1281)).toBe(2048);
+		expect(bucketWidth(2048)).toBe(2048);
+	});
+
+	it("sweep evicts oldest-accessed variants over the byte cap and nothing else", async () => {
+		const dir = join(uploadsDir, "events", "rec-sweep", "variants");
+		mkdirSync(dir, { recursive: true });
+		const oldName = variantFilenameFor({ filename: "a.png", width: 320, format: "webp", quality: 78, source: Buffer.from("old") });
+		const midName = variantFilenameFor({ filename: "a.png", width: 480, format: "webp", quality: 78, source: Buffer.from("mid") });
+		const newName = variantFilenameFor({ filename: "a.png", width: 640, format: "webp", quality: 78, source: Buffer.from("new") });
+		for (const name of [oldName, midName, newName]) writeFileSync(join(dir, name), Buffer.alloc(100));
+		// A non-variant file in the same directory must survive, as must a
+		// symlinked "variant" (and its target outside uploads).
+		writeFileSync(join(dir, "notes.txt"), "keep me");
+		const outsideFile = join(rootDir, "outside-target.bin");
+		writeFileSync(outsideFile, Buffer.alloc(100));
+		symlinkSync(outsideFile, join(dir, "link-320w-webp78-0123456789abcdef0123456789abcdef.webp"));
+		const day = 24 * 60 * 60 * 1000;
+		const now = Date.now();
+		utimesSync(join(dir, oldName), new Date(now - 3 * day), new Date(now - 3 * day));
+		utimesSync(join(dir, midName), new Date(now - 1 * day), new Date(now - 1 * day));
+		utimesSync(join(dir, newName), new Date(now), new Date(now));
+
+		const result = await sweepVariantCache(uploadsDir, { maxBytes: 150 });
+		// 300 B of variants over a 150 B cap: evict oldest-atime first until
+		// the persisted-variant total is within the cap.
+		expect(result.evicted).toBe(2);
+		expect(existsSync(join(dir, oldName))).toBe(false);
+		expect(existsSync(join(dir, midName))).toBe(false);
+		expect(existsSync(join(dir, newName))).toBe(true);
+		expect(existsSync(join(dir, "notes.txt"))).toBe(true);
+		expect(existsSync(outsideFile)).toBe(true);
+		expect(result.bytesAfter).toBeLessThanOrEqual(150);
+	});
+
+	it("reading a variant refreshes its access time so hot variants survive sweeps", async () => {
+		const name = variantFilenameFor({ filename: "hot.png", width: 320, format: "webp", quality: 78, source: Buffer.from("hot") });
+		const path = resolveVariantPath(uploadsDir, "events", "rec-hot", name)!;
+		await writeVariantOnce(path, Buffer.from("hot-bytes"));
+		const stale = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+		utimesSync(path, stale, stale);
+		await expect(readVariantFile(path)).resolves.toEqual(Buffer.from("hot-bytes"));
+		expect(statSync(path).atimeMs).toBeGreaterThan(Date.now() - 60_000);
 	});
 });
 

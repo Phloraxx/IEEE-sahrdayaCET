@@ -40,9 +40,11 @@ const heroContainerVariants = {
   },
 };
 
+// Transform-only entrances (no opacity fade): text caught mid-fade blends
+// colours and fails contrast checks — the same rule as components/ui/reveal.tsx (#310).
 const heroItemVariants = {
-  hidden: { opacity: 0, y: 22 },
-  visible: { opacity: 1, y: 0, transition: WIE_REVEAL_TRANSITION },
+  hidden: { y: 22 },
+  visible: { y: 0, transition: WIE_REVEAL_TRANSITION },
 };
 
 const focusAreas = [
@@ -315,9 +317,9 @@ export function WIEPage({ data }: { data: SocietyPageData }) {
             <motion.div
               className="relative mx-auto min-w-0 w-full max-w-xl lg:mx-0"
               initial={
-                reduceMotion ? false : { opacity: 0, scale: 0.965, x: 28 }
+                reduceMotion ? false : { scale: 0.965, x: 28 }
               }
-              animate={{ opacity: 1, scale: 1, x: 0 }}
+              animate={{ scale: 1, x: 0 }}
               transition={{
                 ...WIE_REVEAL_TRANSITION,
                 delay: reduceMotion ? 0 : 0.16,
@@ -442,9 +444,9 @@ export function WIEPage({ data }: { data: SocietyPageData }) {
                   <motion.article
                     key={area.number}
                     initial={
-                      reduceMotion ? false : { opacity: 0, x: -12, y: 16 }
+                      reduceMotion ? false : { x: -12, y: 16 }
                     }
-                    whileInView={{ opacity: 1, x: 0, y: 0 }}
+                    whileInView={{ x: 0, y: 0 }}
                     viewport={{ once: true, amount: 0.35 }}
                     transition={{
                       ...WIE_REVEAL_TRANSITION,

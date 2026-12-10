@@ -543,7 +543,7 @@ function EventGallery() {
                 <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#8ce0d8]">{galleryPhotos[selected]!.eyebrow}</p>
                 <p className="mt-1 text-sm leading-6 text-white/64">{galleryPhotos[selected]!.caption}</p>
               </div>
-              <span className="text-xs font-bold tabular-nums text-white/45">{String(selected + 1).padStart(2, "0")} / {String(galleryPhotos.length).padStart(2, "0")}</span>
+              <span className="text-xs font-bold tabular-nums text-white/65">{String(selected + 1).padStart(2, "0")} / {String(galleryPhotos.length).padStart(2, "0")}</span>
             </figcaption>
           </motion.figure>
         </motion.div>

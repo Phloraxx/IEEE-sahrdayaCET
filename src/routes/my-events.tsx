@@ -230,7 +230,7 @@ function EventCard({ item, onManageCancellation }: { item: MyEventItem; onManage
             {cancelled ? "Cancelled" : paymentLabel(item)}
           </span>
         </div>
-        <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs text-black/48">
+        <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs text-black/65">
           <span>{formatDate(item.event.date)} · {formatEventTime(item.event.date, item.event.timeTbc)}</span>
           <span className="inline-flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5" />{eventLocation(item)}</span>
         </div>
@@ -272,27 +272,27 @@ function EventCard({ item, onManageCancellation }: { item: MyEventItem; onManage
         <div className="mt-5 flex flex-wrap items-center gap-3">
           <PrimaryAction item={item} />
           {isPublicEventRecord(item) && (
-            <Link to={`/events/${item.event.slug}`} className="inline-flex min-h-11 items-center gap-1.5 px-1 text-xs font-bold text-black/48 transition hover:text-[#00629B]">
+            <Link to={`/events/${item.event.slug}`} className="inline-flex min-h-11 items-center gap-1.5 px-1 text-xs font-bold text-black/65 transition hover:text-[#00629B]">
               Event details <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           )}
           {isPublicEventRecord(item) && (
-            <a href={`/events/${item.event.slug}/calendar.ics`} className="inline-flex min-h-11 items-center gap-1.5 px-1 text-xs font-bold text-black/48 transition hover:text-[#00629B]">
+            <a href={`/events/${item.event.slug}/calendar.ics`} className="inline-flex min-h-11 items-center gap-1.5 px-1 text-xs font-bold text-black/65 transition hover:text-[#00629B]">
               Calendar <CalendarPlus className="h-3.5 w-3.5" />
             </a>
           )}
           {item.registration.ticketId && (item.privateAccess?.virtualJoinUrl || item.certificates.length > 0) && (
-            <Link to={`/ticket/${item.registration.ticketId}`} className="inline-flex min-h-11 items-center gap-1.5 px-1 text-xs font-bold text-black/48 transition hover:text-[#00629B]">
+            <Link to={`/ticket/${item.registration.ticketId}`} className="inline-flex min-h-11 items-center gap-1.5 px-1 text-xs font-bold text-black/65 transition hover:text-[#00629B]">
               Ticket <Ticket className="h-3.5 w-3.5" />
             </Link>
           )}
           {item.certificates[0] && !(item.ended || item.event.isArchived || item.event.status === "completed" || item.event.status === "cancelled") && (
-            <Link to={`/c/${item.certificates[0].verificationToken}`} className="inline-flex min-h-11 items-center gap-1.5 px-1 text-xs font-bold text-black/48 transition hover:text-[#00629B]">
+            <Link to={`/c/${item.certificates[0].verificationToken}`} className="inline-flex min-h-11 items-center gap-1.5 px-1 text-xs font-bold text-black/65 transition hover:text-[#00629B]">
               Certificate <Award className="h-3.5 w-3.5" />
             </Link>
           )}
           {item.registration.receiptAvailable && (
-            <a href={`/registrations/${item.registration.id}/receipt.pdf`} download className="inline-flex min-h-11 items-center gap-1.5 px-1 text-xs font-bold text-black/48 transition hover:text-[#00629B]">
+            <a href={`/registrations/${item.registration.id}/receipt.pdf`} download className="inline-flex min-h-11 items-center gap-1.5 px-1 text-xs font-bold text-black/65 transition hover:text-[#00629B]">
               Receipt <ReceiptText className="h-3.5 w-3.5" />
             </a>
           )}

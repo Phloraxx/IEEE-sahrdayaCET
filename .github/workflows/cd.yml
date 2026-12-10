@@ -157,8 +157,15 @@ jobs:
             "$API/commits/$TESTED_SHA" | jq -r .commit.tree.sha)
           echo "$GH_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin >/dev/null
           docker pull "$IMAGE:tree-$GIT_TREE"
+          # Stamp the scratch DB with the pinned production version so the
+          # candidate boots down the real upgrade path, not shape inference.
+          # With no previous pin, rehearse from candidate-1 against the
+          # candidate schema: still exercises the ladder mechanics.
+          FROM_VERSION="${PREV_VERSION:-$((10#$candidate_version - 1))}"
+          if [ "$FROM_VERSION" -lt 0 ] 2>/dev/null; then FROM_VERSION=0; fi
           bash scripts/migration-rehearsal.sh \
             --from-schema /tmp/prev-schema.sql \
+            --from-version "$FROM_VERSION" \
             --image "$IMAGE:tree-$GIT_TREE" \
             --expect-version "$candidate_version"
 

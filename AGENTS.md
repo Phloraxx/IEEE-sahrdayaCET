@@ -48,7 +48,7 @@ src/routes/                   React Router HTML/resource routes, including /api/
 src/routes/admin.*            the seven administrative workspaces and their sub-routes
 src/server/admin/guard.ts     the one administrative gate and AppError→HTTP mapping
 src/server/admin/catalog.ts   field allow-lists and audit for catalog rows
-src/server/admin/operations.ts registration/waitlist/refund commands for one event
+src/server/admin/operations.ts barrel re-exporting operations-{read,manual,commands,cancellation,shared}.ts (event feed, manual registration, registration/waitlist/refund commands, cancellation decisions); DTOs in operations-types.ts
 src/server/                   application server: auth, authz, registration, payments,
                               attendance, certificates, notifications, collections
 src/server/public/            public credential-free SSR readers (direct SQLite)

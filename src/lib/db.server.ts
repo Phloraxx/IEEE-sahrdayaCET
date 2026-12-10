@@ -34,7 +34,7 @@
  *    statement here use bare column names.
  */
 
-import { logError, logWarn } from "@/lib/logger";
+import { logError, logInfo, logWarn } from "@/lib/logger";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -112,7 +112,7 @@ const globalForDb = globalThis as typeof globalThis & DbGlobal;
  */
 function migrateToCurrent(database: BetterSqliteDatabase): MigrationResult {
 	return migrateSchema(database, {
-		log: (message) => console.log(`[db] ${message}`),
+		log: (message) => logInfo("db", message),
 	});
 }
 
@@ -652,13 +652,13 @@ export async function probeSchemaIdentity(): Promise<{
 export async function prepareDatabaseForStartup(
 	options: { logger?: (line: string) => void } = {},
 ): Promise<DatabaseReadiness> {
-	const log = options.logger ?? ((line: string) => console.log(line));
+	const log = options.logger ?? ((line: string) => logInfo("db", line));
 	try {
 		// Force the lazy open, which runs the migration.
 		const database = getDatabase();
 		const readiness = await checkDatabase();
 		log(
-			`[db] ready: ${readiness.path} schema v${readiness.to}` +
+			`ready: ${readiness.path} schema v${readiness.to}` +
 				` (${readiness.action === "none" ? "already current" : `${readiness.action} from v${readiness.from}`}), ` +
 				`${readiness.tables} tables`,
 		);

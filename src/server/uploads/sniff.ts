@@ -145,3 +145,18 @@ export function imageDimensions(bytes: Uint8Array): { width: number; height: num
 	}
 	return null;
 }
+
+/** Side limit for general uploads, mirroring the certificate-artwork cap. */
+export const MAX_IMAGE_DIMENSION = 10_000;
+
+/**
+ * Whether the header claims a side beyond {@link MAX_IMAGE_DIMENSION}.
+ * Unknown dimensions are not a rejection here — type sniffing decides
+ * admissibility; this only stops a decompression-bomb header (a 5 MiB PNG
+ * can claim 50000x50000) reaching the resize path.
+ */
+export function imageExceedsDimensionLimit(bytes: Uint8Array): boolean {
+	const dimensions = imageDimensions(bytes);
+	if (!dimensions) return false;
+	return dimensions.width > MAX_IMAGE_DIMENSION || dimensions.height > MAX_IMAGE_DIMENSION;
+}

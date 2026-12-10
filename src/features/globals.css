@@ -80,16 +80,6 @@
 }
 
 @layer utilities {
-  .animate-marquee-images {
-    animation: marquee-images 54s linear infinite;
-  }
-  .animate-marquee-text {
-    animation: marquee-text 39s linear infinite;
-  }
-  .animate-marquee {
-    animation: marquee 25s linear infinite;
-  }
-
   @keyframes society-marquee {
     from { transform: translate3d(0, 0, 0); }
     to { transform: translate3d(-25%, 0, 0); }
@@ -108,16 +98,6 @@
     mask-repeat: no-repeat;
     -webkit-mask-size: 100% 100%;
     mask-size: 100% 100%;
-  }
-
-  @keyframes marquee-text {
-    0% { transform: translateX(0); }
-    100% { transform: translateX(-33.33%); }
-  }
-
-  @keyframes marquee-images {
-    0% { transform: translateX(0); }
-    100% { transform: translateX(-33.33%); }
   }
 
   /* The page scrollbar is hidden. The Appwrite-era build did this for every
@@ -143,35 +123,12 @@
     scrollbar-width: none;
   }
 
-  .live-dot {
-    display: inline-block;
-    width: 8px;
-    height: 8px;
-    border-radius: 9999px;
-    background: var(--color-ieee-success);
-    box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.55);
-    animation: live-pulse 1.8s ease-in-out infinite;
-  }
-
-  .trend-up { color: var(--color-ieee-success); }
-  .trend-down { color: var(--color-ieee-danger); }
-
   .line-clamp-2 {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     overflow: hidden;
   }
-}
-
-/* ── Aceternity ripple cell animation ── */
-@keyframes cell-ripple {
-  0% { opacity: 1; }
-  100% { opacity: 0.4; }
-}
-
-.animate-cell-ripple {
-  animation: cell-ripple var(--duration, 500ms) var(--delay, 0ms) ease-out forwards;
 }
 
 @keyframes mobile-nav-sheet-in {
@@ -324,25 +281,6 @@
   --color-sidebar-ring: var(--sidebar-ring);
 }
 
-/* ── Floating character (Mascot) ── */
-.ieee-floating-character {
-  animation: ieee-float-bounce 3s ease-in-out infinite;
-}
-
-@keyframes ieee-float-bounce {
-  0%, 100% { transform: translateX(-50%) translateY(0); }
-  50% { transform: translateX(-50%) translateY(-6px); }
-}
-
-.ieee-floating-character-svg {
-  animation: ieee-float-fade 4s ease-in-out infinite;
-}
-
-@keyframes ieee-float-fade {
-  0%, 100% { opacity: 0.75; }
-  50% { opacity: 0.9; }
-}
-
 /* ═══════════════════════════════════════════════════════════
    MOTION SYSTEM — 3-beat entrance, sharp-out easing
    ═══════════════════════════════════════════════════════════ */
@@ -355,20 +293,9 @@
   --hero-ease: cubic-bezier(0.2, 0.65, 0.3, 0.9);
 }
 
-@keyframes vh-beat-in {
-  0% { opacity: 0; transform: scale(0.96); }
-  60% { opacity: 1; transform: scale(1.01); }
-  100% { opacity: 1; transform: scale(1); }
-}
-
 @keyframes vh-fade-in {
   from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes vh-slide-in-right {
-  from { opacity: 0; transform: translateX(8px); }
-  to { opacity: 1; transform: translateX(0); }
 }
 
 @keyframes vh-pop-in {
@@ -389,14 +316,8 @@
 }
 
 @layer utilities {
-  .animate-vh-beat-in {
-    animation: vh-beat-in 0.4s var(--vh-ease-out) both;
-  }
   .animate-vh-fade-in {
     animation: vh-fade-in 0.3s var(--vh-ease-out) both;
-  }
-  .animate-vh-slide-in-right {
-    animation: vh-slide-in-right 0.3s var(--vh-ease-out) both;
   }
   .animate-vh-pop-in {
     animation: vh-pop-in 0.35s var(--vh-ease-out) both;
@@ -527,16 +448,6 @@
    ADMIN UTILITIES — pulled from submissionPortalV2 app.css
    ═══════════════════════════════════════════════════════════ */
 
-.stagger-cards > *:nth-child(1) { animation-delay: 20ms; }
-.stagger-cards > *:nth-child(2) { animation-delay: 60ms; }
-.stagger-cards > *:nth-child(3) { animation-delay: 100ms; }
-.stagger-cards > *:nth-child(4) { animation-delay: 140ms; }
-.stagger-cards > *:nth-child(5) { animation-delay: 180ms; }
-.stagger-cards > *:nth-child(6) { animation-delay: 220ms; }
-.stagger-cards > *:nth-child(7) { animation-delay: 260ms; }
-.stagger-cards > *:nth-child(8) { animation-delay: 300ms; }
-.stagger-cards > *:nth-child(n + 9) { animation-delay: 340ms; }
-
 /* Grid backdrop — used on hero panels */
 .vh-grid-bg {
   background-image: linear-gradient(
@@ -550,22 +461,6 @@
       transparent 1px
     );
   background-size: 32px 32px;
-}
-
-/* Status pill base */
-.vh-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0.125rem 0.5rem;
-  border-radius: 9999px;
-  font-size: 0.6875rem;
-  font-weight: 500;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  line-height: 1;
-  border: 1px solid currentColor;
-  border-color: color-mix(in oklch, currentColor, transparent 80%);
 }
 
 /* Public interaction defaults: preserve the IEEE and editorial registers. */
