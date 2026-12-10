@@ -45,6 +45,14 @@ services:
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:?ALLOWED_ORIGINS is required}
       SESSION_COOKIE_NAME: ${SESSION_COOKIE_NAME:-__Host-ieee_session}
       SESSION_TTL_DAYS: ${SESSION_TTL_DAYS:-30}
+      # Proxy-header trust is explicit opt-in and fails closed when unset
+      # (S-02): set TRUST_PROXY=1 only when this container is reachable solely
+      # through Cloudflare -> Caddy, which sanitises CF-Connecting-IP /
+      # X-Forwarded-For. The Levelrail app must carry the same setting.
+      # Single replica only: rate-limit buckets are per-process (see
+      # src/server/http/rate-limit.ts); never scale this service out.
+      TRUST_PROXY: ${TRUST_PROXY:-}
+      SHUTDOWN_TIMEOUT_MS: ${SHUTDOWN_TIMEOUT_MS:-15000}
       # Payments (paygate) and mail run inside the app server.
       PAYGATE_URL: ${PAYGATE_URL:-}
       PAYGATE_API_KEY: ${PAYGATE_API_KEY:-}

@@ -29,7 +29,15 @@ const buildModule = await import("./build/server/index.js");
 const build = buildModule;
 
 const app = express();
-app.set("trust proxy", 1);
+// Explicit opt-in only (S-02): forwarded headers are trusted solely when
+// TRUST_PROXY is set to 1/true/on/yes. Unset fails closed in every
+// environment, so an origin reachable directly cannot be fed a spoofed
+// CF-Connecting-IP / X-Forwarded-Proto by a caller. Deployments behind
+// Cloudflare + Caddy must set TRUST_PROXY=1 (see docker-compose.yml).
+const trustProxy = ["1", "true", "on", "yes"].includes(
+  String(process.env.TRUST_PROXY ?? "").trim().toLowerCase(),
+);
+app.set("trust proxy", trustProxy ? 1 : false);
 app.disable("x-powered-by");
 
 // Canonical public paths, before React Router sees the request: its
@@ -64,8 +72,50 @@ app.all(
 
 const port = Number(process.env.PORT || 3000);
 const server = process.env.HOST ? app.listen(port, process.env.HOST, onListen) : app.listen(port, onListen);
+
+// One graceful-shutdown path (F6). On SIGTERM/SIGINT: stop accepting new
+// connections, give in-flight requests SHUTDOWN_TIMEOUT_MS (default 15s) to
+// finish, then force-close whatever remains — behind Caddy keep-alive,
+// server.close() alone can wait forever on idle sockets and the platform
+// would SIGKILL mid-request. After HTTP drains, await the scheduler hook
+// the app entry publishes on globalThis (stop scheduling, await any tick,
+// checkpoint + close the SQLite connection), then exit. A hard overall
+// deadline guarantees the process still exits if a tick hangs.
+const SHUTDOWN_TIMEOUT_MS = Number(process.env.SHUTDOWN_TIMEOUT_MS || 15_000);
+let shuttingDown = false;
+async function shutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`[server] received ${signal}; shutting down`);
+
+  const hardDeadline = setTimeout(() => {
+    console.error("[server] shutdown deadline exceeded; exiting");
+    process.exit(1);
+  }, SHUTDOWN_TIMEOUT_MS * 2);
+  hardDeadline.unref?.();
+
+  const forceTimer = setTimeout(() => {
+    console.error(
+      `[server] graceful close did not finish within ${SHUTDOWN_TIMEOUT_MS}ms; closing remaining connections`,
+    );
+    server.closeAllConnections?.();
+  }, SHUTDOWN_TIMEOUT_MS);
+  forceTimer.unref?.();
+
+  await new Promise((resolve) => server.close(() => resolve()));
+  clearTimeout(forceTimer);
+
+  try {
+    const hook = globalThis.__ieeeShutdownServerModules;
+    if (typeof hook === "function") await hook();
+  } catch (err) {
+    console.error("[server] scheduler/database shutdown failed:", err);
+  }
+  clearTimeout(hardDeadline);
+  process.exit(0);
+}
 ["SIGTERM", "SIGINT"].forEach((signal) => {
-  process.once(signal, () => server?.close(console.error));
+  process.once(signal, () => void shutdown(signal));
 });
 
 function onListen() {

@@ -187,6 +187,55 @@ download checks credential status before reading the render cache. The public
 token permits download while the credential is active, and the internal
 render capability protects the raw rendering endpoints.
 
+## Bearer capability URLs: ticket QR and certificate links (S-03)
+
+`registrations.ticket_id`, the `/ticket-qr/:ticketId` image and a certificate's
+`verification_token` are bearer capabilities: whoever holds the value can view
+the ticket / render the certificate, and none of them expire. This is a
+deliberate, recorded acceptance for the printed case — a ticket printed days
+before an event, or a certificate printed for a wall, must keep working at the
+door / for a verifier with no account and no network round-trip to a rotation
+service. The cost is the standard one: a photographed or forwarded QR is as
+good as the original until check-in, and check-in's duplicate rejection means
+the first presenter wins (the scan desk already surfaces duplicates as a
+distinct result rather than a second attendance row).
+
+Expiry/rotation was designed here but deferred (see below) because every
+variant that *revokes* a printed artifact breaks a legitimate holder who did
+nothing wrong. What is implementable without breaking printed tickets, in
+order, when this is picked up:
+
+1. **Holder-initiated ticket rotation (no migration).** From My Events, the
+   authenticated owner regenerates `ticket_id` (same generator as issuance) in
+   one transaction with an `admin_audit_log` row. The old id stops resolving
+   immediately — that is the point — and the holder is warned at rotation
+   time that printed copies of the old QR will no longer scan. Tickets never
+   rotated are unaffected, so this is backward compatible by construction.
+2. **Day-bound signed QR payloads for the desk (no migration).** New QRs encode
+   `ticketId + day + HMAC(secret, ticketId|day)` instead of the raw id. The
+   scan desk accepts a valid signed payload for today (±1 day for clock skew
+   on desk devices) *and* continues to accept raw legacy ids forever, so
+   already-printed tickets keep working while photographed new QRs die at
+   midnight. Needs desk-device clock/scanner testing before rollout; that is
+   the reason it is not in this pass.
+3. **Certificate token rotation (migration).** `verification_token` rotation
+   on re-issue, following the schema contract (`sqlite/schema.sql` + forward
+   step in `src/lib/db-migrate.server.ts` + `SCHEMA_VERSION` bump): legacy
+   tokens stay valid (backfill nothing), a rotated credential's old render
+   links 404, and verify-by-credential-id — the printed, public existence
+   check — is deliberately never expired, because expiry there would break
+   every printed certificate's QR.
+4. **Duplicate-scan alerting (no migration).** Record duplicate check-in
+   attempts for the same ticket in the audit log so a raced/shared QR is
+   visible to organisers after the event.
+
+Deferred in this pass: items 1–4 are each small, but they touch the check-in
+desk workflow (scanners, day boundaries, holder UX in My Events) and must be
+accepted with a real event-day rehearsal, not landed alongside unrelated
+mail/rate-limit/audit changes. Until then the posture is: bearer tickets are
+transferable by design, check-in rejects duplicates, and rotation is the
+recorded next step — not an oversight.
+
 Never trust a disabled button as the enforcement layer.
 
 ## Browser response hardening
