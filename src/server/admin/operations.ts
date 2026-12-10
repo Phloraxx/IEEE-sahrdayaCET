@@ -27,7 +27,7 @@ export {
 } from "./operations-manual";
 export {
 	runRegistrationCommand,
-	type RegistrationAdminAction,
 	type RegistrationCommandInput,
 } from "./operations-commands";
+export type { RegistrationAdminAction } from "./operations-types";
 export { decideCancellationRequest } from "./operations-cancellation";

@@ -13,6 +13,7 @@ import {
 	type Capability,
 } from "@/server/authz/capabilities";
 import { loadAssignments } from "@/server/workspace/service";
+import type { RegistrationAdminAction } from "./operations-types";
 import { fail } from "@/server/http/errors";
 import {
 	cancelUnpaidRegistration,
@@ -49,19 +50,6 @@ import {
 // ---------------------------------------------------------------------------
 // registration commands
 // ---------------------------------------------------------------------------
-
-export type RegistrationAdminAction =
-	| "check-in"
-	| "cancel"
-	| "confirm-payment"
-	| "restore"
-	| "approve-review-refund"
-	| "refund-submitted"
-	| "refund-failed"
-	| "mark-refunded"
-	| "amend-refund"
-	| "withdraw-refund"
-	| "reopen-manual-payment";
 
 const ACTION_CAPABILITY: Record<RegistrationAdminAction, Capability> = {
 	"check-in": "checkin.manage",
