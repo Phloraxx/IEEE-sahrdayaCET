@@ -1,32 +1,32 @@
 {
   "pages": {
     "/": {
-      "totalGzipMax": 245745,
-      "measuredTotalGzip": 222474
+      "totalGzipMax": 233588,
+      "measuredTotalGzip": 222464
     },
     "/events": {
-      "totalGzipMax": 237370,
+      "totalGzipMax": 225603,
       "measuredTotalGzip": 214860
     },
     "/events/ci-release-gate-demo": {
-      "totalGzipMax": 242929,
-      "measuredTotalGzip": 219914
+      "totalGzipMax": 230885,
+      "measuredTotalGzip": 219890
     },
     "/societies": {
-      "totalGzipMax": 237898,
-      "measuredTotalGzip": 215340
+      "totalGzipMax": 226096,
+      "measuredTotalGzip": 215329
     },
     "/about": {
-      "totalGzipMax": 216030,
-      "measuredTotalGzip": 195460
+      "totalGzipMax": 205222,
+      "measuredTotalGzip": 195449
     },
     "/pricing": {
-      "totalGzipMax": 216971,
-      "measuredTotalGzip": 196316
+      "totalGzipMax": 206121,
+      "measuredTotalGzip": 196305
     },
     "/contact": {
-      "totalGzipMax": 215436,
-      "measuredTotalGzip": 194920
+      "totalGzipMax": 204655,
+      "measuredTotalGzip": 194909
     }
   }
 }
