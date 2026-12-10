@@ -9,7 +9,7 @@ that describes how the site *used to* work is in [`archive/`](./archive/).
 |---|---|
 | [architecture.md](./architecture.md) | How the single runtime is put together: request ownership, data layer, rendering, caching. |
 | [security-architecture.md](./security-architecture.md) | Trust boundaries, session and OAuth handling, authorization, what is deliberately not secret. |
-| [deployment.md](./deployment.md) | Staging from a workstation, production through CI → CD → Dokploy, `/healthz`, rollback. |
+| [deployment.md](./deployment.md) | Staging from a workstation, production through CI → CD → Levelrail, `/healthz`, rollback. |
 | [release-checklist.md](./release-checklist.md) | The runbook to follow before a production release. |
 | [sqlite-migrations.md](./sqlite-migrations.md) | How schema changes are made: one schema file, forward steps, `SCHEMA_VERSION`. |
 | [certificate-production-runbook.md](./certificate-production-runbook.md) | Issuing, sending and revoking certificates on production. |

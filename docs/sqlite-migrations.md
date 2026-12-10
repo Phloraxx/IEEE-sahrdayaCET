@@ -191,7 +191,12 @@ SQLITE_PATH=/path/to/portal.db bun -e '
 **Before a release that bumps the version.** Take a backup with
 `scripts/ieee-backup-export.sh`, restore it into a scratch directory with
 `scripts/restore-backup.ts`, and run the inspection command against the restored
-copy. Never point staging at the production `portal.db`.
+copy. Never point staging at the production `portal.db`. In CD, a
+`SCHEMA_VERSION` change also runs `scripts/migration-rehearsal.sh` before the
+production pin moves: it boots the candidate image against a scratch DB
+stamped with the pinned production version (`--from-version`, which CD
+passes) and verifies `user_version`, integrity and row counts; a rehearsal
+whose scratch DB is already current fails closed instead of passing vacuously.
 
 **Staging and synthetic CI.** A fresh file takes the *create* path. The staging
 reset deletes its database, so it is a fresh file too. Nothing here requires

@@ -21,8 +21,7 @@ serving, and the database.
 
 The pre-SQLite backend was removed from the repository on 2026-12-01 and its
 frozen volumes are unused. The app server does not read from them and has no
-dependency edge to them; `legacy/pocketbase-final` is the tag that preserves the
-old tree.
+dependency edge to them.
 
 ## Web service
 

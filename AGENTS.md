@@ -213,7 +213,7 @@ A change is not complete until it can survive a fresh SQLite database.
 waitlist, last-admin and cross-connection regressions.
 
 CI runs `checks`, `integration`, and the compiled HTTP/Chromium `release-gate`
-on pushes to `main` or `dev` and on pull requests. PRs into `main` validate the
+on pushes to `main` and on pull requests. PRs into `main` validate the
 arm64 container without publishing it. Only `main` publishes the web image by
 commit tree. Run `bun run test:e2e` locally when the change touches browser
 behaviour; CI runs the deterministic release gate.
@@ -241,15 +241,14 @@ candidate worktree → scripts/deploy-local.sh --staging → isolated staging
 
 `main` requires a pull request, resolved review conversations, and green
 `checks`, `integration`, and `release-gate` checks from GitHub Actions.
-Neither `main` nor `dev` can be deleted or force-pushed under the branch rules.
+`main` cannot be deleted or force-pushed under the branch rules.
 
 Production CD reacts to successful CI from a push to this repository's `main`.
 It verifies that the tested SHA is still the current `main` head, pins it to
 `deploy/production`, retags the CI-published image, and asks Levelrail to roll
 the pinned digest out to `ieee-prod` using single-replica stop-first replacement
 (the official Levelrail GitHub Action, OIDC, no long-lived deploy secret). It then verifies that `/healthz`
-reports the tested release's build fingerprint. A `dev` push runs CI but deploys
-nothing.
+reports the tested release's build fingerprint.
 
 CD requires repository variable `LEVELRAIL_API_URL` and a CI trust on the app:
 
@@ -325,9 +324,9 @@ Do not call a release production-ready only because public routes return 200.
 
 Before future production releases:
 
-1. develop and validate accepted work on `dev`/staging;
-2. review the `dev` → `main` production diff;
-3. resolve any `main`/`dev` divergence intentionally in the production PR;
+1. develop and validate accepted work on a candidate branch and staging;
+2. review the PR diff against `main`;
+3. resolve any conflicts intentionally in the production PR;
 4. get full CI green on the exact release candidate;
 5. deploy staging and run `scripts/audit/run-staging-audit.sh` (HTTP/API, every admin route, UI/rails/mobile, axe) plus any authenticated acceptance the change specifically needs;
 6. verify enabled production integrations and OAuth configuration;

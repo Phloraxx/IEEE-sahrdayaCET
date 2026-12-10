@@ -11,6 +11,9 @@
   <a href="https://github.com/Phloraxx/IEEE-sahrdayaCET/actions/workflows/ci.yml">
     <img alt="CI status for main" src="https://github.com/Phloraxx/IEEE-sahrdayaCET/actions/workflows/ci.yml/badge.svg?branch=main" />
   </a>
+  <a href="https://github.com/Phloraxx/IEEE-sahrdayaCET/actions/workflows/production-health.yml">
+    <img alt="Production health status for main" src="https://github.com/Phloraxx/IEEE-sahrdayaCET/actions/workflows/production-health.yml/badge.svg?branch=main" />
+  </a>
 </div>
 
 ## About
@@ -27,6 +30,9 @@ ownership and the [security model](./docs/security-architecture.md) for access r
 ## Run locally
 
 Use **Bun 1.4.5** and **Node.js 22**. A local database is created on first use.
+Repository history is large (~340 MB, mostly media): for a quick look use a
+shallow clone (`git clone --depth 1 ...`); take a full clone only if you need
+history or blame.
 
 ```bash
 cp .env.example .env.local
@@ -54,6 +60,7 @@ export CERTIFICATE_FONT_DIR="$PWD/tests/fixtures/fonts"
 bun run lint
 bun run typecheck
 bun run check:docs
+bun run check:runtime-syntax
 bun run test
 bun run test:integration
 ```
