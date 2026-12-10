@@ -20,7 +20,7 @@ missing bind mount look like a working empty portal, so with
 | A zero-byte file | refuse `DB_STORAGE_INVALID` (`empty`) |
 | A file that is not a SQLite database, or has no tables | refuse `DB_STORAGE_INVALID` (`unrecognised`) |
 | A SQLite file this build does not recognise | refuse `DB_SHAPE_INVALID` / `DB_UNRECOGNISED` |
-| A populated v2/v3 database | upgrades the outbox, waitlist index, registrations and payments in place |
+| A populated pre-v4 database (v1, v2 or v3) | refuse `DB_TOO_OLD`; restore a backup taken from a supported build (schema v4 or later) with `scripts/restore-backup.ts` |
 
 The guard runs before any connection pragma, so a wrong file keeps its
 `journal_mode`, its `synchronous` level and its bytes. The probe connection is
@@ -54,15 +54,11 @@ and `sqlite_master` alone — no writes until the plan is decided:
 | File | Plan |
 | --- | --- |
 | No tables (or only unrelated ones) | **create**: apply `schema.sql`, stamp the version |
-| `user_version = 1`, exactly the v1 shape | **upgrade**: `v1 → v2 → v3 → v4 → v5` in one transaction |
-| `user_version = 1`, not the v1 shape | refuse `DB_SHAPE_INVALID` |
-| `user_version = 2`, exactly the v2 shape | **upgrade**: `v2 → v3 → v4 → v5` in one transaction |
-| `user_version = 3`, exactly the v3 shape | **upgrade**: `v3 → v4 → v5` in one transaction |
+| `user_version = 1`, `2` or `3` (any shape) | refuse `DB_TOO_OLD`: restore a backup from a supported build |
 | `user_version = 4`, exactly the v4 shape | **upgrade**: `v4 → v5` in one transaction |
+| `user_version = 4`, not the v4 shape | refuse `DB_SHAPE_INVALID` |
 | `user_version = 5`, current v5 shape | **none**: already current |
-| `user_version = 2`, `3` or `4`, not that shape | refuse `DB_SHAPE_INVALID` |
-| `user_version = 0`, exactly the v1 shape | **review**: upgrade, then stamp |
-| `user_version = 0`, already a v2, v3 or v4 shape | **review**: upgrade, then stamp |
+| `user_version = 0`, already a v4 shape | **review**: upgrade, then stamp |
 | `user_version = 0`, already the v5 shape | **review**: stamp only (rows untouched) |
 | `user_version = 0`, this app's tables but no named shape | refuse `DB_UNRECOGNISED` |
 | `user_version > 5` | refuse `DB_NEWER_THAN_BUILD` |
@@ -77,12 +73,15 @@ Every refusal is a `SchemaMigrationError` with a `code`. The process must not
 serve requests against a database it cannot prove it understands, so a refusal is
 a startup failure.
 
-Version 3 preserves all existing outbox rows and adds event cancellation
-notices with an event target. The waitlist index now counts waiting and
-offered rows as active. Previously accepted offers keep their history, and a
-person with no active registration can queue again.
-
-Version 4 makes the financial and registration invariants the database's:
+The `v1 → v2`, `v2 → v3` and `v3 → v4` forward steps were removed once every
+live database (production and staging) was confirmed at schema v4 or later.
+A pre-v4 database — marked `user_version` 1–3, or unmarked with a pre-v4
+shape — is refused with no write (`DB_TOO_OLD` when marked,
+`DB_UNRECOGNISED` when not), and the refusal names the restore path:
+restore a backup taken from a supported build (schema v4 or later) with
+`scripts/restore-backup.ts`. What those steps built is now simply what the
+current schema carries. Version 4 made the financial and registration
+invariants the database's:
 
 - `payments.refunded_paise <= collected_paise`;
 - `discount_paise = max(0, base_fee_paise - final_fee_paise)` on both
@@ -93,12 +92,10 @@ Version 4 makes the financial and registration invariants the database's:
 - two triggers reject a set of `processed` refunds that would exceed
   `collected_paise`.
 
-A CHECK or a NOT NULL cannot be added in place, so the step rebuilds
-`payments` and `registrations` from `sqlite/schema.sql` inside one transaction.
-Before it copies a row it runs the same predicates as a pre-flight; a legacy row
-that cannot satisfy one aborts the whole migration with `MIGRATION_FAILED` and
-the row ids. Nothing is coerced, clamped or defaulted: a NULL status or a refund
-above the collection needs a human reconciliation.
+Version 3 added event cancellation notices with an event target on the
+outbox, and a waitlist index that counts waiting and offered rows as active.
+Version 2 added volunteers as certificate owners. All three versions'
+objects are part of the current baseline; only their upgrade steps are gone.
 
 Version 5 removes the retired blog tables (`blogs`, `blog_authors` — the
 public blog was removed by product decision in 2026-11) and twelve columns
@@ -124,15 +121,18 @@ subsequent production writes before reopening service.
    file is `CREATE IF NOT EXISTS`, so a current database is left alone.
 2. A change to an existing table — a type, a nullability, a CHECK — needs a
    forward step in `src/lib/db-migrate.server.ts`: a rebuild written once,
-   copying every row and comparing counts, run inside `inStep()`. Prefer
-   `rebuildTableFromBaseline()`: it takes the new table from the schema file, so
-   there is only one definition of it.
-3. Bump `SCHEMA_VERSION` there and add the new version's classification markers
-   to `LEGACY_SHAPE_MARKERS` (the *next* version's markers are only needed once
-   that shape becomes historical; the current shape is verified from
-   `schema.sql` and needs no list). Add a pre-flight if the new constraint could
-   reject an existing row, so the refusal names the row instead of failing
-   mid-copy.
+   copying every row and comparing counts, run inside `inStep()`. Take the
+   new table definition from `sqlite/schema.sql`, so there is only one
+   definition of it.
+3. Bump `SCHEMA_VERSION` there, raise `MIN_SUPPORTED_VERSION` only when every
+   live database is confirmed at the new floor, and add the new version's
+   classification markers to `LEGACY_SHAPE_MARKERS` (the *next* version's
+   markers are only needed once that shape becomes historical; the current
+   shape is verified from `schema.sql` and needs no list). When a version
+   drops below the floor, delete its step and its recognition path together
+   and leave a refusal that names the restore path. Add a pre-flight if the
+   new constraint could reject an existing row, so the refusal names the
+   row instead of failing mid-copy.
 4. Extend `tests/fixtures/schema-shapes.mjs` and run
    `bun run test:integration`. `tests/integration-migrate-schema.mjs` proves the
    round trip, row-for-row money preservation and the refusal cases on synthetic
@@ -154,8 +154,8 @@ Anything canonical that is missing or different is fatal `DB_SHAPE_INVALID`.
 Extra objects and columns are tolerated (reported, not refused): a rollback image
 against a newer database must not brick boot. Do not add a hand-maintained list of
 "required columns" for the current version — the schema file is the list. The
-`LEGACY_SHAPE_MARKERS` list only *classifies* which historical version wrote a
-file so the forward ladder can run.
+`LEGACY_SHAPE_MARKERS` list only *classifies* whether a file is the shipped
+v4 shape, so the remaining forward step can run.
 
 ## What the migration does not do
 
@@ -182,6 +182,7 @@ SQLITE_PATH=/path/to/portal.db bun -e '
 | Code | What to do |
 | --- | --- |
 | `DB_NEWER_THAN_BUILD` | A newer build wrote this file. Deploy that build, or restore a backup taken before it. |
+| `DB_TOO_OLD` | A pre-v4 file (the v1–v3 upgrade steps were removed). Restore a backup taken from a supported build (schema v4 or later) with `scripts/restore-backup.ts`. |
 | `DB_SHAPE_INVALID` | The version marker and the tables disagree. Restore a backup. |
 | `DB_UNRECOGNISED` | Not a shape any release produces. Restore a backup. |
 | `MIGRATION_FAILED` / `MIGRATION_VERIFY_FAILED` | The step rolled back; the file is unchanged. Report the error with the log line. |
@@ -206,16 +207,17 @@ laptop or a unit test is never held to the production storage rule.
 **A database the cutover wrote but never stamped.** `user_version = 0` on a
 database that already holds the current tables is recognised from the tables and
 stamped in one transaction; the rows are copied nowhere and nothing is recreated.
-An unmarked file that is outside the recognized v1, v2 and v3 shapes is refused instead,
-because no version can be named for it.
+An unmarked file that is outside the recognized v4 and current shapes is refused instead,
+because no supported version can be named for it — pre-v4 shapes are refused,
+not upgraded.
 
 ## Tests
 
 - `tests/integration-migrate-schema.mjs` — every plan above, on synthetic
-  fixtures; the upgrade's row preservation (including the sha256 money
-  fingerprint and the sums before/after the v4 rebuild); the constraints'
-  rejection cases; the pre-flight refusal that leaves a bad legacy file
-  untouched; rollback; the read-only pre-flight; and the connection-queue cases.
+  fixtures; the v4 → v5 upgrade's row preservation (including the sha256
+  money fingerprint and the sums before/after); the pre-v4 refusals (marked
+  and unmarked, with no write); the other refusal cases; rollback of a
+  failing v4 → v5 step; the read-only pre-flight; and the connection-queue cases.
 - `tests/integration-remediation.mjs` — the boot verifier refuses a missing
   table (inside and outside the old marker subset), column, index, index
   predicate, trigger and refund trigger, a dropped money CHECK, weakened
@@ -225,11 +227,12 @@ because no version can be named for it.
   empty file, `:memory:` and a non-database without creating or changing
   anything; a populated unmarked database is stamped, not emptied; staging
   still creates; provisioning refuses to run over data.
-- `tests/integration-db.mjs` — builds a v1 fixture and exercises the boot path,
+- `tests/integration-db.mjs` — builds a v4 fixture and exercises the boot path,
   every repository, and the database's rejection of invalid money and
   NULL/duplicate registration state.
-- `tests/fixtures/schema-shapes.mjs` — the shipped v1 shape, so the upgrade has a
-  starting point that is not the current file.
+- `tests/fixtures/schema-shapes.mjs` — the shipped v1 (and v2-seeded)
+  shapes, so the pre-v4 refusals have a starting point that is not the
+  current file.
 - `tests/unit/lib/schema-manifest.test.ts` — normalisation, nested CHECK
   extraction, the canonical diff and the tolerated extra object.
 

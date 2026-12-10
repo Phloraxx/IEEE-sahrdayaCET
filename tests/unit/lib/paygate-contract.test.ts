@@ -48,7 +48,7 @@ interface Database {
 	db.pragma("foreign_keys = ON");
 	db.exec("BEGIN IMMEDIATE");
 	db.exec(readFileSync(resolve("sqlite/schema.sql"), "utf8"));
-	db.pragma("user_version = 1");
+	db.pragma("user_version = 4");
 	db.exec("COMMIT");
 	db.close();
 }
