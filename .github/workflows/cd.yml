@@ -76,6 +76,17 @@ jobs:
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
 
+      # The migration gate reads candidate files from the working tree
+      # (db-migrate.server.ts, sqlite/schema.sql, scripts/migration-rehearsal.sh),
+      # so check out the tested tree first. This job otherwise runs entirely
+      # through the API and never touches disk.
+      - name: Check out the tested tree (for the migration gate)
+        if: steps.freshness.outputs.skip != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.TESTED_SHA }}
+          persist-credentials: false
+
       # The migration gate runs BEFORE the pin step below moves
       # deploy/production: after pinning, "previous" would be this very
       # release and the comparison could never detect a version change.
@@ -120,7 +131,7 @@ jobs:
           PREV_VERSION=""
           if [ "$PREV_CODE" = "200" ]; then
             PREV_SHA=$(jq -r .object.sha /tmp/prev-ref.json)
-            PREV_VERSION=$(fetch_file "src%2Flib%2Fdb-migrate.server.ts" "$PREV_SHA" | extract_version || true)
+            PREV_VERSION=$(fetch_file "src/lib/db-migrate.server.ts" "$PREV_SHA" | extract_version || true)
             echo "pinned production ($DEPLOY_BRANCH) = ${PREV_SHA:0:12}, SCHEMA_VERSION = ${PREV_VERSION:-<unreadable>}"
           elif [ "$PREV_CODE" = "404" ]; then
             echo "no previous production pin to compare against; treating this as a schema change"
@@ -136,7 +147,7 @@ jobs:
 
           echo "::warning::SCHEMA_VERSION changed (${PREV_VERSION:-none} -> $candidate_version). Rehearsing the forward migration before promoting the digest."
           if [ -n "$PREV_SHA" ]; then
-            fetch_file "sqlite%2Fschema.sql" "$PREV_SHA" > /tmp/prev-schema.sql
+            fetch_file "sqlite/schema.sql" "$PREV_SHA" > /tmp/prev-schema.sql
           else
             cp sqlite/schema.sql /tmp/prev-schema.sql
           fi
