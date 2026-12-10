@@ -37,6 +37,13 @@ test("filtered-out network destinations are disabled", async ({ page }) => {
   // the controlled input and the filter never applies — the flake that
   // failed main CI twice at the enabled-count assertion below.
   await expect(page).toHaveURL(/q=/);
+  // query derives from listingParams, which syncs from the router's
+  // searchParams in an effect — and that param change revalidates the
+  // route loader. On a loaded CI runner the whole chain can outlast the
+  // default expect timeout after q= is already in the URL (the enabled
+  // count then never settles in time). "Showing 1 of" is the rendered
+  // proof the filter applied; wait for it before counting nodes.
+  await expect(page.getByRole("status")).toContainText("Showing 1 of", { timeout: 15_000 });
   const enabled = page.locator("[data-society-node]:enabled");
   await expect(enabled).toHaveCount(1);
   await expect(page.locator("[data-society-node]:disabled").first()).toBeDisabled();
