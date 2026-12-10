@@ -10,6 +10,7 @@ import { redirect, useLoaderData } from "react-router";
 import type { LoaderFunctionArgs } from "react-router";
 
 import TicketPage from "@/features/ticket/TicketPage";
+import { transactionalHeaders, transactionalMeta } from "@/lib/transactional-meta";
 import { getSessionUser } from "@/server/auth/session.server";
 import { getJoinDetails, lookupTicketForClient, toTicketPageData } from "@/server/registration/attendee-surfaces";
 import { AppError } from "@/server/http/errors";
@@ -50,16 +51,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   return { data, joinDetails, joinError };
 }
 
-export const meta = () => [
-  { title: "Ticket | IEEE Sahrdaya" },
-  { name: "robots", content: "noindex, nofollow" },
-];
-
-export function headers({ parentHeaders }: { parentHeaders: Headers }) {
-  const responseHeaders = new Headers(parentHeaders);
-  responseHeaders.set("X-Robots-Tag", "noindex, nofollow");
-  return responseHeaders;
-}
+export const meta = () => transactionalMeta("Ticket | IEEE Sahrdaya");
+export const headers = transactionalHeaders;
 
 export default function RouteTicket() {
   const { data, joinDetails, joinError } = useLoaderData<typeof loader>();

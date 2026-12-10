@@ -107,7 +107,7 @@ function WIEEventArtwork({
           <span className="font-pixel text-[8px] leading-relaxed tracking-[0.16em] text-[#e9c8ef]">
             WIE / ACTIVITY
           </span>
-          <span className="font-display text-5xl leading-none text-white/15 sm:text-6xl">
+          <span className="font-display text-5xl leading-none text-white/40 sm:text-6xl">
             {eventYear(event.date)}
           </span>
         </div>

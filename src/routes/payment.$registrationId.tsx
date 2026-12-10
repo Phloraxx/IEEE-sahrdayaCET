@@ -11,6 +11,7 @@ import { useLoaderData, useParams } from "react-router";
 import type { LoaderFunctionArgs } from "react-router";
 
 import PaymentPage from "@/features/payment/PaymentPage";
+import { transactionalHeaders, transactionalMeta } from "@/lib/transactional-meta";
 import { getSessionUser } from "@/server/auth/session.server";
 import { getPaymentStatus } from "@/server/payments/initiate";
 import { getJoinDetails } from "@/server/registration/attendee-surfaces";
@@ -38,16 +39,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   return { session, whatsappUrl };
 }
 
-export const meta = () => [
-  { title: "Payment | IEEE Sahrdaya" },
-  { name: "robots", content: "noindex, nofollow" },
-];
-
-export function headers({ parentHeaders }: { parentHeaders: Headers }) {
-  const responseHeaders = new Headers(parentHeaders);
-  responseHeaders.set("X-Robots-Tag", "noindex, nofollow");
-  return responseHeaders;
-}
+export const meta = () => transactionalMeta("Payment | IEEE Sahrdaya");
+export const headers = transactionalHeaders;
 
 export default function RoutePayment() {
   const { registrationId = "" } = useParams();
