@@ -25,13 +25,14 @@
  *
  * ```text
  * user_version 0, no tables           -> fresh          create the baseline
- * user_version 0, shipped v1 shape    -> (review)       v1 -> v5
- * user_version 1, shipped v1 shape    -> 1 -> 5
- * user_version 2, shipped v2 shape    -> 2 -> 5
- * user_version 3, shipped v3 shape    -> 3 -> 5
- * user_version 4, shipped v4 shape    -> 4 -> 5
- * user_version 5, current v5 shape    -> up to date
- * user_version N > 5                  -> refuse (newer build wrote it)
+ * user_version 0, shipped v1 shape    -> (review)       v1 -> v6
+ * user_version 1, shipped v1 shape    -> 1 -> 6
+ * user_version 2, shipped v2 shape    -> 2 -> 6
+ * user_version 3, shipped v3 shape    -> 3 -> 6
+ * user_version 4, shipped v4 shape    -> 4 -> 6
+ * user_version 5, shipped v5 shape    -> 5 -> 6
+ * user_version 6, current v6 shape    -> up to date
+ * user_version N > 6                  -> refuse (newer build wrote it)
  * anything else                       -> refuse (unknown shape)
  * ```
  *
@@ -68,7 +69,7 @@ import {
 type Database = BetterSqlite3.Database;
 
 /** Schema version this build expects and writes. */
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 /**
  * Oldest database shape this build can still bring forward.
@@ -198,7 +199,7 @@ export interface ObjectRequirement {
  * integration suite builds all three shapes from this repository and walks
  * them, so an entry that drifts fails there rather than at someone's startup.
  */
-export const LEGACY_SHAPE_MARKERS: Record<1 | 2 | 3 | 4, ObjectRequirement[]> = {
+export const LEGACY_SHAPE_MARKERS: Record<1 | 2 | 3 | 4 | 5, ObjectRequirement[]> = {
 	1: [
 		{ type: "table", name: "users" },
 		{ type: "table", name: "sessions" },
@@ -279,6 +280,20 @@ export const LEGACY_SHAPE_MARKERS: Record<1 | 2 | 3 | 4, ObjectRequirement[]> = 
 		{ type: "trigger", name: "payment_refunds_sum_bound_insert" },
 		{ type: "trigger", name: "payment_refunds_sum_bound_update" },
 	],
+	// v5 added no new positive object: it dropped the blog tables and dead
+	// columns. Its identity is therefore the v4 invariants plus the *absence*
+	// of `blogs`/`blog_authors`, which `satisfiesLegacy` cannot express — the
+	// unmarked-file review path checks that absence explicitly before naming
+	// a file v5. A stamped v5 file needs no such check: the stamp is the
+	// claim, these markers plus the post-step canonical diff are the proof.
+	5: [
+		{ type: "trigger", name: "payment_refunds_sum_bound_insert" },
+		{
+			type: "table",
+			name: "community_profiles",
+			columns: ["id", "user_id", "account_type", "graduation_year", "updated_at"],
+		},
+	],
 };
 
 /**
@@ -289,11 +304,13 @@ export const LEGACY_SHAPE_MARKERS: Record<1 | 2 | 3 | 4, ObjectRequirement[]> = 
  * table's columns are read from `pragma_table_info` instead. An index or trigger
  * has no such pragma and is matched on the text of its definition.
  */
-function satisfiesLegacy(database: Database, inspection: Inspection, version: 1 | 2 | 3 | 4): boolean {
-	// v4 changed one v3 marker's definition (the active-registration index
-	// predicate), so a genuine v4 file does not satisfy the v3 set. Require
-	// the v2 subset plus v4's own markers; the canonical diff after the
-	// migration step still refuses anything else, with the step rolled back.
+function satisfiesLegacy(database: Database, inspection: Inspection, version: 1 | 2 | 3 | 4 | 5): boolean {
+	// v5's positive identity is v4's (see the markers note above), and v4
+	// changed one v3 marker's definition (the active-registration index
+	// predicate), so a genuine v4/v5 file does not satisfy the v3 set. Require
+	// the v2 subset plus each version's own markers; the canonical diff after
+	// the migration step still refuses anything else, with the step rolled back.
+	if (version === 5 && !satisfiesLegacy(database, inspection, 4)) return false;
 	if (version === 4 && !satisfiesLegacy(database, inspection, 2)) return false;
 	if (version === 3 && !satisfiesLegacy(database, inspection, 2)) return false;
 	if (version === 2 && !satisfiesLegacy(database, inspection, 1)) return false;
@@ -428,8 +445,8 @@ export type SchemaPlan =
 	 * shipped v1 shape, {@link SCHEMA_VERSION} for a current one that lost its
 	 * marker.
 	 */
-	| { action: "review"; from: 1 | 2 | 3 | 4 | typeof SCHEMA_VERSION; userVersion: 0 }
-	| { action: "upgrade"; from: 1 | 2 | 3 | 4; userVersion: 1 | 2 | 3 | 4 }
+	| { action: "review"; from: 1 | 2 | 3 | 4 | 5 | typeof SCHEMA_VERSION; userVersion: 0 }
+	| { action: "upgrade"; from: 1 | 2 | 3 | 4 | 5; userVersion: 1 | 2 | 3 | 4 | 5 }
 	| { action: "none"; from: typeof SCHEMA_VERSION; userVersion: typeof SCHEMA_VERSION };
 
 /**
@@ -484,7 +501,24 @@ export function planSchema(database: Database, schemaSql: string): SchemaPlan {
 			}
 			return { action: "none", from: SCHEMA_VERSION, userVersion: SCHEMA_VERSION };
 		}
-		const from = userVersion as 1 | 2 | 3 | 4;
+		const from = userVersion as 1 | 2 | 3 | 4 | 5;
+		// v5's identity is partly negative (see LEGACY_SHAPE_MARKERS[5]): a
+		// file stamped 5 that still carries the blog tables v5 dropped is a
+		// v4 file with a wrong marker. Refuse it here — upgrading it from 5
+		// would skip migrateV4ToV5 and land on v6 silently retaining them
+		// (extras are tolerated by the canonical diff by design).
+		if (
+			from === 5 &&
+			(inspection.objects.has("table:blogs") || inspection.objects.has("table:blog_authors"))
+		) {
+			throw new SchemaMigrationError(
+				"DB_SHAPE_INVALID",
+				"This database claims schema version 5 but still carries the blog tables v5 " +
+					"dropped, so it is a v4 database with a wrong marker. Re-stamp it from a " +
+					"trusted backup, or restore the v5 backup. Nothing was changed.",
+				{ userVersion, tables: tableNames },
+			);
+		}
 		if (!satisfiesLegacy(database, inspection, from)) {
 			throw new SchemaMigrationError(
 				"DB_SHAPE_INVALID",
@@ -527,6 +561,20 @@ export function planSchema(database: Database, schemaSql: string): SchemaPlan {
 	}
 	if (satisfiesLegacy(database, inspection, 1) && !carriesV2Columns(database, inspection)) {
 		return { action: "review", from: 1, userVersion: 0 };
+	}
+	// v5 before v2: a v5 file also satisfies the older positive subsets, and
+	// its distinguishing feature is negative — the blog tables v5 dropped are
+	// absent. A v4 file still carries them, fails this guard, and is reviewed
+	// as v2 below (the pre-existing order: v3/v4 markers are only reached
+	// when the v2 subset fails); the cascade from v2 then runs every step to
+	// v6, and the canonical diff after the steps is the total proof. A v1
+	// file lacks the v4 invariants satisfiesLegacy(5) requires.
+	if (
+		satisfiesLegacy(database, inspection, 5) &&
+		!inspection.objects.has("table:blogs") &&
+		!inspection.objects.has("table:blog_authors")
+	) {
+		return { action: "review", from: 5, userVersion: 0 };
 	}
 	if (satisfiesLegacy(database, inspection, 2)) {
 		return { action: "review", from: 2, userVersion: 0 };
@@ -1122,6 +1170,19 @@ function migrateV4ToV5(database: Database, schemaSql: string): void {
 	database.pragma("user_version = 5");
 }
 
+/**
+ * v5 -> v6: add `rate_buckets` for SQLite-backed rate limiting.
+ *
+ * Purely additive — no table is rebuilt and no row is touched — so the step
+ * is just the baseline (whose `CREATE TABLE IF NOT EXISTS rate_buckets`
+ * really creates it on a v5 file) plus the marker. The canonical diff in
+ * `verifyBaseline` proves the result is exactly the v6 shape.
+ */
+function migrateV5ToV6(database: Database, schemaSql: string): void {
+	database.exec(schemaSql);
+	database.pragma("user_version = 6");
+}
+
 // ---------------------------------------------------------------------------
 // Verification
 // ---------------------------------------------------------------------------
@@ -1263,6 +1324,7 @@ export function migrateSchema(
 				if (plan.from <= 2) migrateV2ToV3(database, schemaSql);
 				if (plan.from <= 3) migrateV3ToV4(database, schemaSql);
 				if (plan.from <= 4) migrateV4ToV5(database, schemaSql);
+				if (plan.from <= 5) migrateV5ToV6(database, schemaSql);
 				// An unmarked file that already proves the current shape needs
 				// only the marker; no step runs for it.
 				if (plan.from === SCHEMA_VERSION) database.pragma(`user_version = ${SCHEMA_VERSION}`);
@@ -1281,6 +1343,7 @@ export function migrateSchema(
 					if (plan.from <= 2) migrateV2ToV3(database, schemaSql);
 					if (plan.from <= 3) migrateV3ToV4(database, schemaSql);
 					if (plan.from <= 4) migrateV4ToV5(database, schemaSql);
+					if (plan.from <= 5) migrateV5ToV6(database, schemaSql);
 				} catch (err) {
 					if (err instanceof SchemaMigrationError) throw err;
 					throw new SchemaMigrationError(
