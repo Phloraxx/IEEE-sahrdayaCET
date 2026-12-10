@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
-import { DropdownMenu, Dialog as DialogPrimitive } from "radix-ui";
 import {
   CalendarDays,
   ChevronRight,
@@ -69,6 +68,9 @@ export default function Navbar() {
   const handoffToLoginRef = useRef(false);
   const loginFromMobile = useRef(false);
   const mobileMoreRef = useRef<HTMLButtonElement>(null);
+  const userMenuRef = useRef<HTMLDivElement>(null);
+  const userMenuTriggerRef = useRef<HTMLButtonElement>(null);
+  const mobileDialogRef = useRef<HTMLDialogElement>(null);
   const { pathname, hash } = useLocation();
   const [navHidden, setNavHidden] = useState(false);
   const { user, status, hasWorkspace, workspacePath, signOut } = useAuth();
@@ -114,13 +116,38 @@ export default function Navbar() {
     return () => window.removeEventListener("resize", closeDesktopMenu);
   }, []);
 
+  // Native <dialog> for the mobile sheet: rendered only while open (so a
+  // closed sheet leaves no hidden dialog in the accessibility tree, matching
+  // the old Radix unmount), promoted with showModal on mount.
+  useEffect(() => {
+    const dialog = mobileDialogRef.current;
+    if (mobileMenuOpen && dialog && !dialog.open) dialog.showModal();
+  }, [mobileMenuOpen]);
+
+  const closeUserMenu = () => {
+    const menu = userMenuRef.current;
+    if (menu && "hidePopover" in menu && menu.matches(":popover-open")) menu.hidePopover();
+    setShowUserMenu(false);
+  };
+
+  const handleMobileDialogClose = () => {
+    setMobileMenuOpen(false);
+    if (handoffToLoginRef.current) {
+      handoffToLoginRef.current = false;
+      return;
+    }
+    // Use the current trigger after navigation has replaced the page shell.
+    const trigger = getMobileMoreTrigger();
+    if (window.innerWidth < 768 && trigger) trigger.focus();
+  };
+
   const getMobileMoreTrigger = () => mobileMoreRef.current?.isConnected
     ? mobileMoreRef.current
     : document.querySelector<HTMLButtonElement>("[data-mobile-more-trigger]");
 
   const handleLogout = () => {
     signOut();
-    setShowUserMenu(false);
+    closeUserMenu();
   };
 
   const renderAuth = () => {
@@ -135,59 +162,96 @@ export default function Navbar() {
         </button>
       );
     }
+    // Native popover (auto = light dismiss + Esc): replaces Radix
+    // DropdownMenu, whose shared chunk rode into every public page. The
+    // toggle event keeps aria-expanded honest; item clicks hide explicitly.
+    // Browsers without the Popover API ignore popoverTarget, so there the
+    // menu is state-driven (`hidden` until opened) — this branch only ever
+    // renders client-side (auth resolves after hydration), so the feature
+    // check cannot mismatch SSR.
+    const supportsPopover =
+      typeof HTMLDivElement !== "undefined" && "showPopover" in HTMLDivElement.prototype;
     return (
-      <DropdownMenu.Root open={showUserMenu} onOpenChange={setShowUserMenu}>
-        <DropdownMenu.Trigger asChild>
+      <div className="relative">
         <button
+          type="button"
+          ref={userMenuTriggerRef}
+          popoverTarget="user-account-menu"
+          onClick={() => {
+            // Fallback for browsers without the Popover API (pre-18.4
+            // Safari): popoverTarget is ignored there, so drive visibility
+            // from state instead (the menu div gets `hidden` below).
+            if (userMenuRef.current && !("showPopover" in userMenuRef.current)) {
+              setShowUserMenu((open) => !open);
+            }
+          }}
           aria-expanded={showUserMenu}
           aria-label="Open account menu"
           aria-haspopup="menu"
+          aria-controls="user-account-menu"
           className="flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full px-3 py-2 text-[10px] font-bold tracking-wide text-blue-600 transition-all hover:bg-white/50 md:px-4 md:text-xs"
         >
           <User className="h-3 w-3 md:h-4 md:w-4" />
           <span className="hidden md:inline">{authenticatedUser.name?.split(" ")[0]}</span>
         </button>
-        </DropdownMenu.Trigger>
-        <DropdownMenu.Portal>
-          <DropdownMenu.Content sideOffset={8} align="end" className="z-[120] min-w-[200px] overflow-hidden rounded-xl border border-gray-100 bg-white shadow-xl focus:outline-none">
+        <div
+          id="user-account-menu"
+          ref={userMenuRef}
+          popover="auto"
+          role="menu"
+          tabIndex={-1}
+          aria-label="Account menu"
+          onToggle={(event) => setShowUserMenu((event as unknown as { newState?: string }).newState === "open")}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              event.preventDefault();
+              closeUserMenu();
+              userMenuTriggerRef.current?.focus();
+            }
+          }}
+          className={`absolute right-0 top-[calc(100%+8px)] z-[120] m-0 [inset:auto] min-w-[200px] overflow-hidden rounded-xl border border-gray-100 bg-white p-0 shadow-xl focus:outline-none ${supportsPopover || showUserMenu ? "" : "hidden"}`}
+        >
             <div className="border-b border-gray-50 bg-gray-50/50 px-4 py-3">
               <p className="text-sm font-bold text-gray-900">{authenticatedUser.name}</p>
               <p className="mt-0.5 truncate font-mono text-[10px] text-gray-500">
                 {authenticatedUser.email}
               </p>
             </div>
-            <DropdownMenu.Item asChild><Link
+            <Link
               to="/my-events"
+              role="menuitem"
               className="flex w-full items-center gap-3 px-4 py-3 text-left text-xs font-bold tracking-wide text-blue-600 transition-colors hover:bg-blue-50 focus:bg-blue-50 focus:outline-none"
-              onClick={() => setShowUserMenu(false)}
+              onClick={closeUserMenu}
             >
               <CalendarDays className="h-4 w-4" />
               My Events
-            </Link></DropdownMenu.Item>
+            </Link>
             {hasWorkspace && (
               <>
                 <div className="h-px bg-gray-100" />
-                <DropdownMenu.Item asChild><Link
+                <Link
                   to={workspacePath}
+                  role="menuitem"
                   className="flex w-full items-center gap-3 px-4 py-3 text-left text-xs font-bold tracking-wide text-blue-600 transition-colors hover:bg-blue-50 focus:bg-blue-50 focus:outline-none"
-                  onClick={() => setShowUserMenu(false)}
+                  onClick={closeUserMenu}
                 >
                   <LayoutDashboard className="h-4 w-4" />
                   IEEE Workspace
-                </Link></DropdownMenu.Item>
+                </Link>
               </>
             )}
             <div className="h-px bg-gray-100" />
-            <DropdownMenu.Item asChild><button
+            <button
+              type="button"
+              role="menuitem"
               onClick={handleLogout}
               className="flex w-full items-center gap-3 px-4 py-3 text-left text-xs font-bold tracking-wide text-red-500 transition-colors hover:bg-red-50 focus:bg-red-50 focus:outline-none"
             >
               <LogOut className="h-4 w-4" />
               Sign Out
-            </button></DropdownMenu.Item>
-          </DropdownMenu.Content>
-        </DropdownMenu.Portal>
-      </DropdownMenu.Root>
+            </button>
+        </div>
+      </div>
     );
   };
 
@@ -236,13 +300,6 @@ export default function Navbar() {
 
   return (
     <>
-      <DialogPrimitive.Root
-        open={mobileMenuOpen}
-        onOpenChange={(open) => {
-          setMobileMenuOpen(open);
-          if (open) setShowUserMenu(false);
-        }}
-      >
         <nav
           aria-label="Mobile site navigation"
           className={`fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] z-[101] transition-opacity md:hidden ${mobileMenuOpen ? "pointer-events-none opacity-0" : "opacity-100"}`}
@@ -267,12 +324,13 @@ export default function Navbar() {
                 </span>
               </Link>
               {mobilePrimaryItems.slice(2).map(renderMobileTab)}
-              <DialogPrimitive.Trigger asChild>
-                <button
+              <button
                   type="button"
                   ref={mobileMoreRef}
                   data-mobile-more-trigger
                   aria-label="Open more navigation"
+                  aria-haspopup="dialog"
+                  onClick={() => { setShowUserMenu(false); setMobileMenuOpen(true); }}
                   aria-current={isMoreActive ? "page" : undefined}
                   aria-controls="mobile-site-navigation"
                   aria-expanded={mobileMenuOpen}
@@ -283,7 +341,6 @@ export default function Navbar() {
                   </span>
                   <span>More</span>
                 </button>
-              </DialogPrimitive.Trigger>
             </div>
           </div>
         </nav>
@@ -322,31 +379,23 @@ export default function Navbar() {
           </div>
         </div>
 
-        <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay className="mobile-nav-overlay fixed inset-0 z-[100] bg-[#06111d]/35 backdrop-blur-[2px] md:hidden" />
-          <DialogPrimitive.Content
+        {mobileMenuOpen && (
+          /* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- backdrop click is a pointer enhancement; Esc (cancel) and the labelled close button are the keyboard paths */
+          <dialog
+            ref={mobileDialogRef}
             id="mobile-site-navigation"
-            onCloseAutoFocus={(event) => {
-              if (handoffToLoginRef.current) {
-                event.preventDefault();
-                handoffToLoginRef.current = false;
-                return;
-              }
-              // Use the current trigger after navigation has replaced the page shell.
-              const trigger = getMobileMoreTrigger();
-              if (window.innerWidth < 768 && trigger) {
-                event.preventDefault();
-                trigger.focus();
-              }
-            }}
-            className="mobile-nav-sheet fixed left-[calc(0.75rem+env(safe-area-inset-left,0px))] right-[calc(0.75rem+env(safe-area-inset-right,0px))] bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] z-[102] max-h-[calc(100dvh-1.5rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] overflow-y-auto rounded-[28px] border border-black/10 bg-white/[0.96] shadow-2xl shadow-black/20 backdrop-blur-2xl md:hidden"
+            aria-labelledby="mobile-site-navigation-title"
+            aria-describedby="mobile-site-navigation-description"
+            onClose={handleMobileDialogClose}
+            onClick={(event) => { if (event.target === event.currentTarget) event.currentTarget.close(); }}
+            className="mobile-nav-sheet m-0 fixed left-[calc(0.75rem+env(safe-area-inset-left,0px))] right-[calc(0.75rem+env(safe-area-inset-right,0px))] bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] top-auto z-[102] max-h-[calc(100dvh-1.5rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] overflow-y-auto rounded-[28px] border border-black/10 bg-white/[0.96] p-0 shadow-2xl shadow-black/20 backdrop-blur-2xl backdrop:bg-[#06111d]/35 backdrop:backdrop-blur-[2px] md:hidden"
           >
-            <DialogPrimitive.Title className="sr-only">
+            <h2 id="mobile-site-navigation-title" className="sr-only">
               Site navigation
-            </DialogPrimitive.Title>
-            <DialogPrimitive.Description className="sr-only">
+            </h2>
+            <p id="mobile-site-navigation-description" className="sr-only">
               Navigate the IEEE Sahrdaya website and account areas.
-            </DialogPrimitive.Description>
+            </p>
             <div className="sticky top-0 z-10 flex items-center justify-between border-b border-black/[0.08] bg-white/90 px-4 py-3 backdrop-blur-xl">
               <Link
                 to="/"
@@ -363,15 +412,14 @@ export default function Navbar() {
               </Link>
               <div className="flex items-center gap-3">
                 <MobileMascot placement="sheet" />
-                <DialogPrimitive.Close asChild>
-                  <button
+                <button
                     type="button"
+                    onClick={() => mobileDialogRef.current?.close()}
                     className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-black/[0.045] text-[#17202b] transition-colors hover:bg-black/[0.08]"
                     aria-label="Close menu"
                   >
                     <X className="h-5 w-5" />
                   </button>
-                </DialogPrimitive.Close>
               </div>
             </div>
 
@@ -501,9 +549,8 @@ export default function Navbar() {
                 </nav>
               </div>
             </div>
-          </DialogPrimitive.Content>
-        </DialogPrimitive.Portal>
-      </DialogPrimitive.Root>
+          </dialog>
+        )}
 
       <LoginModal
         returnFocus={() => loginFromMobile.current ? getMobileMoreTrigger() : null}

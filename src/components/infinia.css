@@ -61,7 +61,7 @@
 .infinia-timeline{background:var(--paper)}.infinia-timeline-heading{max-width:750px;margin-bottom:50px}.infinia-timeline-heading h2{font-size:clamp(42px,6vw,85px);font-weight:550;letter-spacing:-.06em;line-height:1.02;margin:20px 0}.infinia-timeline-heading>p:last-child{font-size:15px;line-height:1.8;color:var(--muted)}
 .infinia-timeline-list{display:grid;gap:0;border-top:1px solid var(--line)}.infinia-timeline-entry{display:grid;grid-template-columns:150px minmax(0,1fr) minmax(180px,.55fr);gap:45px;align-items:start;padding:35px 0;border-bottom:1px solid var(--line)}.infinia-timeline-year{font-size:clamp(44px,5vw,72px);line-height:1;font-weight:550;letter-spacing:-.065em;color:var(--blue)}
 .infinia-timeline-copy h3{display:flex;align-items:center;gap:18px;font-size:clamp(26px,3vw,42px);line-height:1.1;letter-spacing:-.045em;font-weight:550;margin:14px 0}.infinia-timeline-copy h3 svg{flex-shrink:0}.infinia-timeline-summary{font-size:14px;line-height:1.8;color:var(--muted)}.infinia-timeline-status{display:inline-block;font-size:10px;line-height:1.7;color:var(--blue);margin-top:18px}.infinia-timeline-entry figure{transition:transform .25s}.infinia-timeline-entry figcaption{font-size:10px;line-height:1.7;color:var(--muted);margin-top:10px}
-.infinia-viewer-overlay{position:fixed;inset:0;z-index:150;background:#08080bf0}.infinia-viewer{position:fixed;inset:20px;z-index:151;display:flex;flex-direction:column;align-items:center;gap:12px;color:#fff}.infinia-viewer-top{display:flex;align-items:center;justify-content:space-between;gap:20px;width:100%;max-width:1200px;font-size:13px}.infinia-viewer-close{min-width:44px;min-height:44px;display:grid;place-items:center;border:1px solid #fff5;background:#fff2;cursor:pointer}.infinia-viewer>img{width:auto;height:auto;max-width:100%;max-height:calc(100dvh - 108px);object-fit:contain;min-height:0}
+.infinia-viewer{position:fixed;inset:20px;z-index:151;display:flex;flex-direction:column;align-items:center;gap:12px;color:#fff}.infinia-viewer-top{display:flex;align-items:center;justify-content:space-between;gap:20px;width:100%;max-width:1200px;font-size:13px}.infinia-viewer-close{min-width:44px;min-height:44px;display:grid;place-items:center;border:1px solid #fff5;background:#fff2;cursor:pointer}.infinia-viewer>img{width:auto;height:auto;max-width:100%;max-height:calc(100dvh - 108px);object-fit:contain;min-height:0}
 
 @media(hover:hover){.infinia-hero-enter:hover{background:#fb956b;transform:translateY(-3px)}.infinia-timeline-entry:hover figure{transform:translateY(-4px)}}
 @media(max-width:1000px){.infinia-hero-layout{gap:30px}.infinia-hero-invite{min-width:220px}.infinia-day-grid{gap:20px}.infinia-day-grid h3{font-size:21px}.infinia-timeline-entry{grid-template-columns:95px minmax(0,1fr) 180px;gap:25px}}
@@ -147,3 +147,8 @@
    greys are tuned for the paper background and drop to 1.7:1 here, so notes
    inside the band inherit its own ink instead. */
 .infinia-vitals .infinia-source-note,.infinia-vitals .infinia-vitals-note{color:#211810}
+
+/* Native <dialog> viewer (was Radix Dialog + overlay div): the UA dialog
+   resets below plus ::backdrop carry the old overlay styling. */
+dialog.infinia-viewer{margin:0;padding:0;border:0;background:transparent}
+dialog.infinia-viewer::backdrop{background:#08080bf0}
