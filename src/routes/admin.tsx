@@ -7,7 +7,6 @@ import { AdminSidebar } from "@/components/admin/admin-sidebar";
 import { AdminTopbar } from "@/components/admin/admin-topbar";
 import { PageTransition } from "@/components/admin/page-transition";
 import { useAuth } from "@/lib/auth-context";
-import { cn } from "@/lib/utils";
 import { preferredWorkspacePath, requireWorkspace } from "@/server/admin/guard";
 
 
@@ -149,12 +148,7 @@ function AdminLayout() {
             tabIndex={-1}
             className="min-w-0 flex-1 overflow-y-auto focus:outline-none"
           >
-            <div
-              className={cn(
-                "mx-auto w-full min-w-0 max-w-[1600px] px-4 py-6 sm:px-6 sm:py-7 lg:px-8 lg:py-8 transition-opacity duration-300 ease-out",
-                isNavigating ? "opacity-60" : "opacity-100",
-              )}
-            >
+            <div className="mx-auto w-full min-w-0 max-w-[1600px] px-4 py-6 sm:px-6 sm:py-7 lg:px-8 lg:py-8">
               <PageTransition key={location.pathname}>
                 <Outlet />
               </PageTransition>

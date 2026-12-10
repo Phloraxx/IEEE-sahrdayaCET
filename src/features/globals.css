@@ -349,84 +349,88 @@
   font-family: "Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-  --radius: 6px;
+  --radius: 10px;
 }
 
-/* Admin light mode — warm paper with amber brand */
+/* Admin light mode — public brand: slate-50 paper, IEEE blue primary,
+   IEEE slate sidebar. Tokens only; components inherit via shadcn vars. */
 .vh-admin:not(.dark) {
-  --background: oklch(0.985 0.005 75);
-  --foreground: oklch(0.18 0.012 60);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.18 0.012 60);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.18 0.012 60);
-  --primary: oklch(0.62 0.165 50);
-  --primary-foreground: oklch(0.99 0.005 75);
-  --secondary: oklch(0.96 0.008 70);
-  --secondary-foreground: oklch(0.22 0.015 60);
-  --muted: oklch(0.955 0.008 70);
-  --muted-foreground: oklch(0.48 0.015 60);
-  --accent: oklch(0.95 0.012 70);
-  --accent-foreground: oklch(0.22 0.015 60);
-  --destructive: oklch(0.55 0.21 27);
-  --border: oklch(0.9 0.008 70);
-  --input: oklch(0.92 0.008 70);
-  --ring: oklch(0.62 0.165 50);
-  --sidebar: oklch(0.18 0.012 60);
-  --sidebar-foreground: oklch(0.95 0.008 70);
-  --sidebar-primary: oklch(0.72 0.18 55);
-  --sidebar-primary-foreground: oklch(0.15 0.012 60);
-  --sidebar-accent: oklch(0.25 0.012 60);
-  --sidebar-accent-foreground: oklch(0.97 0.005 75);
-  --sidebar-border: oklch(0.28 0.012 60);
-  --sidebar-ring: oklch(0.72 0.18 55);
-  --success: oklch(0.55 0.14 150);
-  --success-foreground: oklch(0.99 0.005 150);
-  --warning: oklch(0.7 0.15 75);
-  --warning-foreground: oklch(0.2 0.02 75);
-  --info: oklch(0.55 0.13 230);
-  --info-foreground: oklch(0.99 0.005 230);
-  --danger: oklch(0.55 0.21 27);
-  --danger-foreground: oklch(0.99 0.005 27);
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --primary: #00629b;
+  --primary-foreground: #ffffff;
+  --secondary: #f1f5f9;
+  --secondary-foreground: #1e293b;
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  --accent: #e2e8f0;
+  --accent-foreground: #0f172a;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --border: #e2e8f0;
+  --input: #e2e8f0;
+  --ring: #0099d6;
+  --sidebar: #1e293b;
+  --sidebar-foreground: #e2e8f0;
+  --sidebar-primary: #38bdf8;
+  --sidebar-primary-foreground: #082f49;
+  --sidebar-accent: #334155;
+  --sidebar-accent-foreground: #f8fafc;
+  --sidebar-border: #334155;
+  --sidebar-ring: #38bdf8;
+  --success: #16a34a;
+  --success-foreground: #ffffff;
+  --warning: #b45309;
+  --warning-foreground: #ffffff;
+  --info: #0284c7;
+  --info-foreground: #ffffff;
+  --danger: #dc2626;
+  --danger-foreground: #ffffff;
 }
 
-/* Admin dark mode — chrome-warm, instrument-panel */
+/* Admin dark mode — slate-navy surfaces, IEEE light-blue primary.
+   Warning stays amber: in admin that hue means "needs attention",
+   not brand (the brand accent is the blue primary). */
 .dark .vh-admin {
-  --background: oklch(0.16 0.008 60);
-  --foreground: oklch(0.95 0.006 70);
-  --card: oklch(0.2 0.008 60);
-  --card-foreground: oklch(0.95 0.006 70);
-  --popover: oklch(0.22 0.008 60);
-  --popover-foreground: oklch(0.95 0.006 70);
-  --primary: oklch(0.74 0.175 55);
-  --primary-foreground: oklch(0.15 0.012 60);
-  --secondary: oklch(0.26 0.01 60);
-  --secondary-foreground: oklch(0.95 0.006 70);
-  --muted: oklch(0.24 0.008 60);
-  --muted-foreground: oklch(0.68 0.012 70);
-  --accent: oklch(0.28 0.012 60);
-  --accent-foreground: oklch(0.97 0.005 75);
-  --destructive: oklch(0.62 0.2 27);
-  --destructive-foreground: oklch(0.99 0.005 27);
-  --border: oklch(0.3 0.01 60);
-  --input: oklch(0.28 0.01 60);
-  --ring: oklch(0.74 0.175 55);
-  --sidebar: oklch(0.12 0.008 60);
-  --sidebar-foreground: oklch(0.95 0.006 70);
-  --sidebar-primary: oklch(0.74 0.175 55);
-  --sidebar-primary-foreground: oklch(0.12 0.008 60);
-  --sidebar-accent: oklch(0.2 0.01 60);
-  --sidebar-accent-foreground: oklch(0.97 0.005 75);
-  --sidebar-border: oklch(0.24 0.01 60);
-  --sidebar-ring: oklch(0.74 0.175 55);
-  --success: oklch(0.7 0.14 150);
-  --success-foreground: oklch(0.12 0.012 150);
-  --warning: oklch(0.78 0.15 75);
-  --warning-foreground: oklch(0.15 0.02 75);
-  --info: oklch(0.7 0.13 230);
-  --info-foreground: oklch(0.12 0.012 230);
-  --danger: oklch(0.7 0.2 27);
-  --danger-foreground: oklch(0.12 0.012 27);
+  --background: #0b1220;
+  --foreground: #e8eef6;
+  --card: #101a2e;
+  --card-foreground: #f1f5f9;
+  --popover: #16233c;
+  --popover-foreground: #f1f5f9;
+  --primary: #38bdf8;
+  --primary-foreground: #082f49;
+  --secondary: #1e293b;
+  --secondary-foreground: #e2e8f0;
+  --muted: #1e293b;
+  --muted-foreground: #94a3b8;
+  --accent: #24344d;
+  --accent-foreground: #f1f5f9;
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+  --border: #263449;
+  --input: #263449;
+  --ring: #38bdf8;
+  --sidebar: #0f172a;
+  --sidebar-foreground: #e2e8f0;
+  --sidebar-primary: #38bdf8;
+  --sidebar-primary-foreground: #082f49;
+  --sidebar-accent: #1e293b;
+  --sidebar-accent-foreground: #f8fafc;
+  --sidebar-border: #24344d;
+  --sidebar-ring: #38bdf8;
+  --success: #4ade80;
+  --success-foreground: #052e16;
+  --warning: #fbbf24;
+  --warning-foreground: #451a03;
+  --info: #38bdf8;
+  --info-foreground: #082f49;
+  --danger: #f87171;
+  --danger-foreground: #450a0a;
 }
 
 /* ═══════════════════════════════════════════════════════════
