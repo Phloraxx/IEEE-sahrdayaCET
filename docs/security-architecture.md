@@ -278,9 +278,9 @@ Staging and production never share database files, uploads, encryption keys,
 OAuth applications, payment secrets or domains. Staging is marked
 `noindex, nofollow` at the web response layer.
 
-`/api` is served by the app server. Do not point it at PocketBase and do not map
-PocketBase's `/_/` path to the public host; the PocketBase container is a
-private rollback target only.
+`/api` is served by the app server. PocketBase was retired on 2026-11-23: its
+containers are stopped, its volumes are archived unused, and it must not be
+restarted or mapped to the public host (including its `/_/` path).
 
 The canonical runtime is the digest-pinned image on the Levelrail app. Do not
 shadow a service with a manually created container or temporary Compose file

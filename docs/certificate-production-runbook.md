@@ -44,7 +44,7 @@ Before enabling live production mail, enable Google 2-Step Verification and crea
 
 ## Pre-deploy checks
 
-1. Record current production Git SHA and Dokploy Compose project state.
+1. Record current production Git SHA and the Levelrail `ieee-prod` app state (running image digest and `/healthz` build fingerprint).
 2. Confirm the release candidate is a reviewed fast-forward/merge from the staging-accepted code.
 3. Confirm CI is green for the exact candidate SHA.
 4. Confirm staging `/`, `/healthz`, `/verify`, and an ACTIVE synthetic `/c/:token` have passed browser acceptance.
@@ -73,7 +73,7 @@ Immediately before production deployment:
 - verify the archive can be listed/read before deployment;
 - record the pre-deploy `main` SHA.
 
-Application rollback and data rollback are separate operations. Code rolls back through Git/Dokploy; data is restored from backup only when the migration state requires it, and only from the recorded archive.
+Application rollback and data rollback are separate operations. Code rolls back by redeploying the previous image through Levelrail (or re-pinning `deploy/production`); data is restored from backup only when the migration state requires it, and only from the recorded archive.
 
 ## Post-deploy, before any issuance
 
