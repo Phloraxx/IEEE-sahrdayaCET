@@ -7,9 +7,14 @@ const read = (path: string) =>
 
 describe("SustainX event story", () => {
   it("keeps SustainX on the canonical event route", () => {
-    const route = read("src/routes/events.$slug.tsx");
-    expect(route).toContain('event.slug === "sustainx"');
+    // The story lives on its own static route at the same canonical URL;
+    // the generic detail route no longer branches on the slug (that static
+    // import shipped the story chunk on every event page).
+    const route = read("src/routes/events_.sustainx.tsx");
     expect(route).toContain("<SustainXEventStory");
+    expect(route).toContain('slug: "sustainx"');
+    expect(read("src/routes.ts")).toContain('route("events/sustainx", "routes/events_.sustainx.tsx")');
+    expect(read("src/routes/events.$slug.tsx")).not.toContain("<SustainXEventStory");
   });
 
   it("records the verified post-event facts", () => {

@@ -84,6 +84,9 @@ export default [
   route("flagships/:slug/:year", "routes/flagships.$slug.$year.tsx"),
   route("flagships/:slug", "routes/flagships.$slug.tsx"),
   route("events/:slug/calendar.ics", "routes/events.$slug.calendar.ts"),
+  // Static sibling of events/:slug (like societies/wie): the bespoke story
+  // chunk must only ship for this slug, not for every event detail.
+  route("events/sustainx", "routes/events_.sustainx.tsx"),
   route("events/:slug", "routes/events.$slug.tsx"),
   route("my-events", "routes/my-events.tsx"),
   route("societies", "routes/societies.tsx"),
