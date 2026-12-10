@@ -32,6 +32,11 @@ test("filtered-out network destinations are disabled", async ({ page }) => {
   test.skip(await entries.count() < 2, "Need two published communities");
   const name = (await entries.first().locator("h2").innerText()).trim();
   await page.getByRole("searchbox", { name: "Search societies" }).fill(name);
+  // Hydration sync point: q= reaches the URL only once React has processed
+  // the input. Without it, a fill landing before hydration can be reset by
+  // the controlled input and the filter never applies — the flake that
+  // failed main CI twice at the enabled-count assertion below.
+  await expect(page).toHaveURL(/q=/);
   const enabled = page.locator("[data-society-node]:enabled");
   await expect(enabled).toHaveCount(1);
   await expect(page.locator("[data-society-node]:disabled").first()).toBeDisabled();
