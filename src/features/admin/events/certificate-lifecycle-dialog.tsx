@@ -114,7 +114,7 @@ export function CertificateLifecycleDialog({
               <div className="grid gap-1.5">
                 <Label htmlFor="replacement-recipient-email">Recipient email</Label>
                 <Input id="replacement-recipient-email" type="email" value={recipientEmail} onChange={(event) => setRecipientEmail(event.target.value)} disabled={mutation.isPending} placeholder="Optional" />
-                <p className="text-[11px] text-muted-foreground">This becomes the replacement credential’s frozen delivery snapshot.</p>
+                <p className="text-xs text-muted-foreground">This becomes the replacement credential’s frozen delivery snapshot.</p>
               </div>
               <div className="grid gap-1.5">
                 <Label>Artwork version</Label>
@@ -127,7 +127,7 @@ export function CertificateLifecycleDialog({
                     ))}
                   </SelectContent>
                 </Select>
-                <p className="text-[11px] text-muted-foreground">Choose a newer published version only when the artwork itself needs correction.</p>
+                <p className="text-xs text-muted-foreground">Choose a newer published version only when the artwork itself needs correction.</p>
               </div>
             </>
           )}
@@ -135,7 +135,7 @@ export function CertificateLifecycleDialog({
           <div className="grid gap-1.5">
             <Label htmlFor="certificate-lifecycle-reason">{replacing ? "Replacement reason" : "Revocation reason"}</Label>
             <Textarea id="certificate-lifecycle-reason" value={reason} onChange={(event) => setReason(event.target.value)} disabled={mutation.isPending} rows={4} placeholder={replacing ? "Example: Correct recipient spelling" : "Example: Credential issued in error"} />
-            <p className="text-[11px] text-muted-foreground">Required for the private audit trail. It is not exposed on the public verification page.</p>
+            <p className="text-xs text-muted-foreground">Required for the private audit trail. It is not exposed on the public verification page.</p>
           </div>
         </div>
 

@@ -44,7 +44,7 @@ function Metric({ label, value, warning = false }: { label: string; value: numbe
   return (
     <div className={`rounded-xl border p-4 ${warning ? "border-amber-500/25 bg-amber-500/5" : "border-border bg-muted/15"}`}>
       <p className="font-mono text-2xl font-semibold tabular-nums">{String(value).padStart(2, "0")}</p>
-      <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{label}</p>
+      <p className="mt-1 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">{label}</p>
     </div>
   );
 }
@@ -53,10 +53,10 @@ function BatchButton({ batch, active, onClick }: { batch: CertificateDeliveryBat
   return (
     <button type="button" onClick={onClick} className={`w-full rounded-xl border p-3 text-left transition-colors ${active ? "border-primary/40 bg-primary/5" : "border-border hover:bg-muted/30"}`}>
       <div className="flex items-start justify-between gap-2">
-        <div><p className="font-mono text-[10px] text-muted-foreground">{batch.id.toUpperCase()}</p><p className="mt-1 text-sm font-semibold">{batch.issuedCount} issued</p></div>
+        <div><p className="font-mono text-xs text-muted-foreground">{batch.id.toUpperCase()}</p><p className="mt-1 text-sm font-semibold">{batch.issuedCount} issued</p></div>
         <span className={`rounded-full border px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider ${batchStatusClasses(batch.status)}`}>{statusLabel(batch.status)}</span>
       </div>
-      <p className="mt-2 text-[11px] text-muted-foreground">{batch.issuedAt ? formatDateTime(batch.issuedAt) : "Issue time unavailable"}</p>
+      <p className="mt-2 text-xs text-muted-foreground">{batch.issuedAt ? formatDateTime(batch.issuedAt) : "Issue time unavailable"}</p>
     </button>
   );
 }
@@ -150,7 +150,7 @@ export function CertificateDeliveryPanel({
                 <p className="text-sm font-semibold">{readiness.transportReady && readiness.safetyReady ? "Mail transport ready" : "Mail not ready"}</p>
                 <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{readiness.message}</p>
               </div>
-              <div className="flex flex-wrap gap-2 text-[10px] font-semibold uppercase tracking-[0.12em]">
+              <div className="flex flex-wrap gap-2 text-xs font-semibold uppercase tracking-[0.12em]">
                 <Badge variant="outline">{readiness.provider}</Badge>
                 <Badge variant="outline">{readiness.deliveryMode}</Badge>
                 <Badge variant="outline">accepted only</Badge>
@@ -180,7 +180,7 @@ export function CertificateDeliveryPanel({
                 <>
                   <div className="flex flex-col gap-4 rounded-2xl border border-border bg-muted/10 p-5 lg:flex-row lg:items-start lg:justify-between">
                     <div>
-                      <div className="flex flex-wrap items-center gap-2"><Badge variant="outline" className={batchStatusClasses(delivery.batch.status)}>{statusLabel(delivery.batch.status)}</Badge><span className="font-mono text-[10px] text-muted-foreground">BATCH {delivery.batch.id}</span></div>
+                      <div className="flex flex-wrap items-center gap-2"><Badge variant="outline" className={batchStatusClasses(delivery.batch.status)}>{statusLabel(delivery.batch.status)}</Badge><span className="font-mono text-xs text-muted-foreground">BATCH {delivery.batch.id}</span></div>
                       <h3 className="mt-3 text-lg font-semibold">Dispatch issued credentials</h3>
                       <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">The email uses frozen template copy and links to the live verification page and PDF. Gmail SMTP can confirm upstream acceptance only; inbox delivery is not tracked by this application.</p>
                     </div>
@@ -206,13 +206,13 @@ export function CertificateDeliveryPanel({
                     <div className="border-b border-border bg-muted/20 px-4 py-3"><p className="text-sm font-semibold">Recipient delivery</p></div>
                     <div className="overflow-x-auto">
                       <table className="w-full min-w-[980px] text-sm">
-                        <thead className="border-b border-border text-left text-[10px] uppercase tracking-[0.14em] text-muted-foreground"><tr><th className="px-4 py-3">Recipient</th><th className="px-4 py-3">Credential</th><th className="px-4 py-3">Delivery</th><th className="px-4 py-3">Attempts</th><th className="px-4 py-3 text-right">Actions</th></tr></thead>
+                        <thead className="border-b border-border text-left text-xs uppercase tracking-[0.14em] text-muted-foreground"><tr><th className="px-4 py-3">Recipient</th><th className="px-4 py-3">Credential</th><th className="px-4 py-3">Delivery</th><th className="px-4 py-3">Attempts</th><th className="px-4 py-3 text-right">Actions</th></tr></thead>
                         <tbody>
                           {delivery.certificates.map((row) => (
                             <tr key={row.certificateId} className="border-b border-border align-top last:border-b-0">
                               <td className="px-4 py-3"><p className="font-medium">{row.recipientName}</p><p className="mt-0.5 text-xs text-muted-foreground">{row.recipientEmail || "No email snapshot"}</p></td>
-                              <td className="px-4 py-3"><p className="font-mono text-xs font-semibold">{row.credentialId}</p><p className="mt-1 text-[10px] uppercase tracking-wider text-muted-foreground">{row.certificateStatus}</p>{row.revocationReason && <p className="mt-1 max-w-[260px] text-[10px] leading-relaxed text-muted-foreground" title={row.revocationReason}>{row.revocationReason}</p>}</td>
-                              <td className="max-w-[280px] px-4 py-3">{deliveryStatus(row)}{row.sentAt && <p className="mt-1 text-[10px] text-muted-foreground">{formatDateTime(row.sentAt)}</p>}{row.lastError && <p className="mt-1 line-clamp-2 text-[10px] leading-relaxed text-red-600" title={row.lastError}>{row.lastError}</p>}</td>
+                              <td className="px-4 py-3"><p className="font-mono text-xs font-semibold">{row.credentialId}</p><p className="mt-1 text-xs uppercase tracking-wider text-muted-foreground">{row.certificateStatus}</p>{row.revocationReason && <p className="mt-1 max-w-[260px] text-xs leading-relaxed text-muted-foreground" title={row.revocationReason}>{row.revocationReason}</p>}</td>
+                              <td className="max-w-[280px] px-4 py-3">{deliveryStatus(row)}{row.sentAt && <p className="mt-1 text-xs text-muted-foreground">{formatDateTime(row.sentAt)}</p>}{row.lastError && <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-red-600" title={row.lastError}>{row.lastError}</p>}</td>
                               <td className="px-4 py-3 font-mono text-xs tabular-nums">{row.attempts}</td>
                               <td className="px-4 py-3 text-right"><div className="flex justify-end gap-1"><Button variant="ghost" size="sm" asChild className="h-8 gap-1.5 text-xs"><a href={row.verificationUrl} target="_blank" rel="noreferrer">Verify <ExternalLink className="h-3.5 w-3.5" /></a></Button>{canRevoke && row.certificateStatus === "active" && <><Button variant="ghost" size="sm" className="h-8 text-xs text-destructive hover:text-destructive" onClick={() => setLifecycle({ mode: "revoke", row })}>Revoke</Button><Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setLifecycle({ mode: "replace", row })}>Replace</Button></>}</div></td>
                             </tr>

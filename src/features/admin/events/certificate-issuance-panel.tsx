@@ -71,7 +71,7 @@ function StageRail({ stage }: { stage: Stage }) {
             key={label}
             className={`flex items-center gap-2 border-r border-border px-3 py-3 text-xs last:border-r-0 ${number === current ? "bg-primary/7 text-foreground" : "text-muted-foreground"}`}
           >
-            <span className={`flex h-6 w-6 items-center justify-center rounded-full border font-mono text-[10px] ${number <= current ? "border-primary/30 bg-primary/10 text-primary" : "border-border"}`}>
+            <span className={`flex h-6 w-6 items-center justify-center rounded-full border font-mono text-xs ${number <= current ? "border-primary/30 bg-primary/10 text-primary" : "border-border"}`}>
               {number}
             </span>
             <span className="font-medium">{label}</span>
@@ -86,7 +86,7 @@ function Metric({ label, value, warning = false }: { label: string; value: numbe
   return (
     <div className={`rounded-xl border p-4 ${warning ? "border-amber-500/25 bg-amber-500/5" : "border-border bg-muted/15"}`}>
       <p className="font-mono text-2xl font-semibold tabular-nums">{String(value).padStart(2, "0")}</p>
-      <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{label}</p>
+      <p className="mt-1 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">{label}</p>
     </div>
   );
 }
@@ -250,7 +250,7 @@ export function CertificateIssuancePanel({
       <CardContent className="p-6 md:p-8">
         <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary">Certificate issuance</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Certificate issuance</p>
             <h2 className="mt-1 text-xl font-semibold tracking-tight">Recipients → Review → Issue</h2>
             <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Review the exact people first. Issuing creates credentials only; email delivery is a separate later action.</p>
           </div>
@@ -379,12 +379,12 @@ export function CertificateIssuancePanel({
                           {candidate.kind === "volunteer" ? (
                             <>
                               <Badge variant={candidate.active ? "secondary" : "outline"}>{candidate.active ? "Active" : "Inactive"}</Badge>
-                              {candidate.role && <span className="text-[10px] text-muted-foreground">{candidate.role}</span>}
+                              {candidate.role && <span className="text-xs text-muted-foreground">{candidate.role}</span>}
                             </>
                           ) : (
                             <>
                               <Badge variant={candidate.registrationStatus === "confirmed" ? "secondary" : "outline"}>{candidate.registrationStatus || "unknown"}</Badge>
-                              {candidate.checkedIn && <span className="text-[10px] font-medium text-emerald-600">Checked in</span>}
+                              {candidate.checkedIn && <span className="text-xs font-medium text-emerald-600">Checked in</span>}
                             </>
                           )}
                         </span>
@@ -488,7 +488,7 @@ export function CertificateIssuancePanel({
               </div>
               <div className="hidden overflow-x-auto md:block">
                 <table className="w-full min-w-[640px] text-sm">
-                  <thead className="border-b border-border text-left text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
+                  <thead className="border-b border-border text-left text-xs uppercase tracking-[0.14em] text-muted-foreground">
                     <tr><th className="px-4 py-3 font-semibold">Name</th><th className="px-4 py-3 font-semibold">Email snapshot</th><th className="px-4 py-3 font-semibold">Name fit</th><th className="px-4 py-3 font-semibold">Delivery</th></tr>
                   </thead>
                   <tbody>
@@ -592,7 +592,7 @@ export function CertificateIssuancePanel({
 
             <div className="overflow-hidden rounded-2xl border border-border">
               <div className="flex items-center justify-between gap-3 border-b border-border bg-muted/20 px-4 py-3">
-                <div><p className="text-sm font-semibold">Issued credentials</p><p className="mt-0.5 font-mono text-[10px] text-muted-foreground">BATCH {issued.batch.id}</p></div>
+                <div><p className="text-sm font-semibold">Issued credentials</p><p className="mt-0.5 font-mono text-xs text-muted-foreground">BATCH {issued.batch.id}</p></div>
                 {issued.idempotent && <Badge variant="secondary">Idempotent replay</Badge>}
               </div>
               <div className="divide-y divide-border md:hidden">
@@ -609,7 +609,7 @@ export function CertificateIssuancePanel({
               </div>
               <div className="hidden overflow-x-auto md:block">
                 <table className="w-full min-w-[720px] text-sm">
-                  <thead className="border-b border-border text-left text-[10px] uppercase tracking-[0.14em] text-muted-foreground"><tr><th className="px-4 py-3">Recipient</th><th className="px-4 py-3">Credential ID</th><th className="px-4 py-3">Email status</th></tr></thead>
+                  <thead className="border-b border-border text-left text-xs uppercase tracking-[0.14em] text-muted-foreground"><tr><th className="px-4 py-3">Recipient</th><th className="px-4 py-3">Credential ID</th><th className="px-4 py-3">Email status</th></tr></thead>
                   <tbody>
                     {issued.certificates.map((certificate) => (
                       <tr key={certificate.id} className="border-b border-border last:border-b-0">

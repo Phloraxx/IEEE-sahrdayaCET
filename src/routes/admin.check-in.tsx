@@ -451,7 +451,7 @@ export default function AdminCheckIn() {
                 )}
               </div>
               <div className="rounded-xl border border-border bg-muted/20 px-4 py-3">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Present</p>
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Present</p>
                 <p className="mt-1 font-mono text-2xl font-semibold tabular-nums">{presentCount}</p>
               </div>
             </CardContent>
@@ -531,7 +531,7 @@ export default function AdminCheckIn() {
                 <CardContent className="p-5">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Current checkpoint</p>
+                      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Current checkpoint</p>
                       <h2 className="mt-1 font-semibold">{selectedSession?.title || selectedEvent?.title}</h2>
                     </div>
                     <div className="rounded-lg bg-muted p-2"><Users className="h-4 w-4 text-primary" /></div>
@@ -559,7 +559,7 @@ export default function AdminCheckIn() {
                           <div className="flex items-start justify-between gap-3">
                             <div className="min-w-0">
                               <p className="truncate text-sm font-semibold">{row.userName || "Unnamed attendee"}</p>
-                              <p className="mt-0.5 truncate font-mono text-[10px] text-muted-foreground">{row.ticketId}</p>
+                              <p className="mt-0.5 truncate font-mono text-xs text-muted-foreground">{row.ticketId}</p>
                               <p className="mt-1 text-xs text-muted-foreground">{formatDateTime(row.occurredAt)} · {row.type.replaceAll("_", " ")}</p>
                             </div>
                             {row.isLatestForRegistration && (

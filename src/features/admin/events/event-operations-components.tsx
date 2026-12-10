@@ -30,7 +30,7 @@ export function OpsMetric({
       <CardContent className="p-5">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
               {label}
             </p>
             <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">{value}</p>
@@ -55,7 +55,7 @@ export function ProviderPill({ provider }: { provider: string }) {
     unknown: "Legacy",
   };
   return (
-    <span className="inline-flex rounded-full border border-border bg-muted/40 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+    <span className="inline-flex rounded-full border border-border bg-muted/40 px-2.5 py-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
       {labels[provider] || provider}
     </span>
   );
@@ -263,7 +263,7 @@ export function CancellationDecisionDialog({
         </DialogHeader>
         {state?.item.request.reason && (
           <div className="rounded-xl border border-border bg-muted/30 p-3 text-sm leading-6">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Attendee reason</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Attendee reason</p>
             <p className="mt-1">{state.item.request.reason}</p>
           </div>
         )}
@@ -463,8 +463,8 @@ export function OperationRow({
           <RegistrationIdentity row={row} />
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {canViewFinance && <ProviderPill provider={row.provider ?? "unknown"} />}
-            {row.registrationSource === "admin" && <span className="rounded-full bg-primary/10 px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-primary">Manual entry</span>}
-            {canViewFinance && row.manualReview && <span className="rounded-full bg-amber-500/10 px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-amber-600">Review</span>}
+            {row.registrationSource === "admin" && <span className="rounded-full bg-primary/10 px-2 py-1 text-xs font-semibold uppercase tracking-wider text-primary">Manual entry</span>}
+            {canViewFinance && row.manualReview && <span className="rounded-full bg-amber-500/10 px-2 py-1 text-xs font-semibold uppercase tracking-wider text-amber-600">Review</span>}
           </div>
         </div>
         {!compact && (

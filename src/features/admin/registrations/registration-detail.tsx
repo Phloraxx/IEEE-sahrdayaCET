@@ -108,7 +108,7 @@ export function RegistrationDetail({ registration: reg, notifications, permissio
       <Card>
         <CardContent className="grid gap-4 p-6 md:flex md:items-start md:justify-between">
           <div className="min-w-0">
-            <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-primary">
+            <p className="text-xs font-medium uppercase tracking-[0.18em] text-primary">
               Attendee
             </p>
             <h2 className="mt-1 text-2xl font-semibold tracking-tight">
@@ -170,7 +170,7 @@ export function RegistrationDetail({ registration: reg, notifications, permissio
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardContent className="p-5">
-            <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+            <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
               Status
             </p>
             <div className="mt-2">
@@ -184,7 +184,7 @@ export function RegistrationDetail({ registration: reg, notifications, permissio
         {canViewFinance && (
           <Card>
             <CardContent className="p-5">
-              <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+              <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                 Payment
               </p>
               <div className="mt-2">
@@ -195,7 +195,7 @@ export function RegistrationDetail({ registration: reg, notifications, permissio
         )}
         <Card>
           <CardContent className="p-5">
-            <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+            <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
               Checked in
             </p>
             <p className="mt-2 text-sm font-semibold">
@@ -209,7 +209,7 @@ export function RegistrationDetail({ registration: reg, notifications, permissio
         </Card>
         <Card>
           <CardContent className="p-5">
-            <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Source</p>
+            <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Source</p>
             <p className="mt-2 text-sm font-semibold">
               {reg.registrationSource === "admin" ? "Manual / admin" : "Self-service"}
             </p>
@@ -220,7 +220,7 @@ export function RegistrationDetail({ registration: reg, notifications, permissio
 
       <Card>
         <CardContent className="p-6">
-          <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-muted-foreground">Academic & membership</p>
+          <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">Academic & membership</p>
           <dl className="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[max-content_1fr_max-content_1fr]">
             <dt className="text-muted-foreground">Programme</dt>
             <dd className="font-medium">{reg.programme || "—"}{reg.programmeCode && <span className="ml-2 font-mono text-xs text-muted-foreground">{reg.programmeCode}</span>}</dd>
@@ -239,7 +239,7 @@ export function RegistrationDetail({ registration: reg, notifications, permissio
           <CardContent className="p-6">
             <div className="flex items-center gap-2">
               <Mail className="h-4 w-4 text-primary" />
-              <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-muted-foreground">Email delivery</p>
+              <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">Email delivery</p>
             </div>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               {([
@@ -278,7 +278,7 @@ export function RegistrationDetail({ registration: reg, notifications, permissio
           <CardContent className="p-6">
             <div className="flex items-center gap-2">
               <CreditCard className="h-4 w-4 text-primary" />
-              <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-muted-foreground">Payment provenance</p>
+              <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">Payment provenance</p>
             </div>
             <dl className="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[max-content_1fr_max-content_1fr]">
               <dt className="text-muted-foreground">Rail</dt>
@@ -299,7 +299,7 @@ export function RegistrationDetail({ registration: reg, notifications, permissio
           <CardContent className="p-6">
             <div className="flex items-center gap-2">
               <CreditCard className="h-4 w-4 text-primary" />
-              <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
+              <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
                 {payGateRecord.provider === "legacy_paygate" ? "Legacy PayGate record" : "PayGate payment record"}
               </p>
             </div>
@@ -328,7 +328,7 @@ export function RegistrationDetail({ registration: reg, notifications, permissio
         <div className="grid gap-4 sm:grid-cols-2">
           <Card>
             <CardContent className="p-5">
-              <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+              <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                 Registration fee
               </p>
               <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-foreground">
@@ -338,7 +338,7 @@ export function RegistrationDetail({ registration: reg, notifications, permissio
           </Card>
           <Card>
             <CardContent className="p-5">
-              <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Discount</p>
+              <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Discount</p>
               <p className="mt-1.5 text-sm font-medium text-foreground">
                 {reg.discountSource === "ieee_member" ? "IEEE member" : reg.discountSource === "coupon" ? `Coupon${reg.couponCode ? ` ${reg.couponCode}` : ""}` : "None"}
               </p>
@@ -351,7 +351,7 @@ export function RegistrationDetail({ registration: reg, notifications, permissio
       {/* Event + timeline */}
       <Card>
         <CardContent className="p-6">
-          <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
+          <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
             Event
           </p>
           <h3 className="mt-1 text-lg font-semibold tracking-tight">
@@ -376,7 +376,7 @@ export function RegistrationDetail({ registration: reg, notifications, permissio
         Object.keys(reg.formResponses).length > 0 && (
           <Card>
             <CardContent className="p-6">
-              <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
+              <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
                 Form responses
               </p>
               <dl className="mt-3 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-2 text-sm">

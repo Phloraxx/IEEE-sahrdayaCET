@@ -69,7 +69,7 @@ export function CustomFieldBuilder({ fields, onChange, readOnly = false }: {
       const dependencyOptions = fields.filter((candidate) => candidate.id !== field.id);
       return <article key={field.id} className="overflow-hidden rounded-2xl border border-border bg-background">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/20 px-4 py-3 sm:px-5">
-          <div><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Question {index + 1}</p><p className="mt-0.5 text-xs text-muted-foreground">{FIELD_TYPES.find((item) => item.value === field.type)?.label}</p></div>
+          <div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Question {index + 1}</p><p className="mt-0.5 text-xs text-muted-foreground">{FIELD_TYPES.find((item) => item.value === field.type)?.label}</p></div>
           {!readOnly && <div className="flex items-center gap-1">
             <Button type="button" variant="ghost" size="icon" className="h-8 w-8" disabled={index === 0} onClick={() => move(index, -1)} aria-label="Move question up"><ChevronUp className="h-4 w-4" /></Button>
             <Button type="button" variant="ghost" size="icon" className="h-8 w-8" disabled={index === fields.length - 1} onClick={() => move(index, 1)} aria-label="Move question down"><ChevronDown className="h-4 w-4" /></Button>

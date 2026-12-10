@@ -91,7 +91,7 @@ export function CouponManager({ coupons, onChange }: CouponManagerProps) {
             {/* Discount + limits */}
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
-                <label htmlFor={`coupon-${couponKey(coupon)}-discount`} className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
+                <label htmlFor={`coupon-${couponKey(coupon)}-discount`} className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
                   Discount %
                 </label>
                 <input
@@ -111,7 +111,7 @@ export function CouponManager({ coupons, onChange }: CouponManagerProps) {
                 />
               </div>
               <div className="space-y-1">
-                <label htmlFor={`coupon-${couponKey(coupon)}-max-uses`} className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
+                <label htmlFor={`coupon-${couponKey(coupon)}-max-uses`} className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
                   Max Uses
                 </label>
                 <input
@@ -130,7 +130,7 @@ export function CouponManager({ coupons, onChange }: CouponManagerProps) {
                 />
               </div>
               <div className="space-y-1">
-                <label htmlFor={`coupon-${couponKey(coupon)}-expires`} className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
+                <label htmlFor={`coupon-${couponKey(coupon)}-expires`} className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
                   Expires
                 </label>
                 <input
