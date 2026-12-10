@@ -61,6 +61,28 @@ app.use(
 );
 app.use(build.publicPath, express.static(build.assetsBuildDirectory, { maxAge: "1h" }));
 app.use(express.static("public", { maxAge: "1h" }));
+
+// Authenticated documents must never be stored against a heuristic cache
+// entry. Anonymous public HTML gets its shared-cache directive from
+// `src/server/http/cache.ts` (via root middleware / entry.server); a request
+// carrying the session cookie is deliberately excluded there, but nothing
+// replaced it, so the response went out with no Cache-Control at all and a
+// browser could heuristically cache a signed-in page (Last-Modified is set
+// upstream of Cloudflare). Set the private directive here, after the static
+// mounts (hashed assets keep their immutable year) and before React Router:
+// route handlers that set their own Cache-Control still override this.
+// The cookie-name containment check mirrors `isCacheablePublicDocument`.
+const sessionCookieName = process.env.SESSION_COOKIE_NAME || "__Host-ieee_session";
+app.use((req, res, next) => {
+  if (
+    (req.method === "GET" || req.method === "HEAD") &&
+    req.headers.cookie?.includes(`${sessionCookieName}=`)
+  ) {
+    res.setHeader("Cache-Control", "private, no-store");
+  }
+  next();
+});
+
 app.use(morgan("tiny"));
 app.all(
   "*",

@@ -9,7 +9,8 @@ import { PosterWall, type PosterGroup } from "@/components/events/PosterWall";
 import { EventsCover } from "@/components/events/EventsCover";
 import { CalendarSection } from "@/components/events/CalendarSection";
 import type { SocietyStripItem } from "@/components/SocietyStrip";
-import type { EventWithSociety, ExtendedEvent } from "@/types";
+import type { ExtendedEvent } from "@/types";
+import type { SerializableEventListItem } from "@/server/public/events.server";
 import { isPastEvent } from "@/lib/event-lifecycle";
 import { formatMonthYear, formatYear } from "@/lib/dates";
 
@@ -19,7 +20,7 @@ const ALL_YEARS = "All years";
 const ALL_SOCIETIES = "All societies";
 
 interface EventsPageClientProps {
-  initialEvents: EventWithSociety[];
+  initialEvents: SerializableEventListItem[];
   societies: SocietyStripItem[];
 }
 
@@ -46,7 +47,10 @@ export default function EventsPageClient({ initialEvents, societies }: EventsPag
   }, [revalidator]);
 
   const extendedEvents: ExtendedEvent[] = useMemo(
-    () => initialEvents.map((event) => ({ ...event, about: event.description || "Join us for this IEEE Sahrdaya event." })),
+    // The listing projection is a structural subset of `ExtendedEvent`
+    // (optional society, no detail-only fields); the components only read
+    // the fields the projection actually carries.
+    () => initialEvents.map((event) => ({ ...event, about: event.description || "Join us for this IEEE Sahrdaya event." })) as unknown as ExtendedEvent[],
     [initialEvents],
   );
 
