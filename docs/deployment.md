@@ -1307,7 +1307,10 @@ The policy lives in `src/server/http/cache.ts` and is applied by the
   route is not cached until it is added there, so a mistake costs a cache hit,
   never correctness.
 - **Session cookie.** A request carrying `SESSION_COOKIE_NAME` is never given the
-  shared directive.
+  shared directive. `server.mjs` instead stamps those responses
+  `Cache-Control: private, no-store` (after the static mounts, before React
+  Router), so a signed-in document can never land in a browser's heuristic
+  cache entry; route handlers that set their own directive still override it.
 - **200 only.** Redirects, error-boundary responses and 5xx are never pinned.
 - **Documents only.** `*.data` requests and `/api/*` are excluded.
 

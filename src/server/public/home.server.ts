@@ -44,11 +44,20 @@ function mapHomeEvent(row: EventRow): HomeEventSummary {
   const registrationStart = row.registration_start ?? "";
   const registrationDeadline = row.registration_deadline ?? "";
 
+  // The home page renders this description only as a two-line clamp on the
+  // lead event (`NowAtSahrdaya`), so ship a trimmed plain-text excerpt
+  // instead of the full catalogue copy per event.
+  const plainDescription = htmlToPlainText(row.description ?? "");
+  const description =
+    plainDescription.length > 400
+      ? `${plainDescription.slice(0, 400).replace(/\s+\S*$/, "")}…`
+      : plainDescription;
+
   return {
     id: row.id,
     slug: row.slug ?? "",
     title: row.title ?? "",
-    description: htmlToPlainText(row.description ?? ""),
+    description,
     date,
     endDate,
     timeTbc,

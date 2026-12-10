@@ -1,4 +1,5 @@
 import { buildFileUrl } from "@/lib/records";
+import { htmlToPlainText } from "@/lib/rich-text";
 import { canRegisterForEvent, getRegistrationMode, type EventRegistrationMode } from "@/lib/event-lifecycle";
 import type { EventAttendanceMode } from "@/lib/event-presentation";
 import { isPublicDisplayEvent } from "@/lib/public-event-filter";
@@ -101,6 +102,81 @@ export async function fetchEvents(): Promise<SerializableEvent[]> {
     return rows.map(mapEventRow).filter(isPublicDisplayEvent);
   } catch (error) {
     publicDataUnavailable("fetchEvents", error);
+  }
+}
+
+/**
+ * The `/events` listing projection: exactly the fields the listing UI reads
+ * (card/poster/cover/calendar components, availability and registration-mode
+ * helpers, and client-side search over title/description/venue/society).
+ *
+ * The detail shape (`SerializableEvent`) also carries fields no listing
+ * surface renders — requirements/audience arrays, attendee note, location
+ * address, IEEE-member pricing inputs, timestamps, society logo URL — and
+ * the raw-HTML description, which the listing only ever renders as text
+ * (line-clamped) or searches. Serializing all of that per event made the
+ * listing document carry the full catalogue twice (markup + loader stream).
+ * `description` is therefore plain text here; search behaviour is unchanged
+ * for real text and stops matching against markup tags/attributes.
+ * `registrationOpen` keeps `mapEventRow`'s computed meaning (the
+ * `canRegisterForEvent` verdict), which the availability helper consumes.
+ */
+export interface SerializableEventListItem {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  date: string;
+  endDate: string;
+  timeTbc: boolean;
+  venue: string;
+  price: number;
+  bannerUrl: string;
+  status: string;
+  registrationOpen: boolean;
+  registrationMode: EventRegistrationMode;
+  registrationStart: string;
+  registrationDeadline: string;
+  maxCapacity: number;
+  registeredCount: number;
+  waitlistReservedCount: number;
+  externalFormUrl?: string;
+  society?: { id: string; name: string; slug: string };
+}
+
+function toListItem(event: SerializableEvent): SerializableEventListItem {
+  return {
+    id: event.id,
+    slug: event.slug,
+    title: event.title,
+    description: htmlToPlainText(event.description),
+    date: event.date,
+    endDate: event.endDate,
+    timeTbc: event.timeTbc,
+    venue: event.venue,
+    price: event.price,
+    bannerUrl: event.bannerUrl,
+    status: event.status,
+    registrationOpen: event.registrationOpen,
+    registrationMode: event.registrationMode,
+    registrationStart: event.registrationStart,
+    registrationDeadline: event.registrationDeadline,
+    maxCapacity: event.maxCapacity,
+    registeredCount: event.registeredCount,
+    waitlistReservedCount: event.waitlistReservedCount,
+    externalFormUrl: event.externalFormUrl,
+    society: event.society
+      ? { id: event.society.id, name: event.society.name, slug: event.society.slug }
+      : undefined,
+  };
+}
+
+export async function fetchEventsForListing(): Promise<SerializableEventListItem[]> {
+  try {
+    const rows = await listPublicEvents();
+    return rows.map(mapEventRow).filter(isPublicDisplayEvent).map(toListItem);
+  } catch (error) {
+    publicDataUnavailable("fetchEventsForListing", error);
   }
 }
 
