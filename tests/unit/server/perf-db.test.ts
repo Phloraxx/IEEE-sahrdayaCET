@@ -7,6 +7,7 @@ import { isPastEvent } from "@/lib/event-lifecycle";
 import { isPublicDisplayEvent } from "@/lib/public-event-filter";
 import { countPastPublicEvents, listPublicEvents } from "@/server/public/repo.server";
 import { listMyEvents } from "@/server/registration/status";
+import { getWaitlistState } from "@/server/registration/attendee-surfaces";
 
 const NOW = "2026-06-15T12:00:00.000Z";
 
@@ -108,6 +109,14 @@ describe("perf: SQL past-count and batched waitlist (DB-backed)", () => {
 		await query(
 			"INSERT INTO event_waitlist (id, event_id, user_id, status, joined_at, offer_expires_at) VALUES ('w-9', 'ev-offer', 'u-main', 'offered', '2026-06-01T00:00:00.000Z', '2027-01-01T00:00:00.000Z')",
 		);
+		// Tie on joined_at: position falls back to id ASC (inserted in reverse).
+		await insertEvent({ id: "ev-wait-tie", title: "Tie Event", slug: "tie-event", date: "2027-01-01T10:00:00.000Z", description: "x" });
+		for (const [id, userId] of [["tb-2", "u-b"], ["tb-1", "u-a"]] as const) {
+			await query(
+				"INSERT INTO event_waitlist (id, event_id, user_id, status, joined_at) VALUES (?, 'ev-wait-tie', ?, 'waiting', '2026-06-05T00:00:00.000Z')",
+				[id, userId],
+			);
+		}
 	});
 
 	afterAll(async () => {
@@ -147,5 +156,18 @@ describe("perf: SQL past-count and batched waitlist (DB-backed)", () => {
 		expect(waiting?.event.title).toBe("Waiting Event");
 		expect(waiting?.entry).toMatchObject({ id: "w-3", status: "waiting", position: 3 });
 		expect(offered?.entry).toMatchObject({ id: "w-9", status: "offered", position: 0 });
+	});
+
+	it("attendee waitlist state matches the same position rule, incl. joined_at ties", async () => {
+		const actor = (id: string) => ({ id, role: "user" });
+		const main = await getWaitlistState(actor("u-main"), "ev-wait");
+		expect(main.state).toMatchObject({ id: "w-3", status: "waiting", position: 3 });
+		const offered = await getWaitlistState(actor("u-main"), "ev-offer");
+		expect(offered.state).toMatchObject({ id: "w-9", status: "offered", position: 0 });
+		// Same joined_at: tb-1 (u-a) sorts before tb-2 (u-b) by id ASC.
+		const tieB = await getWaitlistState(actor("u-b"), "ev-wait-tie");
+		expect(tieB.state).toMatchObject({ id: "tb-2", status: "waiting", position: 2 });
+		const tieA = await getWaitlistState(actor("u-a"), "ev-wait-tie");
+		expect(tieA.state).toMatchObject({ id: "tb-1", status: "waiting", position: 1 });
 	});
 });

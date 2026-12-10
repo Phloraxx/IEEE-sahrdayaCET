@@ -1,6 +1,6 @@
 import { buildFileUrl } from "@/lib/records";
 import { listExecom } from "./repo.server";
-import type { ExecomMemberDoc } from "@/features/execom/ExecomClient";
+import type { ExecomMemberDoc } from "@/types/execom";
 
 export async function fetchExecomData(): Promise<ExecomMemberDoc[]> {
   const rows = await listExecom();

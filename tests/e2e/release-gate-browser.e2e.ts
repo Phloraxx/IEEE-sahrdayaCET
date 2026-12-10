@@ -161,9 +161,10 @@ test.describe("release gate — browser", () => {
 		const routes = [
 			"/societies",
 			"/societies/ci-test-society",
-			// `/societies/wie` is deliberately absent: its loader 404s without a
-			// `wie` society row, and the seed's row set is frozen for the other
-			// gate specs. It needs a seed decision, not a gate hack.
+			// `/societies/wie` is gated by the dedicated test below, which
+			// inserts and removes its own `wie` society row: adding one to the
+			// frozen seed would put a WIE card into `/societies`, the home
+			// society strip and the sitemap for every other gate spec.
 			"/infinia",
 			"/full-execom",
 			"/payment/ci-registration",
@@ -174,6 +175,51 @@ test.describe("release gate — browser", () => {
 			expect(response?.status(), route).toBe(200);
 			await expect(page.locator("h1").first(), route).toBeVisible();
 			await assertNoSevereAxe(page, route);
+		}
+	});
+
+	test("the bespoke WIE society page passes the axe gate", async ({ page }) => {
+		// The WIE loader 404s without a visible `wie` society row, and the
+		// release-gate seed is frozen at one society (see the routes test
+		// above). The gate config runs a single worker, so this test can
+		// insert its own row — the same direct-seed pattern the event-editor
+		// test below uses — gate the page, and remove the row again. No
+		// other spec ever sees a WIE card in a listing, strip or sitemap.
+		const db = new Database(releaseGateDbPath(), { timeout: 10_000 });
+		try {
+			const now = new Date().toISOString();
+			db.prepare("DELETE FROM societies WHERE id = 'ci-wie-society'").run();
+			db.prepare(
+				`INSERT INTO societies (id, name, slug, bio, is_hidden, created_at, updated_at)
+				 VALUES ('ci-wie-society', 'Women in Engineering', 'wie', 'Synthetic WIE row seeded by the axe gate.', 0, ?, ?)`,
+			).run(now, now);
+		} finally {
+			db.close();
+		}
+		try {
+			const response = await page.goto("/societies/wie");
+			expect(response?.status()).toBe(200);
+			await expect(page.locator("h1").first()).toBeVisible();
+			// Deterministic settle: hero entrances are JS-driven and slower to
+			// finish on CI runners; axe must only ever see the settled state.
+			await page.evaluate(async () => {
+				await document.fonts.ready;
+				const finite = document
+					.getAnimations()
+					.filter((a) => a.playState === "running" && a.effect?.getTiming().iterations !== Infinity);
+				await Promise.race([
+					Promise.allSettled(finite.map((a) => a.finished)),
+					new Promise((resolve) => setTimeout(resolve, 3000)),
+				]);
+			});
+			await assertNoSevereAxe(page, "/societies/wie");
+		} finally {
+			const cleanup = new Database(releaseGateDbPath(), { timeout: 10_000 });
+			try {
+				cleanup.prepare("DELETE FROM societies WHERE id = 'ci-wie-society'").run();
+			} finally {
+				cleanup.close();
+			}
 		}
 	});
 

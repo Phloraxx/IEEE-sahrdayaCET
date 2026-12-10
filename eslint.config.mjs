@@ -44,6 +44,27 @@ const browserServerBoundary = {
             const source = node.source?.value;
             if (typeof source === "string" && isServerSource(source)) report(node, source);
           },
+          // Re-exports are runtime edges too: `export { x } from "@/server/…"`
+          // in a browser module ships exactly what the equivalent import
+          // would, and was passing this rule unchecked. `export type …`
+          // (exportKind "type", or every specifier type-only) stays allowed.
+          ExportAllDeclaration(node) {
+            const source = node.source?.value;
+            if (typeof source === "string" && isServerSource(source)) report(node, source);
+          },
+          ExportNamedDeclaration(node) {
+            const source = node.source?.value;
+            if (typeof source !== "string" || !isServerSource(source)) return;
+            if (node.exportKind === "type") return;
+            const specifiers = node.specifiers ?? [];
+            if (specifiers.length > 0 && specifiers.every((s) => s.exportKind === "type")) return;
+            report(node, source);
+          },
+          CallExpression(node) {
+            if (node.callee?.type !== "Identifier" || node.callee.name !== "require") return;
+            const source = node.arguments?.[0]?.value;
+            if (typeof source === "string" && isServerSource(source)) report(node, source);
+          },
         };
       },
       meta: {
@@ -120,7 +141,9 @@ export default [
       "react-hooks/exhaustive-deps": "warn",
 
       // General
-      "no-console": "off",
+      // Logging goes through `@/lib/logger`; the logger module itself is
+      // the one sanctioned console consumer (override block below).
+      "no-console": "error",
       "prefer-const": "warn",
       "no-var": "warn",
       "prefer-template": "warn",
@@ -137,6 +160,11 @@ export default [
     ],
     plugins: { boundary: browserServerBoundary },
     rules: { "boundary/no-runtime-server-import": "error" },
+  },
+  // The logger is the single console consumer for the whole tree.
+  {
+    files: ["src/lib/logger.ts"],
+    rules: { "no-console": "off" },
   },
   // Tests build partial fixtures (a record with three columns, a request stub, a
   // response body). `any` is the honest type there; src/ stays strict. This

@@ -25,6 +25,12 @@
 #                                no docker, no boot. Fail closed on bad input.
 #
 # Required with a boot mode: --image <candidate image> --expect-version <n>
+# Optional: --from-version <n>  the previous release's SCHEMA_VERSION. In
+#   --from-schema mode the scratch DB is stamped with it, so the candidate's
+#   boot takes the real upgrade path (user_version=<n>) instead of the
+#   shape-inferred "review" path an unmarked database takes. CD passes the
+#   pinned production version. A from-version >= expect-version is a vacuous
+#   rehearsal and fails closed.
 # Optional: --keep-scratch (leave the scratch dir for inspection).
 set -euo pipefail
 
@@ -33,26 +39,38 @@ SCHEMA=""
 DB=""
 IMAGE=""
 EXPECT_VERSION=""
+FROM_VERSION=""
 DRY_RUN=0
 KEEP_SCRATCH=0
 
+fail() { echo "::error::migration rehearsal: $*" >&2; exit 1; }
+
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --from-schema) MODE="schema"; SCHEMA="$2"; shift 2 ;;
-    --db) MODE="db"; DB="$2"; shift 2 ;;
-    --image) IMAGE="$2"; shift 2 ;;
-    --expect-version) EXPECT_VERSION="$2"; shift 2 ;;
+    --from-schema|--db|--image|--expect-version|--from-version)
+      [[ $# -ge 2 ]] || fail "$1 requires a value"
+      case "$1" in
+        --from-schema) MODE="schema"; SCHEMA="$2" ;;
+        --db) MODE="db"; DB="$2" ;;
+        --image) IMAGE="$2" ;;
+        --expect-version) EXPECT_VERSION="$2" ;;
+        --from-version) FROM_VERSION="$2" ;;
+      esac
+      shift 2 ;;
     --dry-run) DRY_RUN=1; shift ;;
     --keep-scratch) KEEP_SCRATCH=1; shift ;;
-    -h|--help) sed -n '2,30p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,32p' "$0"; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
 
-fail() { echo "::error::migration rehearsal: $*" >&2; exit 1; }
-
 [[ -n "$EXPECT_VERSION" ]] || fail "--expect-version is required"
 [[ "$EXPECT_VERSION" =~ ^[0-9]+$ ]] || fail "--expect-version must be a number, got '$EXPECT_VERSION'"
+if [[ -n "$FROM_VERSION" ]]; then
+  [[ "$FROM_VERSION" =~ ^[0-9]+$ ]] || fail "--from-version must be a number, got '$FROM_VERSION'"
+  [[ $((10#$FROM_VERSION)) -lt $((10#$EXPECT_VERSION)) ]] \
+    || fail "--from-version ($FROM_VERSION) must be below --expect-version ($EXPECT_VERSION); an equal or newer scratch database makes the rehearsal vacuous"
+fi
 if [[ "$MODE" == "schema" ]]; then
   [[ -f "$SCHEMA" ]] || fail "--from-schema file not found: $SCHEMA"
 elif [[ "$MODE" == "db" ]]; then
@@ -63,24 +81,39 @@ fi
 
 py() { python3 - "$@" <<'PY'
 import sqlite3, sys
+from urllib.parse import quote
 cmd = sys.argv[1]
 path = sys.argv[2]
-con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
-if cmd == "version":
-    print(con.execute("PRAGMA user_version").fetchone()[0])
-elif cmd == "integrity":
-    print(con.execute("PRAGMA integrity_check").fetchone()[0])
-elif cmd == "counts":
-    tables = [r[0] for r in con.execute(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")]
-    for t in tables:
-        print(f"{t}={con.execute('SELECT COUNT(*) FROM \"' + t.replace(chr(34), chr(34)*2) + '\"').fetchone()[0]}")
-elif cmd == "apply":
-    path2 = sys.argv[3]
-    con2 = sqlite3.connect(path2)
+if cmd == "apply":
+    # path is a .sql file, not a database: do not open it as one.
+    con2 = sqlite3.connect(sys.argv[3])
     with open(path) as f:
         con2.executescript(f.read())
     con2.commit(); con2.close()
+elif cmd == "stamp":
+    con = sqlite3.connect(path)
+    con.execute(f"PRAGMA user_version = {int(sys.argv[3])}")
+    con.commit(); con.close()
+elif cmd == "copy":
+    # Online-backup copy: consistent even when the source has a live WAL
+    # sidecar, unlike `cp` of the .db file alone (which drops it).
+    src = sqlite3.connect(f"file:{quote(path)}?mode=ro", uri=True)
+    dst = sqlite3.connect(sys.argv[3])
+    src.backup(dst)
+    dst.close(); src.close()
+else:
+    con = sqlite3.connect(f"file:{quote(path)}?mode=ro", uri=True)
+    if cmd == "version":
+        print(con.execute("PRAGMA user_version").fetchone()[0])
+    elif cmd == "integrity":
+        print(con.execute("PRAGMA integrity_check").fetchone()[0])
+    elif cmd == "counts":
+        tables = [r[0] for r in con.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")]
+        for t in tables:
+            qt = chr(34) + t.replace(chr(34), chr(34) * 2) + chr(34)
+            print(t + "=" + str(con.execute("SELECT COUNT(*) FROM " + qt).fetchone()[0]))
+    con.close()
 PY
 }
 
@@ -88,7 +121,11 @@ if [[ "$DRY_RUN" == "1" ]]; then
   command -v python3 >/dev/null || fail "python3 is required"
   if [[ "$MODE" == "schema" ]]; then
     grep -q "CREATE TABLE" "$SCHEMA" || fail "schema file has no CREATE TABLE: $SCHEMA"
-    echo "dry-run: build scratch DB from $SCHEMA, boot ${IMAGE:-<image>} against a copy, expect user_version=$EXPECT_VERSION"
+    if [[ -n "$FROM_VERSION" ]]; then
+      echo "dry-run: build scratch DB from $SCHEMA, stamp it user_version=$FROM_VERSION, boot ${IMAGE:-<image>} against a copy, expect user_version=$EXPECT_VERSION"
+    else
+      echo "dry-run: build scratch DB from $SCHEMA, boot ${IMAGE:-<image>} against a copy, expect user_version=$EXPECT_VERSION (no --from-version: shape-inferred classification)"
+    fi
   else
     [[ "$(py integrity "$DB")" == "ok" ]] || fail "--db is not a healthy SQLite database: $DB"
     echo "dry-run: boot ${IMAGE:-<image>} against a copy of $DB, expect user_version=$EXPECT_VERSION and preserved row counts"
@@ -117,12 +154,27 @@ mkdir -p "$SCRATCH/data"
 TARGET="$SCRATCH/data/portal.db"
 if [[ "$MODE" == "schema" ]]; then
   py apply "$SCHEMA" "$TARGET"
+  # schema.sql carries no user_version marker, so an unstamped scratch DB is
+  # classified by shape inference ("review"), not by the production upgrade
+  # path. Stamp the previous version when known so the rehearsal exercises
+  # the path production will actually take.
+  if [[ -n "$FROM_VERSION" ]]; then
+    py stamp "$TARGET" "$FROM_VERSION"
+  else
+    echo "::warning::migration rehearsal: no --from-version given; classification will be shape-inferred, not the production upgrade path"
+  fi
   BEFORE_VERSION="$(py version "$TARGET")"
 else
-  cp "$DB" "$TARGET"
+  py copy "$DB" "$TARGET"
   BEFORE_VERSION="$(py version "$TARGET")"
   py counts "$TARGET" > "$SCRATCH/counts-before.txt"
 fi
+[[ "$BEFORE_VERSION" =~ ^[0-9]+$ ]] || fail "could not read scratch user_version"
+if [[ -n "$FROM_VERSION" && $((10#$BEFORE_VERSION)) -ne $((10#$FROM_VERSION)) ]]; then
+  fail "scratch user_version is $BEFORE_VERSION, expected the stamped --from-version $FROM_VERSION"
+fi
+[[ $((10#$BEFORE_VERSION)) -lt $((10#$EXPECT_VERSION)) ]] \
+  || fail "scratch database is already at user_version=$BEFORE_VERSION (expect $EXPECT_VERSION); the rehearsal would prove nothing"
 echo "rehearsal: database at user_version=$BEFORE_VERSION; candidate expects $EXPECT_VERSION"
 
 # Boot the candidate with rehearsal-only placeholder config (never secrets).

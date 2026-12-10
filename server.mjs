@@ -81,7 +81,9 @@ const server = process.env.HOST ? app.listen(port, process.env.HOST, onListen) :
 // the app entry publishes on globalThis (stop scheduling, await any tick,
 // checkpoint + close the SQLite connection), then exit. A hard overall
 // deadline guarantees the process still exits if a tick hangs.
-const SHUTDOWN_TIMEOUT_MS = Number(process.env.SHUTDOWN_TIMEOUT_MS || 15_000);
+const parsedShutdownTimeout = Number(process.env.SHUTDOWN_TIMEOUT_MS || 15_000);
+const SHUTDOWN_TIMEOUT_MS =
+  Number.isFinite(parsedShutdownTimeout) && parsedShutdownTimeout > 0 ? parsedShutdownTimeout : 15_000;
 let shuttingDown = false;
 async function shutdown(signal) {
   if (shuttingDown) return;
