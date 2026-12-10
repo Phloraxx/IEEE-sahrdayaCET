@@ -349,108 +349,111 @@
   font-family: "Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-  --radius: 10px;
+  --radius: 8px;
 }
 
-/* Admin light mode — public brand: slate-50 paper, IEEE blue primary,
-   IEEE slate sidebar. Tokens only; components inherit via shadcn vars. */
+/* Admin light mode — Stripe language: #F6F9FC canvas, white cards,
+   hairline borders, blurple reserved for actions. Small text uses the
+   secondary token (#425466, ~7.8:1 on white) via --muted-foreground;
+   the muted #8898AA is only referenced indirectly for large/icon use. */
 .vh-admin:not(.dark) {
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  --background: #f6f9fc;
+  --foreground: #0a2540;
   --card: #ffffff;
-  --card-foreground: #0f172a;
+  --card-foreground: #0a2540;
   --popover: #ffffff;
-  --popover-foreground: #0f172a;
-  --primary: #00629b;
+  --popover-foreground: #0a2540;
+  --primary: #635bff;
   --primary-foreground: #ffffff;
-  --secondary: #f1f5f9;
-  --secondary-foreground: #1e293b;
-  --muted: #f1f5f9;
-  --muted-foreground: #64748b;
-  --accent: #e2e8f0;
-  --accent-foreground: #0f172a;
-  --destructive: #dc2626;
+  --secondary: #eef2f7;
+  --secondary-foreground: #0a2540;
+  --muted: #eef2f7;
+  --muted-foreground: #425466;
+  --accent: #eef2f7;
+  --accent-foreground: #0a2540;
+  --destructive: #cd3d64;
   --destructive-foreground: #ffffff;
-  --border: #e2e8f0;
-  --input: #e2e8f0;
-  --ring: #0099d6;
-  --sidebar: #0b1526;
-  --sidebar-foreground: #e2e8f0;
-  --sidebar-primary: #38bdf8;
-  --sidebar-primary-foreground: #082f49;
-  --sidebar-accent: #1b2a44;
-  --sidebar-accent-foreground: #f8fafc;
-  --sidebar-border: #22314b;
-  --sidebar-ring: #38bdf8;
-  --success: #16a34a;
+  --border: #e3e8ee;
+  --input: #c1c9d2;
+  --ring: #635bff;
+  --sidebar: #f6f9fc;
+  --sidebar-foreground: #425466;
+  --sidebar-primary: #635bff;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #ffffff;
+  --sidebar-accent-foreground: #0a2540;
+  --sidebar-border: #e3e8ee;
+  --sidebar-ring: #635bff;
+  --success: #09825d;
   --success-foreground: #ffffff;
-  --warning: #b45309;
+  --warning: #b5810a;
   --warning-foreground: #ffffff;
-  --info: #0284c7;
+  --info: #635bff;
   --info-foreground: #ffffff;
-  --danger: #dc2626;
+  --danger: #cd3d64;
   --danger-foreground: #ffffff;
 }
 
-/* Admin dark mode — slate-navy surfaces, IEEE light-blue primary.
-   Warning stays amber: in admin that hue means "needs attention",
-   not brand (the brand accent is the blue primary). */
+/* Admin dark mode — derived navy ramp in Stripe order: canvas #0a1526,
+   card #101d33, blurple lifted to #7a6cff for contrast. Semantic hues
+   stay semantic (amber warning / rose error / green success), lifted
+   for the dark ground. */
 .dark .vh-admin {
-  --background: #0b1220;
-  --foreground: #e8eef6;
-  --card: #142136;
-  --card-foreground: #f1f5f9;
-  --popover: #16233c;
-  --popover-foreground: #f1f5f9;
-  --primary: #38bdf8;
-  --primary-foreground: #082f49;
-  --secondary: #1e293b;
-  --secondary-foreground: #e2e8f0;
-  --muted: #1e293b;
-  --muted-foreground: #94a3b8;
-  --accent: #24344d;
-  --accent-foreground: #f1f5f9;
-  --destructive: #ef4444;
+  --background: #0a1526;
+  --foreground: #e8edf5;
+  --card: #101d33;
+  --card-foreground: #e8edf5;
+  --popover: #101d33;
+  --popover-foreground: #e8edf5;
+  --primary: #7a6cff;
+  --primary-foreground: #ffffff;
+  --secondary: #16263f;
+  --secondary-foreground: #e8edf5;
+  --muted: #16263f;
+  --muted-foreground: #a3b3c9;
+  --accent: #1a2b47;
+  --accent-foreground: #e8edf5;
+  --destructive: #e85d84;
   --destructive-foreground: #ffffff;
-  --border: #2b3f5c;
-  --input: #2b3f5c;
-  --ring: #38bdf8;
-  --sidebar: #070d18;
-  --sidebar-foreground: #e2e8f0;
-  --sidebar-primary: #38bdf8;
-  --sidebar-primary-foreground: #082f49;
-  --sidebar-accent: #16263d;
-  --sidebar-accent-foreground: #f8fafc;
-  --sidebar-border: #1e2c44;
-  --sidebar-ring: #38bdf8;
-  --success: #4ade80;
-  --success-foreground: #052e16;
-  --warning: #fbbf24;
-  --warning-foreground: #451a03;
-  --info: #38bdf8;
-  --info-foreground: #082f49;
-  --danger: #f87171;
-  --danger-foreground: #450a0a;
+  --border: #22314d;
+  --input: #324864;
+  --ring: #7a6cff;
+  --sidebar: #0a1526;
+  --sidebar-foreground: #a3b3c9;
+  --sidebar-primary: #7a6cff;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #101d33;
+  --sidebar-accent-foreground: #e8edf5;
+  --sidebar-border: #22314d;
+  --sidebar-ring: #7a6cff;
+  --success: #2fbf8f;
+  --success-foreground: #ffffff;
+  --warning: #e0aa1e;
+  --warning-foreground: #0a1526;
+  --info: #7a6cff;
+  --info-foreground: #ffffff;
+  --danger: #e85d84;
+  --danger-foreground: #ffffff;
 }
 
-/* Brand depth inside admin: gradient wash on the sidebar, gradient
-   active pill (IEEE blue -> light blue, the public site's strip),
-   and a soft lift under ui cards. Scoped to .vh-admin only. */
-.vh-admin #primary-sidebar {
-  background-image: linear-gradient(180deg, color-mix(in oklch, var(--sidebar-primary) 26%, var(--sidebar)), var(--sidebar) 65%);
-}
+/* Stripe discipline: no gradients in admin. The light sidebar carries
+   structure with its hairline border; the active item is a white/card
+   fill with dark text and a whisper shadow (light) or plain card fill
+   (dark) — never a colored pill. Cards get at most a 1px whisper. */
 .vh-admin #primary-sidebar a[aria-current="page"] {
-  background-image: linear-gradient(90deg, #00629b, #0099d6);
-  color: #ffffff;
+  background-color: var(--sidebar-accent);
+  color: var(--sidebar-accent-foreground);
+  font-weight: 500;
+  box-shadow: 0 1px 4px rgb(10 37 64 / 0.08);
 }
-.vh-admin #primary-sidebar a[aria-current="page"] svg {
-  color: #ffffff;
+.dark .vh-admin #primary-sidebar a[aria-current="page"] {
+  box-shadow: none;
 }
 .vh-admin [data-slot="card"] {
-  box-shadow: 0 1px 3px rgb(15 23 42 / 0.08), 0 4px 12px rgb(15 23 42 / 0.05);
+  box-shadow: 0 1px 2px rgb(10 37 64 / 0.06);
 }
 .dark .vh-admin [data-slot="card"] {
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
 }
 
 /* ═══════════════════════════════════════════════════════════
