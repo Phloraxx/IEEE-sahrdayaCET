@@ -116,14 +116,3 @@ export async function signInAs(context: BrowserContext, email: string): Promise<
   return signIn(context, { email });
 }
 
-/** Sign in the named persona from `fixtures().personas`. */
-export async function signInAsPersona(context: BrowserContext, persona: string): Promise<MintedSession> {
-  const email = fixtures().personas[persona];
-  if (!email) throw new Error(`No ${persona} persona in the fixture manifest`);
-  return signInAs(context, email);
-}
-
-/** Kept for callers that clean up after themselves; the seed owns the rows. */
-export function clearPlaywrightSessions(): void {
-  // Sessions live in the run database, which `prepare.mjs` replaces next run.
-}

@@ -1,7 +1,8 @@
 # Documentation
 
-Two kinds of markdown live here. Everything in this folder is current; anything
-that describes how the site *used to* work is in [`archive/`](./archive/).
+Two kinds of markdown live here. Everything in this folder is current.
+Historical documents were removed from the tree and remain only in git
+history — see [`archive/`](./archive/).
 
 ## Current
 
@@ -24,12 +25,11 @@ read before the code:
 
 ## Archive
 
-`archive/` holds dated planning notes, phase plans and post-mortems that were
-written while the feature was being built. They are kept because they record
-*why* decisions were made, not because they describe the current system. The
-`event-lifecycle/` series in particular documents the delivery plan for the
-registration engine and is historically useful; it is not a specification of
-what runs today.
+`archive/` no longer holds documents — only a pointer. The dated planning
+notes, phase plans and post-mortems that were kept there described systems
+that no longer exist (PocketBase-era APIs, Dokploy deploys) and misled
+readers often enough that they were removed from the tree. The full text
+remains in git history at `ebf9513f`; see [`archive/README.md`](./archive/README.md).
 
-Read `archive/` only when you need the history. If an archived document
-contradicts a current one, the current one wins.
+If you need the history, read it there. If an archived document contradicts
+a current one, the current one wins.

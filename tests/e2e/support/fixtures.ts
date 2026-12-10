@@ -117,11 +117,6 @@ export function hasFixture<T>(value: T | null | undefined): value is T {
   return value !== null && value !== undefined && value !== "";
 }
 
-/** The email a persona signs in as. */
-export function personaEmail(name: string): string {
-  return requireFixture(fixtures().personas[name], `the ${name} persona`);
-}
-
 /** The plaintext session token the seed minted for an email. */
 export function sessionToken(email: string): string {
   return requireFixture(fixtures().sessions[email], `a session for ${email}`);

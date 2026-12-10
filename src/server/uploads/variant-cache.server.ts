@@ -156,11 +156,6 @@ export async function writeVariantOnce(filePath: string, body: Buffer): Promise<
 	}
 }
 
-/** Output extension a variant format is stored/served as. */
-export function variantExtension(format: VariantFormat): string {
-	return FORMAT_EXT[format];
-}
-
 // ---------------------------------------------------------------------------
 // Bounded growth: global byte cap with least-recently-accessed eviction
 // ---------------------------------------------------------------------------

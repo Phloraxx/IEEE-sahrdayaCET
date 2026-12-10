@@ -109,11 +109,6 @@ export function setTransportForTesting(transport: Transporter | null): void {
 	if (transport === null) cached = null;
 }
 
-/** Ask the relay whether the credentials work. Used by readiness and preflight. */
-export async function verifyTransport(): Promise<void> {
-	await getTransport().verify();
-}
-
 export function fromAddress(): string {
 	return smtpSettings()?.from ?? "";
 }

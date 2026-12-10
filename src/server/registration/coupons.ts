@@ -42,12 +42,3 @@ export const couponLookup: CouponLookup = {
 	},
 };
 
-/** All coupons for an event (read-only listing, used by the preview UI later). */
-export async function listEventCoupons(eventId: string): Promise<CouponRow[]> {
-	const result = await query<CouponRow>(
-		`SELECT id, code, discount_percent, max_uses, used_count
-		   FROM coupons WHERE event_id = ? AND is_active = 1 ORDER BY code`,
-		[eventId],
-	);
-	return result.rows;
-}
