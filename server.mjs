@@ -59,7 +59,7 @@ app.use(
     maxAge: "1y",
   }),
 );
-app.use(build.publicPath, express.static(build.assetsBuildDirectory));
+app.use(build.publicPath, express.static(build.assetsBuildDirectory, { maxAge: "1h" }));
 app.use(express.static("public", { maxAge: "1h" }));
 app.use(morgan("tiny"));
 app.all(

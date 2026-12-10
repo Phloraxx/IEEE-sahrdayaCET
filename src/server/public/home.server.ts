@@ -4,7 +4,7 @@ import { canRegisterForEvent, isPastEvent } from "@/lib/event-lifecycle";
 import { isPublicDisplayEvent } from "@/lib/public-event-filter";
 import { fetchExecomData } from "./execom.server";
 import { logError } from "@/lib/logger";
-import { listPublicEvents, listPublicSocieties, listUpcomingEvents, type EventRow } from "./repo.server";
+import { countPastPublicEvents, listPublicSocieties, listUpcomingEvents, type EventRow } from "./repo.server";
 import type { ExecomMemberDoc } from "@/features/execom/ExecomClient";
 import type { Society } from "@/types";
 
@@ -102,7 +102,7 @@ export async function fetchHomeData(): Promise<HomeData> {
       listUpcomingEvents(100),
       listPublicSocieties(),
       fetchExecomData(),
-      listPublicEvents(),
+      countPastPublicEvents(),
     ]);
 
     const societies: Society[] =
@@ -122,30 +122,10 @@ export async function fetchHomeData(): Promise<HomeData> {
             .filter((event) => isPublicDisplayEvent(event) && !isPastEvent(event))
         : [];
 
-    /* The archive's past count uses the same visibility filter and lifecycle
-       check as /events, so the home figure and the archive agree. */
-    const pastCount =
-      pastResult.status === "fulfilled"
-        ? pastResult.value.filter(
-            (row) =>
-              isPublicDisplayEvent({
-                title: row.title,
-                slug: row.slug,
-                description: row.description,
-                venue: row.venue,
-                date: row.date,
-                timeTbc: row.time_tbc === 1,
-                price: Number(row.price) || 0,
-                banner: row.banner,
-              }) &&
-              isPastEvent({
-                status: row.status,
-                date: row.date,
-                endDate: row.end_date,
-                timeTbc: row.time_tbc === 1,
-              }),
-          ).length
-        : 0;
+    /* Past count as a SQL COUNT with the same visibility filter and
+       lifecycle rule as /events (see countPastPublicEvents) — no
+       whole-table read for one number. */
+    const pastCount = pastResult.status === "fulfilled" ? pastResult.value : 0;
 
     const sections = ["programme", "communities", "team", "programme-count"];
     const results = [eventsResult, societiesResult, execomResult, pastResult];

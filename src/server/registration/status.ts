@@ -16,7 +16,6 @@ import { registrationSessionState, sessionsForEvent } from "@/server/attendance/
 import { amountRupees, finalFeePaise, jsonObject } from "./helpers";
 import type { MyEventRegistration } from "@/lib/registration-state";
 import {
-	activeWaitlistEntry,
 	cancellationPolicy,
 	lifecycleOf,
 	type EventRow,
@@ -506,33 +505,42 @@ export async function listMyEvents(userId: string): Promise<MyEventsResponse> {
 		});
 	}
 
-	// Waitlist entries, scoped to this user.
+	// Waitlist entries, scoped to this user. Position is computed in the
+	// same statement (count of `waiting` rows ahead of this entry, matching
+	// the old ORDER BY joined_at ASC, id ASC + findIndex) so the page costs
+	// one waitlist query, not one per entry. Events the user is only
+	// waitlisted for are not in the registration preload above, so any
+	// missing ids are fetched with a single IN query.
 	const waitRows = await query<{
 		id: string;
 		event_id: string;
 		status: string;
 		joined_at: string;
 		offer_expires_at: string | null;
-	}>(`SELECT id, event_id, status, joined_at, offer_expires_at
-	      FROM event_waitlist
-	     WHERE user_id = ? AND status IN ('waiting', 'offered')
-	     ORDER BY joined_at DESC LIMIT 100`, [userId]);
+		position: number;
+	}>(`SELECT e.id, e.event_id, e.status, e.joined_at, e.offer_expires_at,
+	       CASE WHEN e.status = 'waiting' THEN (
+	         SELECT count(*) FROM event_waitlist o
+	          WHERE o.event_id = e.event_id AND o.status = 'waiting'
+	            AND (o.joined_at < e.joined_at OR (o.joined_at = e.joined_at AND o.id <= e.id))
+	       ) ELSE 0 END AS position
+	      FROM event_waitlist e
+	     WHERE e.user_id = ? AND e.status IN ('waiting', 'offered')
+	     ORDER BY e.joined_at DESC LIMIT 100`, [userId]);
+
+	const missingEventIds = [...new Set(waitRows.rows.map((row) => row.event_id))].filter(
+		(id) => !events.has(id),
+	);
+	if (missingEventIds.length) {
+		const placeholders = missingEventIds.map(() => "?").join(",");
+		const extra = await query<EventRow>(`SELECT * FROM events WHERE id IN (${placeholders})`, missingEventIds);
+		for (const row of extra.rows) events.set(row.id, row);
+	}
 
 	const waitlist: MyEventsResponse["waitlist"] = [];
-	for (const row of waitRows.rows) {
-		const event = events.get(row.event_id) ?? (await query<EventRow>("SELECT * FROM events WHERE id = ?", [row.event_id])).rows[0];
+	for (const entry of waitRows.rows) {
+		const event = events.get(entry.event_id);
 		if (!event) continue;
-		const entry = await activeWaitlistEntry(row.event_id, userId);
-		if (!entry) continue;
-		let position = 0;
-		if (entry.status === "waiting") {
-			const waiting = await query<{ id: string }>(
-				`SELECT id FROM event_waitlist WHERE event_id = ? AND status = 'waiting'
-				  ORDER BY joined_at ASC, id ASC`,
-				[row.event_id],
-			);
-			position = waiting.rows.findIndex((item) => item.id === entry.id) + 1;
-		}
 		waitlist.push({
 			event: {
 				id: event.id,
@@ -546,7 +554,7 @@ export async function listMyEvents(userId: string): Promise<MyEventsResponse> {
 			entry: {
 				id: entry.id,
 				status: entry.status,
-				position,
+				position: entry.position,
 				joinedAt: entry.joined_at,
 				offerExpiresAt: entry.offer_expires_at ?? "",
 			},
