@@ -70,7 +70,7 @@ Each was reproduced by a seeded test before the fix.
   once at create time (`src/server/admin/catalog.ts`).
 - Deleting a draft event failed `409 IN_USE`: the delete audit row referenced
   the deleted event through a foreign key. Delete audit rows no longer set
-  `event_id`/`registration_id` (`src/server/records/audit.ts`).
+  `event_id`/`registration_id` (`src/server/admin/audit-collection.ts`).
 - `branchCapabilities` included event-scoped assignments, so event finance
   could see and open the branch payment desk. It now includes only legacy-role
   and branch-scoped capabilities (`src/server/workspace/service.ts`).

@@ -1,3 +1,4 @@
+import { logError, logInfo } from "@/lib/logger";
 import { randomBytes } from "node:crypto";
 import { PassThrough } from "node:stream";
 
@@ -63,7 +64,7 @@ async function prepareDatabaseOnBoot(): Promise<void> {
 	} catch (error) {
 		// The refusal message is already logged by the helper with its code; the
 		// stack is what makes an operator able to find the call site.
-		console.error("[db] startup refused; not accepting requests", error);
+		logError("db-startup-refused", error);
 		throw error;
 	}
 }
@@ -102,7 +103,7 @@ export const databaseBootCheck = databaseReady;
  * a pulled production image). See `src/server/build-identity.server.ts`.
  */
 const knownCommit = resolveBuildIdentity();
-console.log(`[boot] build identity: ${knownCommit ? "commit known" : "source build (no commit)"}`);
+logInfo("boot", `build identity: ${knownCommit ? "commit known" : "source build (no commit)"}`);
 
 /**
  * Resolve which outbound integrations may act in this deployment before the
@@ -113,7 +114,7 @@ console.log(`[boot] build identity: ${knownCommit ? "commit known" : "source bui
  * a test registration. See `src/server/integrations.server.ts`.
  */
 const integrations = applyIntegrationGuard();
-console.log(`[boot] integrations: ${describeIntegrations(integrations)}`);
+logInfo("boot", `integrations: ${describeIntegrations(integrations)}`);
 
 export const streamTimeout = 5_000;
 
@@ -239,7 +240,7 @@ export default function handleRequest(
           // errors encountered during initial shell rendering since they'll
           // reject and get logged in handleDocumentRequest.
           if (shellRendered) {
-            console.error(error);
+            logError("render-stream", error);
           }
         },
       },

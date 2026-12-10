@@ -10,6 +10,22 @@ function safeStringify(value: unknown): string {
   }
 }
 
+export function logInfo(context: string, message: string) {
+  if (isProduction()) {
+    console.log(safeStringify({ level: 'info', context, message }))
+  } else {
+    console.log(`[${context}] ${message}`)
+  }
+}
+
+export function logWarn(context: string, message: string) {
+  if (isProduction()) {
+    console.warn(safeStringify({ level: 'warn', context, message }))
+  } else {
+    console.warn(`[${context}] ${message}`)
+  }
+}
+
 export function logError(context: string, error: unknown, meta?: Record<string, unknown>) {
   const message = error instanceof Error ? error.message : String(error)
   const stack = error instanceof Error ? error.stack : undefined

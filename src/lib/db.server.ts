@@ -34,6 +34,7 @@
  *    statement here use bare column names.
  */
 
+import { logError, logWarn } from "@/lib/logger";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -508,7 +509,7 @@ export async function withTransaction<T>(fn: () => Promise<T>): Promise<T> {
 			} catch (rollbackErr) {
 				// The connection is in an unknown state; surface both failures
 				// rather than hiding the rollback behind the original error.
-				console.error("[db] Rollback failed", rollbackErr);
+				logError("db-rollback", rollbackErr);
 			}
 			throw err;
 		}
@@ -575,8 +576,9 @@ export async function checkDatabase(): Promise<DatabaseReadiness> {
 			// Extra objects/columns are a rollback image on a newer database, not a
 			// refusal. Log once at boot so the operator can see it; the canonical
 			// shape itself was proven above.
-			console.warn(
-				`[db] tolerated schema drift (${tolerated.length}): ${tolerated
+			logWarn(
+				"db",
+				`tolerated schema drift (${tolerated.length}): ${tolerated
 					.map((diff) => diff.object)
 					.join(", ")}`,
 			);

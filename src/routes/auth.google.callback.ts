@@ -9,6 +9,7 @@
  * would leak internals.
  */
 
+import { logError } from "@/lib/logger";
 import type { LoaderFunctionArgs } from "react-router";
 import { users } from "@/lib/db.server";
 import { completeSignIn, verifyState } from "@/server/auth/google.server";
@@ -52,7 +53,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 		identity = await completeSignIn(code, state.codeVerifier);
 	} catch (err) {
 		// Log the message only — never the token payload or client secret.
-		console.error("[auth] Google exchange failed:", err instanceof Error ? err.message : "unknown");
+		logError("auth-google-exchange", err instanceof Error ? err.message : "unknown");
 		return failure("exchange_failed");
 	}
 
