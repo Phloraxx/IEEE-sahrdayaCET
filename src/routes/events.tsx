@@ -1,10 +1,9 @@
 import { useLoaderData } from "react-router";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { APP_URL } from "@/lib/constants";
-import { fetchEvents, type SerializableEvent } from "@/server/public/events.server";
+import { fetchEventsForListing, type SerializableEventListItem } from "@/server/public/events.server";
 import { fetchSocietiesFor } from "@/server/public/societies.server";
 import EventsPageClient from "@/features/events/EventsPageClient";
-import type { EventWithSociety } from "@/types";
 import { CanonicalLink } from "@/components/CanonicalLink";
 import type { SocietyStripItem } from "@/components/SocietyStrip";
 
@@ -24,14 +23,15 @@ export const meta = () => [
 ];
 
 export interface EventsLoaderData {
-  events: SerializableEvent[];
+  events: SerializableEventListItem[];
   societies: SocietyStripItem[];
 }
 
 export async function loader(): Promise<EventsLoaderData> {
   /* Events are the page; societies are supporting content and may fail
-     without turning the programme into a 503. */
-  const [events, societies] = await Promise.all([fetchEvents(), fetchSocietiesFor("events")]);
+     without turning the programme into a 503. The listing projection
+     (`fetchEventsForListing`) carries only what the listing renders. */
+  const [events, societies] = await Promise.all([fetchEventsForListing(), fetchSocietiesFor("events")]);
   return {
     events,
     societies: societies.map(({ id, name, slug, logoUrl }) => ({ id, name, slug, logoUrl })),
@@ -70,7 +70,7 @@ export default function EventsPage() {
         />
       )}
       <ErrorBoundary>
-        <EventsPageClient initialEvents={initialEvents as EventWithSociety[]} societies={societies} />
+        <EventsPageClient initialEvents={initialEvents} societies={societies} />
       </ErrorBoundary>
     </>
     </>

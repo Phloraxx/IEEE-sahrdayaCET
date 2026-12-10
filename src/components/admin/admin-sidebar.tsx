@@ -98,7 +98,7 @@ export function AdminSidebar({ open, onClose, userRole, userEmail, workspace, th
                 const href = item.href.replace(/\/$/, "");
                 const path = location.pathname.replace(/\/$/, "");
                 const active = path === href || (href !== "/admin" && path.startsWith(`${href}/`));
-                return <li key={item.href}><Link to={item.href} onClick={onClose} aria-current={active ? "page" : undefined} className={cn(
+                return <li key={item.href}><Link to={item.href} prefetch="intent" onClick={onClose} aria-current={active ? "page" : undefined} className={cn(
                   "group flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors",
                   active ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground" : "text-sidebar-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground",
                 )}>

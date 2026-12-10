@@ -260,6 +260,7 @@ export default function Navbar() {
             </div>
             <Link
               to="/my-events"
+              prefetch="intent"
               role="menuitem"
               className="flex w-full items-center gap-3 px-4 py-3 text-left text-xs font-bold tracking-wide text-blue-600 transition-colors hover:bg-blue-50 focus:bg-blue-50 focus:outline-none"
               onClick={closeUserMenu}
@@ -272,6 +273,7 @@ export default function Navbar() {
                 <div className="h-px bg-gray-100" />
                 <Link
                   to={workspacePath}
+                  prefetch="intent"
                   role="menuitem"
                   className="flex w-full items-center gap-3 px-4 py-3 text-left text-xs font-bold tracking-wide text-blue-600 transition-colors hover:bg-blue-50 focus:bg-blue-50 focus:outline-none"
                   onClick={closeUserMenu}
@@ -327,6 +329,7 @@ export default function Navbar() {
       <Link
         key={label}
         to={href}
+        prefetch="viewport"
         onClick={() => returnToTop(isActive)}
         aria-current={isActive ? "page" : undefined}
         className={`${mobileCellClass} ${isActive ? "text-[#111315]" : "text-[#646d77] hover:text-[#111315]"}`}
@@ -356,6 +359,7 @@ export default function Navbar() {
                   to the IEEE diamond. Temporary placement while we judge it. */}
               <Link
                 to="/infinia"
+                prefetch="viewport"
                 aria-label="Infinia"
                 aria-current={onInfinia ? "page" : undefined}
                 className={`${mobileCellClass} text-[#111315]`}
@@ -407,6 +411,7 @@ export default function Navbar() {
                   <Link
                     key={item.label}
                     to={item.href}
+                    prefetch="viewport"
                     aria-current={isActive ? "page" : undefined}
                     className={linkClass(isActive)}
                   >
@@ -479,6 +484,7 @@ export default function Navbar() {
                     <Link
                       key={item.label}
                       to={item.href}
+                      prefetch="intent"
                       onClick={() => setMobileMenuOpen(false)}
                       aria-current={isActive ? "page" : undefined}
                       className={`group flex min-h-[54px] items-center gap-3 rounded-2xl px-4 transition-colors ${isActive ? "bg-[#00629B] text-white" : "text-[#1e2732] hover:bg-black/[0.045]"}`}
@@ -538,6 +544,7 @@ export default function Navbar() {
                     </div>
                     <Link
                       to="/my-events"
+                      prefetch="intent"
                       onClick={() => setMobileMenuOpen(false)}
                       className="flex min-h-[50px] items-center gap-3 rounded-2xl px-4 text-sm font-semibold text-[#1e2732] hover:bg-black/[0.045]"
                     >
@@ -548,6 +555,7 @@ export default function Navbar() {
                     {hasWorkspace && (
                       <Link
                         to={workspacePath}
+                        prefetch="intent"
                         onClick={() => setMobileMenuOpen(false)}
                         className="flex min-h-[50px] items-center gap-3 rounded-2xl px-4 text-sm font-semibold text-[#1e2732] hover:bg-black/[0.045]"
                       >
@@ -579,6 +587,7 @@ export default function Navbar() {
                       <Link
                         key={item.href}
                         to={item.href}
+                        prefetch="intent"
                         onClick={() => setMobileMenuOpen(false)}
                         aria-current={isActive ? "page" : undefined}
                         className={`flex min-h-12 items-center justify-between gap-3 rounded-2xl px-4 text-sm font-semibold ${isActive ? "bg-[#e9f6fc] text-[#00629B]" : "text-[#1e2732] hover:bg-black/[0.045]"}`}

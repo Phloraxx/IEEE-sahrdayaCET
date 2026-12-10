@@ -9,7 +9,7 @@
  */
 import { Link, redirect, useFetcher, useLoaderData, useParams, useSearchParams } from "react-router";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import {
   AlertTriangle, ArrowUpRight, BadgeCheck, Banknote, CalendarDays, CheckCircle2, ClipboardList,
   Download, History, Plus, RefreshCw, Settings2, UserCheck, Users, WalletCards, XCircle,
@@ -24,10 +24,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { EventCancelDialog } from "@/components/admin/event-cancel-dialog";
 import { EventTeamPanel } from "@/features/admin/events/event-team-panel";
 import { EventWorkflowPanel } from "@/features/admin/events/event-workflow-panel";
-import { CertificateTemplatePanel } from "@/features/admin/events/certificate-template-panel";
-import { AttendanceSessionPanel } from "@/features/admin/events/attendance-session-panel";
 import { EventCloseoutPanel } from "@/features/admin/events/event-closeout-panel";
-import { EventForm } from "@/features/admin/events/event-form";
 import {
   CancellationDecisionDialog, type CancellationDecisionState, ManualRegistrationDialog, type ManualFormState,
   OperationRow, OpsMetric, ProviderPill, RefundActions, ResolutionDialog, type ResolutionState, money,
@@ -50,6 +47,24 @@ import type {
 } from "@/server/admin/operations-types";
 import { parseEventPrivateDetails, parseEventSavePayload } from "@/server/admin/boundary-schemas";
 import { listSocietyOptions } from "@/server/admin/directory";
+
+// Tab-only panels are lazy: each mounts only when its `?tab=` is active, so
+// the overview first paint should not download/parse the certificate studio
+// (template editor + issuance + delivery), the attendance console, or the
+// full event editor. They hang off the same route loader/action; only the
+// component code splits.
+const CertificateTemplatePanel = lazy(() =>
+  import("@/features/admin/events/certificate-template-panel").then((m) => ({ default: m.CertificateTemplatePanel })),
+);
+const AttendanceSessionPanel = lazy(() =>
+  import("@/features/admin/events/attendance-session-panel").then((m) => ({ default: m.AttendanceSessionPanel })),
+);
+const EventForm = lazy(() =>
+  import("@/features/admin/events/event-form").then((m) => ({ default: m.EventForm })),
+);
+const tabPanelFallback = (
+  <div role="status" className="rounded-lg border border-border p-6 text-sm text-muted-foreground">Loading…</div>
+);
 
 const TABS = [
   { id: "overview", label: "Overview" },
@@ -305,17 +320,23 @@ export default function EventWorkspace() {
         )}
         {data.tab === "attendees" && data.attendees && <AttendeesTab eventId={id} page={data.attendees} filters={data.filters!} eventStatus={eventStatus} sessionAttendanceActive={sessionAttendanceActive} />}
         {data.tab === "attendance" && (
-          <AttendanceSessionPanel eventId={id} eventStart={String(event.date ?? "")} eventEnd={String(event.endDate ?? "")} eventVenue={String(event.venue ?? "")} eventStatus={eventStatus} canManage={Boolean(permissions["events.edit"])} canCheckIn={Boolean(permissions["checkin.manage"])} />
+          <Suspense fallback={tabPanelFallback}>
+            <AttendanceSessionPanel eventId={id} eventStart={String(event.date ?? "")} eventEnd={String(event.endDate ?? "")} eventVenue={String(event.venue ?? "")} eventStatus={eventStatus} canManage={Boolean(permissions["events.edit"])} canCheckIn={Boolean(permissions["checkin.manage"])} />
+          </Suspense>
         )}
         {data.tab === "payments" && <PaymentsTab eventId={id} summary={summary} attention={attention} requests={cancellationRequests} canManage={Boolean(permissions["finance.manage"])} sessionAttendanceActive={sessionAttendanceActive} eventCheckInActive={eventCheckInActive} eventRegistrationActive={eventRegistrationActive} permissions={permissions} />}
         {data.tab === "coupons" && <CouponsTab eventId={id} coupons={coupons} canManage={Boolean(permissions["events.edit"])} />}
         {data.tab === "certificates" && (
-          <CertificateTemplatePanel eventId={id} canView={Boolean(permissions["certificates.view"])} canManage={Boolean(permissions["certificates.manage_templates"])} canIssue={Boolean(permissions["certificates.issue"])} canSend={Boolean(permissions["certificates.send"])} canRevoke={Boolean(permissions["certificates.revoke"])} />
+          <Suspense fallback={tabPanelFallback}>
+            <CertificateTemplatePanel eventId={id} canView={Boolean(permissions["certificates.view"])} canManage={Boolean(permissions["certificates.manage_templates"])} canIssue={Boolean(permissions["certificates.issue"])} canSend={Boolean(permissions["certificates.send"])} canRevoke={Boolean(permissions["certificates.revoke"])} />
+          </Suspense>
         )}
         {data.tab === "team" && <EventTeamPanel eventId={id} societyId={String(event.society ?? "")} canManage={Boolean(permissions["assignments.manage"])} />}
         {data.tab === "activity" && <ActivityTab audit={audit} />}
         {data.tab === "settings" && data.editor && (
-          <EventForm mode="edit" eventId={id} initial={data.editor.event} bannerUrl={data.editor.event.banner ? `/files/events/${id}/${data.editor.event.banner}` : undefined} societies={data.editor.societies} coupons={data.editor.coupons} privateDetails={data.editor.privateDetails} allowSocietyTransfer={Boolean(permissions["events.edit"])} />
+          <Suspense fallback={tabPanelFallback}>
+            <EventForm mode="edit" eventId={id} initial={data.editor.event} bannerUrl={data.editor.event.banner ? `/files/events/${id}/${data.editor.event.banner}` : undefined} societies={data.editor.societies} coupons={data.editor.coupons} privateDetails={data.editor.privateDetails} allowSocietyTransfer={Boolean(permissions["events.edit"])} />
+          </Suspense>
         )}
       </div>
 
