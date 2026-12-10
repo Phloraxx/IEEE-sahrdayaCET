@@ -931,32 +931,22 @@ locally, so it cannot ship code CI did not produce. It does not touch
 
 ## Verifying staging
 
-Run the full audit from the repository root after every staging deploy:
+After deploying a new digest to staging, verify it serves healthy:
 
-```bash
-scripts/audit/run-staging-audit.sh
-```
-
-It creates a temporary event, user, registration, society and execom member;
-asserts the HTTP contract, every admin route, the public UI and both rails,
-mobile navigation, certificate/registration/ticket flows, audit rows, and
-accessibility; then removes every test row and session. Expected baseline:
-
-```text
-deep HTTP/API        137/137
-admin routes          19/19
-UI / rails / mobile   22/22
-axe + SEO             15/15
-```
-
-See `.opencode/skill/staging-audit/SKILL.md` for what each pass covers and which
-staging behaviours are expected rather than bugs.
+- `https://staging.ieeesahrdaya.com/healthz` reports `ok` with every check
+  `ok`, and its `build` fingerprint matches the tree of the digest you
+  deployed (CD computes the same fingerprint for production).
+- The seeded CI lanes carry the deep coverage the retired staging harness
+  used to duplicate against live staging rows: `release-gate` (HTTP
+  contract + browser lane) and `browser-extended` (public/auth/seeded
+  content, axe, UI/rails/mobile) run against a synthetic database on every
+  main push, and Production Health probes production after CD.
 
 Do not open the staging database from the host with `sqlite3`, or with any other
 WAL client. SQLite creates `portal.db-wal`/`portal.db-shm` owned by your host
 user; the container's uid can no longer write them, and every mutation starts
 answering 500 (`attempt to write a readonly database`). Read fixture data
-through `docker exec` instead (`scripts/audit/fixtures.cjs` does exactly this).
+through `docker exec` into the staging container instead.
 To recover from a mistake, stop the web container, remove the stale `-wal` and
 `-shm` files, and start it again.
 
