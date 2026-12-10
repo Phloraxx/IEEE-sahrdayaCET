@@ -122,7 +122,7 @@ Prefer existing admin utilities such as `.vh-touch`, `.vh-press`, `.vh-mono`, `.
 - Mobile-first.
 - Avoid hover-only information on user-critical flows.
 - Keep touch targets at least 44px where practical.
-- On mobile, the shared public shell uses a fixed bottom navigation dock with four frequent destinations (Home, Events, Societies, Blog) and a `More` action for secondary navigation and account actions. Use icons with visible labels; do not rely on icon-only navigation.
+- On mobile, the shared public shell uses a fixed bottom navigation dock with four cells (Home, Events, Societies, More); the `More` cell (the mascot) opens secondary navigation and account actions. There is no Blog destination — the public blog was removed. Use icons with visible labels; do not rely on icon-only navigation.
 - The mobile `More` action opens the shared navigation dialog as a contained bottom sheet. Keep its active-page state, account separation, focus handling, Escape/outside dismissal, scroll lock, and reduced-motion behavior intact.
 - Use existing page max-widths rather than forcing one width across the whole site.
 - Preserve meaningful whitespace; avoid nested cards for every grouping.
@@ -130,7 +130,7 @@ Prefer existing admin utilities such as `.vh-touch`, `.vh-press`, `.vh-mono`, `.
 
 ## Motion
 
-Framer Motion is available and global CSS defines several motion utilities.
+Framer Motion is route-scoped, not global: only motion-led routes (Infinia, WIE, the SustainX story, transactional islands) import it, and the root document mounts no providers for it. Global CSS defines several motion utilities, and homepage/public motion is CSS/IntersectionObserver.
 
 Motion should communicate hierarchy/state, not exist everywhere:
 
@@ -141,7 +141,7 @@ Motion should communicate hierarchy/state, not exist everywhere:
 - no heavy WebGL dependency for decorative sections;
 - scroll-linked motion belongs to decorative exits only (the programme sheet) and must reverse cleanly rather than gate content.
 
-Feature-level motion stays in Framer Motion; the homepage handoff is CSS-only (sticky stage plus a negative margin), so it needs no scroll library.
+Motion-heavy features use Framer Motion locally; the homepage handoff is CSS-only (sticky stage plus a negative margin), so it needs no scroll library.
 
 Global `prefers-reduced-motion` handling sharply reduces animation/transition duration. Feature code should not deliberately defeat it.
 
@@ -153,6 +153,9 @@ Global `prefers-reduced-motion` handling sharply reduces animation/transition du
 - Modal/dialog flows must keep focus handling and Escape behaviour.
 - Decorative oversized type/doodles should be hidden from assistive technology when they duplicate visible copy.
 - Images need useful alt text when informative and empty/decorative treatment when they add no content.
+
+- Analytics: none, deliberately. No analytics or error-tracking snippet ships; field measurement is not collected, so payload budgets in the release gate are the performance evidence.
+- i18n: none, deliberately. The site is single-locale English (`lang="en"`, en-IN dates/numbers hardcode); add locales only on audience evidence.
 
 ## Icons
 
@@ -172,12 +175,13 @@ Desktop navigation remains available during scroll. Homepage core-team cards use
 
 ## Public discovery refinements (October 2026)
 
-An empty programme uses a compact editorial row and a direct archive action. Blog search includes every published story; the featured promotion yields to active search/topic results. Blog and Execom search, group/topic and view preferences live in URL parameters and survive reload/Back. Public filters use at least 44px controls with readable mono labels; mobile Execom groups use full names in a native select. Member profiles use the shared Radix modal with background isolation and focus restoration. Empty data states describe unpublished content; filtered zero-results states offer a reset.
+An empty programme uses a compact editorial row and a direct archive action. Execom search, group/topic and view preferences live in URL parameters and survive reload/Back. Public filters use at least 44px controls with readable mono labels; mobile Execom groups use full names in a native select. Member profiles use the shared Radix modal with background isolation and focus restoration. Empty data states describe unpublished content; filtered zero-results states offer a reset.
 
 
 ## Society discovery refinements (October 2026)
 
 The community directory follows the shared URL-based discovery pattern: search and grid/list view survive reload and detail-page Back navigation. Search counts describe the current subset without repeating unbounded input. Network nodes show abbreviations, provide 44px targets, and disable destinations excluded by the active search. Full community names wrap in the list; descriptions join the row only when desktop width allows them. Directory content is visible in the server-rendered baseline. Generic society profiles use readable metadata and wrapping titles, with touch-sized activity links. Empty published data and zero search results have different recovery actions.
+Generic society profiles expose About/People/Activity shortcuts, semantic facts in two columns on phones, complete wrapping headings and touch-sized community links. Preserve all public record counts and the bespoke WIE surface.
 
 ## Support and policy pages
 
@@ -192,16 +196,7 @@ The community directory follows the shared URL-based discovery pattern: search a
 - The GET lookup remains usable without JavaScript, moves keyboard focus to its result after submission, and restores the displayed ID on browser history navigation. Invalid QR references offer an ID lookup recovery link.
 - Generic event details show date/time/full venue/entry status before artwork on phones and below the title/artwork row on desktop. Use semantic facts and wrap all venue text. Critical title/navigation/artwork/actions remain server-visible.
 
-## Article reading and profile navigation
-
-- Article contents remain available below 1280px through a native disclosure; desktop uses its sticky contents rail. All section links have 44px targets and work without JavaScript. Keep a single article h1 and stable section anchors.
-- Article metadata uses readable 11px mono labels and sufficient contrast. Long titles, authors and inline URLs wrap; preformatted code retains its horizontal scroll area.
-- Every article offers archive and back-to-top navigation, including when it has no related stories.
-- Generic society profiles expose About/People/Activity shortcuts, semantic facts in two columns on phones, complete wrapping headings and touch-sized community links. Preserve all public record counts and the bespoke WIE surface.
-
 Mobile native scrolling keeps focused controls clear of the fixed dock using bottom scroll padding/margins, including when JavaScript is disabled.
-
-Article sidebars must stick to the page viewport. Use horizontal clipping that does not create a scroll container, place sticky positioning on the grid item itself and keep long desktop contents scrollable within the viewport.
 
 ## Infinia showcase and Altair archive
 

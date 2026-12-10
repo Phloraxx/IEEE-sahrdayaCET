@@ -9,6 +9,12 @@
  *
  *   node scripts/audit/measure-payload.mjs            # table
  *   node scripts/audit/measure-payload.mjs --json     # machine readable
+ *   node scripts/audit/measure-payload.mjs --check    # fail past .metrics/payload-budgets.json
+ *
+ * Budgets are per-page total gzip (html+js+css) ceilings, set from a fresh
+ * measurement with ~10% headroom. The release gate runs --check, so a chunk
+ * regression (e.g. framer-motion creeping back onto a light page) fails the
+ * gate instead of a commit message.
  *
  * The numbers are lab measurements of one build on one machine. They are
  * comparable with each other, not with field Core Web Vitals.
@@ -25,7 +31,7 @@ const root = resolve(import.meta.dirname, "../..");
 const port = Number(process.env.PAYLOAD_PORT || 3311);
 const appUrl = `http://127.0.0.1:${port}`;
 const dataDir = mkdtempSync(join(tmpdir(), "payload-"));
-const PAGES = (process.env.PAYLOAD_PAGES || "/,/events,/societies,/about,/pricing,/contact").split(",");
+const PAGES = (process.env.PAYLOAD_PAGES || "/,/events,/events/ci-release-gate-demo,/societies,/about,/pricing,/contact").split(",");
 
 function child(command, args, env = {}, capture = false) {
 	let output = "";
@@ -138,6 +144,20 @@ try {
 			chunkCount: js.length,
 			topChunks: js.slice(0, 6),
 		};
+	}
+
+	if (process.argv.includes("--check")) {
+		const budgets = JSON.parse(readFileSync(resolve(root, ".metrics", "payload-budgets.json"), "utf8")).pages;
+		const failures = [];
+		for (const [page, m] of Object.entries(result.pages)) {
+			const total = m.htmlGzip + m.jsGzip + m.cssGzip;
+			const budget = budgets[page]?.totalGzipMax;
+			if (m.status !== 200) failures.push(`${page}: status ${m.status}`);
+			else if (budget === undefined) failures.push(`${page}: no budget in .metrics/payload-budgets.json`);
+			else if (total > budget) failures.push(`${page}: ${total} gz > budget ${budget}`);
+			else console.log(`[payload] ${page}: ${total} gz within budget ${budget}`);
+		}
+		if (failures.length) throw new Error(`payload budget failures:\n${failures.join("\n")}`);
 	}
 
 	if (process.argv.includes("--json")) {

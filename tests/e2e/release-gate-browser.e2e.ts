@@ -70,14 +70,45 @@ async function signInAsAdmin(page: Page): Promise<void> {
 	]);
 }
 
+/**
+ * Blocking axe rules: every critical/serious violation, plus moderate
+ * `color-contrast` / `label` / `button-name` — those three are the ones that
+ * silently rot on ungated pages (small grey text, unlabelled controls), and
+ * they are cheap to keep fixed once a page is gated.
+ */
+const MODERATE_BLOCKING_IDS = new Set(["color-contrast", "label", "button-name"]);
+
 async function assertNoSevereAxe(page: Page, label: string): Promise<void> {
+	// Entrance fades blend text toward the background while they run; axe
+	// then reports the mid-animation colour, not the settled one (this is
+	// the same false positive #310 fixed on the home page with
+	// transform-only reveals). Wait for animations to settle, then audit
+	// the colours a reader actually sees.
+	await page
+		.evaluate(async () => {
+			const finite = document
+				.getAnimations()
+				.filter((animation) => (animation.effect?.getTiming().iterations ?? 1) !== Infinity);
+			await Promise.race([
+				Promise.all(finite.map((animation) => animation.finished.catch(() => undefined))),
+				new Promise((resolve) => setTimeout(resolve, 2_500)),
+			]);
+		})
+		.catch(() => undefined);
+	// `aria-hidden` subtrees are decoration hidden from assistive technology
+	// (oversized watermark initials/colours at a few percent opacity). Axe
+	// still contrast-checks them, so they are excluded from the context
+	// rather than designed up to text contrast they are not meant to meet.
 	const axeResults = await new AxeBuilder({ page })
 		.withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+		.exclude('[aria-hidden="true"]')
 		.analyze();
-	const severe = axeResults.violations.filter((v) => v.impact === "critical" || v.impact === "serious");
+	const severe = axeResults.violations.filter(
+		(v) => v.impact === "critical" || v.impact === "serious" || (v.impact === "moderate" && MODERATE_BLOCKING_IDS.has(v.id)),
+	);
 	expect(
 		severe,
-		`Critical/serious WCAG AA violations on ${label}: ${severe.map((v) => `${v.id}(${v.nodes.length})`).join(", ")}`,
+		`Blocking WCAG AA violations on ${label}: ${severe.map((v) => `${v.id}(${v.impact},${v.nodes.length})`).join(", ")}`,
 	).toEqual([]);
 }
 
@@ -102,6 +133,7 @@ test.describe("release gate — browser", () => {
 		// The listing is client-hydrated: this proves the bundle ran, not just
 		// that the server rendered a string.
 		await expect(page).toHaveTitle(/Events/i);
+		await assertNoSevereAxe(page, "/events");
 
 		const detail = await page.goto("/events/ci-release-gate-demo");
 		expect(detail?.status()).toBe(200);
@@ -115,6 +147,34 @@ test.describe("release gate — browser", () => {
 
 		expect(failed).toEqual([]);
 		expect(errors).toEqual([]);
+	});
+
+	/**
+	 * The previously ungated public routes. Every path here is hermetic on the
+	 * seeded gate database (one society, no execom records, anonymous
+	 * payment/ticket shells) — no auth or data hacks, so a failure is a real
+	 * page defect, not fixture noise. `/ticket/<missing>` exercises the
+	 * not-found ticket state; a real ticket needs a confirmed registration
+	 * row the frozen seed does not carry.
+	 */
+	test("previously ungated public routes pass the axe gate", async ({ page }) => {
+		const routes = [
+			"/societies",
+			"/societies/ci-test-society",
+			// `/societies/wie` is deliberately absent: its loader 404s without a
+			// `wie` society row, and the seed's row set is frozen for the other
+			// gate specs. It needs a seed decision, not a gate hack.
+			"/infinia",
+			"/full-execom",
+			"/payment/ci-registration",
+			"/ticket/ci-missing-ticket",
+		];
+		for (const route of routes) {
+			const response = await page.goto(route);
+			expect(response?.status(), route).toBe(200);
+			await expect(page.locator("h1").first(), route).toBeVisible();
+			await assertNoSevereAxe(page, route);
+		}
 	});
 
 	test("the anonymous admin guard leaves the admin surface", async ({ page }) => {

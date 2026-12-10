@@ -99,3 +99,4 @@ for (const r of results) {
   console.log(`${bad ? "FAIL" : "PASS"}  ${r.route}  status=${r.status} heading="${r.heading}" overflow=${r.overflow}${r.problems.length ? "\n      " + r.problems.join("\n      ") : ""}`);
 }
 console.log(`\n${results.length - failures}/${results.length} admin routes clean`);
+process.exit(failures ? 1 : 0);

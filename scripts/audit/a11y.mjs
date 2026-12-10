@@ -73,3 +73,4 @@ for (const r of rows) {
 }
 await browser.close();
 console.log(`\n${rows.length - problems}/${rows.length} pages clean`);
+process.exit(problems ? 1 : 0);

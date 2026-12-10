@@ -18,6 +18,7 @@ import { APP_URL } from "@/lib/constants";
 import { securityHeaders } from "@/lib/security-headers";
 import { isMutationOriginAllowed } from "@/server/http/origin";
 import { ORGANIZATION_SAME_AS } from "@/lib/social-links";
+import { canonicalRedirectPath } from "@/lib/canonical-path.mjs";
 import "@/features/globals.css";
 // Latin subsets only. The default entry points ship cyrillic, greek,
 // vietnamese and latin-ext faces plus a `.woff` fallback for every one of them —
@@ -233,26 +234,13 @@ async function publicCacheMiddleware(
 	return response;
 }
 
-
-/** Static first segments whose canonical spelling is lowercase. */
-const CANONICAL_FIRST_SEGMENTS = new Set([
-	"events", "societies", "infinia", "flagships", "about", "contact", "pricing",
-	"full-execom", "my-events", "verify", "admin", "register", "payment", "ticket",
-	"terms-and-conditions", "privacy-policy", "refund-and-cancellation-policy",
-	"shipping-and-delivery-policy",
-]);
-
 /**
- * One canonical spelling per public document.
- *
- * React Router matches static segments case-insensitively, so `/EVENTS` and
- * `/About` used to answer 200 with the same document, `/Events` redirected to
- * the wrong-case trailing-slash URL, and every trailing-slash variant
- * duplicated its page. Canonicalise before routing: strip trailing slashes
- * and lowercase known static segments, preserving the query string and the
- * `.data` suffix data requests carry. Dynamic segments (slugs, tokens, ids)
- * are case-sensitive data and are never touched here; slug casing is handled
- * by the slug loaders, which can check the database.
+ * One canonical spelling per public document. The rule itself lives in
+ * `@/lib/canonical-path.mjs`, shared with `server.mjs` (the production
+ * Express edge has no React Router until after this redirect); this
+ * middleware is the dev-server twin. See that module for the contract:
+ * known-segment lowercasing, trailing-slash stripping, `.data` handling,
+ * and the `/_/`, `/api/`, `/files/`, `/auth/` and file-looking exemptions.
  */
 async function canonicalPathMiddleware(
 	{ request }: { request: Request },
@@ -262,34 +250,8 @@ async function canonicalPathMiddleware(
 	if (method !== "GET" && method !== "HEAD") return next();
 
 	const url = new URL(request.url);
-	const { pathname } = url;
-	// The production probe canaries /_/ (the OAuth popup page) at 200 with its
-	// trailing slash; exempt that exact path from slash canonicalisation.
-	if (pathname === "/_/") return next();
-	if (
-		pathname.startsWith("/api/") ||
-		pathname.startsWith("/files/") ||
-		pathname.startsWith("/auth/")
-	) {
-		return next();
-	}
-
-	const isData = pathname.endsWith(".data");
-	const basePath = isData ? pathname.slice(0, -".data".length) : pathname;
-	// File-looking paths are assets, not documents: /Events/<photo>.jpg is a
-	// static public file whose directory really is capitalised on disk, and
-	// lowercasing it would redirect to a route that does not serve it.
-	const lastSegment = basePath.split("/").filter(Boolean).at(-1) ?? "";
-	if (lastSegment.includes(".")) return next();
-	const segments = basePath.split("/").filter(Boolean);
-
-	const first = segments[0]?.toLowerCase();
-	if (first && CANONICAL_FIRST_SEGMENTS.has(first)) segments[0] = first;
-	if (segments[0] === "societies" && segments[1]?.toLowerCase() === "wie") segments[1] = "wie";
-	if (segments[0] === "flagships" && segments[1]) segments[1] = segments[1].toLowerCase();
-
-	const canonical = `/${segments.join("/")}${isData ? ".data" : ""}`;
-	if (canonical === pathname) return next();
+	const canonical = canonicalRedirectPath(url.pathname);
+	if (canonical === null) return next();
 
 	return new Response(null, {
 		status: 301,

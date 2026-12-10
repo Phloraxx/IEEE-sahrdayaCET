@@ -38,6 +38,17 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   return { session, whatsappUrl };
 }
 
+export const meta = () => [
+  { title: "Payment | IEEE Sahrdaya" },
+  { name: "robots", content: "noindex, nofollow" },
+];
+
+export function headers({ parentHeaders }: { parentHeaders: Headers }) {
+  const responseHeaders = new Headers(parentHeaders);
+  responseHeaders.set("X-Robots-Tag", "noindex, nofollow");
+  return responseHeaders;
+}
+
 export default function RoutePayment() {
   const { registrationId = "" } = useParams();
   const { session, whatsappUrl } = useLoaderData<typeof loader>();

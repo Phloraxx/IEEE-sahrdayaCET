@@ -2,7 +2,6 @@ import { isPastEvent } from "@/lib/event-lifecycle";
 import { useEffect, useState } from "react";
 import { Link, redirect, useFetcher, useLoaderData, useRevalidator, type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
 import { toast } from "sonner";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   ArrowLeft,
   ArrowRight,
@@ -15,7 +14,6 @@ import {
 } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import { EventArtworkPreview } from "@/components/events/EventArtworkPreview";
-import SustainXEventStory from "@/components/events/SustainXEventStory";
 import { useAuth } from "@/lib/auth-context";
 import type { EventWaitlistResponse } from "@/server/registration/attendee-types";
 import { getMyRegistration, toMyEventRegistration } from "@/server/registration/status";
@@ -29,7 +27,7 @@ import { htmlToPlainText } from "@/lib/rich-text";
 import { sanitizeRichHtml } from "@/lib/rich-text.server";
 import { Toaster } from "@/components/ui/sonner";
 import { formatAppDateISO, formatDate, formatDay, formatEventTime, formatMonth, formatWeekdayShort, formatYear } from "@/lib/dates";
-import { eventTitleSize, MOTION_DURATION, MOTION_EASE } from "@/lib/motion";
+import { eventTitleSize } from "@/lib/motion";
 import type { EventAvailabilityKind } from "@/lib/event-availability";
 import { getEventLifecycleSnapshot } from "@/lib/event-lifecycle-snapshot";
 import { programmeLabel } from "@/lib/academic-options";
@@ -183,6 +181,64 @@ function physicalLocation(event: SerializableEvent) {
 }
 
 /**
+ * The Event JSON-LD document, shared by the generic detail page and the
+ * SustainX story route (which renders the same record through its own
+ * register). Returns the escaped JSON string for the script tag.
+ */
+export function buildEventSchemaJson(event: SerializableEvent): string {
+  const canonicalUrl = `${APP_URL}/events/${event.slug}`;
+  const description =
+    event.slug === "sustainx"
+      ? "SustainX brought 14 teams together to identify local sustainability challenges, develop practical solutions and present ideas aligned with UN SDG 11."
+      : htmlToPlainText(event.description);
+  const eventImageUrl = resolveEventImage(event);
+  const virtualLocation = {
+    "@type": "VirtualLocation",
+    // Private meeting URLs are intentionally excluded from public event data.
+    url: canonicalUrl,
+  };
+  const location =
+    event.attendanceMode === "online"
+      ? virtualLocation
+      : event.attendanceMode === "hybrid"
+        ? [physicalLocation(event), virtualLocation]
+        : physicalLocation(event);
+  const registrationAvailable = getEventLifecycleSnapshot(event).registration.available;
+  const eventSchema = {
+    "@context": "https://schema.org",
+    "@type": "Event",
+    name: event.title,
+    startDate: event.timeTbc ? formatAppDateISO(event.date) : toSchemaDate(event.date),
+    ...(event.endDate ? { endDate: event.timeTbc ? formatAppDateISO(event.endDate) : toSchemaDate(event.endDate) } : {}),
+    eventStatus: getSchemaEventStatus(event.status),
+    eventAttendanceMode: getSchemaAttendanceMode({ attendanceMode: event.attendanceMode, venue: event.venue }),
+    description: description || undefined,
+    image: [eventImageUrl],
+    url: canonicalUrl,
+    location,
+    organizer: {
+      "@type": "Organization",
+      name: event.society?.name || "IEEE Sahrdaya Student Branch",
+      url: event.society?.slug
+        ? `${APP_URL}/societies/${event.society.slug}`
+        : APP_URL,
+    },
+    ...(registrationAvailable
+      ? {
+          offers: {
+            "@type": "Offer",
+            url: event.externalFormUrl || `${APP_URL}/register/${event.id}`,
+            price: event.price,
+            priceCurrency: "INR",
+            availability: "https://schema.org/InStock",
+          },
+        }
+      : {}),
+  };
+  return safeJson(eventSchema);
+}
+
+/**
  * The toast host is mounted by the route, not by the root document, so a page
  * that raises no toasts never downloads the toast runtime.
  */
@@ -206,7 +262,6 @@ function EventDetailPage() {
   const waitlistLoading = false;
   const waitlistBusy = waitlistFetcher.state !== "idle";
   const [compactMobileAction, setCompactMobileAction] = useState(false);
-  const reduceMotion = Boolean(useReducedMotion());
 
   useEffect(() => {
     const onScroll = () => setCompactMobileAction(window.scrollY > 320);
@@ -245,11 +300,6 @@ function EventDetailPage() {
   const backHref = isWieEvent ? "/societies/wie#activities" : "/events";
   const backLabel = isWieEvent ? "Back to WIE activities" : "All events";
   const registerUrl = event.externalFormUrl || `/register/${event.id}`;
-  const description =
-    event.slug === "sustainx"
-      ? "SustainX brought 14 teams together to identify local sustainability challenges, develop practical solutions and present ideas aligned with UN SDG 11."
-      : htmlToPlainText(event.description);
-  const eventImageUrl = resolveEventImage(event);
   const eventArtwork = resolveEventArtwork(event);
   const titleSize = eventTitleSize(event.title);
   const stampInitials =
@@ -261,7 +311,6 @@ function EventDetailPage() {
       .map((word) => word[0]?.toUpperCase() ?? "")
       .join("") || "E";
   const lifecycle = getEventLifecycleSnapshot(event);
-  const attendanceMode = event.attendanceMode;
   const registrationAvailable = lifecycle.registration.available;
   const availability = lifecycle.registration;
   const waitlistEligible = event.waitlistEnabled && lifecycle.registration.mode === "internal" && availability.kind === "full";
@@ -289,49 +338,7 @@ function EventDetailPage() {
       : availability.kind === "full"
         ? "Registration full"
         : "Registration closed";
-  const virtualLocation = {
-    "@type": "VirtualLocation",
-    // Private meeting URLs are intentionally excluded from public event data.
-    url: canonicalUrl,
-  };
-  const location =
-    attendanceMode === "online"
-      ? virtualLocation
-      : attendanceMode === "hybrid"
-        ? [physicalLocation(event), virtualLocation]
-        : physicalLocation(event);
-  const eventSchema = {
-    "@context": "https://schema.org",
-    "@type": "Event",
-    name: event.title,
-    startDate: event.timeTbc ? formatAppDateISO(event.date) : toSchemaDate(event.date),
-    ...(event.endDate ? { endDate: event.timeTbc ? formatAppDateISO(event.endDate) : toSchemaDate(event.endDate) } : {}),
-    eventStatus: getSchemaEventStatus(event.status),
-    eventAttendanceMode: getSchemaAttendanceMode({ attendanceMode: event.attendanceMode, venue: event.venue }),
-    description: description || undefined,
-    image: [eventImageUrl],
-    url: canonicalUrl,
-    location,
-    organizer: {
-      "@type": "Organization",
-      name: event.society?.name || "IEEE Sahrdaya Student Branch",
-      url: event.society?.slug
-        ? `${APP_URL}/societies/${event.society.slug}`
-        : APP_URL,
-    },
-    ...(registrationAvailable
-      ? {
-          offers: {
-            "@type": "Offer",
-            url: event.externalFormUrl || `${APP_URL}/register/${event.id}`,
-            price: event.price,
-            priceCurrency: "INR",
-            availability: "https://schema.org/InStock",
-          },
-        }
-      : {}),
-  };
-
+  const schemaJson = buildEventSchemaJson(event);
   const actionHref = myRegistration?.found
     ? myRegistration.paymentRequired
       ? `/payment/${myRegistration.registrationId}`
@@ -357,20 +364,10 @@ function EventDetailPage() {
         ? waitlistEntry?.status === "offered" ? "Claim reserved seat" : "Join waitlist"
         : null;
 
-  if (event.slug === "sustainx") {
-    return (
-      <SustainXEventStory
-        event={event}
-        canonicalUrl={canonicalUrl}
-        schemaJson={safeJson(eventSchema)}
-      />
-    );
-  }
-
   return (
     <>
       <link rel="canonical" href={canonicalUrl} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJson(eventSchema) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: schemaJson }} />
       <Navbar />
 
       <main className="min-h-screen bg-[#f4f2ed] text-[#111315] selection:bg-[#00629B] selection:text-white">
@@ -568,27 +565,22 @@ function EventDetailPage() {
       </article>
 
       {actionHref && actionLabel && !myRegistration?.manualReview && (
-        <motion.div
-          initial={false}
-          animate={{ y: 0, opacity: 1 }}
-          transition={{ duration: reduceMotion ? 0 : MOTION_DURATION.ui, ease: MOTION_EASE }}
+        <div
           className={`fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] z-50 border-t border-black/10 bg-[#f4f2ed]/95 pl-[calc(1.25rem+env(safe-area-inset-left,0px))] pr-[calc(1.25rem+env(safe-area-inset-right,0px))] backdrop-blur-xl md:bottom-0 lg:hidden ${compactMobileAction ? "py-2" : "py-3"}`}
         >
           <div className="mx-auto flex max-w-lg items-center gap-4">
-            <AnimatePresence initial={false}>
-              {!myRegistration?.found && !compactMobileAction && (
-                <motion.div key="entry" initial={reduceMotion ? false : { opacity: 0, width: 0 }} animate={{ opacity: 1, width: "auto" }} exit={{ opacity: 0, width: 0 }} className="min-w-0 flex-1 overflow-hidden">
-                  <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-black/58">Entry</p><p className="text-lg font-semibold">{event.price > 0 ? `₹${event.price}` : "Free"}</p>
-                </motion.div>
-              )}
-            </AnimatePresence>
+            {!myRegistration?.found && !compactMobileAction && (
+              <div className="min-w-0 flex-1 overflow-hidden">
+                <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-black/58">Entry</p><p className="text-lg font-semibold">{event.price > 0 ? `₹${event.price}` : "Free"}</p>
+              </div>
+            )}
             {event.externalFormUrl && !myRegistration?.found ? (
               <a href={actionHref} target="_blank" rel="noopener noreferrer" className="flex flex-1 items-center justify-center gap-2 rounded-full bg-[#00629B] px-5 py-3.5 text-sm font-bold text-white">{actionLabel}<ExternalLink className="h-4 w-4" /></a>
             ) : (
               <Link to={actionHref} className="flex flex-1 items-center justify-center gap-2 rounded-full bg-[#00629B] px-5 py-3.5 text-sm font-bold text-white">{actionLabel}<ArrowRight className="h-4 w-4" /></Link>
             )}
           </div>
-        </motion.div>
+        </div>
       )}
       </main>
       <Footer mobileActionClearance />

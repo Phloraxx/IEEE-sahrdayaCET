@@ -58,7 +58,7 @@ const STALE = [
 	[/POCKETBASE_INTERNAL_URL/, "public server reads query SQLite directly"],
 	[/PB_ENCRYPTION_KEY/, "PB_ENCRYPTION_KEY is a retired PocketBase setting"],
 	[/blue-green\s+(?:containers|replica|rollout)/i, "SQLite uses single-replica stop-first deployment, not simultaneous blue-green replicas"],
-	[/write:\s*"self"|collection CRUD/i, "/api/records/* is read-only; writes use typed /api/admin/* endpoints"],
+	[/\/api\/records\/|src\/server\/records\//, "the generic records surface was retired; public reads are typed loaders and writes are workspace intents"],
 ];
 
 function markdownFiles(dir) {
@@ -131,7 +131,35 @@ for (const match of readme.matchAll(/(scripts\/[A-Za-z0-9._/-]+)/g)) {
 	if (!existsSync(join(ROOT, path))) problems.push(`README.md: referenced path does not exist: ${path}`);
 }
 
-// 4. Skill files are well-formed.
+// 4. Backticked `src/...` paths in live docs exist. This is the check that
+// would have caught the retired records modules being documented as live:
+// a path in code formatting is a claim the file is there. Globs (`src/x/*`),
+// placeholders (`$id`, `<...>`) and bare prefixes are not claims about one
+// file, so they are skipped. An extensionless path resolves against the
+// usual source extensions and directory indexes.
+for (const file of LIVE_DOCS) {
+	if (!existsSync(join(ROOT, file))) continue;
+	const text = readFileSync(join(ROOT, file), "utf8");
+	for (const match of text.matchAll(/`(src\/[^`\s]+)`/g)) {
+		const token = match[1].replace(/[.,;:]+$/, "");
+		if (/[*$<>()[\]]/.test(token)) continue;
+		const candidates = [
+			token,
+			`${token}.ts`,
+			`${token}.tsx`,
+			`${token}.mjs`,
+			`${token}.js`,
+			`${token}.json`,
+			`${token}/index.ts`,
+			`${token}/index.tsx`,
+		];
+		if (!candidates.some((c) => existsSync(join(ROOT, c)))) {
+			problems.push(`${file}: referenced path does not exist: ${token}`);
+		}
+	}
+}
+
+// 5. Skill files are well-formed.
 const skillsDir = join(ROOT, ".opencode/skill");
 if (existsSync(skillsDir)) {
 	for (const entry of readdirSync(skillsDir, { withFileTypes: true })) {

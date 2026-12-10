@@ -29,7 +29,7 @@ jobs:
       github.event.workflow_run.head_repository.full_name == github.repository &&
       github.event.workflow_run.head_branch == 'main'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     environment: production
     permissions:
       contents: write
@@ -75,6 +75,81 @@ jobs:
           else
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
+
+      # The migration gate runs BEFORE the pin step below moves
+      # deploy/production: after pinning, "previous" would be this very
+      # release and the comparison could never detect a version change.
+      # Migration gate (F3): when SCHEMA_VERSION changed relative to the
+      # currently pinned production release, rehearse the forward migration
+      # (boot the candidate image against a database built from the previous
+      # release's schema) BEFORE the :production tag moves. A migration
+      # refusal otherwise surfaces only when the serving process boots
+      # against the only copy of production data, stop-first, with no
+      # automatic rollback across a schema bump. Fail closed: any rehearsal
+      # failure blocks promotion. The rehearsal proves the migration ladder
+      # runs from the previous shape; the operator-side real-backup rehearsal
+      # (scripts/migration-rehearsal.sh --db <backup>) remains in
+      # docs/sqlite-migrations.md / the release checklist.
+      - name: Rehearse schema migration when SCHEMA_VERSION changed
+        if: steps.freshness.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          API="https://api.github.com/repos/${{ github.repository }}"
+          AUTH=(-H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json")
+          extract_version() {
+            # stdin: db-migrate.server.ts content
+            sed -n 's/.*export const SCHEMA_VERSION = \([0-9][0-9]*\).*/\1/p' | head -1
+          }
+          fetch_file() {
+            # $1 = repo path, $2 = ref; stdout: decoded file content
+            curl --fail-with-body --silent --show-error "${AUTH[@]}" \
+              "$API/contents/$1?ref=$2" | jq -r .content | tr -d '\n' | base64 -d
+          }
+          candidate_version=$(extract_version < src/lib/db-migrate.server.ts)
+          if [ -z "$candidate_version" ]; then
+            echo "::error::Could not read SCHEMA_VERSION from the candidate; refusing to promote without a migration gate decision."
+            exit 1
+          fi
+          echo "candidate SCHEMA_VERSION = $candidate_version"
+
+          PREV_CODE=$(curl --silent --show-error -o /tmp/prev-ref.json -w '%{http_code}' \
+            "${AUTH[@]}" "$API/git/ref/heads/$DEPLOY_BRANCH")
+          PREV_SHA=""
+          PREV_VERSION=""
+          if [ "$PREV_CODE" = "200" ]; then
+            PREV_SHA=$(jq -r .object.sha /tmp/prev-ref.json)
+            PREV_VERSION=$(fetch_file "src%2Flib%2Fdb-migrate.server.ts" "$PREV_SHA" | extract_version || true)
+            echo "pinned production ($DEPLOY_BRANCH) = ${PREV_SHA:0:12}, SCHEMA_VERSION = ${PREV_VERSION:-<unreadable>}"
+          elif [ "$PREV_CODE" = "404" ]; then
+            echo "no previous production pin to compare against; treating this as a schema change"
+          else
+            echo "::error::Could not resolve $DEPLOY_BRANCH (HTTP $PREV_CODE); refusing to promote without a migration gate decision."
+            exit 1
+          fi
+
+          if [ -n "$PREV_VERSION" ] && [ "$PREV_VERSION" = "$candidate_version" ]; then
+            echo "SCHEMA_VERSION unchanged at $candidate_version; no migration rehearsal required."
+            exit 0
+          fi
+
+          echo "::warning::SCHEMA_VERSION changed (${PREV_VERSION:-none} -> $candidate_version). Rehearsing the forward migration before promoting the digest."
+          if [ -n "$PREV_SHA" ]; then
+            fetch_file "sqlite%2Fschema.sql" "$PREV_SHA" > /tmp/prev-schema.sql
+          else
+            cp sqlite/schema.sql /tmp/prev-schema.sql
+          fi
+          test -s /tmp/prev-schema.sql
+
+          GIT_TREE=$(curl --fail-with-body --silent --show-error "${AUTH[@]}" \
+            "$API/commits/$TESTED_SHA" | jq -r .commit.tree.sha)
+          echo "$GH_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin >/dev/null
+          docker pull "$IMAGE:tree-$GIT_TREE"
+          bash scripts/migration-rehearsal.sh \
+            --from-schema /tmp/prev-schema.sql \
+            --image "$IMAGE:tree-$GIT_TREE" \
+            --expect-version "$candidate_version"
 
       - name: Pin tested SHA to immutable deployment branch
         if: steps.freshness.outputs.skip != 'true'
@@ -255,17 +330,46 @@ jobs:
 
           body=""
           got=""
+          verified=0
           deadline=$((SECONDS + 300))
           while (( SECONDS < deadline )); do
             body=$(curl --max-time 15 -sS "$ORIGIN/healthz" || true)
             got=$(jq -r '.build // ""' <<<"$body" 2>/dev/null || true)
             if [ "$got" = "$want" ] && jq -e '.ok == true' <<<"$body" >/dev/null 2>&1; then
               echo "origin reports $got and is ready"
-              exit 0
+              verified=1
+              break
             fi
             echo "origin: $(jq -c '{ok,status,build,degraded,checks}' <<<"$body" 2>/dev/null || echo "${body:-<no response>}")"
             sleep 10
           done
 
-          echo "::error::The deployment did not report the tested release within 300 s (expected build $want for tree ${DEPLOY_TREE:0:12}, got '${got:-<none>}'). The tag moved, so either Levelrail has not rolled the digest out, the new container is unhealthy, the image was built without the tree build arg, or traffic still points at the previous replica. See docs/deployment.md § Health and readiness."
-          exit 1
+          if [ "$verified" != "1" ]; then
+            echo "::error::The deployment did not report the tested release within 300 s (expected build $want for tree ${DEPLOY_TREE:0:12}, got '${got:-<none>}'). The tag moved, so either Levelrail has not rolled the digest out, the new container is unhealthy, the image was built without the tree build arg, or traffic still points at the previous replica. See docs/deployment.md § Health and readiness."
+            exit 1
+          fi
+
+          # Content asserts beyond /healthz (F2): a deploy can be ready and
+          # still break the public surface — #312 passed this step's /healthz
+          # check while the /_/ probe canary redirected 301 forever. Assert
+          # the canary and a representative public page here, in CD, rather
+          # than leaving it to the post-deploy Production Health probe.
+          check_code() {
+            local path="$1" expected="$2" code="000"
+            for attempt in 1 2 3 4; do
+              code=$(curl --max-time 15 -sS -o /dev/null -w '%{http_code}' "${ORIGIN}${path}" || true)
+              [[ "$code" == "$expected" ]] && return 0
+              echo "${path}: got ${code}, expected ${expected} (attempt ${attempt}/4)"
+              sleep 10
+            done
+            echo "::error::${path} did not return ${expected} after deploy (last: ${code})."
+            return 1
+          }
+          check_code /events 200
+          check_code /_/ 200
+          oauth_landing=$(curl --max-time 15 -fsS "${ORIGIN}/_/" || true)
+          if ! grep -Fq 'data-oauth-popup-result' <<<"$oauth_landing"; then
+            echo "::error::/_/ did not render the OAuth popup result marker; the probe-canary regression class (#313) may be back. Body starts: $(printf '%s' "$oauth_landing" | head -c 200)"
+            exit 1
+          fi
+          echo "content asserts passed (/events 200, /_/ 200 with popup marker)"

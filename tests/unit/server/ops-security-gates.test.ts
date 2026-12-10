@@ -1,0 +1,205 @@
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, writeFileSync, chmodSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+
+import {
+	clean,
+	isValidEmail,
+	MailDeliveryBlockedError,
+	normalizeEmail,
+	prepare,
+	resolveDelivery,
+} from "@/server/mail/policy";
+import { clientKey, proxyTrustEnabled } from "@/server/http/rate-limit";
+
+const MAIL_KEYS = ["DEPLOY_ENV", "MAIL_DELIVERY_MODE", "MAIL_ALLOWLIST", "MAIL_REDIRECT_TO"] as const;
+const savedMail = Object.fromEntries(MAIL_KEYS.map((k) => [k, process.env[k]]));
+const savedProxy = process.env.TRUST_PROXY;
+const savedNodeEnv = process.env.NODE_ENV;
+const savedDeployEnv = process.env.DEPLOY_ENV;
+
+afterEach(() => {
+	for (const k of MAIL_KEYS) {
+		const v = savedMail[k];
+		if (v === undefined) delete process.env[k];
+		else process.env[k] = v;
+	}
+	if (savedProxy === undefined) delete process.env.TRUST_PROXY;
+	else process.env.TRUST_PROXY = savedProxy;
+	if (savedNodeEnv === undefined) delete process.env.NODE_ENV;
+	else process.env.NODE_ENV = savedNodeEnv;
+	if (savedDeployEnv === undefined) delete process.env.DEPLOY_ENV;
+	else process.env.DEPLOY_ENV = savedDeployEnv;
+});
+
+function liveEnv() {
+	for (const k of MAIL_KEYS) delete process.env[k];
+	process.env.DEPLOY_ENV = "production";
+	process.env.MAIL_DELIVERY_MODE = "live";
+}
+
+describe("S-01 mail header injection (centralised in policy)", () => {
+	it("clean() strips CR/LF so no template subject can inject headers", () => {
+		expect(clean("Hi\r\nBcc: victim@x.com")).not.toMatch(/[\r\n]/);
+		expect(clean("  a\nb\rc  ")).toBe("a b c");
+	});
+
+	it("normalizeEmail strips CR/LF and lowercases", () => {
+		expect(normalizeEmail(" A@X.COM\r\n")).toBe("a@x.com");
+		expect(normalizeEmail("a@x.com\r\nBcc: v@x.com")).not.toMatch(/[\r\n]/);
+	});
+
+	it("prepare() in live mode strips CR/LF from the subject for every template", () => {
+		liveEnv();
+		const out = prepare("student@example.com", {
+			subject: "Your Ticket for Evil\r\nBcc: victim@x.com",
+			html: "<p>x</p>",
+			text: "x",
+		});
+		expect(out.subject).not.toMatch(/[\r\n]/);
+		// The payload is folded into inert subject text, never a header line:
+		// no CRLF means "Bcc:" cannot start a new header.
+		expect(out.subject).toBe("Your Ticket for Evil Bcc: victim@x.com");
+	});
+
+	it("prepare()/resolveDelivery reject malformed or header-carrying recipients", () => {
+		liveEnv();
+		for (const bad of ["not-an-email", "a b@c.com", "a@c.com\r\nBcc: v@x.com", "<a@c.com>", "a@c", "a@.com", "@c.com", "a@@c.com"]) {
+			expect(isValidEmail(bad), bad).toBe(false);
+			expect(() => prepare(bad, { subject: "s", html: "", text: "" }), bad).toThrow(MailDeliveryBlockedError);
+			expect(resolveDelivery({ deployEnv: "production", mode: "live", recipient: bad }).allowed, bad).toBe(false);
+		}
+		expect(isValidEmail("first.last+tag@sub.example.co")).toBe(true);
+	});
+
+	it("redirect mode also validates the intended recipient and the redirect target", () => {
+		for (const k of MAIL_KEYS) delete process.env[k];
+		process.env.DEPLOY_ENV = "staging";
+		process.env.MAIL_DELIVERY_MODE = "redirect";
+		process.env.MAIL_REDIRECT_TO = "qa@example.com";
+		expect(() => prepare("bad\nBcc: v@x.com", { subject: "s", html: "", text: "" })).toThrow(MailDeliveryBlockedError);
+		process.env.MAIL_REDIRECT_TO = "not an email";
+		expect(() => prepare("student@example.com", { subject: "s", html: "", text: "" })).toThrow(MailDeliveryBlockedError);
+	});
+});
+
+describe("S-02 proxy trust gating (fail closed)", () => {
+	const req = () =>
+		new Request("http://x/", {
+			headers: { "CF-Connecting-IP": "9.9.9.9", "X-Forwarded-For": "1.1.1.1, 2.2.2.2" },
+		});
+
+	it("does not trust forwarded headers when TRUST_PROXY is unset, even in production", () => {
+		delete process.env.TRUST_PROXY;
+		process.env.NODE_ENV = "production";
+		expect(proxyTrustEnabled()).toBe(false);
+		expect(clientKey(req())).toBe("direct");
+	});
+
+	it("does not trust forwarded headers when TRUST_PROXY is unset outside production", () => {
+		delete process.env.TRUST_PROXY;
+		process.env.NODE_ENV = "development";
+		delete process.env.DEPLOY_ENV;
+		expect(proxyTrustEnabled()).toBe(false);
+		expect(clientKey(req())).toBe("direct");
+	});
+
+	it("trusts forwarded headers only on explicit opt-in", () => {
+		process.env.TRUST_PROXY = "1";
+		expect(proxyTrustEnabled()).toBe(true);
+		expect(clientKey(req())).toBe("9.9.9.9");
+		process.env.TRUST_PROXY = "0";
+		expect(proxyTrustEnabled()).toBe(false);
+		expect(clientKey(req())).toBe("direct");
+	});
+});
+
+describe("F6 graceful shutdown wiring", () => {
+	it("stopScheduler resolves, disables the runner, and publishes a server shutdown hook", async () => {
+		const prev = process.env.JOBS_ENABLED;
+		process.env.JOBS_ENABLED = "1";
+		try {
+			const { startScheduler, stopScheduler, schedulerStatus } = await import(
+				"@/server/jobs/scheduler.server"
+			);
+			startScheduler();
+			expect(schedulerStatus().enabled).toBe(true);
+			const hook = (
+				globalThis as unknown as { __ieeeShutdownServerModules?: unknown }
+			).__ieeeShutdownServerModules;
+			expect(typeof hook).toBe("function");
+			await stopScheduler();
+			expect(schedulerStatus().enabled).toBe(false);
+		} finally {
+			if (prev === undefined) delete process.env.JOBS_ENABLED;
+			else process.env.JOBS_ENABLED = prev;
+		}
+	});
+});
+
+describe("F3 migration rehearsal script", () => {
+	it("dry-run validates inputs and fails closed on a missing schema file", () => {
+		const dir = mkdtempSync(join(tmpdir(), "ieee-mig-"));
+		try {
+			const schema = join(dir, "prev-schema.sql");
+			writeFileSync(schema, "CREATE TABLE t (id INTEGER);\n", "utf8");
+			expect(() =>
+				execFileSync("bash", ["scripts/migration-rehearsal.sh", "--dry-run", "--from-schema", schema, "--expect-version", "6"], {
+					stdio: "pipe",
+				}),
+			).not.toThrow();
+			let code = 0;
+			try {
+				execFileSync("bash", ["scripts/migration-rehearsal.sh", "--dry-run", "--from-schema", join(dir, "nope.sql"), "--expect-version", "6"], {
+					stdio: "pipe",
+				});
+			} catch (e) {
+				code = (e as { status?: number }).status ?? 1;
+			}
+			expect(code).not.toBe(0);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+});
+
+describe("F1 staging audit shell propagates failures", () => {
+	function runWithFakeNode(failOn: string | null): number {
+		const dir = mkdtempSync(join(tmpdir(), "ieee-audit-"));
+		try {
+			writeFileSync(
+				join(dir, "docker"),
+				`#!/usr/bin/env bash\nif [ "$1" = "ps" ]; then echo fakecontainer; exit 0; fi\ncat >/dev/null\necho touched >> "${dir}/docker-exec.log"\nexit 0\n`,
+			);
+			writeFileSync(
+				join(dir, "node"),
+				failOn
+					? `#!/usr/bin/env bash\necho "fake node $@"\ncase "$*" in *"${failOn}"*) echo FAIL; exit 1;; esac\nexit 0\n`
+					: `#!/usr/bin/env bash\nexit 0\n`,
+			);
+			chmodSync(join(dir, "docker"), 0o755);
+			chmodSync(join(dir, "node"), 0o755);
+			try {
+				execFileSync("bash", ["scripts/audit/run-staging-audit.sh"], {
+					env: { ...process.env, PATH: `${dir}:${process.env.PATH}` },
+					stdio: "pipe",
+				});
+				return 0;
+			} catch (e) {
+				return (e as { status?: number }).status ?? 1;
+			}
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	}
+
+	it("exits nonzero when a pass fails", () => {
+		expect(runWithFakeNode("deep.mjs")).not.toBe(0);
+	});
+
+	it("exits zero when every pass succeeds", () => {
+		expect(runWithFakeNode(null)).toBe(0);
+	});
+});

@@ -245,3 +245,4 @@ await browser.close();
 const failed = results.filter((r) => !r.pass);
 console.log(`\n${results.length - failed.length}/${results.length} UI checks passed`);
 if (failed.length) { console.log("FAILURES:"); for (const f of failed) console.log(` - ${f.id}: ${f.detail}`); }
+process.exit(failed.length ? 1 : 0);

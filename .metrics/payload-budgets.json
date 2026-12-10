@@ -1,0 +1,32 @@
+{
+  "pages": {
+    "/": {
+      "totalGzipMax": 245745,
+      "measuredTotalGzip": 222474
+    },
+    "/events": {
+      "totalGzipMax": 237370,
+      "measuredTotalGzip": 214860
+    },
+    "/events/ci-release-gate-demo": {
+      "totalGzipMax": 242929,
+      "measuredTotalGzip": 219914
+    },
+    "/societies": {
+      "totalGzipMax": 237898,
+      "measuredTotalGzip": 215340
+    },
+    "/about": {
+      "totalGzipMax": 216030,
+      "measuredTotalGzip": 195460
+    },
+    "/pricing": {
+      "totalGzipMax": 216971,
+      "measuredTotalGzip": 196316
+    },
+    "/contact": {
+      "totalGzipMax": 215436,
+      "measuredTotalGzip": 194920
+    }
+  }
+}

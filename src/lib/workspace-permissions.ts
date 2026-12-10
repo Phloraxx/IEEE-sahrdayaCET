@@ -1,10 +1,10 @@
-import { ALL_CAPABILITIES, CANONICAL_ROLE_LABELS, CANONICAL_ROLE_SCOPES, ROLE_ALIASES, type CanonicalRole } from "@/server/authz/capabilities";
+import { ALL_CAPABILITIES, CANONICAL_ROLE_LABELS, CANONICAL_ROLE_SCOPES, ROLE_ALIASES, type CanonicalRole } from "@/lib/capabilities";
 
 /**
  * Role definitions, derived from the server's canonical tables.
  *
  * This used to be a second hand-written copy of the same facts (labels and
- * scopes per role) that had to be kept in sync with `authz/capabilities` by
+ * scopes per role) that had to be kept in sync with `@/lib/capabilities` by
  * discipline. There is one table now; the client only shapes it for display.
  */
 export type WorkspaceRoleCode = CanonicalRole;
@@ -21,7 +21,7 @@ export const WORKSPACE_ROLE_DEFINITIONS: Record<
 
 export type WorkspaceScopeType = "branch" | "society" | "event";
 
-/** Single source of truth shared with `@/server/authz/capabilities`. */
+/** Single source of truth (`@/lib/capabilities`, re-exported server-side). */
 export const HISTORICAL_ROLE_ALIASES: Record<string, WorkspaceRoleCode> = ROLE_ALIASES;
 
 export function canonicalWorkspaceRole(roleCode: string): WorkspaceRoleCode | "" {
@@ -37,7 +37,7 @@ export function roleSupportsScope(roleCode: WorkspaceRoleCode, scope: WorkspaceS
  * One list, re-exported.
  *
  * The capability vocabulary used to be defined twice — here and in
- * `server/authz/capabilities.ts` — and the two had to be kept in sync by hand.
+ * `@/lib/capabilities` — and the two had to be kept in sync by hand.
  */
 export const WORKSPACE_CAPABILITIES = ALL_CAPABILITIES;
 

@@ -173,7 +173,7 @@ function LiveActivitySection({ upcomingEvents, totalUpcoming, activeCommunities 
               return (
                 <Link key={event.id} to={`/events/${event.slug}`} className="group relative grid gap-3 border-b border-white/12 py-6 transition-colors hover:bg-white/[0.025] sm:grid-cols-[105px_minmax(0,1fr)_140px_28px] sm:items-center sm:px-2">
                   <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-white/65">
-                    <span className="mr-3 text-white/20">{String(index + 1).padStart(2, "0")}</span>{formatSignalDate(event.date)}
+                    <span className="mr-3 text-white/55">{String(index + 1).padStart(2, "0")}</span>{formatSignalDate(event.date)}
                   </div>
                   <div className="min-w-0">
                     <h3 className="text-xl font-semibold tracking-[-0.025em] text-white transition-transform duration-300 group-hover:translate-x-1 motion-reduce:transform-none sm:text-2xl">{event.title}</h3>

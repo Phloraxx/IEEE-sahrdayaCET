@@ -50,7 +50,7 @@
 
   --font-sans: "Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-  --font-display: "Anton", "Archivo Black", "Impact", "Geist Variable", system-ui, sans-serif;
+  --font-display: "Impact", "Geist Variable", system-ui, sans-serif;
 }
 
 :root {
@@ -74,7 +74,7 @@
   font-family: "Press Start 2P", "Courier New", monospace;
 }
 .font-display {
-  font-family: var(--font-display, "Anton", "Archivo Black", "Impact", system-ui, sans-serif);
+  font-family: var(--font-display, "Impact", system-ui, sans-serif);
   font-weight: 400;
   letter-spacing: -0.02em;
 }

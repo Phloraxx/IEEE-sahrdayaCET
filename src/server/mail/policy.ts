@@ -63,12 +63,37 @@ export class MailDeliveryBlockedError extends Error {
 	}
 }
 
+/**
+ * Strip CR/LF (folded to a space) before trimming. This is the single
+ * header-injection defence for every field that ends up in a mail header:
+ * subjects are interpolated from organizer/recipient-controlled data (event
+ * titles, names, authored certificate subjects), so a `\r\nBcc:` in any of
+ * them must never survive into `prepare()` output (S-01).
+ */
 export function clean(value: unknown): string {
-	return String(value ?? "").trim();
+	return String(value ?? "")
+		.replace(/[\r\n]+/g, " ")
+		.trim();
 }
 
 export function normalizeEmail(value: unknown): string {
 	return clean(value).toLowerCase();
+}
+
+/**
+ * Strict addr-spec validation for a single recipient. Rejects CR/LF, spaces,
+ * display-name / angle-bracket forms (`Name <a@b>`) and header-carrying
+ * values outright: every caller in this codebase passes a bare address.
+ */
+const EMAIL_RE =
+	/^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/;
+
+export function isValidEmail(value: unknown): boolean {
+	const email = clean(value);
+	if (!email || email.length > 254) return false;
+	const at = email.indexOf("@");
+	if (at <= 0 || at > 64) return false;
+	return EMAIL_RE.test(email);
 }
 
 /** Parse `a@x, b@y` into a deduplicated lowercase list. */
@@ -77,7 +102,7 @@ export function parseEmailList(raw: unknown): string[] {
 	const list: string[] = [];
 	for (const part of clean(raw).split(/[;,\s]+/)) {
 		const email = normalizeEmail(part);
-		if (!email || seen.has(email)) continue;
+		if (!email || !isValidEmail(email) || seen.has(email)) continue;
 		seen.add(email);
 		list.push(email);
 	}
@@ -107,6 +132,7 @@ export function resolveDelivery(options: DeliveryOptions = {}): DeliveryResoluti
 	});
 
 	if (!recipient) return denied("recipient_missing");
+	if (!isValidEmail(recipient)) return denied("recipient_invalid");
 	if (requestedMode && requestedMode !== mode && mode === "disabled") {
 		return denied("invalid_mode");
 	}
@@ -141,6 +167,7 @@ export function resolveDelivery(options: DeliveryOptions = {}): DeliveryResoluti
 
 	const redirectTo = clean(options.redirectTo);
 	if (!redirectTo) return denied("redirect_target_missing");
+	if (!isValidEmail(redirectTo)) return denied("redirect_target_invalid");
 	return {
 		allowed: true,
 		mode,

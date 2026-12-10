@@ -15,6 +15,7 @@
  * A bad signature is 400/401 and never reaches the database.
  */
 
+import { logError } from "@/lib/logger";
 import type { ActionFunctionArgs } from "react-router";
 import { createHash } from "node:crypto";
 import { query } from "@/lib/db.server";
@@ -87,7 +88,7 @@ async function recordIgnoredEvent(eventId: string, eventType: string, rawBody: s
 	} catch (error) {
 		// The 422 is the contract; losing the local trace must not turn it into
 		// a retryable 500.
-		console.error("[paygate] could not record an ignored webhook:", error instanceof Error ? error.message : "unknown");
+		logError("paygate-record-ignored-webhook", error instanceof Error ? error.message : "unknown");
 	}
 }
 
@@ -266,8 +267,8 @@ export async function action({ request }: ActionFunctionArgs) {
 			? { success: true, message: "Already processed" }
 			: { success: true, action: result.action }, 200);
 	} catch (err) {
-		console.error(
-			"[paygate] webhook transaction failed:",
+		logError(
+			"paygate-webhook-transaction",
 			err instanceof Error ? err.message : "unknown",
 		);
 		// A 500 is retried by the provider, which is what a transient write

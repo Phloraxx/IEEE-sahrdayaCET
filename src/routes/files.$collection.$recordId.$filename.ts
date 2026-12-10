@@ -26,6 +26,13 @@ import { query } from "@/lib/db.server";
 import { getEnv } from "@/lib/env.server";
 import { ResizeBusyError, resizeGate } from "@/server/http/resize-gate";
 import { isSafeUploadSegment, resolveContainedUploadPath } from "@/server/uploads/paths";
+import {
+	readVariantFile,
+	resolveVariantPath,
+	variantFilenameFor,
+	writeVariantOnce,
+	type VariantFormat,
+} from "@/server/uploads/variant-cache.server";
 
 const NOT_FOUND = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
 
@@ -117,6 +124,16 @@ function parseWidth(raw: string | null): number | null {
  * `/events` page. The original bytes stay the source of truth; this only ever
  * produces a derived response.
  */
+/** The encoding a resize produces for this source + Accept, and its cache-key quality token. */
+function resizeSpec(
+	ext: string,
+	acceptsWebp: boolean,
+): { format: VariantFormat; quality: number; contentType: string } {
+	if (acceptsWebp || ext === ".webp") return { format: "webp", quality: 78, contentType: "image/webp" };
+	if (ext === ".png") return { format: "png", quality: 9, contentType: "image/png" };
+	return { format: "jpeg", quality: 80, contentType: "image/jpeg" };
+}
+
 async function resizeImage(
 	source: Buffer,
 	ext: string,
@@ -129,14 +146,15 @@ async function resizeImage(
 		withoutEnlargement: true,
 		fit: "inside",
 	});
+	const spec = resizeSpec(ext, acceptsWebp);
 
-	if (acceptsWebp || ext === ".webp") {
-		return { body: await pipeline.webp({ quality: 78, effort: 4 }).toBuffer(), contentType: "image/webp" };
+	if (spec.format === "webp") {
+		return { body: await pipeline.webp({ quality: 78, effort: 4 }).toBuffer(), contentType: spec.contentType };
 	}
-	if (ext === ".png") {
-		return { body: await pipeline.png({ compressionLevel: 9 }).toBuffer(), contentType: "image/png" };
+	if (spec.format === "png") {
+		return { body: await pipeline.png({ compressionLevel: 9 }).toBuffer(), contentType: spec.contentType };
 	}
-	return { body: await pipeline.jpeg({ quality: 80, mozjpeg: true }).toBuffer(), contentType: "image/jpeg" };
+	return { body: await pipeline.jpeg({ quality: 80, mozjpeg: true }).toBuffer(), contentType: spec.contentType };
 }
 
 /**
@@ -184,6 +202,36 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
 	const width = parseWidth(new URL(request.url).searchParams.get("w"));
 	if (width && RESIZABLE.has(ext)) {
 		const acceptsWebp = (request.headers.get("accept") ?? "").includes("image/webp");
+		const enc = resizeSpec(ext, acceptsWebp);
+		// Persisted variant (first generation writes it write-once; later
+		// hits skip sharp and the gate entirely). Visibility was re-checked
+		// above, so a cached variant is never served for an unpublished record.
+		const variantPath = resolveVariantPath(
+			uploadsDir,
+			spec.dir,
+			recordId,
+			variantFilenameFor({ filename, width, format: enc.format, quality: enc.quality, source }),
+		);
+		const resizedHeaders = (contentTypeValue: string, length: number) => ({
+			"Content-Type": contentTypeValue,
+			"Content-Length": String(length),
+			// Visibility is re-checked at the origin on every request, so
+			// the edge may keep the bytes for an hour and the browser for
+			// five minutes. Unpublishing a record therefore takes effect
+			// within that window instead of a year.
+			"Cache-Control": "public, max-age=300, s-maxage=3600",
+			// The encoding depends on Accept, so a shared cache must key on it.
+			Vary: "Accept",
+			"X-Content-Type-Options": "nosniff",
+		});
+		if (variantPath) {
+			const cached = await readVariantFile(variantPath);
+			if (cached) {
+				return new Response(new Uint8Array(cached), {
+					headers: resizedHeaders(enc.contentType, cached.byteLength),
+				});
+			}
+		}
 		let release: (() => void) | null = null;
 		try {
 			release = await resizeGate.acquire();
@@ -204,19 +252,9 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
 		try {
 			const resized = await resizeImage(source, ext, width, acceptsWebp);
 			if (resized) {
+				if (variantPath) await writeVariantOnce(variantPath, resized.body);
 				return new Response(new Uint8Array(resized.body), {
-					headers: {
-						"Content-Type": resized.contentType,
-						"Content-Length": String(resized.body.byteLength),
-						// Visibility is re-checked at the origin on every request, so
-						// the edge may keep the bytes for an hour and the browser for
-						// five minutes. Unpublishing a record therefore takes effect
-						// within that window instead of a year.
-						"Cache-Control": "public, max-age=300, s-maxage=3600",
-						// The encoding depends on Accept, so a shared cache must key on it.
-						Vary: "Accept",
-						"X-Content-Type-Options": "nosniff",
-					},
+					headers: resizedHeaders(resized.contentType, resized.body.byteLength),
 				});
 			}
 		} catch {

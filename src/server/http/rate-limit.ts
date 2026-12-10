@@ -6,9 +6,16 @@
  * single client from hammering `/auth/*`, the webhook or a write endpoint
  * without adding a dependency or a shared store.
  *
+ * SINGLE-REPLICA ASSUMPTION (S-02): buckets live in this process's memory and
+ * reset on restart. Limits are therefore per-replica — running a second
+ * replica would multiply every limit by the replica count. The deployment is
+ * pinned to one replica (Levelrail stop-first, `deploy.stop_first_default`);
+ * do not scale out without first moving buckets to shared (SQLite) storage.
+ *
  * Keyed on the client address Cloudflare already forwards (`CF-Connecting-IP`,
- * falling back to the first `X-Forwarded-For` hop). A request with neither is
- * keyed on a constant, which degrades to one shared bucket rather than no limit.
+ * falling back to the *last* `X-Forwarded-For` hop) — but only when proxy
+ * trust is explicitly configured (see `proxyTrustEnabled`). A request with no
+ * usable key degrades to one shared bucket rather than no limit.
  */
 
 interface Bucket {
@@ -52,16 +59,29 @@ export const RATE_LIMITS = {
 } satisfies Record<string, RateLimitRule>;
 
 /**
+ * Whether forwarded proxy headers (`CF-Connecting-IP`, `X-Forwarded-For`)
+ * may be trusted for the rate-limit client key. Explicit opt-in only:
+ * unset (or `0`/`false`/`off`) means NOT trusted in every environment,
+ * including production — fail closed. A deployment behind Cloudflare/Caddy
+ * must set `TRUST_PROXY=1` deliberately; an origin accidentally reachable
+ * directly then cannot rotate a spoofed `CF-Connecting-IP` per request to
+ * escape the auth/coupon/lookup buckets (S-02).
+ */
+export function proxyTrustEnabled(): boolean {
+	const value = String(process.env.TRUST_PROXY ?? "").trim().toLowerCase();
+	return value === "1" || value === "true" || value === "on" || value === "yes";
+}
+
+/**
  * Derive a client identifier from trusted proxy headers.
  *
  * Behind Cloudflare + Levelrail Caddy, `CF-Connecting-IP` is set by Cloudflare
  * and Caddy appends the peer IP as the *last* hop of `X-Forwarded-For` (taking
- * the first entry would let a caller spoof an arbitrary prefix). Set
- * `TRUST_PROXY=0` to ignore forwarded headers when exposed directly.
+ * the first entry would let a caller spoof an arbitrary prefix). Forwarded
+ * headers are honoured only when `proxyTrustEnabled()` — see above.
  */
 export function clientKey(request: Request): string {
-	const trustProxy = String(process.env.TRUST_PROXY ?? "1").trim().toLowerCase();
-	if (trustProxy === "0" || trustProxy === "false" || trustProxy === "off") {
+	if (!proxyTrustEnabled()) {
 		return "direct";
 	}
 	const cfIp = request.headers.get("CF-Connecting-IP")?.trim();
@@ -114,3 +134,15 @@ export function ruleFor(request: Request): RateLimitRule | null {
 
 /** Exported for tests. */
 export const __testing = { buckets, reset: () => buckets.clear() };
+
+/**
+ * One-line boot description of the rate-limit posture (S-02), logged by the
+ * server entry so the single-replica, per-process assumption and the proxy
+ * trust state are visible in `docker logs` rather than implicit in env.
+ */
+export function describeRateLimitPosture(): string {
+	return (
+		`rate limits: per-process buckets (single-replica deployment only; ` +
+		`limits multiply per replica), proxy headers ${proxyTrustEnabled() ? "trusted (TRUST_PROXY set)" : "NOT trusted (fail closed; set TRUST_PROXY=1 behind Cloudflare/Caddy)"}`
+	);
+}

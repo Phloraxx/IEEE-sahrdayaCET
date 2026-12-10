@@ -7,14 +7,6 @@ export const MOTION_DURATION = {
   success: 0.85,
 } as const;
 
-export const revealUp = (reduceMotion: boolean, distance = 14) => ({
-  initial: reduceMotion ? false : { opacity: 0, y: distance },
-  animate: { opacity: 1, y: 0 },
-  transition: reduceMotion
-    ? { duration: 0 }
-    : { duration: MOTION_DURATION.reveal, ease: MOTION_EASE },
-});
-
 export function eventTitleSize(title: string): string {
   const length = title.trim().length;
   if (length > 68) return "text-[clamp(2.55rem,5.4vw,5.6rem)]";

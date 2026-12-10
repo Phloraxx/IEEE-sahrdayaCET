@@ -105,6 +105,80 @@ export const listPublicEvents = ttlMemo(async function listPublicEvents(): Promi
 	return result.rows;
 });
 
+/**
+ * Count of past publicly-displayable events — the home archive figure.
+ *
+ * Replaces a whole-table `listPublicEvents()` read + JS filter per home
+ * render. The WHERE mirrors, in SQL: the public visibility rule, past-ness
+ * (`isPastEvent`: `completed`, or the effective end — explicit `end_date`,
+ * else the event date, else its Asia/Kolkata day-end for time-TBC events —
+ * at or before now), and `isPublicDisplayEvent` (`src/lib/public-event-filter.ts`:
+ * test/placeholder titles & slugs, slug `-test` tokens on content-free rows,
+ * and content-free rows with a 1–2 char venue or an off-hours ₹1–₹2 price).
+ * Title/slug prefix checks are generated per placeholder stem so the SQL
+ * stays a single cached statement. Equivalence with the JS filters is
+ * covered by `tests/unit/server/perf-db.test.ts`.
+ */
+const PAST_COUNT_SQL = (() => {
+	const trimChars = "char(9, 10, 11, 12, 13, 32)";
+	const fmt = "%Y-%m-%dT%H:%M:%fZ";
+	const effectiveEnd = `CASE
+		WHEN strftime('${fmt}', e.end_date) IS NOT NULL THEN strftime('${fmt}', e.end_date)
+		WHEN strftime('${fmt}', e.date) IS NULL THEN NULL
+		WHEN e.time_tbc = 1 THEN strftime('${fmt}', e.date, '+330 minutes', 'start of day', '-330 minutes', '+1 day')
+		ELSE strftime('${fmt}', e.date)
+	END`;
+	// `^(stem)([-_\\s\\d].*)?$` per stem, for title and slug (lower-cased, trimmed).
+	const stems = ["test", "tests", "testss", "testing", "tess", "dummy", "sample", "asdf", "qwerty", "placeholder"];
+	const prefixChecks = stems
+		.flatMap((stem) => {
+			const sep = `(substr(t, ${stem.length + 1}, 1) IN ('-', '_', ' ', char(9), char(10), char(13)) OR substr(t, ${stem.length + 1}, 1) BETWEEN '0' AND '9')`;
+			const sepSlug = sep.replaceAll("substr(t,", "substr(s,");
+			return [
+				`(t = '${stem}' OR s = '${stem}' OR (substr(t, 1, ${stem.length}) = '${stem}' AND ${sep}) OR (substr(s, 1, ${stem.length}) = '${stem}' AND ${sepSlug}))`,
+			];
+		})
+		.join("\n\t\t\t\t\tOR ");
+	// `(-test…(-\\d+)?)$` slug token on a content-free row.
+	const tokenChecks = ["test", "tests", "testss", "testing"]
+		.flatMap((stem) => [
+			`s GLOB '*-${stem}'`,
+			`(instr(s, '-${stem}-') > 0 AND length(substr(s, instr(s, '-${stem}-') + ${stem.length + 2})) > 0 AND trim(substr(s, instr(s, '-${stem}-') + ${stem.length + 2}), '0123456789') = '')`,
+		])
+		.join("\n\t\t\t\t\t\tOR ");
+	return `
+		SELECT count(*) AS n FROM (
+			SELECT
+				lower(trim(e.title, ${trimChars})) AS t,
+				lower(trim(e.slug, ${trimChars})) AS s,
+				length(trim(coalesce(e.description, ''), ${trimChars})) > 0 AS has_desc,
+				length(trim(coalesce(e.banner, ''), ${trimChars})) > 0 AS has_banner,
+				length(trim(coalesce(e.venue, ''), ${trimChars})) AS venue_len,
+				cast(strftime('%H', e.date, '+330 minutes') AS integer) AS ist_hour,
+				coalesce(e.price, 0) AS price_num,
+				e.time_tbc AS time_tbc
+			FROM events e
+			WHERE e.is_deleted = 0
+			  AND e.status IN ('published', 'completed')
+			  AND (e.status = 'completed' OR (${effectiveEnd}) <= strftime('${fmt}', ?))
+		) WHERE NOT (
+				${prefixChecks}
+				OR (( ${tokenChecks} ) AND NOT has_desc AND NOT has_banner)
+				OR (NOT has_desc AND NOT has_banner AND (
+					venue_len BETWEEN 1 AND 2
+					OR (coalesce(time_tbc, 0) <> 1 AND ist_hour IS NOT NULL AND ist_hour < 6 AND price_num > 0 AND price_num <= 2)
+				))
+			)`;
+})();
+
+/** Past public-display event count, memoised like the other home readers. */
+export const countPastPublicEvents = ttlMemo(async function countPastPublicEvents(
+	nowIso?: string,
+): Promise<number> {
+	const result = await query<{ n: number }>(PAST_COUNT_SQL, [nowIso ?? new Date().toISOString()]);
+	return result.rows[0]?.n ?? 0;
+});
+
 /** One public event by slug, or undefined. */
 export async function getPublicEventBySlug(slug: string): Promise<EventRow | undefined> {
 	const result = await query<EventRow>(

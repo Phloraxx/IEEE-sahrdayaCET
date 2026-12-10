@@ -111,7 +111,7 @@ jobs:
           for attempt in 1 2 3 4; do
             code=$(curl --max-time 15 -sS -o /tmp/healthz.json -w '%{http_code}' "${BASE_URL}/healthz" || true)
             health=$(cat /tmp/healthz.json 2>/dev/null || true)
-            if [[ "$code" == "200" ]] && jq -e '.ok == true' <<<"$health" >/dev/null 2>&1; then
+            if [[ "$code" == "200" ]] && jq -e '.ok == true and .status == "ok" and .service == "web" and .degraded == false and (.checks | to_entries | all(.value == "ok"))' <<<"$health" >/dev/null 2>&1; then
               break
             fi
             echo "/healthz: HTTP ${code} (attempt ${attempt}/4): ${health:-<empty>}"
@@ -121,8 +121,11 @@ jobs:
             echo "::error::Production /healthz did not report ready (HTTP ${code}): ${health:-<empty>}"
             exit 1
           fi
-          jq -e '.ok == true and .status == "ok" and .service == "web"' <<<"$health" >/dev/null \
-            || { echo "::error::/healthz body is not a ready web deployment: $health"; exit 1; }
+          # Degraded is a failure here, not a footnote (F5): jobs/backups are
+          # diagnostic-only in /healthz's own status, so without this assert a
+          # dead job runner or stale backup stays green off-host indefinitely.
+          jq -e '.ok == true and .status == "ok" and .service == "web" and .degraded == false and (.checks | to_entries | all(.value == "ok"))' <<<"$health" >/dev/null \
+            || { echo "::error::/healthz body is not a ready, non-degraded web deployment (every check must be ok): $health"; exit 1; }
 
           reported_build=$(jq -r '.build // ""' <<<"$health")
           echo "readiness: $(jq -c . <<<"$health")"

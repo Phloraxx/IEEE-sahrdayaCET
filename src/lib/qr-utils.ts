@@ -21,13 +21,3 @@ export async function generateQRDataUrl(
     color: options?.color ?? { dark: "#0F172A", light: "#FFFFFF" },
   });
 }
-
-export function downloadQR(dataUrl: string, filename: string): void {
-  if (typeof document === "undefined") return;
-  const link = document.createElement("a");
-  link.download = filename;
-  link.href = dataUrl;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-}
