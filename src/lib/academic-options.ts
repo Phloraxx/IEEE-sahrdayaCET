@@ -1,4 +1,4 @@
-import catalogue from "../../shared/academic-options.json";
+import catalogue from "./academic-options.json";
 
 export type SemesterCode = "S1" | "S2" | "S3" | "S4" | "S5" | "S6" | "S7" | "S8";
 export type StudyYear = 1 | 2 | 3 | 4;

@@ -11,7 +11,7 @@ import {
 } from "@/lib/academic-options";
 
 /**
- * The catalogue in `shared/academic-options.json` is the single source for the
+ * The catalogue in `src/lib/academic-options.json` is the single source for the
  * programmes and semesters the registration form offers. These cases pin the
  * normalisation rules the API relies on when it accepts free-form values.
  */
