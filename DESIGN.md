@@ -108,11 +108,17 @@ Admin pages are scoped under `.vh-admin` and use the submissionPortalV2-inspired
 
 - Geist Variable;
 - tight information density;
-- warm paper/amber light mode;
-- chrome-warm dark mode;
-- semantic shadcn variables;
-- compact radii;
-- tabular/mono numerics for operational data;
+- Stripe-language light mode: `#F6F9FC` canvas, white cards, hairline
+  `#E3E8EE` borders, blurple `#635BFF` reserved for primary actions,
+  focus rings and links; light sidebar on the canvas ground with a
+  white-fill active item — no gradients anywhere in admin;
+- derived navy dark mode (`#0A1526` canvas, `#101D33` cards, lifted
+  blurple `#7A6CFF`), still gradient-free;
+- semantic shadcn variables (amber warning, rose error and green success
+  stay semantic, never brand-swept);
+- 12px card corners, 8px control corners (`--radius: 8px` base);
+- whisper card shadow at most (`0 1px 2px rgb(10 37 64 / .06)`);
+- tabular numerics for operational data;
 - cards lift only when interactive.
 
 Prefer existing admin utilities such as `.vh-touch`, `.vh-press`, `.vh-mono`, `.vh-divider`, stagger helpers, and the shared shadcn/Radix primitives that remain in the repository.
