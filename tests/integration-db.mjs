@@ -25,9 +25,9 @@
  *    generated row" uses bare column names; an alias fails with SQLITE_ERROR.
  */
 
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 // ---------------------------------------------------------------------------
 // Harness
@@ -94,31 +94,34 @@ process.env.PAYGATE_SANDBOX = "true";
 process.env.NODE_ENV = "test";
 
 const { default: Database } = await import("better-sqlite3");
-// The shipped v1 shape. The rows are the ones a v1 database would hold — enough
-// to prove the upgrade copies rather than recreates — and the suites below seed
-// on top of them.
-const { V1_SCHEMA, V1_SEED } = await import("./fixtures/schema-shapes.mjs");
+// The shipped v1/v2 seed rows (ids u-1, e-1, r-1, …). The v1 -> v2 -> v3 -> v4
+// upgrade steps were removed, so this suite now seeds a v4-shaped database —
+// the current baseline plus the objects v4 -> v5 removes — and lets the real
+// boot path upgrade it. The rows are the ones an older database would hold —
+// enough to prove the upgrade copies rather than recreates — and the suites
+// below seed on top of them.
+const { V2_SEED } = await import("./fixtures/schema-shapes.mjs");
 
-// Seed an *older* database, then let the real boot path find it. This suite used
-// to pre-apply the current `sqlite/schema.sql` and stamp it version 1, which is
-// not a database any release ever booted: the file creates the current shape, so
-// the "existing database" was already v2 and the upgrade never ran. Building the
-// shipped v1 shape here means the boot below exercises the production path —
-// open, classify, v1 -> v2 in one transaction, verify.
+// Seed an *older* (v4) database, then let the real boot path find it. Building
+// the v4 shape here means the boot below exercises the production path —
+// open, classify, v4 -> v5 in one transaction, verify.
 {
 	const db = new Database(dbPath);
 	db.pragma("journal_mode = WAL");
 	db.pragma("foreign_keys = ON");
 	db.exec("BEGIN IMMEDIATE");
-	db.exec(V1_SCHEMA);
-	db.exec(V1_SEED);
-	db.pragma("user_version = 1");
+	db.exec(readFileSync(resolve("sqlite/schema.sql"), "utf8"));
+	db.exec(
+		"CREATE TABLE IF NOT EXISTS blog_authors (id TEXT PRIMARY KEY);" +
+			"CREATE TABLE IF NOT EXISTS blogs (id TEXT PRIMARY KEY, title TEXT);" +
+			"ALTER TABLE payments ADD COLUMN hold_expires_at TEXT;",
+	);
+	db.exec(V2_SEED);
+	db.pragma("user_version = 4");
 	db.exec("COMMIT");
-	const fixtureTables = new Set(V1_SCHEMA.match(/CREATE TABLE IF NOT EXISTS (\w+)/g)).size;
 	check(
-		db.prepare("SELECT count(*) AS n FROM sqlite_master WHERE type='table'").get().n === fixtureTables,
-		"the fixture is exactly the v1 shape it declares",
-		fixtureTables,
+		db.prepare("SELECT count(*) AS n FROM sqlite_master WHERE type='table' AND name='blogs'").get().n === 1,
+		"the fixture is the v4 shape it declares (blog tables still present)",
 	);
 	db.close();
 }
@@ -127,7 +130,8 @@ const db = await import("../src/lib/db.server.ts");
 // `checkDatabase()` is the startup contract the server entry calls: it opens the
 // file once. Doing it up front keeps this suite's timing out of the boot path.
 const booted = await db.checkDatabase();
-check(booted.to === db.SCHEMA_VERSION, "the boot path brought the v1 fixture to the current version", booted.to);
+check(booted.to === db.SCHEMA_VERSION, "the boot path brought the v4 fixture to the current version", booted.to);
+check(booted.from === 4 && booted.action === "upgrade", "the boot path upgraded v4 in place", booted);
 const {
 	users,
 	sessions,
@@ -164,16 +168,16 @@ try {
 		const version = raw.pragma("user_version", { simple: true });
 		check(
 			version === SCHEMA_VERSION,
-			`the boot path upgraded the v1 fixture to ${SCHEMA_VERSION}`,
+			`the boot path upgraded the v4 fixture to ${SCHEMA_VERSION}`,
 			version,
 		);
 		// The rows the fixture had must still be there: the upgrade copies, it
 		// does not rebuild from nothing.
 		const cert = raw.prepare("SELECT registration_id, verification_token FROM certificates WHERE id = 'c-1'").get();
-		check(cert !== undefined, "the v1 certificate survived the upgrade", cert?.registration_id);
+		check(cert !== undefined, "the seeded certificate survived the upgrade", cert?.registration_id);
 		check(
-			raw.prepare("SELECT count(*) AS n FROM notification_outbox").get().n === 2,
-			"the v1 outbox rows survived the upgrade",
+			raw.prepare("SELECT count(*) AS n FROM notification_outbox").get().n === 3,
+			"the seeded outbox rows survived the upgrade",
 		);
 		raw.close();
 	}
