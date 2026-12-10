@@ -69,11 +69,6 @@ export async function listSocieties(): Promise<AdminSocietyRow[]> {
   }));
 }
 
-export async function getSociety(id: string): Promise<AdminSocietyRow | null> {
-  const all = await listSocieties();
-  return all.find((society) => society.id === id) ?? null;
-}
-
 export interface AdminExecomRow {
   id: string;
   name: string;

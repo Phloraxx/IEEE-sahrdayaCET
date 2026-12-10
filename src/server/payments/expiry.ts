@@ -10,7 +10,7 @@
 
 import { PAYGATE_PROVIDER } from "./paygate";
 
-function asObject(value: unknown): Record<string, unknown> {
+export function asObject(value: unknown): Record<string, unknown> {
 	if (!value) return {};
 	if (typeof value === "object") return value as Record<string, unknown>;
 	try {
