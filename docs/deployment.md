@@ -437,7 +437,7 @@ evictions) make it measurable. Bounds: `RENDER_CACHE_MAX_ENTRIES` (50) and
 counters describe traffic. An admin change appears on the public site within the
 TTL.
 
-This is complementary to the edge cache, not a replacement: `s-maxage=60` still
+This is complementary to the edge cache, not a replacement: `s-maxage=300` still
 lets Cloudflare absorb the traffic spike, and the render cache keeps the origin
 fast on the misses.
 
@@ -459,7 +459,7 @@ minute of gated variant writes between sweeps.
 The zone has one Cache Rule, scoped by host, that marks the public documents
 eligible for the edge:
 
-- **Edge TTL:** respect origin (`s-maxage=60`).
+- **Edge TTL:** respect origin (`s-maxage=300`).
 - **Browser TTL:** bypass. This is not optional: the zone default is four hours,
   and Cloudflare otherwise rewrites the header to `max-age=14400`, so a browser
   would keep a page for hours. The origin deliberately sends no `max-age`:
@@ -1297,7 +1297,7 @@ Public HTML is served with a shared-cache directive so a CDN can absorb repeat
 traffic without waking the Node process:
 
 ```text
-Cache-Control: public, s-maxage=60, stale-while-revalidate=300
+Cache-Control: public, s-maxage=300, stale-while-revalidate=300
 ```
 
 The policy lives in `src/server/http/cache.ts` and is applied by the
@@ -1331,9 +1331,10 @@ Do **not** add a catch-all rule. `/my-events`, `/register/*`, `/payment/*`,
 allow-list in `cache.ts` already refuses to mark them, and a broad Cache Rule
 would override that.
 
-`/files/*` is served with `public, max-age=31536000, immutable`. Filenames are
-generated UUIDs and a replaced file gets a new one, so the URL is
-content-addressed and a year is safe.
+`/files/*` is served with `public, max-age=300, s-maxage=3600`. Filenames are
+generated UUIDs, but visibility is re-checked at the origin on every request
+so an unpublish takes effect within that window; a year-long immutable cache
+would keep a hidden record's file edge-visible long after it was taken down.
 
 ### In-process cache
 
