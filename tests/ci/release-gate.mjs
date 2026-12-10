@@ -9,7 +9,9 @@
  *      job runner off, preloading `tests/ci/release-gate-preload.mjs` so the
  *      app's own `fetch` calls reach the fake provider;
  *   5. run the two `release-gate-*.e2e.ts` specs (HTTP contract + browser);
- *   6. stop everything and delete the gate database.
+ *   6. measure per-page payloads and check them against
+ *      `.metrics/payload-budgets.json` (skippable with RELEASE_GATE_SKIP_PAYLOAD=1);
+ *   7. stop everything and delete the gate database.
  *
  * Deliberately not the whole Playwright suite: that needs staging fixtures and
  * real OAuth, and it stays documented as a local, manually-run suite. This
@@ -166,6 +168,11 @@ try {
 			CI: process.env.CI || "",
 		},
 	).done;
+
+	if (process.env.RELEASE_GATE_SKIP_PAYLOAD !== "1") {
+		log("measuring payloads against .metrics/payload-budgets.json");
+		await child(process.env.RELEASE_GATE_NODE || "node", ["scripts/audit/measure-payload.mjs", "--check"], {}).done;
+	}
 
 	ok = true;
 	log("release gate passed");

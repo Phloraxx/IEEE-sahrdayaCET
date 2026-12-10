@@ -53,6 +53,7 @@
  * singleton exists, so there is nothing else that could interleave with it.
  */
 
+import { logError } from "@/lib/logger";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import BetterSqlite3 from "better-sqlite3";
@@ -689,7 +690,7 @@ function inStepSync<T>(database: Database, label: string, fn: () => T): T {
 			try {
 				database.exec("ROLLBACK");
 			} catch (rollbackError) {
-				console.error(`[db:migrate] rollback after ${label} failed`, rollbackError);
+				logError(`db-migrate-rollback-${label}`, rollbackError);
 			}
 			throw err;
 		}

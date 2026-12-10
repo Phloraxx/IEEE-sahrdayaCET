@@ -495,3 +495,4 @@ if (failed.length) {
   console.log("FAILURES:");
   for (const f of failed) console.log(` - ${f.id}  ${f.detail}`);
 }
+process.exit(failed.length ? 1 : 0);

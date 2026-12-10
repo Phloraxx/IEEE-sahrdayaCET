@@ -549,7 +549,7 @@ the declared MIME type. PNG, JPEG, WebP and GIF are accepted; SVG and HTML are
 rejected even when declared as `image/png`, so librsvg never sees browser-uploaded
 markup.
 
-**Collection visibility.** `/api/records/*` is read-only (`GET` only; mutations return 405) and applies publication state, not only deletion: events are public only when published/completed, societies only when not hidden, and execom `email`/`phone` are omitted. Staff with the matching capability (or an assignment scoped to the row) see the full set; scoped permissions come from active `organization_assignments`.
+**Collection visibility.** There is no browser-readable records endpoint; public reads are the typed SSR loaders in `src/server/public/*.server.ts`, and they apply publication state, not only deletion: events are public only when published/completed, societies only when not hidden, and execom `email`/`phone` are omitted. Staff with the matching capability (or an assignment scoped to the row) see the full set through the admin catalog (`src/server/admin/catalog-policy.ts`); scoped permissions come from active `organization_assignments`.
 
 **Workspace.** `/admin` requires `workspace.view`, not merely a session: an
 ordinary member gets a 403, not the admin shell.
@@ -1015,10 +1015,30 @@ sudo /home/drvij/bin/levelrail-backup.sh --verify
 The last run's log is `/home/drvij/backups/levelrail/backup.log`; the archives
 are in `/home/drvij/backups/levelrail/`.
 
-**Encryption-key escrow is still outstanding.** `~/.config/backup/enc.key` is the
-only copy; losing it makes every archive unrecoverable. Put it in a password
-manager or offline safe. Its fingerprint is recorded in the migration report and
-in `important-backup.py`'s manifest. Do not copy it into the bucket it decrypts.
+**Encryption-key escrow is still outstanding — runbook.** `~/.config/backup/enc.key`
+is currently the **only copy**. Plainly: if that one file (or the VM holding it)
+is lost, every sealed offsite archive becomes permanently unrecoverable, no
+matter how healthy the backup jobs look. This is a single-point human/host
+failure sitting under an otherwise automated chain, and it cannot be fixed in
+code. Required operator actions, in order:
+
+1. Copy `enc.key` into a second, independent location that does not share the
+   VM's fate — a password manager's secure note / vault entry and/or an
+   offline safe (sealed media). Do not store it in the bucket it decrypts, in
+   the repository, or anywhere reachable from the backup host alone.
+2. Verify the escrowed copy, not just its existence: decrypt a sealed archive
+   *using only the escrowed copy* (in a scratch host/session where the original
+   is unavailable) and confirm the restore-drill read-back passes
+   (`scripts/levelrail-restore-drill.sh` against the escrowed key). Record the
+   date, the key fingerprint, and who verified it here (and in
+   `important-backup.py`'s manifest) so the next operator can see the escrow is
+   proven, not assumed. The fingerprint is already recorded in the migration
+   report and that manifest — the escrowed secret itself goes in neither.
+3. Re-verify on every custodian/handover change and at least annually; a key
+   in a password manager whose vault nobody else can open is still one copy.
+
+Until steps 1–2 are done and recorded, treat the offsite chain as
+single-copy at rest regardless of drill freshness.
 
 ### Application-level export (secondary)
 
@@ -1054,6 +1074,13 @@ writer, so the file on disk is not a consistent snapshot — recent commits may
 still be in `-wal`, and a copy can capture a torn page mid-checkpoint.
 `VACUUM INTO` opens a read transaction and writes a fully materialised database,
 holding no write lock, so the app keeps serving.
+
+The `uploads/` tree may also contain `<collection>/<record-id>/variants/`
+directories holding write-once sharp resize variants generated on first
+request (see `src/server/uploads/variant-cache.server.ts`). They are
+regenerable derived bytes, keyed by source content hash, width, format and
+quality; including them in backups is harmless, and deleting the whole
+`variants/` tree is safe — variants regenerate lazily.
 
 Every archive is verified before it is published: `PRAGMA integrity_check`, a
 table-count floor, a zip CRC read-back, and a sha256 of both the database and

@@ -31,6 +31,7 @@
  *     the previous one finishes, aligned to the minute boundary.
  */
 
+import { logError, logInfo } from "@/lib/logger";
 import { isDue, msUntilNextMinute, DAY_MS, HOUR_MS, WEEK_MS } from "./clock";
 import { backupDirectory, latestBackupMs, runBackup } from "./backup";
 import { runOutboxPass } from "@/server/mail/worker";
@@ -55,6 +56,8 @@ interface SchedulerState {
 	backupRetryAt: number;
 	timer: ReturnType<typeof setTimeout> | null;
 	signalsRegistered: boolean;
+	/** The in-flight tick, so shutdown can await it instead of racing it. */
+	currentTick: Promise<void> | null;
 }
 
 interface SchedulerGlobal {
@@ -78,6 +81,7 @@ function initialState(): SchedulerState {
 		backupRetryAt: 0,
 		timer: null,
 		signalsRegistered: false,
+		currentTick: null,
 	};
 }
 
@@ -95,7 +99,7 @@ export function jobsEnabled(): boolean {
 
 function log(message: string, detail?: Record<string, unknown>): void {
 	const suffix = detail ? ` ${JSON.stringify(detail)}` : "";
-	console.log(`[jobs] ${message}${suffix}`);
+	logInfo("jobs", `${message}${suffix}`);
 }
 
 async function safe(name: string, fn: () => Promise<void>): Promise<void> {
@@ -106,7 +110,7 @@ async function safe(name: string, fn: () => Promise<void>): Promise<void> {
 		const message = error instanceof Error ? error.message : String(error);
 		const current = state();
 		current.lastError = `${name}: ${message}`;
-		console.error(`[jobs] ${name} failed: ${message}`);
+		logError(`jobs-${name}`, new Error(message));
 	}
 }
 
@@ -222,9 +226,12 @@ async function tick(): Promise<void> {
 
 	current.running = true;
 	const started = Date.now();
+	const tickPromise = runJobsTickOnce();
+	current.currentTick = tickPromise;
 	try {
-		await runJobsTickOnce();
+		await tickPromise;
 	} finally {
+		current.currentTick = null;
 		current.running = false;
 		const duration = Date.now() - started;
 		if (duration > 10_000) log("tick was slow", { ms: duration });
@@ -251,25 +258,58 @@ export function startScheduler(): void {
 	if (!current.signalsRegistered) {
 		current.signalsRegistered = true;
 		const stop = (signal: string) => {
-			if (current.stopping) return;
-			current.stopping = true;
-			if (current.timer) clearTimeout(current.timer);
-			current.timer = null;
 			log(`received ${signal}; no new jobs will start during HTTP shutdown`);
+			void stopScheduler();
 		};
 		process.once("exit", () => closeDatabase());
 		process.once("SIGTERM", () => stop("SIGTERM"));
 		process.once("SIGINT", () => stop("SIGINT"));
 	}
+	publishShutdownHook();
 }
 
-/** Stop scheduling without exiting. Tests and shutdown paths only. */
-export function stopScheduler(): void {
+/**
+ * Same-process shutdown hook for `server.mjs`.
+ *
+ * `server.mjs` owns the HTTP server lifecycle but cannot import this
+ * TypeScript module; the built entry and `server.mjs` run in one process, so
+ * the scheduler publishes an async hook on `globalThis` that `server.mjs`
+ * awaits after closing HTTP: stop scheduling, await any in-flight tick,
+ * then checkpoint + close the database. Absent when the scheduler never
+ * started (non-production), in which case `server.mjs` skips it.
+ */
+interface ShutdownHookGlobal {
+	__ieeeShutdownServerModules?: () => Promise<void>;
+}
+
+function publishShutdownHook(): void {
+	const g = globalThis as typeof globalThis & ShutdownHookGlobal;
+	if (g.__ieeeShutdownServerModules) return;
+	g.__ieeeShutdownServerModules = async () => {
+		await stopScheduler();
+		closeDatabase();
+	};
+}
+
+/**
+ * Stop scheduling and await any in-flight tick. Tests and shutdown paths
+ * only. Resolves when no tick is running, so a caller closing the database
+ * afterwards cannot race a job still writing to it (F6).
+ */
+export async function stopScheduler(): Promise<void> {
 	const current = state();
 	current.stopping = true;
 	if (current.timer) clearTimeout(current.timer);
 	current.timer = null;
 	current.enabled = false;
+	const tick = current.currentTick;
+	if (tick) {
+		try {
+			await tick;
+		} catch {
+			// The tick's own `safe()` passes already logged their failures.
+		}
+	}
 }
 
 export function paymentHealth(): string {

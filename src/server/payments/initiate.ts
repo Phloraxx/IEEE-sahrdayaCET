@@ -31,6 +31,7 @@
  *     may do that.
  */
 
+import { logError } from "@/lib/logger";
 import { query, withTransaction } from "@/lib/db.server";
 import { buildFileUrl } from "@/lib/records";
 import { finalFeePaise } from "@/server/registration/helpers";
@@ -515,7 +516,7 @@ async function rememberTerminalSession(
 		  AND payment_data IS ?`,
 		[JSON.stringify(cleared), registration.id, rawData],
 	).catch((error: unknown) => {
-		console.error("[paygate] could not record a terminal session:", error);
+		logError("paygate-record-terminal-session", error);
 	});
 }
 
@@ -542,7 +543,7 @@ async function rememberPaidSession(
 		  AND payment_data IS ?`,
 		[JSON.stringify(paid), registration.id, rawData],
 	).catch((error: unknown) => {
-		console.error("[paygate] could not record a paid session:", error);
+		logError("paygate-record-paid-session", error);
 	});
 }
 
@@ -802,7 +803,7 @@ async function holdForReview(
 		JSON.stringify({ ...data, attemptReview: review, attemptReviewAt: new Date().toISOString() }),
 		registration.id,
 	]).catch((error: unknown) => {
-		console.error("[paygate] could not record attempt review:", error);
+		logError("paygate-record-attempt-review", error);
 	});
 	return {
 		ok: false,
@@ -838,7 +839,7 @@ async function retryPending(
 		registration.id,
 	]).catch((error: unknown) => {
 		// The stored attempt is unchanged, which is what keeps the retry safe.
-		console.error("[paygate] could not record the replayed attempt:", error);
+		logError("paygate-record-replayed-attempt", error);
 	});
 	return {
 		ok: false,
@@ -885,7 +886,7 @@ async function creationFailure(
 		]).catch((writeError: unknown) => {
 			// Losing this record is not silent: the deterministic key still makes
 			// a replay safe, it only costs one wasted attempt.
-			console.error("[paygate] could not record an unverified create:", writeError);
+			logError("paygate-record-unverified-create", writeError);
 		});
 		return {
 			ok: false,
