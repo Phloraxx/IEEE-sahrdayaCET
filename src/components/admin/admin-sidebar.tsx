@@ -78,10 +78,16 @@ export function AdminSidebar({ open, onClose, userRole, userEmail, workspace, th
       "fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground drawer-slide lg:w-64 lg:translate-x-0",
       open ? "translate-x-0" : "-translate-x-full",
     )}>
-      <div className="flex h-16 items-center justify-between border-b border-sidebar-border px-4 vh-safe-top">
-        <Link to="/" onClick={onClose} className="inline-flex items-center gap-2.5" aria-label="IEEE Sahrdaya home">
-          <img src="/emblem.png" alt="" aria-hidden="true" className="h-7 w-7 shrink-0 object-contain dark:invert" />
-          <div className="leading-tight"><div className="font-pixel text-sm tracking-wide text-foreground">IEEE Sahrdaya</div><div className="text-xs text-sidebar-foreground">Workspace</div></div>
+      <div className="flex h-18 items-center justify-between border-b border-sidebar-border px-6 vh-safe-top">
+        <Link to="/" onClick={onClose} className="inline-flex flex-col items-start" aria-label="IEEE Sahrdaya home">
+          <span className="inline-flex items-center gap-3">
+            <img src="/emblem.png" alt="" aria-hidden="true" className="h-11 w-11 shrink-0 object-contain dark:invert" />
+            <span className="flex flex-col leading-[1.15] text-foreground">
+              <span className="font-pixel text-sm">IEEE</span>
+              <span className="font-pixel text-sm">Sahrdaya</span>
+            </span>
+          </span>
+          <span className="mt-1.5 pl-14 text-xs font-medium text-sidebar-foreground">Workspace</span>
         </Link>
         <button type="button" className="vh-touch flex h-9 w-9 items-center justify-center rounded-lg text-sidebar-foreground hover:bg-sidebar-accent lg:hidden" onClick={onClose} aria-label="Close sidebar"><X className="h-4 w-4" /></button>
       </div>
