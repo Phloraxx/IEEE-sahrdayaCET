@@ -18,6 +18,8 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { RouteSkeleton } from "@/components/admin/route-skeleton";
 import { EventForm } from "@/features/admin/events/event-form";
 import { Register } from "@/features/admin/registrations/register";
+import { RegistrationDetailDialog } from "@/features/admin/registrations/registration-detail";
+import { loadRegistrationDetail } from "@/server/admin/registration-detail.server";
 import { canRegisterForEvent, isPastEvent } from "@/lib/event-lifecycle";
 import { PanelHeader } from "@/components/admin/panel-header";
 import { SearchField } from "@/components/admin/search-field";
@@ -211,8 +213,9 @@ export const loader = ({ request, params }: LoaderFunctionArgs) =>
     ).filter((tab) => allowed.includes(tab));
     const requested = url.searchParams.get("tab");
     const registration = url.searchParams.get("registration");
-    if (registration && tabs.includes("attendees"))
-      throw redirect(`/admin/registrations/${encodeURIComponent(registration)}`);
+    // `?registration=` now opens the shared inline detail over the Attendees
+    // tab below (it previously redirected to the standalone page, losing the
+    // operator's place). The standalone URL still works for deep links.
     const tab: Tab = tabs.includes(requested as Tab) ? (requested as Tab) : "overview";
     // A tab the caller may not open is not a tab. Rewriting the URL keeps a
     // shared link honest about what it actually shows.
@@ -233,6 +236,7 @@ export const loader = ({ request, params }: LoaderFunctionArgs) =>
       };
       filters?: { q: string; status: string; payment: string; page: number };
       registration?: string;
+      detail?: Awaited<ReturnType<typeof loadRegistrationDetail>>;
     } = { registration: url.searchParams.get("registration") ?? "" };
 
     if (tab === "attendees") {
@@ -251,6 +255,7 @@ export const loader = ({ request, params }: LoaderFunctionArgs) =>
         payment: url.searchParams.get("payment") ?? "",
         page,
       };
+      if (registration) extra.detail = await loadRegistrationDetail(actor, workspace, registration);
     }
 
     if (tab === "settings") {
@@ -601,6 +606,7 @@ export default function EventWorkspace() {
             eventStatus={eventStatus}
             manage={!!permissions["registrations.manage"]}
             finance={canViewFinance}
+            detail={data.detail ?? null}
           />
         )}
         {data.tab === "attendance" && (
@@ -794,6 +800,7 @@ function AttendeesTab({
   eventStatus,
   manage,
   finance,
+  detail,
 }: {
   eventId: string;
   page: Awaited<ReturnType<typeof listRegistrations>>;
@@ -801,9 +808,40 @@ function AttendeesTab({
   eventStatus: string;
   manage: boolean;
   finance: boolean;
+  detail: Awaited<ReturnType<typeof loadRegistrationDetail>>;
 }) {
-  const [, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [query, setQuery] = useState(filters.q);
+  const detailFetcher = useFetcher<{ ok: boolean; message?: string; error?: string }>();
+  const openDetail = (id: string) => {
+    const params = new URLSearchParams(searchParams);
+    params.set("tab", "attendees");
+    params.set("registration", id);
+    setSearchParams(params, { replace: true });
+  };
+  const closeDetail = () => {
+    const id = detail?.registration.id;
+    const params = new URLSearchParams(searchParams);
+    params.delete("registration");
+    setSearchParams(params, { replace: true });
+    requestAnimationFrame(() => {
+      if (id) document.querySelector<HTMLElement>(`[data-registration-row="${CSS.escape(id)}"]`)?.focus();
+    });
+  };
+  const detailUrl = detail ? `/admin/registrations/${detail.registration.id}` : undefined;
+  const detailCommand = (actionName: string) => {
+    if (!detailUrl) return;
+    const body = new FormData();
+    body.set("intent", actionName);
+    detailFetcher.submit(body, { method: "post", action: detailUrl });
+  };
+  const detailResend = (kind: "ticket" | "receipt") => {
+    if (!detailUrl) return;
+    const body = new FormData();
+    body.set("intent", "resend");
+    body.set("kind", kind);
+    detailFetcher.submit(body, { method: "post", action: detailUrl });
+  };
   const update = (next: Partial<typeof filters>) => {
     const merged = { ...filters, ...next };
     const params = new URLSearchParams();
@@ -873,7 +911,12 @@ function AttendeesTab({
           {!page.total ? (
             <p className="py-8">No attendees match. Try another name or clear the filters.</p>
           ) : (
-            <Register rows={page.registrations} manage={manage} />
+            <Register
+              rows={page.registrations}
+              manage={manage}
+              bulkScopeLabel={`attendees of this event matching the current filters (page ${filters.page}, max 40 per send)`}
+              onOpen={(row) => openDetail(row.id)}
+            />
           )}
         </div>
         {page.total > page.perPage && (
@@ -907,6 +950,15 @@ function AttendeesTab({
           </p>
         )}
       </CardContent>
+      <RegistrationDetailDialog
+        detail={detail}
+        onClose={closeDetail}
+        onCommand={detailCommand}
+        onResend={detailResend}
+        pending={detailFetcher.state !== "idle"}
+        message={detailFetcher.state === "idle" && detailFetcher.data?.ok ? detailFetcher.data.message : undefined}
+        error={detailFetcher.data?.error}
+      />
     </Card>
   );
 }

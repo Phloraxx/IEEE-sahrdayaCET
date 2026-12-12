@@ -47,14 +47,14 @@ export async function loader({ request }: LoaderFunctionArgs) {
       results.push({
         label: row.userName || row.id,
         detail: `Registration · ${row.eventTitle}`,
-        to: `/admin/registrations/${row.id}`,
+        to: `/admin/events/registrations?detail=${row.id}`,
       });
     for (const row of payments?.payments ?? [])
       if (row.registrationId)
         results.push({
           label: row.attendeeName || row.registrationId,
           detail: `Payment · ${row.eventTitle}`,
-          to: `/admin/registrations/${row.registrationId}`,
+          to: `/admin/finance?detail=${row.registrationId}`,
         });
     for (const row of users?.users ?? [])
       results.push({
