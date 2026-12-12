@@ -468,7 +468,7 @@ body:has(.desk.dark),
   background: var(--muted);
 }
 .camera video,
-.camera > div {
+.camera > div:not([aria-hidden]) {
   width: 100%;
   max-height: 34dvh;
 }
@@ -493,7 +493,7 @@ body:has(.desk.dark),
   .scan-desk [data-slot="card-content"] {
     padding: 12px;
   }
-  .scan-desk .camera > div {
+  .scan-desk .camera > div:not([aria-hidden]) {
     max-height: 16dvh;
   }
   .scan-desk .camera video {
