@@ -71,7 +71,7 @@ export const loader = ({ request }: LoaderFunctionArgs) =>
         q: url.searchParams.get("q") ?? undefined,
         role: url.searchParams.get("role") ?? undefined,
         page: Number(url.searchParams.get("page") ?? 1) || 1,
-        perPage: 40,
+        perPage: 9,
       });
       return { tab, isAdmin, isPlatformAdmin: false, workspace: null, members };
     }
@@ -240,7 +240,11 @@ export default function AdminPeople() {
           <h1 className="mt-1 text-2xl font-semibold tracking-tight">People</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {data.isAdmin
-              ? "Manage accounts, committee profiles and appointments."
+              ? data.tab === "members"
+                ? "Changing a member’s role ends their active sessions."
+                : data.tab === "access"
+                  ? "Assign a role and choose where it applies."
+                  : "These profiles appear on the public committee page."
               : "Manage appointments within your assignment."}
           </p>
         </div>
@@ -330,12 +334,6 @@ function MembersTab({ members }: { members: MembersResult }) {
 
   return (
     <div className="space-y-5">
-      <PanelHeader
-        eyebrow="Directory"
-        title="Accounts"
-        description={`${members.total} registered account${members.total === 1 ? "" : "s"}. A role change ends that account's active sessions.`}
-      />
-
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <SearchField
           label="Search accounts"
@@ -373,7 +371,7 @@ function MembersTab({ members }: { members: MembersResult }) {
           detail="Try a different search term or role."
         />
       ) : (
-        <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+        <div className="people-list directory-list divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
           <div className="hidden grid-cols-[1.6fr_1.4fr_130px_120px] gap-4 px-4 py-2.5 text-xs font-medium uppercase tracking-wider text-muted-foreground md:grid">
             <span>Name</span>
             <span>Email</span>
@@ -601,7 +599,7 @@ function ExecomTab({
           detail={execom.length ? "Try a different search term." : "Add the first member to build the directory."}
         />
       ) : (
-        <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+        <div className="people-list directory-list divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
           <div className="hidden grid-cols-[1.5fr_1fr_88px_72px_1fr_88px] gap-4 px-4 py-2.5 text-xs font-medium uppercase tracking-wider text-muted-foreground md:grid">
             <span>Name</span>
             <span>Position</span>
@@ -695,7 +693,7 @@ function ExecomForm({ member, societies }: { member?: ExecomRow; societies: Soci
         >
           <input type="hidden" name="intent" value="execom-save" />
           <input type="hidden" name="memberId" value={member?.id ?? ""} />
-          <div hidden={!!review} className="space-y-6">
+          <div hidden={!!review} className="person-editor space-y-6">
             <section className="grid gap-4 border-b border-border pb-6">
               <h2 className="text-sm font-semibold tracking-tight">Identity</h2>
               <div className="grid gap-4 sm:grid-cols-2">

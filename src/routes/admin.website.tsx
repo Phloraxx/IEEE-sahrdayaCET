@@ -199,8 +199,8 @@ function SocietyDirectory({
         onChange={setSearch}
       />
 
-      <div className="divide-y divide-border">
-        <div className="hidden grid-cols-[1.4fr_1fr_90px_90px_110px] gap-4 px-4 py-2.5 text-xs font-medium uppercase tracking-wider text-muted-foreground md:grid">
+      <div className="directory-list divide-y divide-border">
+        <div className="hidden grid-cols-[1.4fr_1fr_74px_64px_134px] gap-4 px-4 py-2.5 text-xs font-medium uppercase tracking-wider text-muted-foreground md:grid">
           <span>Society</span>
           <span>Slug</span>
           <span>Officers</span>
@@ -213,9 +213,9 @@ function SocietyDirectory({
           filtered.map((society) => (
             <div
               key={society.id}
-              className="record grid gap-3 px-4 py-3 transition-colors hover:bg-muted/40 grid-cols-2 md:grid-cols-[1.4fr_1fr_90px_90px_110px] md:items-center md:gap-4"
+              className="record grid gap-3 px-4 py-3 transition-colors hover:bg-muted/40 grid-cols-2 md:grid-cols-[1.4fr_1fr_74px_64px_134px] md:items-center md:gap-4"
             >
-              <div className="flex min-w-0 items-center gap-3">
+              <div className="col-span-full md:col-span-1 flex min-w-0 items-center gap-3">
                 {society.logo ? (
                   <img
                     src={buildFileUrl("societies", society.id, society.logo)}
@@ -248,7 +248,7 @@ function SocietyDirectory({
               <div className="text-sm tabular-nums text-muted-foreground">
                 {society.eventCount} <span className="md:hidden">events</span>
               </div>
-              <div className="flex items-center justify-end gap-2">
+              <div className="col-span-full md:col-span-1 flex items-center md:justify-end gap-2">
                 <Badge variant={society.isHidden ? "outline" : "secondary"}>
                   {society.isHidden ? "Hidden" : "Published"}
                 </Badge>
@@ -279,7 +279,7 @@ function SocietyForm({ society, canPublish }: { society?: Society; canPublish: b
     <div className="space-y-5">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <p className="text-xs font-medium text-muted-foreground">Website · Societies</p>
+          <p className="text-xs font-medium text-muted-foreground">Societies</p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight">{society ? society.name : "New society"}</h1>
         </div>
         <Button variant="outline" size="sm" asChild>
@@ -289,7 +289,7 @@ function SocietyForm({ society, canPublish }: { society?: Society; canPublish: b
 
       <Card>
         <CardContent className="p-6">
-          <fetcher.Form method="post" encType="multipart/form-data" className="grid gap-6">
+          <fetcher.Form method="post" encType="multipart/form-data" className="society-editor grid gap-4">
             <input type="hidden" name="intent" value="society-save" />
             <input type="hidden" name="societyId" value={society?.id ?? ""} />
 
@@ -460,4 +460,4 @@ function VisibilityCommand({ society }: { society: Society }) {
   );
 }
 
-export const meta = () => adminMeta("Website");
+export const meta = () => adminMeta("Societies");

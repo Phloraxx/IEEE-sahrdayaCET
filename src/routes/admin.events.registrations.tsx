@@ -41,7 +41,7 @@ export const loader = ({ request }: LoaderFunctionArgs) =>
     const [registrations, events] = await Promise.all([
       listRegistrations(actor, {
         page,
-        perPage: 40,
+        perPage: 10,
         deliveryFailed: url.searchParams.get("delivery") === "failed",
         eventId: url.searchParams.get("event") ?? undefined,
         status: url.searchParams.get("status") ?? undefined,
@@ -232,6 +232,7 @@ export default function AdminRegistrations() {
         {financeAuthorized && (
           <Button
             type="button"
+            aria-pressed={filters.attention}
             variant={filters.attention ? "default" : "outline"}
             className="gap-2"
             onClick={() => update({ attention: !filters.attention, page: 1 })}
@@ -245,7 +246,18 @@ export default function AdminRegistrations() {
         <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-card/50 px-6 py-16 text-center">
           <ClipboardList className="h-8 w-8 text-muted-foreground/40" />
           <p className="text-sm font-medium">No registrations match these filters</p>
-          <p className="text-xs text-muted-foreground">Try clearing one or more filters.</p>
+          <p className="text-xs text-muted-foreground">
+            <Link
+              className="underline text-primary"
+              to="?view=all"
+              onClick={() => {
+                setQuery("");
+                remember(actorId, "queue", ",,");
+              }}
+            >
+              Clear filters
+            </Link>
+          </p>
         </div>
       ) : (
         <Register key={exportQuery} rows={registrations.registrations} manage={manage} />

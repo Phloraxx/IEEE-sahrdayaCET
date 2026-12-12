@@ -58,7 +58,7 @@ export async function workList({ actor, workspace }: WorkspaceContext, cookies: 
       });
     if (row.failed)
       tasks.push({
-        label: `${row.failed} failed deliveries`,
+        label: `${row.failed} failed deliver${row.failed===1?"y":"ies"}`,
         hint: row.title,
         to: `/admin/events/registrations?event=${row.id}&delivery=failed`,
         urgent: false,

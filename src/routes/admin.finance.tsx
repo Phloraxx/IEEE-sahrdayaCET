@@ -41,8 +41,8 @@ export const loader = ({ request }: LoaderFunctionArgs) =>
 
     const [desk, ledger, attention] = await Promise.all([
       paymentsSummary(actor),
-      listPayments(actor, { page, perPage: 40, search }),
-      listPayments(actor, { page: Number(url.searchParams.get("review")) || 1, perPage: 25, attention: true }),
+      listPayments(actor, { page, perPage: 6, search }),
+      listPayments(actor, { page: Number(url.searchParams.get("review")) || 1, perPage: 3, attention: true }),
     ]);
 
     return {
@@ -70,7 +70,7 @@ export default function AdminFinance() {
   };
 
   return (
-    <div className="space-y-7">
+    <div className="finance-page space-y-7">
       <div className="title-line">
         <div>
           <h1>Finance</h1>
@@ -92,7 +92,7 @@ export default function AdminFinance() {
           <span className="font-mono text-xs tabular-nums">{attention.total}</span>
         </div>
         {attention.total === 0 ? (
-          <p className="px-4 py-10 text-center text-sm text-muted-foreground">No payment exceptions right now.</p>
+          <p className="px-4 py-4 text-center text-sm text-muted-foreground">No payment exceptions right now.</p>
         ) : (
           attention.payments.map((row) => <PaymentRow key={row.id} row={row} attention />)
         )}
@@ -103,7 +103,7 @@ export default function AdminFinance() {
           </div>
         )}
       </section>
-      <details className="py-3 border-y border-border">
+      <details className="py-2 border-y border-border">
         <summary className="cursor-pointer">
           Gross {money(summary.grossCollectedAmount)} · Refunded {money(summary.refundedAmount)} · Awaiting refund{" "}
           {money(summary.outstandingRefundAmount)}
@@ -121,19 +121,14 @@ export default function AdminFinance() {
         </div>
       </details>
       <section className="overflow-hidden rounded-lg border border-border bg-card">
-        <div className="border-b border-border px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
           <h2 className="text-sm font-semibold">Ledger</h2>
-          <p className="text-xs text-muted-foreground">
-            Open an attendee to inspect their registration and payment.
-          </p>
-        </div>
-        <div className="border-b border-border p-4">
           <SearchField
             label="Search payment ledger"
             value={filters.search}
             onChange={(value) => setFilters({ q: value, page: 1 })}
-            placeholder="Search attendee, event, ticket, order ID or payment ID"
-            className="max-w-lg"
+            placeholder="Search attendee, ticket, event or payment ID"
+            className="w-full sm:w-96"
           />
         </div>
         {ledger.payments.length === 0 ? (
@@ -182,7 +177,7 @@ export default function AdminFinance() {
 
 function PaymentRow({ row, attention = false }: { row: LedgerRow; attention?: boolean }) {
   return (
-    <div className="record grid gap-3 border-b border-border px-4 py-3.5 last:border-b-0 lg:grid-cols-[1.2fr_1fr_260px_140px_120px] lg:items-center">
+    <div className="payment-line record grid gap-3 border-b border-border px-4 py-3.5 last:border-b-0 xl:grid-cols-[1.2fr_1fr_230px_130px_105px] xl:items-center">
       <div className="min-w-0">
         <Link
           to={`/admin/registrations/${row.registrationId}`}
@@ -227,7 +222,7 @@ function PaymentRow({ row, attention = false }: { row: LedgerRow; attention?: bo
         <Badge variant={row.manualReview ? "destructive" : "outline"}>{row.status.replaceAll("_", " ")}</Badge>
         {row.registrationStatus && <StatusBadge status={row.registrationStatus} kind="registration" />}
       </div>
-      <div className="text-right">
+      <div className="text-left xl:text-right">
         <p className="text-xs text-muted-foreground">{formatDateTime(row.capturedAt || row.createdAt)}</p>
         {attention && (
           <Link
@@ -239,7 +234,7 @@ function PaymentRow({ row, attention = false }: { row: LedgerRow; attention?: bo
         )}
       </div>
       {(row.reviewReason || attention) && (
-        <p className="text-xs text-warning lg:col-span-5">
+        <p className="text-xs text-warning xl:col-span-5">
           {row.reviewReason || "This financial state requires administrator review."}
         </p>
       )}

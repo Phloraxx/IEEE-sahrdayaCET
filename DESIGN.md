@@ -104,9 +104,9 @@ The dedicated `/societies/wie` route uses the **WIE Field Notes** register: an e
 
 ## Admin register
 
-Branch desk uses Geist Variable with tabular figures. Keep the branch emblem, the operator’s name and their assignment in the masthead. Use the horizontal navigation on wide screens and the menu on phones. Give the most urgent exception or next event action the strongest heading. Separate reference rows with rules and reserve panels for distinct tasks.
+Branch desk uses Geist Variable with tabular figures. Keep the branch emblem, the operator’s name and their assignment in a single collapsible navy sidebar on wide screens. Use a compact menu on phones. Keep event setup in a focused editor with section buttons and visible save state. Give the most urgent exception or next event action the strongest heading. Separate reference rows with rules and reserve panels for distinct tasks.
 
-Use the tokens in `src/features/admin/desk.css`. Graphite is the default. The light theme uses a paper ground. Teal marks navigation, focus and action. Pair success, warning and danger with explicit words. The document body inherits the same tokens for portalled controls. Respect reduced motion and retain visible keyboard focus at both densities.
+Use the tokens in `src/features/admin/desk.css`. White is the default canvas. The optional dark theme uses navy surfaces. Blue indicates navigation, focus and action. Keep route transitions brief, reserve skeletons for slower reads and respect reduced motion. Pair success, warning and danger with explicit words. The document body inherits the same tokens for portalled controls. Respect reduced motion and retain visible keyboard focus at both densities.
 
 ## Layout
 
