@@ -102,7 +102,7 @@ export function RegistrationDetail({
     Boolean(reg.manualReview || (reg.registrationStatus === "cancelled" && reg.paymentStatus === "paid"));
 
   return (
-    <div className="grid gap-6 mx-auto max-w-5xl">
+    <div className="registration-story grid gap-4">
       {needsResolution && (
         <Card className="border-warning/30 bg-warning/5">
           <CardContent className="flex gap-3 p-5">
@@ -179,7 +179,7 @@ export function RegistrationDetail({
         </CardContent>
       </Card>
 
-      <dl className="grid grid-cols-2 gap-5 border-y border-border py-5 sm:flex sm:gap-14">
+      <dl className="grid grid-cols-2 gap-5 border-y border-border py-3 sm:flex sm:gap-14">
         <div>
           <dt>Status</dt>
           <dd className="mt-2">
@@ -279,7 +279,7 @@ export function RegistrationDetail({
             <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
               Academic & membership
             </p>
-            <dl className="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[max-content_1fr_max-content_1fr]">
+            <dl className="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[max-content_1fr]">
               <dt className="text-muted-foreground">Programme</dt>
               <dd className="font-medium">
                 {reg.programme || "—"}
@@ -312,7 +312,7 @@ export function RegistrationDetail({
                 Payment provenance
               </p>
             </div>
-            <dl className="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[max-content_1fr_max-content_1fr]">
+            <dl className="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[max-content_1fr]">
               <dt className="text-muted-foreground">Rail</dt>
               <dd className="font-medium">{reg.provider || "legacy"}</dd>
               <dt className="text-muted-foreground">Provider status</dt>
@@ -335,7 +335,7 @@ export function RegistrationDetail({
                 {payGateRecord.provider === "legacy_paygate" ? "Legacy PayGate record" : "PayGate payment record"}
               </p>
             </div>
-            <dl className="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[max-content_1fr_max-content_1fr]">
+            <dl className="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[max-content_1fr]">
               <dt className="text-muted-foreground">Provider status</dt>
               <dd className="font-medium text-foreground">{payGateRecord.providerStatus}</dd>
               <dt className="text-muted-foreground">Payment ID</dt>

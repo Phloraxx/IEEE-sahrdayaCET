@@ -27,9 +27,12 @@ test.describe("event setup UX", () => {
     await page.goto(`/admin/events/${eventId}?tab=settings&section=registration`);
     await expect(page.getByRole("heading", { name: "How will people join?" })).toBeVisible();
     await page.locator("#capacity").fill("80");
+    const sections = page.getByRole("navigation", { name: "Event setup sections" });
+    await sections.getByRole("button", { name: "Audience", exact: true }).click();
     await expect(page.getByText("Who can attend?")).toBeVisible();
     await page.getByRole("button", { name: /First year/ }).click();
     await page.getByRole("button", { name: /Fourth year/ }).click();
+    await sections.getByRole("button", { name: "Attendee form", exact: true }).click();
     await page.getByRole("button", { name: "Add item" }).click();
     await page.getByRole("textbox", { name: "Requirement 1", exact: true }).fill("Bring laptop charger");
     await page.getByRole("button", { name: "Add item" }).click();

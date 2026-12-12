@@ -47,7 +47,7 @@ test.describe("IEEE Workspace role personas", () => {
     await expect(page.getByRole("heading", { name: "People" })).toBeVisible();
     const workspaceNav = nav(page);
     await expect(workspaceNav.getByRole("link", { name: "Events" })).toBeVisible();
-    await expect(workspaceNav.getByRole("link", { name: "Website" })).toBeVisible();
+    await expect(workspaceNav.getByRole("link", { name: "Societies" })).toBeVisible();
     // Branch-level tooling is not theirs.
     await expect(workspaceNav.getByRole("link", { name: "Finance" })).toHaveCount(0);
     await expect(workspaceNav.getByRole("link", { name: "Settings" })).toHaveCount(0);

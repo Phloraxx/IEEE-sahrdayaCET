@@ -11,12 +11,12 @@ test("keyboard search opens a registration, preferences survive reload and stay 
   await signIn(context);
   await page.goto("/admin");
   await page.getByRole("button", { name: /Preferences for/ }).click();
-  await page.getByText("Switch to light mode").click();
+  await page.getByText("Switch to dark mode").click();
   await page.getByText("Use compact rows").click();
   await page.keyboard.press("Escape");
   const response = await page.reload();
   expect(await response?.text()).toContain('data-compact="true"');
-  await expect(page.locator(".desk")).not.toHaveClass(/dark/);
+  await expect(page.locator(".desk")).toHaveClass(/dark/);
   await expect(page.locator("html")).toHaveAttribute("data-hydrated", "true");
   await page.keyboard.press("Control+k");
   const box = page.getByRole("searchbox");
@@ -35,7 +35,7 @@ test("keyboard search opens a registration, preferences survive reload and stay 
   await expect(page.locator(`main a[href="/admin/registrations/${registration.id}"]`)).toBeVisible();
   await signInAs(context, f.personas.branch!);
   await page.goto("/admin");
-  await expect(page.locator(".desk")).toHaveClass(/dark/);
+  await expect(page.locator(".desk")).not.toHaveClass(/dark/);
   await expect(page.locator(".desk")).toHaveAttribute("data-compact", "false");
   await expect(page.getByRole("link", { name: "Finance", exact: true })).toHaveCount(0);
 });
@@ -125,4 +125,29 @@ test("bulk ticket resend checks eligibility again and refuses a duplicate queue 
   await expect(page.getByText("1 ticket queued.")).toBeVisible();
   await send();
   await expect(page.getByText(/0 tickets queued/)).toContainText(registration.id);
+});
+
+test("one navigation, persisted collapse and a delayed skeleton on slow links", async ({ page, context }) => {
+  await signIn(context);
+  await page.goto("/admin");
+  await expect(page.locator("html")).toHaveAttribute("data-hydrated", "true");
+  await expect(page.getByRole("link", { name: "Societies", exact: true })).toHaveCount(1);
+  await expect(page.getByText("Your tools")).toHaveCount(0);
+  await page.getByRole("button", { name: "Collapse navigation" }).click();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Expand navigation" })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-hydrated", "true");
+  await page.route("**/admin/website.data*", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 900));
+    await route.continue();
+  });
+  await page.getByRole("link", { name: "Societies", exact: true }).click();
+  await expect(page.locator(".desk-skeleton")).toBeVisible();
+  await expect(page.getByText("Loading…", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Societies" })).toBeVisible();
+  await expect(page.locator(".desk-skeleton")).toHaveCount(0);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.getByRole("link", { name: "Events", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Events", exact: true })).toBeVisible();
+  await expect(page.locator(".desk-page")).toHaveCSS("animation-name", "none");
 });

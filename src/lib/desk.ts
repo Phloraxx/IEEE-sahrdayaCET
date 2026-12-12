@@ -14,7 +14,7 @@ export function destinations(w: WorkspaceMe) {
     ["Finance", "/admin/finance", wide("finance.view")],
     ["Certificates", "/admin/events/certificates", has("certificates.view")],
     ["People", admin ? "/admin/people" : "/admin/people?tab=access", admin || society("assignments.manage")],
-    ["Website", "/admin/website", society("societies.view")],
+    ["Societies", "/admin/website", society("societies.view")],
     ["Settings", "/admin/settings", wide("technical.manage")],
   ];
   return entries.filter(([, , visible]) => visible).map(([label, to]) => ({ label, to }));
