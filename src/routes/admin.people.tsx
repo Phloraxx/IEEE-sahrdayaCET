@@ -268,7 +268,7 @@ export default function AdminPeople() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight">People</h1>
@@ -923,23 +923,31 @@ function ExecomForm({
 
   return (
     <Card>
-      <CardContent className="p-6">
+      <CardContent className="p-5">
         {!isEdit && (
-          <section className="mb-6 grid gap-3 rounded-lg border border-border bg-muted/20 p-4" aria-labelledby="execom-check-title">
+          <section className="mb-3 grid gap-2 rounded-lg border border-border bg-muted/20 p-3" aria-labelledby="execom-check-title">
             <h2 id="execom-check-title" className="text-sm font-semibold">
-              1 · Check for an existing person first
+              1 · Check for an existing person first{" "}
+              <span className="font-normal text-xs text-muted-foreground">
+                — creating a second profile splits their identity. Search by name or email before creating.
+              </span>
             </h2>
-            <p className="text-xs leading-5 text-muted-foreground">
-              Creating a committee profile for someone who already has one (or an account) splits their identity.
-              Search by name or email before creating.
-            </p>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-end gap-2">
               <div className="min-w-52 flex-1">
-                <SearchField
-                  label="Check name or email"
-                  placeholder="e.g. anjali@… or full name"
+                <label htmlFor="execom-duplicate-check" className="sr-only">
+                  Check name or email
+                </label>
+                <Input
+                  id="execom-duplicate-check"
+                  placeholder="Name or email to check for duplicates…"
                   value={checkTerm}
-                  onChange={setCheckTerm}
+                  onChange={(e) => setCheckTerm(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      runCheck();
+                    }
+                  }}
                 />
               </div>
               <Button type="button" variant="outline" onClick={runCheck}>
@@ -987,7 +995,7 @@ function ExecomForm({
         <fetcher.Form
           method="post"
           encType="multipart/form-data"
-          className="grid gap-6"
+          className="grid gap-4"
           onSubmit={(ev) => {
             if (!review) {
               ev.preventDefault();
@@ -997,8 +1005,8 @@ function ExecomForm({
         >
           <input type="hidden" name="intent" value="execom-save" />
           <input type="hidden" name="memberId" value={member?.id ?? ""} />
-          <div hidden={!!review} className="person-editor space-y-6">
-            <section className="grid gap-4 border-b border-border pb-6">
+          <div hidden={!!review} className="person-editor space-y-4">
+            <section className="grid gap-4 border-b border-border pb-4">
               <h2 className="text-sm font-semibold tracking-tight">Identity</h2>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Name" required>
@@ -1049,7 +1057,7 @@ function ExecomForm({
               </div>
             </section>
 
-            <section className="grid gap-4 border-b border-border pb-6">
+            <section className="grid gap-4 border-b border-border pb-4">
               <h2 className="text-sm font-semibold tracking-tight">Academic</h2>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Department">
@@ -1081,7 +1089,7 @@ function ExecomForm({
               </div>
             </section>
 
-            <section className="grid gap-4 border-b border-border pb-6">
+            <section className="grid gap-4 border-b border-border pb-4">
               <h2 className="text-sm font-semibold tracking-tight">Contact</h2>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Email">
