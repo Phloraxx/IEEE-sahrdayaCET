@@ -76,6 +76,9 @@ for (const width of [320, 390, 768, 1440]) {
       expect(response?.ok(), path).toBeTruthy();
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(1);
       if (path === "/pricing") {
+        await expect(page.getByText("Current catalog", { exact: true })).toBeVisible();
+        const cards = page.locator('main a[href^="/events/"]').filter({ has: page.locator("h3") });
+        await expect(cards.first()).toContainText(/Free|₹/);
         const clipped = await page.locator("main h3").evaluateAll(nodes => nodes.filter(node => getComputedStyle(node).textOverflow === "ellipsis" || node.scrollWidth > node.clientWidth + 1).map(node => node.textContent));
         expect(clipped).toEqual([]);
         const policies = page.getByRole("navigation", { name: "Pricing policies" });

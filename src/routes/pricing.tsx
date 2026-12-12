@@ -6,7 +6,7 @@ import { CanonicalLink } from "@/components/CanonicalLink";
 import { APP_URL } from "@/lib/constants";
 import { isPastEvent } from "@/lib/event-lifecycle";
 import { formatDate } from "@/lib/dates";
-import { fetchEvents, type SerializableEvent } from "@/server/public/events.server";
+import { fetchEvents } from "@/server/public/events.server";
 
 const title = "Event Pricing & Catalog";
 const path = "/pricing";
@@ -29,7 +29,7 @@ export async function loader() {
     past: events.filter((event) => isPastEvent(event)).sort((a, b) => Date.parse(b.date) - Date.parse(a.date)).slice(0, 12),
   };
 }
-function EventPriceCard({ event }: { event: SerializableEvent }) {
+function EventPriceCard({ event }: { event: Awaited<ReturnType<typeof fetchEvents>>[number] }) {
   const price = event.price > 0 ? `₹${event.price.toLocaleString("en-IN")}` : "Free";
   return (
     <Link to={`/events/${event.slug}`} className="group min-w-0 w-full rounded-2xl border border-gray-200 bg-white p-5 transition hover:border-ieee-blue/40 hover:shadow-sm">

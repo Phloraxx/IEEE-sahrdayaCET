@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useHydratedReducedMotion as useReducedMotion } from "@/lib/use-hydrated-reduced-motion";
 import { ArrowUpRight, Grid3X3, List, Search, X } from "lucide-react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useNavigationType, useSearchParams } from "react-router";
 import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
 import { TechnicalDetails } from "@/components/TechnicalDetails";
@@ -297,32 +297,25 @@ function ListRow({ society, index, activity, onActivate }: { society: Society; i
 export default function SocietiesClient({ societies, activityBySociety, upcomingEvents }: SocietiesClientProps) {
   const reduceMotion = useReducedMotion();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [listingParams, setListingParams] = useState(searchParams);
-  const latestParams = useRef(searchParams);
-  const pendingSearches = useRef(new Set<string>());
-  const query = listingParams.get("q") ?? "";
-  const view: ViewMode = listingParams.get("view") === "list" ? "list" : "grid";
+  const [ready, setReady] = useState(false);
+  const navigation = useNavigationType();
+  const [filters, setFilters] = useState(searchParams);
+  const query = filters.get("q") ?? "";
+  const view: ViewMode = filters.get("view") === "list" ? "list" : "grid";
 
-  // Input updates must render immediately. Router navigations can overlap when
-  // typing quickly; acknowledging our URL writes must not restore older drafts.
+  // Keystrokes update immediately. Router REPLACE completions can lag behind
+  // the input. Only history navigation and new links restore the URL state.
   useEffect(() => {
-    const search = searchParams.toString();
-    if (pendingSearches.current.has(search)) {
-      if (search === latestParams.current.toString()) pendingSearches.current.clear();
-      return;
-    }
-    latestParams.current = searchParams;
-    setListingParams(searchParams);
-  }, [searchParams]);
+    setReady(true);
+    if (navigation !== "REPLACE") setFilters(searchParams);
+  }, [navigation, searchParams]);
 
   const updateParams = useCallback((key: "q" | "view", value: string) => {
-    const next = new URLSearchParams(latestParams.current);
+    const next = new URLSearchParams(filters);
     if (value) next.set(key, value); else next.delete(key);
-    latestParams.current = next;
-    pendingSearches.current.add(next.toString());
-    setListingParams(next);
+    setFilters(next);
     setSearchParams(next, { replace: true, preventScrollReset: true });
-  }, [setSearchParams]);
+  }, [filters, setSearchParams]);
   const setQuery = useCallback((value: string) => updateParams("q", value), [updateParams]);
   const chooseView = useCallback((next: ViewMode) => updateParams("view", next), [updateParams]);
   const [hoveredSocietyId, setHoveredSocietyId] = useState<string | null>(null);
@@ -586,7 +579,7 @@ export default function SocietiesClient({ societies, activityBySociety, upcoming
               <label htmlFor="society-search" className="sr-only">Search societies</label>
               <div className="relative min-w-0 flex-1">
                 <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
-                <input type="search" id="society-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search societies, fields or interests…" className="h-11 w-full border-0 bg-transparent pl-10 pr-12 text-base sm:pr-16 text-slate-900 outline-none transition placeholder:text-slate-500 focus:bg-slate-50/50 lg:text-sm" />
+                <input type="search" id="society-search" readOnly={!ready} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search societies, fields or interests…" className="h-11 w-full border-0 bg-transparent pl-10 pr-12 text-base sm:pr-16 text-slate-900 outline-none transition placeholder:text-slate-500 focus:bg-slate-50/50 lg:text-sm" />
                 {query ? <button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="absolute right-0 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center text-slate-500 hover:bg-slate-100 hover:text-slate-700"><X className="h-4 w-4" /></button> : <kbd className="absolute right-3 top-1/2 hidden -translate-y-1/2 rounded border border-slate-200 bg-white px-2 py-1 font-mono text-[10px] text-slate-500 sm:block">/</kbd>}
               </div>
               <div className="flex flex-wrap items-center justify-between gap-3 px-1 sm:px-0">

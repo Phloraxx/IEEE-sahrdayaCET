@@ -172,36 +172,6 @@ jobs:
             --image "$IMAGE:tree-$GIT_TREE" \
             --expect-version "$candidate_version"
 
-      - name: Pin tested SHA to immutable deployment branch
-        if: steps.freshness.outputs.skip != 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          API="https://api.github.com/repos/${{ github.repository }}"
-          AUTH=(-H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json")
-          GET_CODE=$(curl --silent --show-error -o /tmp/deploy-ref.json -w '%{http_code}' \
-            "${AUTH[@]}" "$API/git/ref/heads/$DEPLOY_BRANCH")
-          if [ "$GET_CODE" = "200" ]; then
-            curl --fail-with-body --silent --show-error -X PATCH \
-              "${AUTH[@]}" -H "Content-Type: application/json" \
-              "$API/git/refs/heads/$DEPLOY_BRANCH" \
-              --data "$(jq -nc --arg sha "$TESTED_SHA" '{sha:$sha,force:true}')" >/dev/null
-          elif [ "$GET_CODE" = "404" ]; then
-            curl --fail-with-body --silent --show-error -X POST \
-              "${AUTH[@]}" -H "Content-Type: application/json" \
-              "$API/git/refs" \
-              --data "$(jq -nc --arg ref "refs/heads/$DEPLOY_BRANCH" --arg sha "$TESTED_SHA" '{ref:$ref,sha:$sha}')" >/dev/null
-          else
-            cat /tmp/deploy-ref.json
-            echo "Unexpected GitHub ref lookup status: $GET_CODE" >&2
-            exit 1
-          fi
-          PINNED_SHA=$(curl --fail-with-body --silent --show-error \
-            "${AUTH[@]}" "$API/git/ref/heads/$DEPLOY_BRANCH" | jq -r .object.sha)
-          test "$PINNED_SHA" = "$TESTED_SHA"
-          echo "Pinned $DEPLOY_BRANCH to ${TESTED_SHA:0:12}"
-
       # Production deploys pull the image CI built for this commit instead of
       # building on the server. The image is tagged by the commit's tree, which
       # a squash merge preserves; the mutable :production tag is moved here, so
@@ -312,21 +282,6 @@ jobs:
           environment-url: https://ieeesahrdaya.com
           sha: ${{ env.TESTED_SHA }}
 
-      - name: Record the promoted release
-        if: steps.freshness.outputs.skip != 'true'
-        run: |
-          set -euo pipefail
-          {
-            echo "### Production release"
-            echo ""
-            echo "- commit: \`${TESTED_SHA}\`"
-            echo "- tree: \`${DEPLOY_TREE}\`"
-            echo "- image: \`${IMAGE}@${DEPLOY_DIGEST}\`"
-            echo ""
-            echo "Levelrail rolled this digest out stop-first. Verify database schema compatibility before selecting a rollback image."
-          } >> "$GITHUB_STEP_SUMMARY"
-          echo "deployed ${IMAGE}@${DEPLOY_DIGEST} through Levelrail"
-
       # The tag move is not proof that the origin changed: Levelrail has to
       # notice the digest, pull it, start a replica and pass readiness before
       # traffic moves. This asks the deployment itself.
@@ -394,3 +349,48 @@ jobs:
             exit 1
           fi
           echo "content asserts passed (/events 200, /_/ 200 with popup marker)"
+
+      - name: Pin verified production SHA
+        if: steps.freshness.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          API="https://api.github.com/repos/${{ github.repository }}"
+          AUTH=(-H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json")
+          GET_CODE=$(curl --silent --show-error -o /tmp/deploy-ref.json -w '%{http_code}' \
+            "${AUTH[@]}" "$API/git/ref/heads/$DEPLOY_BRANCH")
+          if [ "$GET_CODE" = "200" ]; then
+            curl --fail-with-body --silent --show-error -X PATCH \
+              "${AUTH[@]}" -H "Content-Type: application/json" \
+              "$API/git/refs/heads/$DEPLOY_BRANCH" \
+              --data "$(jq -nc --arg sha "$TESTED_SHA" '{sha:$sha,force:true}')" >/dev/null
+          elif [ "$GET_CODE" = "404" ]; then
+            curl --fail-with-body --silent --show-error -X POST \
+              "${AUTH[@]}" -H "Content-Type: application/json" \
+              "$API/git/refs" \
+              --data "$(jq -nc --arg ref "refs/heads/$DEPLOY_BRANCH" --arg sha "$TESTED_SHA" '{ref:$ref,sha:$sha}')" >/dev/null
+          else
+            cat /tmp/deploy-ref.json
+            echo "Unexpected GitHub ref lookup status: $GET_CODE" >&2
+            exit 1
+          fi
+          PINNED_SHA=$(curl --fail-with-body --silent --show-error \
+            "${AUTH[@]}" "$API/git/ref/heads/$DEPLOY_BRANCH" | jq -r .object.sha)
+          test "$PINNED_SHA" = "$TESTED_SHA"
+          echo "Pinned $DEPLOY_BRANCH to ${TESTED_SHA:0:12}"
+
+      - name: Record the promoted release
+        if: steps.freshness.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          {
+            echo "### Production release"
+            echo ""
+            echo "- commit: \`${TESTED_SHA}\`"
+            echo "- tree: \`${DEPLOY_TREE}\`"
+            echo "- image: \`${IMAGE}@${DEPLOY_DIGEST}\`"
+            echo ""
+            echo "Levelrail rolled this digest out stop-first. Verify database schema compatibility before selecting a rollback image."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "deployed ${IMAGE}@${DEPLOY_DIGEST} through Levelrail"
