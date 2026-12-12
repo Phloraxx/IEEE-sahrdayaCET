@@ -10,7 +10,7 @@ test("branch desk review", async ({ page, context }) => {
   const eventPath = `/admin/events/${event.id}`;
   const routes: Record<string, string> = {
     overview: "",
-    "website-empty": "/website",
+    "website-empty": "/societies",
     events: "/events",
     new: "/events/new",
     event: `/events/${event.id}`,
@@ -22,8 +22,8 @@ test("branch desk review", async ({ page, context }) => {
     committee: "/people?tab=execom",
     profile: "/people?tab=execom&member=new",
     access: "/people?tab=access",
-    website: "/website",
-    society: "/website?society=soc-ieee-sb",
+    website: "/societies",
+    society: "/societies?society=soc-ieee-sb",
     settings: "/settings",
     scan: `/check-in?event=${event.id}`,
     closeout: `/events/${f.events.qualified!.id}?tab=closeout`,
@@ -85,9 +85,30 @@ test("branch desk review", async ({ page, context }) => {
           );
         if (clipped.length) errors.push(`${width} ${name} clipped buttons ${clipped.join(", ")}`);
         if (overflow > 1) errors.push(`${name} overflow ${overflow}`);
-        // The synthetic baseline fits one desktop screen. Longer real records can grow naturally.
-        if (width === 1366 && (await page.evaluate(() => document.documentElement.scrollHeight > innerHeight + 1)))
+        // The synthetic baseline fits one desktop screen — except the societies
+        // directory, whose 17 rows scroll with the page by design. Trapping
+        // that list in its own scroll region to pass this check is not allowed;
+        // assert the natural behaviour instead (no clip, every row in the page).
+        const naturalScroll = name === "website" || name === "society";
+        if (
+          width === 1366 &&
+          !naturalScroll &&
+          (await page.evaluate(() => document.documentElement.scrollHeight > innerHeight + 1))
+        )
           errors.push(`${theme} ${name} exceeds one desktop screen`);
+        if (name === "website") {
+          const list = await page.locator(".soc-list").evaluate((el) => {
+            const style = getComputedStyle(el);
+            return {
+              maxHeight: style.maxHeight,
+              overflowY: style.overflowY,
+              rows: el.querySelectorAll(".soc-row").length,
+              clipped: el.scrollHeight > el.clientHeight + 1,
+            };
+          });
+          if (list.maxHeight !== "none" || list.clipped || list.rows !== 17)
+            errors.push(`${theme} ${name} societies list traps scroll: ${JSON.stringify(list)}`);
+        }
         if (process.env.DESK_AXE && (width === 1366 || process.env.DESK_AXE === "all")) {
           const { violations } = await new AxeBuilder({ page })
             .withTags(["wcag2a", "wcag2aa", "wcag21aa"])

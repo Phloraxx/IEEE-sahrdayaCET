@@ -14,7 +14,7 @@ export function destinations(w: WorkspaceMe) {
     ["Finance", "/admin/finance", wide("finance.view")],
     ["Certificates", "/admin/events/certificates", has("certificates.view")],
     ["People", admin ? "/admin/people" : "/admin/people?tab=access", admin || society("assignments.manage")],
-    ["Societies", "/admin/website", society("societies.view")],
+    ["Societies", "/admin/societies", society("societies.view")],
     ["Settings", "/admin/settings", wide("technical.manage")],
   ];
   return entries.filter(([, , visible]) => visible).map(([label, to]) => ({ label, to }));
@@ -24,7 +24,7 @@ export function readPreference(cookies: string, id: string, key: string) {
     cookies
       .split(/;\s*/)
       .find((c) => c.startsWith(`desk-${id}-${key}=`))
-      ?.split("=")[1] || ""
+      ?.slice(`desk-${id}-${key}=`.length) || ""
   );
 }
 export function remember(id: string, key: string, value: string) {

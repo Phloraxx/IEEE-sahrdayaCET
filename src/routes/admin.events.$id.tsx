@@ -9,8 +9,8 @@
  */
 import { Link, redirect, useFetcher, useLoaderData, useParams, useSearchParams } from "react-router";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { lazy, Suspense, useState } from "react";
-import { ArrowUpRight, BadgeCheck, Banknote, CheckCircle2, History, Plus, RefreshCw, XCircle } from "lucide-react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { ArrowUpRight, BadgeCheck, Banknote, CheckCircle2, History, Plus, RefreshCw, ScanLine, XCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -18,6 +18,8 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { RouteSkeleton } from "@/components/admin/route-skeleton";
 import { EventForm } from "@/features/admin/events/event-form";
 import { Register } from "@/features/admin/registrations/register";
+import { RegistrationDetailDialog } from "@/features/admin/registrations/registration-detail";
+import { loadRegistrationDetail } from "@/server/admin/registration-detail.server";
 import { canRegisterForEvent, isPastEvent } from "@/lib/event-lifecycle";
 import { PanelHeader } from "@/components/admin/panel-header";
 import { SearchField } from "@/components/admin/search-field";
@@ -104,6 +106,79 @@ function allowedTabs(permissions: Record<string, boolean>, closeoutApplicable: b
   ];
 }
 
+/**
+ * Derived 7-stage lifecycle for the event workspace. Computed in the loader
+ * from the event row + registration summary + closeout progress — no stored
+ * stage column. Per-stage derivation:
+ * - Draft: always the starting point; current while status is "draft".
+ * - Published: reached once status is published/completed/cancelled (the
+ *   event has left draft and its public page exists).
+ * - Registration open: reached when published and (registrations are open
+ *   right now via canRegisterForEvent, or anyone has registered/checked in,
+ *   or the event is past — it must have been open to get here).
+ * - Live: reached when the start time has passed, or anyone has checked in.
+ * - Attended: reached only when the event is past/completed AND at least one
+ *   check-in is recorded. Past with zero check-ins leaves Attended as the
+ *   current stage ("no attendance recorded yet") — the explicit rule that
+ *   separates Live from Attended so a finished event with no scans is never
+ *   silently marked attended.
+ * - Certificated: reached when closeout reports at least one issued
+ *   certificate.
+ * - Closed: reached when the event is archived (is_deleted).
+ * The current stage is the highest reached stage (or Attended in the
+ * past-with-no-check-ins case above); earlier stages render complete.
+ */
+function deriveStageInfo(args: {
+  event: AdminEventOperations["event"];
+  summary: AdminEventOperations["summary"];
+  closeout: AdminEventOperations["closeout"];
+  waitlistWaiting: number;
+  now: number;
+}) {
+  const { event, summary, closeout, waitlistWaiting, now } = args;
+  const status = String(event.status ?? "");
+  const published = status === "published" || status === "completed" || status === "cancelled";
+  const past = isPastEvent(event, now) || status === "completed";
+  const startMs = Date.parse(String(event.date ?? ""));
+  const started = Number.isFinite(startMs) && startMs <= now;
+  const checkedIn = Number(summary.checkedIn ?? 0);
+  const confirmed = Number(summary.confirmed ?? 0);
+  const active = Number(summary.active ?? 0);
+  const issued = Number(closeout?.certificateProgress.issuedCertificateCount ?? 0);
+  const registrationOpenNow = canRegisterForEvent(event, now);
+  const reached = [
+    true,
+    published,
+    published && (registrationOpenNow || active > 0 || confirmed > 0 || checkedIn > 0 || past),
+    published && (started || checkedIn > 0),
+    past && checkedIn > 0,
+    issued > 0,
+    Boolean(event.isArchived),
+  ];
+  let current = reached.reduce((acc, ok, i) => (ok ? i : acc), 0);
+  if (past && checkedIn === 0 && !event.isArchived) current = 4; // Attended, awaiting recording
+  if (status === "draft") current = 0;
+  const labels = ["Draft", "Published", "Registration open", "Live", "Attended", "Certificated", "Closed"];
+  const details = [
+    status === "draft" ? "Not yet public" : "Created",
+    published ? "Public page live" : "Not published",
+    registrationOpenNow || confirmed > 0 ? `${confirmed} confirmed` : "—",
+    checkedIn > 0 ? `${checkedIn} checked in` : started ? "Started" : "Not started",
+    past && checkedIn === 0 ? "No attendance recorded" : checkedIn > 0 ? `${checkedIn} attended` : "—",
+    issued > 0 ? `${issued} issued` : "—",
+    event.isArchived ? "Archived" : "—",
+  ];
+  void waitlistWaiting;
+  return {
+    current,
+    stages: labels.map((label, i) => ({
+      label,
+      detail: details[i]!,
+      state: i < current ? "done" : i === current ? "now" : "todo",
+    })),
+  };
+}
+
 export const loader = ({ request, params }: LoaderFunctionArgs) =>
   withAppErrors(async () => {
     const { actor, workspace } = await requireWorkspace(request, "events.view");
@@ -138,8 +213,9 @@ export const loader = ({ request, params }: LoaderFunctionArgs) =>
     ).filter((tab) => allowed.includes(tab));
     const requested = url.searchParams.get("tab");
     const registration = url.searchParams.get("registration");
-    if (registration && tabs.includes("attendees"))
-      throw redirect(`/admin/registrations/${encodeURIComponent(registration)}`);
+    // `?registration=` now opens the shared inline detail over the Attendees
+    // tab below (it previously redirected to the standalone page, losing the
+    // operator's place). The standalone URL still works for deep links.
     const tab: Tab = tabs.includes(requested as Tab) ? (requested as Tab) : "overview";
     // A tab the caller may not open is not a tab. Rewriting the URL keeps a
     // shared link honest about what it actually shows.
@@ -160,6 +236,7 @@ export const loader = ({ request, params }: LoaderFunctionArgs) =>
       };
       filters?: { q: string; status: string; payment: string; page: number };
       registration?: string;
+      detail?: Awaited<ReturnType<typeof loadRegistrationDetail>>;
     } = { registration: url.searchParams.get("registration") ?? "" };
 
     if (tab === "attendees") {
@@ -178,6 +255,7 @@ export const loader = ({ request, params }: LoaderFunctionArgs) =>
         payment: url.searchParams.get("payment") ?? "",
         page,
       };
+      if (registration) extra.detail = await loadRegistrationDetail(actor, workspace, registration);
     }
 
     if (tab === "settings") {
@@ -219,7 +297,14 @@ export const loader = ({ request, params }: LoaderFunctionArgs) =>
     }
     if (tab !== "activity") delete operations.audit;
     if (tab !== "coupons") delete operations.coupons;
-    return { higherScopeManager, event: operations, flagged, requests, tabs, tab, now: Date.now(), ...extra };
+    const stageInfo = deriveStageInfo({
+      event: operations.event,
+      summary: operations.summary,
+      closeout: operations.closeout,
+      waitlistWaiting: operations.waitlist?.waiting ?? 0,
+      now: Date.now(),
+    });
+    return { higherScopeManager, event: operations, flagged, requests, tabs, tab, now: Date.now(), stageInfo, ...extra };
   });
 
 export async function action({ request, params }: ActionFunctionArgs) {
@@ -344,15 +429,6 @@ export default function EventWorkspace() {
               : canRegisterForEvent(event, data.now)
                 ? "Registration open"
                 : "Published";
-  const milestones = [
-    "Draft",
-    "Published",
-    ...(event.registrationMode === "closed" ? [] : ["Registration open"]),
-    "Live",
-    ...(past ? [summary.checkedIn ? "Attendance recorded" : "Event ended"] : ["Attendance recorded"]),
-    "Certificates issued",
-    "Archived",
-  ];
   const setTab = (tab: Tab) => {
     const params = new URLSearchParams();
     if (tab !== "overview") params.set("tab", tab);
@@ -391,70 +467,100 @@ export default function EventWorkspace() {
         </>
       )}
       {data.tab === "overview" && (
-        <section className="inbox">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <small>Current stage</small>
-              <h2>{stage}</h2>
-            </div>
-            {live && eventCheckInActive && permissions["checkin.manage"] ? (
-              <Link className="lead" to={`/admin/check-in?event=${id}`}>
-                Open check-in
-              </Link>
-            ) : canViewFinance && (data.flagged || data.requests || !permissions["registrations.view"]) ? (
-              <button className="lead" onClick={() => setTab("payments")}>
-                Review payments
-              </button>
-            ) : data.tabs.includes("closeout") &&
-              (issued || event.status === "cancelled" || closeout?.blockers.length) ? (
-              <button className="lead" onClick={() => setTab("closeout")}>
-                Review closeout
-              </button>
-            ) : past && permissions["certificates.view"] ? (
-              <button className="lead" onClick={() => setTab("certificates")}>
-                Prepare certificates
-              </button>
-            ) : event.status === "draft" && permissions["events.edit"] ? (
-              <Link className="lead" to="?tab=settings&section=preview">
-                Review before publishing
-              </Link>
-            ) : permissions["registrations.view"] ? (
-              <button className="lead" onClick={() => setTab("attendees")}>
-                View registrations
-              </button>
-            ) : null}
-          </div>
+        <section className="ev-overview" aria-label="Event stage and counts">
           {stage !== "Cancelled" && (
-            <ol className="milestones" aria-label="Event lifecycle">
-              {milestones.map((label) => (
-                <li key={label} aria-current={label === stage ? "step" : undefined}>
-                  {label}
+            <ol className="ev-stepper" aria-label="Event stage, derived from event data">
+              {data.stageInfo.stages.map((s) => (
+                <li
+                  key={s.label}
+                  className={`ev-step is-${s.state}`}
+                  aria-current={s.state === "now" ? "step" : undefined}
+                  aria-label={`${s.label}${s.state === "done" ? ", completed" : s.state === "now" ? ", current stage" : ""}`}
+                >
+                  <b>
+                    <span className="ev-step-mark" aria-hidden="true">
+                      {s.state === "done" ? <CheckCircle2 size={14} /> : s.state === "now" ? <span className="ev-step-dot" /> : null}
+                    </span>
+                    <span className="ev-step-label">{s.label}</span>
+                  </b>
+                  <small>{s.detail}</small>
                 </li>
               ))}
             </ol>
           )}
-          {permissions["registrations.view"] && (
-            <div className="mt-4">
-              <span>Active seats</span>{" "}
-              <strong>
-                {activeSeats}
-                {maxCapacity > 0 ? ` / ${maxCapacity}` : ""}
-              </strong>
-              <small>
-                {summary.confirmed} confirmed · {summary.pending} pending · {summary.checkedIn} present ·{" "}
-                {waitlist.waiting} waiting
-              </small>
-              {maxCapacity > 0 && (
-                <div className="mt-3 h-1.5 bg-muted rounded-full">
-                  <div className="h-full bg-primary rounded-full" style={{ width: `${capacityPct}%` }} />
+          <div className="ev-counts-row">
+            {permissions["registrations.view"] ? (
+              <dl className="statstrip ev-counts" aria-label="Event counts">
+                <div>
+                  <dt>Registered</dt>
+                  <dd>{summary.confirmed ?? 0}</dd>
                 </div>
-              )}
+                <div>
+                  <dt>Checked in</dt>
+                  <dd>{summary.checkedIn ?? 0}</dd>
+                </div>
+                <div>
+                  <dt>Not yet arrived</dt>
+                  <dd>{Math.max(0, Number(summary.confirmed ?? 0) - Number(summary.checkedIn ?? 0))}</dd>
+                </div>
+                {maxCapacity > 0 && (
+                  <div>
+                    <dt>Seats left</dt>
+                    <dd>{Math.max(0, maxCapacity - activeSeats)}</dd>
+                  </div>
+                )}
+                <div>
+                  <dt>Waitlist</dt>
+                  <dd>{waitlist.waiting}</dd>
+                </div>
+                {canViewFinance && (
+                  <div>
+                    <dt>Collected</dt>
+                    <dd>{money(summary.paidAmount || 0)}</dd>
+                  </div>
+                )}
+              </dl>
+            ) : (
+              <span />
+            )}
+            {/* The single next valid action for this stage and permission set. */}
+            {live && eventCheckInActive && permissions["checkin.manage"] ? (
+              <Link className="lead ev-next-action" to={`/admin/check-in?event=${id}`}>
+                <ScanLine size={17} /> Open scan desk
+              </Link>
+            ) : canViewFinance && (data.flagged || data.requests || !permissions["registrations.view"]) ? (
+              <button className="lead ev-next-action" onClick={() => setTab("payments")}>
+                Review payments
+              </button>
+            ) : data.tabs.includes("closeout") &&
+              (issued || event.status === "cancelled" || closeout?.blockers.length) ? (
+              <button className="lead ev-next-action" onClick={() => setTab("closeout")}>
+                Review closeout
+              </button>
+            ) : past && permissions["certificates.view"] ? (
+              <button className="lead ev-next-action" onClick={() => setTab("certificates")}>
+                Prepare certificates
+              </button>
+            ) : event.status === "draft" && permissions["events.edit"] ? (
+              <Link className="lead ev-next-action" to="?tab=settings&section=preview">
+                Review before publishing
+              </Link>
+            ) : permissions["registrations.view"] ? (
+              <button className="lead ev-next-action" onClick={() => setTab("attendees")}>
+                View registrations
+              </button>
+            ) : null}
+          </div>
+          {permissions["registrations.view"] && maxCapacity > 0 && (
+            <div className="ev-capacity">
+              <div className="h-1.5 bg-muted rounded-full" aria-hidden="true">
+                <div className="h-full bg-primary rounded-full" style={{ width: `${capacityPct}%` }} />
+              </div>
+              <small>
+                {activeSeats} of {maxCapacity} seats active · {summary.pending} pending · {data.flagged}{" "}
+                flagged{canViewFinance ? ` · ${data.requests} refund requests` : ""}
+              </small>
             </div>
-          )}
-          {canViewFinance && (
-            <p className="mt-4">
-              Collected · {money(summary.paidAmount || 0)} · {data.flagged} flagged
-            </p>
           )}
         </section>
       )}
@@ -500,6 +606,7 @@ export default function EventWorkspace() {
             eventStatus={eventStatus}
             manage={!!permissions["registrations.manage"]}
             finance={canViewFinance}
+            detail={data.detail ?? null}
           />
         )}
         {data.tab === "attendance" && (
@@ -693,6 +800,7 @@ function AttendeesTab({
   eventStatus,
   manage,
   finance,
+  detail,
 }: {
   eventId: string;
   page: Awaited<ReturnType<typeof listRegistrations>>;
@@ -700,9 +808,48 @@ function AttendeesTab({
   eventStatus: string;
   manage: boolean;
   finance: boolean;
+  detail: Awaited<ReturnType<typeof loadRegistrationDetail>>;
 }) {
-  const [, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [query, setQuery] = useState(filters.q);
+  const detailFetcher = useFetcher<{ ok: boolean; message?: string; error?: string }>();
+  const openDetail = (id: string) => {
+    const params = new URLSearchParams(searchParams);
+    params.set("tab", "attendees");
+    params.set("registration", id);
+    setSearchParams(params, { replace: true });
+  };
+  const closeDetail = () => {
+    const id = detail?.registration.id;
+    const params = new URLSearchParams(searchParams);
+    params.delete("registration");
+    setSearchParams(params, { replace: true });
+    void id; // focus restored by the effect below
+  };
+  const detailUrl = detail ? `/admin/registrations/${detail.registration.id}` : undefined;
+  const detailCommand = (actionName: string) => {
+    if (!detailUrl) return;
+    const body = new FormData();
+    body.set("intent", actionName);
+    detailFetcher.submit(body, { method: "post", action: detailUrl });
+  };
+  const detailResend = (kind: "ticket" | "receipt") => {
+    if (!detailUrl) return;
+    const body = new FormData();
+    body.set("intent", "resend");
+    body.set("kind", kind);
+    detailFetcher.submit(body, { method: "post", action: detailUrl });
+  };
+
+  const wasDetailRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (detail) wasDetailRef.current = detail.registration.id;
+    else if (wasDetailRef.current) {
+      const id = wasDetailRef.current;
+      wasDetailRef.current = null;
+      document.querySelector<HTMLElement>(`[data-registration-row="${CSS.escape(id)}"]`)?.focus();
+    }
+  }, [detail]);
   const update = (next: Partial<typeof filters>) => {
     const merged = { ...filters, ...next };
     const params = new URLSearchParams();
@@ -772,7 +919,12 @@ function AttendeesTab({
           {!page.total ? (
             <p className="py-8">No attendees match. Try another name or clear the filters.</p>
           ) : (
-            <Register rows={page.registrations} manage={manage} />
+            <Register
+              rows={page.registrations}
+              manage={manage}
+              bulkScopeLabel={`attendees of this event matching the current filters (page ${filters.page}, max 40 per send)`}
+              onOpen={(row) => openDetail(row.id)}
+            />
           )}
         </div>
         {page.total > page.perPage && (
@@ -806,6 +958,15 @@ function AttendeesTab({
           </p>
         )}
       </CardContent>
+      <RegistrationDetailDialog
+        detail={detail}
+        onClose={closeDetail}
+        onCommand={detailCommand}
+        onResend={detailResend}
+        pending={detailFetcher.state !== "idle"}
+        message={detailFetcher.state === "idle" && detailFetcher.data?.ok ? detailFetcher.data.message : undefined}
+        error={detailFetcher.data?.error}
+      />
     </Card>
   );
 }

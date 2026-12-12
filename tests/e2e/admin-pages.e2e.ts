@@ -28,6 +28,7 @@ const PAGES: Array<[string, RegExp]> = [
 	["/admin/people", /account|member|people/i],
 	["/admin/people?tab=execom", /committee|member/i],
 	["/admin/people?tab=access", /appointment|assignment/i],
+	["/admin/societies", /societ/i],
 	["/admin/website", /societ/i],
 	["/admin/settings", /findings|record counts/i],
 	["/admin/check-in", /check.?in|attendee/i],
@@ -42,7 +43,8 @@ const RETIRED: Array<[string, string]> = [
 	["/admin/access", "/admin/people?tab=access"],
 	["/admin/execom", "/admin/people?tab=execom"],
 	["/admin/registrations", "/admin/events/registrations"],
-	["/admin/societies", "/admin/website"],
+	// /admin/website is not retired-redirected: it mounts the societies
+	// module directly so a stale form post to the old address still works.
 ];
 
 interface NetworkEntry {
