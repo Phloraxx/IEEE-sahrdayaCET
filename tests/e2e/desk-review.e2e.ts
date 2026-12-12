@@ -10,7 +10,7 @@ test("branch desk review", async ({ page, context }) => {
   const eventPath = `/admin/events/${event.id}`;
   const routes: Record<string, string> = {
     overview: "",
-    "website-empty": "/website",
+    "website-empty": "/societies",
     events: "/events",
     new: "/events/new",
     event: `/events/${event.id}`,
@@ -22,8 +22,8 @@ test("branch desk review", async ({ page, context }) => {
     committee: "/people?tab=execom",
     profile: "/people?tab=execom&member=new",
     access: "/people?tab=access",
-    website: "/website",
-    society: "/website?society=soc-ieee-sb",
+    website: "/societies",
+    society: "/societies?society=soc-ieee-sb",
     settings: "/settings",
     scan: `/check-in?event=${event.id}`,
     closeout: `/events/${f.events.qualified!.id}?tab=closeout`,

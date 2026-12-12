@@ -137,7 +137,7 @@ test("one navigation, persisted collapse and a delayed skeleton on slow links", 
   await page.reload();
   await expect(page.getByRole("button", { name: "Expand navigation" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-hydrated", "true");
-  await page.route("**/admin/website.data*", async (route) => {
+  await page.route("**/admin/societies.data*", async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 900));
     await route.continue();
   });

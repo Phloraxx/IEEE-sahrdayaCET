@@ -1,14 +1,22 @@
 /**
- * `/admin/website` — the public identity of the branch.
+ * `/admin/societies` — the public identity of the branch.
  *
  * Societies (name, slug, biography, artwork, visibility, WhatsApp link) were
  * three routes and a client form that loaded a society, then uploaded files
  * through a second request. One workspace, one loader, one action that writes
- * the row and its artwork together.
+ * the row and its artwork together. The legacy `/admin/website` address
+ * mounts this same module (see routes.ts), so existing links and form posts
+ * to the old address keep working.
+ *
+ * The directory is identity-first: contained logo (or a name-derived
+ * initials tile when the file is missing), name, slug once in mono, owner,
+ * and an inline visibility switch. Editing happens in the inspector beside
+ * the list on wide screens and in a bottom sheet on narrow ones, driven by
+ * the `?society=` URL state so list position and filters survive a round trip.
  */
-import { Link, useFetcher, useLoaderData } from "react-router";
+import { Link, useFetcher, useLoaderData, useNavigate } from "react-router";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { Building2, Eye, EyeOff, Pencil, Plus } from "lucide-react";
+import { ChevronRight, Eye, EyeOff, Plus, X } from "lucide-react";
 
 import { SearchField } from "@/components/admin/search-field";
 import { Badge } from "@/components/ui/badge";
@@ -16,7 +24,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { buildFileUrl } from "@/lib/records";
 import { adminMeta } from "@/lib/admin-meta";
 import { AppError } from "@/server/http/errors";
 import { canBranch, requireWorkspace, withAppErrors } from "@/server/admin/guard";
@@ -24,7 +31,7 @@ import { listSocieties } from "@/server/admin/directory";
 import { createCatalogRecord, updateCatalogRecord } from "@/server/admin/catalog";
 import { storeImageUpload } from "@/server/uploads/store";
 import { hasScopedWorkspaceCapability } from "@/lib/workspace-permissions";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export const loader = ({ request }: LoaderFunctionArgs) =>
   withAppErrors(async () => {
@@ -117,59 +124,156 @@ export async function action({ request }: ActionFunctionArgs) {
 
 type Society = Awaited<ReturnType<typeof listSocieties>>[number] & { editable: boolean };
 
+/** Admin-scoped artwork URL: works for hidden societies, unlike the public files route. */
+function adminArtwork(id: string, field: "logo" | "banner", filename: string) {
+  return `/api/admin/societies/${encodeURIComponent(id)}/${field}/${encodeURIComponent(filename)}`;
+}
+
+/** One consistent fallback style: initials derived from the society name. */
+function societyInitials(name: string) {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "?";
+  if (words.length === 1) return (words[0]!.slice(0, 2) || "?").toUpperCase();
+  return (words[0]![0]! + words[1]![0]!).toUpperCase();
+}
+
+function SocietyTile({ society, small = false }: { society: Society; small?: boolean }) {
+  const [broken, setBroken] = useState(false);
+  useEffect(() => setBroken(false), [society.id, society.logo]);
+  if (society.logo && !broken) {
+    return (
+      <span className={`soc-tile${small ? " soc-tile-sm" : ""}`} aria-hidden="true">
+        <img
+          src={adminArtwork(society.id, "logo", society.logo)}
+          alt=""
+          className="soc-tile-img"
+          onError={() => setBroken(true)}
+        />
+      </span>
+    );
+  }
+  return (
+    <span className={`soc-tile soc-tile-fallback${small ? " soc-tile-sm" : ""}`} aria-hidden="true">
+      {societyInitials(society.name)}
+    </span>
+  );
+}
+
 export default function AdminWebsite() {
   const { societies, editingId, canEdit, canPublish, canCreate } = useLoaderData<typeof loader>();
+  const navigate = useNavigate();
+  const wasEditing = useRef("");
 
-  if (editingId) {
-    const society = societies.find((candidate) => candidate.id === editingId);
-    if (editingId !== "new" && !society) {
-      return (
-        <Card>
-          <CardContent className="p-8 text-sm">
-            That society no longer exists.{" "}
-            <Link className="underline" to="/admin/website">
-              Back to the directory
-            </Link>
-          </CardContent>
-        </Card>
-      );
+  // Esc closes the inspector; focus returns to the row that opened it.
+  useEffect(() => {
+    if (editingId) wasEditing.current = editingId;
+    else if (wasEditing.current) {
+      const id = wasEditing.current;
+      wasEditing.current = "";
+      document.querySelector<HTMLElement>(`[data-society-row="${CSS.escape(id)}"]`)?.focus();
     }
-    if (editingId === "new" && !canCreate) {
-      return (
-        <Card>
-          <CardContent className="p-8">
-            <h2 className="text-base font-semibold">Only a platform administrator can create a society</h2>
-            <p className="mt-2 text-sm text-muted-foreground">
-              A new society is created hidden and published by a platform administrator. Your appointment lets you
-              edit the societies assigned to you.
-            </p>
-          </CardContent>
-        </Card>
-      );
-    }
-    if (!canEdit || (society && !society.editable)) {
-      return (
-        <Card>
-          <CardContent className="p-8 text-sm text-muted-foreground">
-            Society editing is not assigned to you.
-          </CardContent>
-        </Card>
-      );
-    }
-    return <SocietyForm society={society} canPublish={canPublish} />;
+  }, [editingId]);
+  useEffect(() => {
+    if (!editingId) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") void navigate("/admin/societies");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [editingId, navigate]);
+
+  const editing = societies.find((candidate) => candidate.id === editingId);
+  if (editingId && editingId !== "new" && !editing) {
+    return (
+      <Card>
+        <CardContent className="p-8 text-sm">
+          That society no longer exists.{" "}
+          <Link className="underline" to="/admin/societies">
+            Back to the directory
+          </Link>
+        </CardContent>
+      </Card>
+    );
+  }
+  if (editingId === "new" && !canCreate) {
+    return (
+      <Card>
+        <CardContent className="p-8">
+          <h2 className="text-base font-semibold">Only a platform administrator can create a society</h2>
+          <p className="mt-2 text-sm text-muted-foreground">
+            A new society is created hidden and published by a platform administrator. Your appointment lets you
+            edit the societies assigned to you.
+          </p>
+        </CardContent>
+      </Card>
+    );
+  }
+  if (editingId && (!canEdit || (editing && !editing.editable))) {
+    return (
+      <Card>
+        <CardContent className="p-8 text-sm text-muted-foreground">Society editing is not assigned to you.</CardContent>
+      </Card>
+    );
   }
 
-  return <SocietyDirectory societies={societies} canEdit={canEdit} canCreate={canCreate} />;
+  return (
+    <div className="soc-layout">
+      <SocietyDirectory
+        societies={societies}
+        canEdit={canEdit}
+        canCreate={canCreate}
+        canPublish={canPublish}
+        editingId={editingId}
+      />
+      {editingId && <SocietyInspector society={editing} canPublish={canPublish} />}
+    </div>
+  );
+}
+
+function VisibilityToggle({ society }: { society: Society }) {
+  const fetcher = useFetcher<{ ok: boolean; error?: string }>();
+  const pending = fetcher.state !== "idle";
+  const visible = !society.isHidden;
+  return (
+    <fetcher.Form method="post" className="soc-vis-form">
+      <input type="hidden" name="intent" value="society-visibility" />
+      <input type="hidden" name="societyId" value={society.id} />
+      <input type="hidden" name="hidden" value={visible ? "true" : "false"} />
+      <span className={`soc-vis-label${visible ? "" : " is-hidden"}`}>
+        {visible ? <Eye size={14} /> : <EyeOff size={14} />}
+        {visible ? "Public" : "Hidden"}
+      </span>
+      <button
+        type="submit"
+        role="switch"
+        aria-checked={visible}
+        disabled={pending}
+        aria-label={`${visible ? "Hide" : "Publish"} ${society.name}`}
+        className={`soc-switch${visible ? " is-on" : ""}`}
+      >
+        <span aria-hidden="true" />
+      </button>
+      {fetcher.data?.error && (
+        <span role="alert" className="soc-vis-error">
+          {fetcher.data.error}
+        </span>
+      )}
+    </fetcher.Form>
+  );
 }
 
 function SocietyDirectory({
   societies,
   canEdit,
   canCreate,
+  canPublish,
+  editingId,
 }: {
   societies: Society[];
   canEdit: boolean;
   canCreate: boolean;
+  canPublish: boolean;
+  editingId: string;
 }) {
   const [search, setSearch] = useState("");
   const filtered = search.trim()
@@ -179,284 +283,277 @@ function SocietyDirectory({
     : societies;
 
   return (
-    <div className="space-y-5">
+    <div className="soc-directory">
       <div className="title-line">
         <div>
           <h1>Societies</h1>
-          <small>{societies.length} profiles · Hidden societies stay accessible by direct link.</small>
+          <small>
+            {societies.length} profiles · Hidden societies are not listed publicly and their public pages return
+            404.
+          </small>
         </div>
-        {canCreate && (
-          <Link className="lead" to="/admin/website?society=new">
-            <Plus />
-            New society
-          </Link>
-        )}
+        <div className="soc-head-actions">
+          <div className="soc-search">
+            <SearchField label="Search societies" placeholder="Search by name or slug…" value={search} onChange={setSearch} />
+          </div>
+          {canCreate && (
+            <Link className="lead" to="/admin/societies?society=new">
+              <Plus />
+              New society
+            </Link>
+          )}
+        </div>
       </div>
-      <SearchField
-        label="Search societies"
-        placeholder="Search by name or slug…"
-        value={search}
-        onChange={setSearch}
-      />
 
-      <div className="directory-list divide-y divide-border">
-        <div className="hidden grid-cols-[1.4fr_1fr_74px_64px_134px] gap-4 px-4 py-2.5 text-xs font-medium uppercase tracking-wider text-muted-foreground md:grid">
-          <span>Society</span>
-          <span>Slug</span>
-          <span>Officers</span>
-          <span>Events</span>
-          <span className="text-right">State</span>
-        </div>
+      <div className="directory-list soc-list">
         {filtered.length === 0 ? (
           <p className="px-4 py-12 text-center text-sm text-muted-foreground">No societies match.</p>
         ) : (
-          filtered.map((society) => (
-            <div
-              key={society.id}
-              className="record grid gap-3 px-4 py-3 transition-colors hover:bg-muted/40 grid-cols-2 md:grid-cols-[1.4fr_1fr_74px_64px_134px] md:items-center md:gap-4"
-            >
-              <div className="col-span-full md:col-span-1 flex min-w-0 items-center gap-3">
-                {society.logo ? (
-                  <img
-                    src={buildFileUrl("societies", society.id, society.logo)}
-                    alt=""
-                    className="h-8 w-8 shrink-0 rounded-md object-cover"
-                  />
+          filtered.map((society) => {
+            const selected = editingId === society.id;
+            const open = canEdit && society.editable;
+            return (
+              <div key={society.id} className={`soc-row${selected ? " is-selected" : ""}`}>
+                {open ? (
+                  <Link
+                    to={`/admin/societies?society=${society.id}`}
+                    className="soc-main"
+                    data-society-row={society.id}
+                    aria-current={selected ? "true" : undefined}
+                    aria-label={`Edit ${society.name}`}
+                  >
+                    <SocietyTile society={society} />
+                    <span className="soc-id">
+                      <span className="soc-name">{society.name}</span>
+                      <small className="soc-slug">/societies/{society.slug}</small>
+                    </span>
+                    <span className="soc-owner">
+                      {society.ownerName || "No chair recorded"}
+                      <small>owner</small>
+                    </span>
+                    <span className="soc-counts" aria-label={`${society.execomCount} officers, ${society.eventCount} events`}>
+                      <span>{society.execomCount} officers</span>
+                      <span>{society.eventCount} events</span>
+                    </span>
+                    <ChevronRight className="soc-chev" aria-hidden="true" />
+                  </Link>
                 ) : (
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-muted">
-                    <Building2 className="h-4 w-4 text-muted-foreground" />
+                  <span className="soc-main" data-society-row={society.id}>
+                    <SocietyTile society={society} />
+                    <span className="soc-id">
+                      <span className="soc-name">{society.name}</span>
+                      <small className="soc-slug">/societies/{society.slug}</small>
+                    </span>
+                    <span className="soc-owner">
+                      {society.ownerName || "No chair recorded"}
+                      <small>owner</small>
+                    </span>
+                    <span className="soc-counts" aria-label={`${society.execomCount} officers, ${society.eventCount} events`}>
+                      <span>{society.execomCount} officers</span>
+                      <span>{society.eventCount} events</span>
+                    </span>
                   </span>
                 )}
-                <div className="min-w-0">
-                  {society.editable ? (
-                    <Link
-                      to={`/admin/website?society=${society.id}`}
-                      className="truncate text-sm font-medium hover:underline"
-                    >
-                      {society.name}
-                    </Link>
-                  ) : (
-                    <Link to={`/societies/${society.slug}`}>{society.name}</Link>
-                  )}
-                  <p className="truncate text-xs text-muted-foreground md:hidden">/{society.slug}</p>
-                </div>
-              </div>
-              <div className="truncate font-mono text-xs text-muted-foreground">/{society.slug}</div>
-              <div className="text-sm tabular-nums text-muted-foreground">
-                {society.execomCount} <span className="md:hidden">officers</span>
-              </div>
-              <div className="text-sm tabular-nums text-muted-foreground">
-                {society.eventCount} <span className="md:hidden">events</span>
-              </div>
-              <div className="col-span-full md:col-span-1 flex items-center md:justify-end gap-2">
-                <Badge variant={society.isHidden ? "outline" : "secondary"}>
-                  {society.isHidden ? "Hidden" : "Published"}
-                </Badge>
-                {canEdit && society.editable && (
-                  <Link
-                    to={`/admin/website?society=${society.id}`}
-                    aria-label={`Edit ${society.name}`}
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                  </Link>
+                {canPublish && society.editable ? (
+                  <VisibilityToggle society={society} />
+                ) : (
+                  <Badge variant={society.isHidden ? "outline" : "secondary"}>
+                    {society.isHidden ? "Hidden" : "Public"}
+                  </Badge>
                 )}
               </div>
-            </div>
-          ))
+            );
+          })
         )}
       </div>
     </div>
   );
 }
 
-function SocietyForm({ society, canPublish }: { society?: Society; canPublish: boolean }) {
+function SocietyInspector({ society, canPublish }: { society?: Society; canPublish: boolean }) {
   const fetcher = useFetcher<{ ok: boolean; message?: string; error?: string }>();
   const pending = fetcher.state !== "idle";
   const [preview, setPreview] = useState<{ logo?: string; banner?: string }>({});
+  const [hidden, setHidden] = useState(society?.isHidden ?? true);
+  const nameRef = useRef<HTMLInputElement>(null);
+  useEffect(() => setHidden(society?.isHidden ?? true), [society?.id, society?.isHidden]);
+  useEffect(() => {
+    nameRef.current?.focus();
+  }, [society?.id]);
 
   return (
-    <div className="space-y-5">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <p className="text-xs font-medium text-muted-foreground">Societies</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">{society ? society.name : "New society"}</h1>
+    <aside className="soc-inspector" role="dialog" aria-modal="false" aria-labelledby="soc-inspector-title">
+      <div className="soc-sheet-handle" aria-hidden="true" />
+      <div className="soc-inspector-head">
+        <div className="min-w-0">
+          <h2 id="soc-inspector-title">{society ? society.name : "New society"}</h2>
+          {society && <small className="soc-slug">/societies/{society.slug} · slug is locked</small>}
         </div>
-        <Button variant="outline" size="sm" asChild>
-          <Link to="/admin/website">Back to directory</Link>
-        </Button>
+        <Link className="soc-close" to="/admin/societies" aria-label="Close editor">
+          <X size={18} />
+        </Link>
       </div>
 
-      <Card>
-        <CardContent className="p-6">
-          <fetcher.Form method="post" encType="multipart/form-data" className="society-editor grid gap-4">
-            <input type="hidden" name="intent" value="society-save" />
-            <input type="hidden" name="societyId" value={society?.id ?? ""} />
+      <fetcher.Form method="post" encType="multipart/form-data" className="society-editor grid gap-4">
+        <input type="hidden" name="intent" value="society-save" />
+        <input type="hidden" name="societyId" value={society?.id ?? ""} />
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="grid gap-1.5">
-                <Label htmlFor="soc-name">Name *</Label>
-                <Input id="soc-name" name="name" defaultValue={society?.name ?? ""} maxLength={120} required />
-              </div>
-              <div className="grid gap-1.5">
-                <Label htmlFor="soc-slug">Slug *</Label>
-                <Input id="soc-slug" name="slug" defaultValue={society?.slug ?? ""} maxLength={80} required />
-                <p className="text-xs text-muted-foreground">
-                  The public address is /societies/&lt;slug&gt;. Changing it breaks existing links.
-                </p>
-              </div>
-            </div>
-
-            <div className="grid gap-1.5">
-              <Label htmlFor="soc-bio">Biography</Label>
-              <textarea
-                id="soc-bio"
-                name="bio"
-                defaultValue={society?.bio ?? ""}
-                rows={6}
-                maxLength={8000}
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              />
-            </div>
-
-            <div className="grid gap-1.5">
-              <Label htmlFor="soc-whatsapp">Default WhatsApp link</Label>
-              <Input
-                id="soc-whatsapp"
-                name="defaultWhatsappLink"
-                defaultValue={society?.whatsappLink ?? ""}
-                maxLength={500}
-                placeholder="https://chat.whatsapp.com/…"
-              />
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="grid gap-1.5">
-                <Label htmlFor="soc-logo">Logo</Label>
-                <Input
-                  id="soc-logo"
-                  name="logo"
-                  type="file"
-                  accept="image/*"
-                  onChange={(event) =>
-                    setPreview({
-                      ...preview,
-                      logo: event.target.files?.[0] ? URL.createObjectURL(event.target.files[0]) : undefined,
-                    })
-                  }
-                />
-                {(preview.logo || society?.logo) && (
-                  <img
-                    src={preview.logo ?? buildFileUrl("societies", society!.id, society!.logo)}
-                    alt=""
-                    className="mt-2 h-12 w-12 rounded-md object-cover"
-                  />
-                )}
-              </div>
-              <div className="grid gap-1.5">
-                <Label htmlFor="soc-banner">Banner</Label>
-                <Input
-                  id="soc-banner"
-                  name="banner"
-                  type="file"
-                  accept="image/*"
-                  onChange={(event) =>
-                    setPreview({
-                      ...preview,
-                      banner: event.target.files?.[0] ? URL.createObjectURL(event.target.files[0]) : undefined,
-                    })
-                  }
-                />
-                {(preview.banner || society?.banner) && (
-                  <img
-                    src={preview.banner ?? buildFileUrl("societies", society!.id, society!.banner)}
-                    alt=""
-                    className="mt-2 h-12 w-full rounded-md object-cover"
-                  />
-                )}
-              </div>
-            </div>
-
-            {canPublish && society && (
-              <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/25 px-3 py-2">
-                <input
-                  id="soc-hidden"
-                  name="isHidden"
-                  type="checkbox"
-                  defaultChecked={society.isHidden}
-                  className="h-4 w-4"
-                />
-                <Label htmlFor="soc-hidden">Hidden from the public directory</Label>
-                {society.isHidden ? (
-                  <EyeOff className="h-4 w-4 text-muted-foreground" />
-                ) : (
-                  <Eye className="h-4 w-4 text-muted-foreground" />
-                )}
-              </div>
-            )}
-
-            {fetcher.data?.error && (
-              <p
-                role="alert"
-                className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive"
-              >
-                {fetcher.data.error}
-              </p>
-            )}
-            {fetcher.data?.ok && (
-              <p className="rounded-md border border-success/30 bg-success/5 px-3 py-2 text-sm text-success">
-                {fetcher.data.message}
-              </p>
-            )}
-
-            <div className="flex items-center justify-end gap-2 border-t border-border pt-4">
-              <Button type="button" variant="outline" asChild>
-                <Link to="/admin/website">Cancel</Link>
-              </Button>
-              <Button type="submit" disabled={pending}>
-                {pending ? "Saving…" : society ? "Save society" : "Create hidden society"}
-              </Button>
-            </div>
-          </fetcher.Form>
-        </CardContent>
-      </Card>
-
-      {society && canPublish && <VisibilityCommand society={society} />}
-    </div>
-  );
-}
-
-function VisibilityCommand({ society }: { society: Society }) {
-  const fetcher = useFetcher<{ ok: boolean; message?: string; error?: string }>();
-  const pending = fetcher.state !== "idle";
-  return (
-    <Card>
-      <CardContent className="flex flex-wrap items-center justify-between gap-3 p-6">
-        <div>
-          <h2 className="text-sm font-semibold">
-            {society.isHidden ? "Publish this society" : "Hide this society"}
-          </h2>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {society.isHidden
-              ? "Publishing adds it to the public directory and sitemap."
-              : "Hiding removes it from the directory. The page stays reachable by direct link."}
-          </p>
-          {fetcher.data?.error && (
-            <p role="alert" className="mt-2 text-xs text-destructive">
-              {fetcher.data.error}
-            </p>
-          )}
+        <div className="grid gap-1.5">
+          <Label htmlFor="soc-name">Name *</Label>
+          <Input id="soc-name" ref={nameRef} name="name" defaultValue={society?.name ?? ""} maxLength={120} required />
         </div>
-        <fetcher.Form method="post">
-          <input type="hidden" name="intent" value="society-visibility" />
-          <input type="hidden" name="societyId" value={society.id} />
-          <input type="hidden" name="hidden" value={society.isHidden ? "false" : "true"} />
-          <Button type="submit" variant={society.isHidden ? "default" : "outline"} disabled={pending}>
-            {pending ? "Working…" : society.isHidden ? "Publish society" : "Hide society"}
+        <div className="grid gap-1.5">
+          <Label htmlFor="soc-slug">Slug *</Label>
+          <Input
+            id="soc-slug"
+            name="slug"
+            defaultValue={society?.slug ?? ""}
+            maxLength={80}
+            required={!society}
+            readOnly={Boolean(society)}
+            aria-readonly={Boolean(society)}
+          />
+          <p className="text-xs text-muted-foreground">
+            {society
+              ? "The public address is /societies/<slug>. It is locked here because changing it breaks existing links."
+              : "The public address will be /societies/<slug>."}
+          </p>
+        </div>
+
+        <div className="grid gap-1.5">
+          <Label htmlFor="soc-bio">Biography</Label>
+          <textarea
+            id="soc-bio"
+            name="bio"
+            defaultValue={society?.bio ?? ""}
+            rows={4}
+            maxLength={8000}
+            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+          />
+        </div>
+
+        <div className="grid gap-1.5">
+          <Label htmlFor="soc-whatsapp">Default WhatsApp link</Label>
+          <Input
+            id="soc-whatsapp"
+            name="defaultWhatsappLink"
+            defaultValue={society?.whatsappLink ?? ""}
+            maxLength={500}
+            placeholder="https://chat.whatsapp.com/…"
+          />
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-1.5">
+            <Label htmlFor="soc-logo">Logo</Label>
+            <Input
+              id="soc-logo"
+              name="logo"
+              type="file"
+              accept="image/*"
+              onChange={(event) =>
+                setPreview({
+                  ...preview,
+                  logo: event.target.files?.[0] ? URL.createObjectURL(event.target.files[0]) : undefined,
+                })
+              }
+            />
+            {(preview.logo || society?.logo) &&
+              (preview.logo ? (
+                <img src={preview.logo} alt="" className="mt-2 h-12 w-12 rounded-md object-contain" />
+              ) : (
+                <span className="mt-2 inline-block">
+                  <SocietyTile society={society!} />
+                </span>
+              ))}
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="soc-banner">Banner</Label>
+            <Input
+              id="soc-banner"
+              name="banner"
+              type="file"
+              accept="image/*"
+              onChange={(event) =>
+                setPreview({
+                  ...preview,
+                  banner: event.target.files?.[0] ? URL.createObjectURL(event.target.files[0]) : undefined,
+                })
+              }
+            />
+            {(preview.banner || society?.banner) && (
+              <img
+                src={preview.banner ?? adminArtwork(society!.id, "banner", society!.banner)}
+                alt=""
+                className="mt-2 h-12 w-full rounded-md object-cover"
+                onError={(event) => {
+                  event.currentTarget.hidden = true;
+                }}
+              />
+            )}
+          </div>
+        </div>
+
+        {canPublish && (
+          <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/25 px-3 py-2">
+            <input
+              id="soc-hidden"
+              name="isHidden"
+              type="checkbox"
+              checked={hidden}
+              onChange={(event) => setHidden(event.target.checked)}
+              className="h-4 w-4"
+            />
+            <Label htmlFor="soc-hidden">Hidden from the public directory</Label>
+            {hidden ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+          </div>
+        )}
+
+        {society && (
+          <div className="soc-preview" aria-label="Public result preview">
+            <h3>Public result — ieeesahrdaya.com/societies</h3>
+            {hidden ? (
+              <p className="soc-preview-note">
+                Not listed publicly. The society does not appear in the public directory, and its public page
+                returns 404 while it is hidden.
+              </p>
+            ) : (
+              <>
+                <div className="soc-preview-row">
+                  <SocietyTile society={society} small />
+                  <span className="min-w-0">
+                    <b>{society.name}</b>
+                    <small>ieeesahrdaya.com/societies/{society.slug}</small>
+                  </span>
+                  <Badge variant="secondary">Listed</Badge>
+                </div>
+                <p className="soc-preview-note">This is what a visitor sees in the public directory.</p>
+              </>
+            )}
+          </div>
+        )}
+
+        {fetcher.data?.error && (
+          <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+            {fetcher.data.error}
+          </p>
+        )}
+        {fetcher.data?.ok && (
+          <p className="rounded-md border border-success/30 bg-success/5 px-3 py-2 text-sm text-success">
+            {fetcher.data.message}
+          </p>
+        )}
+
+        <div className="flex items-center justify-end gap-2 border-t border-border pt-4">
+          <Button type="button" variant="outline" asChild>
+            <Link to="/admin/societies">Cancel</Link>
           </Button>
-        </fetcher.Form>
-      </CardContent>
-    </Card>
+          <Button type="submit" disabled={pending}>
+            {pending ? "Saving…" : society ? "Save society" : "Create hidden society"}
+          </Button>
+        </div>
+      </fetcher.Form>
+    </aside>
   );
 }
 

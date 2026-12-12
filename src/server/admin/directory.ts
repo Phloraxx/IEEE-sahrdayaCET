@@ -35,6 +35,8 @@ export interface AdminSocietyRow extends SocietyOption {
   whatsappLink: string;
   execomCount: number;
   eventCount: number;
+  /** First recorded chair (society_chairs order), or "" when none is recorded. */
+  ownerName: string;
 }
 
 /**
@@ -47,11 +49,14 @@ export async function listSocieties(): Promise<AdminSocietyRow[]> {
   const result = await query<{
     id: string; name: string; slug: string; bio: string | null; logo: string | null;
     banner: string | null; default_whatsapp_link: string | null; is_hidden: number;
-    execom_count: number; event_count: number;
+    execom_count: number; event_count: number; owner_name: string | null;
   }>(
     `SELECT s.id, s.name, s.slug, s.bio, s.logo, s.banner, s.default_whatsapp_link, s.is_hidden,
             (SELECT count(*) FROM execom e WHERE e.society_id = s.id) AS execom_count,
-            (SELECT count(*) FROM events v WHERE v.society_id = s.id AND v.is_deleted = 0) AS event_count
+            (SELECT count(*) FROM events v WHERE v.society_id = s.id AND v.is_deleted = 0) AS event_count,
+            (SELECT COALESCE(u.display_name, u.name, '') FROM society_chairs c
+               JOIN users u ON u.id = c.user_id WHERE c.society_id = s.id
+              ORDER BY c.sort_order, u.name LIMIT 1) AS owner_name
        FROM societies s
       ORDER BY s.name ASC`,
   );
@@ -66,6 +71,7 @@ export async function listSocieties(): Promise<AdminSocietyRow[]> {
     whatsappLink: row.default_whatsapp_link ?? "",
     execomCount: row.execom_count,
     eventCount: row.event_count,
+    ownerName: row.owner_name ?? "",
   }));
 }
 

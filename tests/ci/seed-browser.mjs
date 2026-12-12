@@ -158,22 +158,50 @@ try {
   // -------------------------------------------------------------------------
   // Societies: four visible (the network needs > 3 nodes) and one hidden.
   // -------------------------------------------------------------------------
+  // 17 profiles (the staging-scale case the short seed hid), including
+  // hidden societies. Some carry real logo files on disk — hidden ones
+  // included, so the admin asset route and the initials fallback are both
+  // exercised; the rest have NULL logos and must render the fallback tile.
   const insertSociety = db.prepare(
     `INSERT INTO societies (id, name, slug, bio, logo, is_hidden, default_whatsapp_link, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, NULL, ?, NULL, ?, ?)`,
+		 VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?)`,
   );
   const societies = [
-    ["soc-ieee-sb", "IEEE Student Branch", "ieee-sb", "The branch that runs the programme.", 0, "ieee-sb"],
-    ["soc-wie", "Women in Engineering", "wie", "Women in Engineering affinity group.", 0, "wie"],
-    ["soc-sight", "SIGHT", "sight", "Special Interest Group on Humanitarian Technology.", 0, "sight"],
-    ["soc-ras", "Robotics & Automation", "ras", "Robotics and automation community.", 0, "ras"],
-    ["soc-sps", "Signal Processing Society", "sps", "Signal processing chapter.", 0, "sps"],
-    ["soc-hidden", "Hidden Society", "hidden-society", "Must never appear in a public listing.", 1, "hidden-society"],
+    ["soc-ieee-sb", "IEEE Student Branch", "ieee-sb", "The branch that runs the programme.", 0, "ieee-sb", true],
+    ["soc-wie", "Women in Engineering", "wie", "Women in Engineering affinity group.", 0, "wie", true],
+    ["soc-sight", "SIGHT", "sight", "Special Interest Group on Humanitarian Technology.", 0, "sight", false],
+    ["soc-ras", "Robotics & Automation", "ras", "Robotics and automation community.", 0, "ras", true],
+    ["soc-sps", "Signal Processing Society", "sps", "Signal processing chapter.", 0, "sps", false],
+    ["soc-cs", "Computer Society", "ieee-cs", "Computing, software and AI community.", 0, null, false],
+    ["soc-pes", "Power & Energy Society", "ieee-pes", "Power systems and renewable energy.", 0, null, true],
+    ["soc-comsoc", "Communications Society", "ieee-comsoc", "Networks and communications.", 0, null, false],
+    ["soc-embs", "Engineering in Medicine Society", "ieee-embs", "Biomedical engineering.", 1, null, true],
+    ["soc-cass", "Circuits & Systems Society", "ieee-cass", "Analog, digital and VLSI circuits.", 0, null, false],
+    ["soc-yp", "Young Professionals", "ieee-yp", "Early-career engineers.", 1, null, false],
+    ["soc-grss", "Geoscience & Remote Sensing Society", "ieee-grss", "Earth observation from space.", 0, null, false],
+    ["soc-aess", "Aerospace & Electronic Systems Society", "ieee-aess", "Avionics and aerospace systems.", 0, null, true],
+    ["soc-ies", "Industrial Electronics Society", "ieee-ies", "Industrial electronics and drives.", 0, null, false],
+    ["soc-tim", "Instrumentation & Measurement Society", "ieee-tim", "Sensors and measurement science.", 0, null, false],
+    ["soc-tems", "Technology & Engineering Management Society", "ieee-tems", "Leadership and management.", 1, null, false],
+    ["soc-hidden", "Hidden Society", "hidden-society", "Must never appear in a public listing.", 1, "hidden-society", true],
   ];
-  for (const [id, name, slug, bio, hidden, key] of societies) {
-    insertSociety.run(id, name, slug, bio, hidden, iso(), iso());
-    if (hidden === 0) manifest.societies[key] = { id, name, slug };
+  const seedPng = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=",
+    "base64",
+  );
+  for (const [id, name, slug, bio, hidden, key, hasLogo] of societies) {
+    const logo = hasLogo ? `${id}-logo.png` : null;
+    if (logo) {
+      const dir = join(uploadsDir, "societies", id);
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, logo), seedPng);
+    }
+    insertSociety.run(id, name, slug, bio, logo, hidden, iso(), iso());
+    if (hidden === 0 && key) manifest.societies[key] = { id, name, slug };
   }
+  // One recorded chair so the directory owner column has real data.
+  db.prepare(`INSERT INTO society_chairs (society_id, user_id, sort_order) VALUES (?, ?, 0)`)
+    .run("soc-ieee-sb", "e2e-user-chair");
 
   // -------------------------------------------------------------------------
   // Execom: unique names; one is the portfolio member `smoke.e2e.ts` names.
