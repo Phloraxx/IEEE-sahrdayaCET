@@ -56,11 +56,13 @@ declare global {
   }
 }
 
-type FeedbackKind = "success" | "duplicate" | "wrong" | "error";
+type FeedbackKind = "success" | "duplicate" | "wrong" | "invalid" | "offline" | "unknown" | "error";
 interface ScanFeedback {
   kind: FeedbackKind;
   title: string;
   message: string;
+  /** What the operator should do next — admission is never implied without a success result. */
+  recovery?: string;
   ticketId?: string;
   userName?: string;
   occurredAt?: string;
@@ -152,15 +154,82 @@ function defaultEvent(events: AttendanceContextEvent[], now: number): Attendance
   return events[0];
 }
 
+/**
+ * Map the attendance islands' actual response codes to distinct operator
+ * outcomes (audited in attendance/service.ts + workspace/service.ts):
+ * ALREADY_PRESENT/ALREADY_CHECKED_IN, WRONG_EVENT/WRONG_SESSION,
+ * REGISTRATION_NOT_FOUND + NOT_CONFIRMED + CHECKIN_* (invalid/not admitted),
+ * transport failures (no code) are unknown — never admission, never queued.
+ */
 function feedbackFromError(error: unknown): ScanFeedback {
   const parsed = attendanceRequestError(error);
+  if (typeof navigator !== "undefined" && !navigator.onLine) {
+    return {
+      kind: "offline",
+      title: "Offline — not admitted yet",
+      message: "Nothing was sent and nothing is queued on this device.",
+      recovery: "Reconnect, then scan the same ticket again. Admission is only confirmed when a success result shows.",
+    };
+  }
   if (parsed.code === "ALREADY_PRESENT" || parsed.code === "ALREADY_CHECKED_IN") {
-    return { kind: "duplicate", title: "Already recorded", message: parsed.message };
+    return {
+      kind: "duplicate",
+      title: "Already recorded",
+      message: parsed.message,
+      recovery: "This person is already in. Do not record them again — direct them in and move to the next ticket.",
+    };
   }
   if (parsed.code === "WRONG_EVENT" || parsed.code === "WRONG_SESSION") {
-    return { kind: "wrong", title: "Wrong event or session", message: parsed.message };
+    return {
+      kind: "wrong",
+      title: "Wrong event or session",
+      message: parsed.message,
+      recovery: "Not admitted here. Send the attendee to the correct event/session desk — do not override from this screen.",
+    };
   }
-  return { kind: "error", title: "Check-in failed", message: parsed.message };
+  if (
+    parsed.code === "REGISTRATION_NOT_FOUND" ||
+    parsed.code === "TICKET_REQUIRED" ||
+    parsed.code === "NOT_CONFIRMED" ||
+    parsed.code === "CHECKIN_NOT_ACTIVE" ||
+    parsed.code === "CHECKIN_DISABLED" ||
+    parsed.code === "SESSION_CHECKIN_DISABLED" ||
+    parsed.code === "ATTENDANCE_DISABLED"
+  ) {
+    return {
+      kind: "invalid",
+      title: "Not admitted",
+      message: parsed.message,
+      recovery:
+        "Check the ticket code and that the registration is confirmed. If it still looks wrong, ask the event lead — do not wave the attendee through and do not queue the scan.",
+    };
+  }
+  if (!parsed.code) {
+    return {
+      kind: "unknown",
+      title: "Outcome unknown",
+      message: parsed.message || "The request did not complete.",
+      recovery:
+        "The scan may not have reached the server. Check the present count / recent scans before scanning again — do not assume admission. Nothing is queued offline.",
+    };
+  }
+  return {
+    kind: "error",
+    title: "Check-in failed",
+    message: parsed.message,
+    recovery: "Not admitted on this attempt. Check attendance before retrying. No offline queue.",
+  };
+}
+
+function cameraErrorMessage(error: unknown): string {
+  const name = error && typeof error === "object" ? String((error as { name?: unknown }).name ?? "") : "";
+  if (name === "NotAllowedError")
+    return "Camera permission denied. Allow camera access for this site in your browser settings, or use manual ticket entry — nothing was scanned.";
+  if (name === "NotFoundError" || name === "OverconstrainedError")
+    return "No usable camera was found. Use manual ticket entry below.";
+  if (name === "NotReadableError")
+    return "The camera is busy or unavailable (another app may be using it). Close it and retry, or use manual ticket entry.";
+  return error instanceof Error && error.message ? error.message : "Camera permission was denied or unavailable.";
 }
 
 async function qrReader(): Promise<Detector> {
@@ -200,6 +269,7 @@ export default function AdminCheckIn() {
   const [scanning, setScanning] = useState(false);
   const [cameraError, setCameraError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [isOnline, setIsOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine);
   const [correction, setCorrection] = useState<CorrectionState | null>(null);
   const [correctionNote, setCorrectionNote] = useState("");
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -293,7 +363,12 @@ export default function AdminCheckIn() {
         return;
       }
       if (!navigator.onLine) {
-        setFeedback({ kind: "error", title: "Offline", message: "Nothing was sent. Reconnect and scan again." });
+        setFeedback({
+          kind: "offline",
+          title: "Offline — not admitted yet",
+          message: "Nothing was sent and nothing is queued on this device.",
+          recovery: "Reconnect, then scan the same ticket again. Admission is only confirmed when a success result shows.",
+        });
         stopScanner();
         return;
       }
@@ -313,7 +388,12 @@ export default function AdminCheckIn() {
           const next: ScanFeedback = {
             kind: result.replayed ? "duplicate" : "success",
             title: result.registration.userName || (result.replayed ? "Already recorded" : "Attendance recorded"),
-            message: `${result.replayed ? "Already recorded" : "Attendance recorded"} · ${result.registration.sessionTitle} · ${result.presentCount} present`,
+            message: result.replayed
+              ? "This same scan was retried — it was already recorded once. Admit this person; do not scan again."
+              : `Attendance recorded · ${result.registration.sessionTitle} · ${result.presentCount} present`,
+            recovery: result.replayed
+              ? "Network replay of the same scan: exactly one record exists, so admission is confirmed."
+              : undefined,
             ticketId: result.registration.ticketId,
             userName: result.registration.userName,
             occurredAt: result.registration.occurredAt,
@@ -339,9 +419,8 @@ export default function AdminCheckIn() {
       } catch (error) {
         if (camera) stopScanner();
         const next = feedbackFromError(error);
-        if (next.kind === "error") next.message += " Check attendance before retrying. No offline queue.";
         setFeedback(next);
-        operatorFeedback(next.kind);
+        operatorFeedback(next.kind === "duplicate" || next.kind === "wrong" ? next.kind : "error");
       } finally {
         busyRef.current = false;
         setSubmitting(false);
@@ -426,7 +505,7 @@ export default function AdminCheckIn() {
       scanTimerRef.current = window.setTimeout(scan, 220);
     } catch (error) {
       stopScanner();
-      setCameraError(error instanceof Error ? error.message : "Camera permission was denied or unavailable.");
+      setCameraError(cameraErrorMessage(error));
     }
   };
 
@@ -490,10 +569,12 @@ export default function AdminCheckIn() {
       (!selectedSession || !selectedSession.attendanceEnabled || !selectedSession.checkInEnabled));
   useEffect(() => {
     const offline = () => {
+      setIsOnline(false);
       stopScanner();
       setCameraError("Offline. Scanning stopped. Verify the last ticket before retrying.");
     };
     const online = () => {
+      setIsOnline(true);
       setCameraError("");
       void queryClient.invalidateQueries({ queryKey: ["attendance-context"] });
     };
@@ -525,6 +606,23 @@ export default function AdminCheckIn() {
           <p className="text-3xl font-semibold">{context.isError || sessionState.isError ? "—" : presentCount}</p>
         </div>
       </div>
+      {selectedEvent && (
+        <div
+          className="sticky top-2 z-10 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-border bg-card px-4 py-2.5 text-sm shadow-sm"
+          aria-label="Current check-in context"
+        >
+          <strong className="min-w-0 truncate">{selectedEvent.title}</strong>
+          <span className="text-muted-foreground">{selectedSession?.title || (selectedEvent.mode === "sessions" ? "Session attendance" : "Single check-in")}</span>
+          <span className="font-mono tabular-nums" aria-label="Present count">
+            {context.isError || sessionState.isError ? "—" : presentCount} present
+          </span>
+          {!isOnline && (
+            <span role="status" className="font-semibold text-danger">
+              Offline — scans are not queued
+            </span>
+          )}
+        </div>
+      )}
       {cameraError && (
         <p role="alert" className="text-danger font-semibold">
           {cameraError}
@@ -614,13 +712,14 @@ export default function AdminCheckIn() {
                 <Card
                   role={feedback.kind !== "success" ? "alert" : "status"}
                   aria-live={feedback.kind !== "success" ? "assertive" : "polite"}
-                  className={`scan-result ${feedback.kind === "success" ? "border-success/30 bg-success/5 backdrop-blur-sm" : feedback.kind === "error" ? "border-danger/30 bg-danger/5 backdrop-blur-sm" : "border-warning/30 bg-warning/5 backdrop-blur-sm"}`}
+                  className={`scan-result ${feedback.kind === "success" ? "border-success/30 bg-success/5 backdrop-blur-sm" : feedback.kind === "error" || feedback.kind === "invalid" || feedback.kind === "offline" || feedback.kind === "unknown" ? "border-danger/30 bg-danger/5 backdrop-blur-sm" : "border-warning/30 bg-warning/5 backdrop-blur-sm"}`}
                 >
                   <CardContent className="flex items-start gap-3 p-5">
                     {feedbackIcon}
                     <div className="min-w-0 flex-1">
                       <p className="text-2xl font-semibold">{feedback.title}</p>
                       <p className="mt-1 text-base font-semibold">{feedback.message}</p>
+                      {feedback.recovery && <p className="mt-1 text-sm text-foreground/80">{feedback.recovery}</p>}
                       {feedback.ticketId && (
                         <p className="mt-2 font-mono text-xs text-muted-foreground">{feedback.ticketId}</p>
                       )}
@@ -666,6 +765,17 @@ export default function AdminCheckIn() {
                 {scanning ? <CameraOff /> : <Camera />}
                 {scanning ? "Stop camera" : "Start continuous scan"}
               </Button>
+              {!scanning && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={scanDisabled}
+                  className="min-h-11 w-full"
+                  onClick={() => ticketInputRef.current?.focus()}
+                >
+                  No camera? Enter ticket manually
+                </Button>
+              )}
               <Card>
                 <CardContent className="p-5">
                   <div className="flex items-center justify-between gap-3">
