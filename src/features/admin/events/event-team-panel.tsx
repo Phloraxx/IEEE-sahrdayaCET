@@ -14,12 +14,11 @@ import {
   searchWorkspaceUsers,
 } from "@/lib/data/workspace.client";
 import { roleLabel, type WorkspaceRoleCode } from "@/lib/workspace-permissions";
-import { getWorkspaceMe } from "@/lib/data/workspace.client";
-import { useAuth } from "@/lib/auth-context";
+
 
 const EVENT_ROLES: WorkspaceRoleCode[] = ["organizer", "finance", "registration_staff", "checkin_staff", "content_editor"];
 
-export function EventTeamPanel({ eventId, societyId, canManage }: { eventId: string; societyId: string; canManage: boolean }) {
+export function EventTeamPanel({ eventId, higherScopeManager, canManage }: { eventId: string; higherScopeManager:boolean; canManage: boolean }) {
   const queryClient = useQueryClient();
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<{ id: string; name: string; email: string } | null>(null);
@@ -28,17 +27,6 @@ export function EventTeamPanel({ eventId, societyId, canManage }: { eventId: str
   const [startsAt, setStartsAt] = useState("");
   const [endsAt, setEndsAt] = useState("");
   const [error, setError] = useState("");
-  const { user } = useAuth();
-  const workspace = useQuery({
-    queryKey: ["workspace-me", user?.id ?? "anonymous"],
-    queryFn: getWorkspaceMe,
-    enabled: Boolean(user?.id),
-    staleTime: 30_000,
-  });
-  const higherScopeManager = Boolean(
-    workspace.data?.branchCapabilities.includes("assignments.manage") ||
-    workspace.data?.assignments.some((assignment) => assignment.active && assignment.scopeType === "society" && assignment.societyId === societyId && assignment.capabilities.includes("assignments.manage")),
-  );
   const grantableRoles = higherScopeManager ? EVENT_ROLES : EVENT_ROLES.filter((role) => ["registration_staff", "checkin_staff", "content_editor"].includes(role));
 
   const assignments = useQuery({
@@ -79,12 +67,12 @@ export function EventTeamPanel({ eventId, societyId, canManage }: { eventId: str
   return <div className="grid gap-5 xl:grid-cols-[0.9fr_1.1fr]">
     <Card><CardContent className="p-6">
       <h2 className="text-sm font-semibold">Add event staff</h2>
-      <p className="mt-1 text-xs leading-5 text-muted-foreground">Give temporary, event-only access. Check-in staff can scan tickets and view the attendee register for the assigned event.</p>
+      <p className="mt-1 text-xs leading-5 text-muted-foreground">Give temporary, event-only access. Check-in staff can scan tickets for this event. Add registration staff access separately for attendee lists.</p>
       <div className="mt-5 grid gap-4">
-        <div className="grid gap-1.5"><Label>Role</Label><Select value={roleCode} onValueChange={(value: WorkspaceRoleCode) => { setRoleCode(value); setTitle(""); }}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{grantableRoles.map((role) => <SelectItem key={role} value={role}>{roleLabel(role)}</SelectItem>)}</SelectContent></Select></div>
+        <div className="grid gap-1.5"><Label>Role</Label><Select value={roleCode} onValueChange={(value: WorkspaceRoleCode) => { setRoleCode(value); setTitle(""); }}><SelectTrigger aria-label="Team role"><SelectValue /></SelectTrigger><SelectContent>{grantableRoles.map((role) => <SelectItem key={role} value={role}>{roleLabel(role)}</SelectItem>)}</SelectContent></Select></div>
         <div className="grid gap-1.5"><Label>Account</Label>{selected ? <div className="rounded-lg border border-border px-3 py-2"><p className="text-sm font-medium">{selected.name || selected.email}</p><p className="text-xs text-muted-foreground">{selected.email}</p><Button variant="link" size="sm" className="h-auto p-0 text-xs" onClick={() => setSelected(null)}>Choose another</Button></div> : <><div className="relative"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name or email" className="pl-9" /></div>{query.trim().length >= 2 && <div className="max-h-40 overflow-y-auto rounded-lg border border-border">{users.data?.users.map((candidate) => <button type="button" key={candidate.id} className="block w-full border-b border-border px-3 py-2 text-left last:border-0 hover:bg-muted" onClick={() => { setSelected(candidate); setQuery(""); }}><p className="text-sm font-medium">{candidate.name || candidate.email}</p><p className="text-xs text-muted-foreground">{candidate.email}</p></button>)}{users.data && users.data.users.length === 0 && <p className="p-3 text-xs text-muted-foreground">No matching account.</p>}</div>}</>}</div>
         <div className="grid gap-1.5"><Label>Display title</Label><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={roleLabel(roleCode)} /></div>
-        <div className="grid gap-3 sm:grid-cols-2"><div className="grid gap-1.5"><Label>Access starts</Label><Input type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} /></div><div className="grid gap-1.5"><Label>Access ends</Label><Input type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} /></div></div>
+        <div className="grid gap-3 sm:grid-cols-2"><div className="grid gap-1.5"><Label>Access starts</Label><Input aria-label="Access starts" type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} /></div><div className="grid gap-1.5"><Label>Access ends</Label><Input aria-label="Access ends" type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} /></div></div>
         {error && <p className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">{error}</p>}
         <Button className="gap-2" disabled={!selected || createMutation.isPending} onClick={() => createMutation.mutate()}><UserPlus className="h-4 w-4" />Add to event</Button>
       </div>

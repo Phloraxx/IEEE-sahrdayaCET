@@ -40,6 +40,8 @@ can still resign. The decision is made inside the write transaction, after
 re-reading the actor's assignments, so a revocation that commits first cannot
 authorize the grant.
 
+The check-in staff assignment grants the desk only. Grant a separate registration assignment for roster access. A society or event assignment never grants the branch ledger. Apply finance checks before filtering and counting rows as well as when projecting results. Each ticket resend rechecks the operator and registration inside the transaction and records an audit entry. A queued email is not evidence of delivery.
+
 ### 2. Typed public readers & admin catalog (no generic records surface)
 
 The retired generic records endpoint and its former policy modules are gone. The rules they enforced now live at the two remaining

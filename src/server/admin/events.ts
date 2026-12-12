@@ -83,7 +83,7 @@ export async function listEventRows(
        FROM events e
        LEFT JOIN societies s ON s.id = e.society_id
       WHERE ${whereSql}
-      ORDER BY e.date DESC, e.title ASC
+      ORDER BY e.date DESC, e.title ASC, e.id
       LIMIT ? OFFSET ?`,
     [...params, perPage, (page - 1) * perPage],
   );

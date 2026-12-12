@@ -661,6 +661,24 @@ try {
   );
 
   assertSeedHealthy(db);
+
+  // Optional visual fixtures only. Never change the data used by the contract lane.
+  if (process.env.DESK_REVIEW === "1") {
+    db.exec(`
+      UPDATE users SET display_name='Anjali Thomas', name='Anjali Thomas' WHERE id='e2e-user-admin';
+      UPDATE events SET title=replace(title,'E2E ',''),
+        registered_count=(SELECT count(*) FROM registrations r WHERE r.event_id=events.id AND r.registration_status='confirmed');
+    `);
+    if (process.env.DESK_EMPTY === "1") {
+      db.exec("UPDATE events SET is_deleted=1; UPDATE notification_outbox SET status='sent';");
+    } else {
+      db.exec(`
+        UPDATE payments SET manual_review=1, review_reason='Check the captured amount against the receipt' WHERE id=(SELECT id FROM payments LIMIT 1);
+        UPDATE notification_outbox SET status='failed',attempts=8;
+        UPDATE registrations SET ticket_id=NULL WHERE id=(SELECT id FROM registrations WHERE payment_status='paid' LIMIT 1);
+      `);
+    }
+  }
 } finally {
   db.close();
 }

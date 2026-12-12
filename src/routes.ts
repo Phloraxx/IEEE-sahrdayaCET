@@ -112,6 +112,7 @@ export default [
 
   route("admin", "routes/admin.tsx", [
     index("routes/admin.dashboard.tsx"),
+    route("find", "routes/admin.find.ts"),
     route("dashboard", "routes/admin.dashboard-redirect.ts"),
     // Seven principal destinations. Everything a page used to do on its own is a
     // tab inside one of them; the old addresses are redirects.

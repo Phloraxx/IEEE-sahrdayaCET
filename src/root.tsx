@@ -109,7 +109,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "(function(){try{var s=localStorage.getItem('ieee-theme');var a=location.pathname.indexOf('/admin')===0;if(s==='dark'||(s!=='light'&&a))document.documentElement.classList.add('dark');}catch(e){}})()",
+              "(function(){try{var s=localStorage.getItem('ieee-theme');var a=location.pathname.indexOf('/admin')===0;if(!a&&s==='dark')document.documentElement.classList.add('dark');}catch(e){}})()",
           }}
         />
       </head>

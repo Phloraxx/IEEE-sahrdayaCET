@@ -1,0 +1,122 @@
+import { expect, test } from "@playwright/test";
+import { fixtures, requireFixture } from "./support/fixtures";
+import { COOKIE, signIn, signInAs } from "./support/session";
+const f = fixtures();
+const event = requireFixture(f.events.attendance, "attendance event");
+const registration = requireFixture(f.registrations.attendance, "ticket");
+test("keyboard search opens a registration, preferences survive reload and stay personal", async ({
+  page,
+  context,
+}) => {
+  await signIn(context);
+  await page.goto("/admin");
+  await page.getByRole("button", { name: /Preferences for/ }).click();
+  await page.getByText("Switch to light mode").click();
+  await page.getByText("Use compact rows").click();
+  await page.keyboard.press("Escape");
+  const response = await page.reload();
+  expect(await response?.text()).toContain('data-compact="true"');
+  await expect(page.locator(".desk")).not.toHaveClass(/dark/);
+  await page.keyboard.press("Control+k");
+  const box = page.getByRole("searchbox");
+  await expect(box).toBeFocused();
+  await box.fill(registration.ticketId!);
+  await expect(page.getByRole("dialog").getByRole("link").first()).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(new RegExp(registration.id));
+  await page.goto("/admin");
+  await expect(page.locator(`main a[href="/admin/registrations/${registration.id}"]`)).toBeVisible();
+  await signInAs(context, f.personas.branch!);
+  await page.goto("/admin");
+  await expect(page.locator(".desk")).toHaveClass(/dark/);
+  await expect(page.locator(".desk")).toHaveAttribute("data-compact", "false");
+  await expect(page.getByRole("link", { name: "Finance", exact: true })).toHaveCount(0);
+});
+test("scan-only assignment cannot browse registrations, exports or directory", async ({ context, page }) => {
+  const session = await signInAs(context, f.personas.checkin!);
+  for (const url of [
+    "/admin/events",
+    "/admin/people?tab=execom",
+    "/admin/events/registrations.csv",
+    "/admin/finance",
+  ]) {
+    expect(
+      (
+        await page.request.get(url, { headers: { cookie: `${COOKIE}=${session.cookieValue}` }, maxRedirects: 0 })
+      ).status(),
+    ).toBe(403);
+  }
+  const search = await page.request.get("/admin/find?q=E2E", {
+    headers: { cookie: `${COOKIE}=${session.cookieValue}` },
+    maxRedirects: 0,
+  });
+  expect((await search.json()).results).toEqual([]);
+  await page.goto("/admin/check-in", { waitUntil: "networkidle" });
+  await context.setOffline(true);
+  await page.getByPlaceholder("TKT-…").fill(registration.ticketId!);
+  await page.getByRole("button", { name: "Record", exact: true }).click();
+  await expect(page.getByText(/Nothing was sent/)).toBeVisible();
+  await context.setOffline(false);
+});
+test("event finance opens its payment record without directory or ledger access", async ({ page, context }) => {
+  const session = await signInAs(context, f.personas.finance!);
+  await page.goto(`/admin/registrations/${registration.id}`);
+  await expect(page.getByRole("heading", { name: "E2E Attendee" })).toBeVisible();
+  expect(
+    (
+      await page.request.get("/admin/events/registrations", {
+        headers: { cookie: `${COOKIE}=${session.cookieValue}` },
+        maxRedirects: 0,
+      })
+    ).status(),
+  ).toBe(403);
+  await expect(page.getByText("Academic & membership")).toHaveCount(0);
+  const outside = Object.values(f.registrations).find((r) => r.eventId !== event.id)!;
+  expect(
+    (
+      await page.request.get(`/admin/registrations/${outside.id}`, {
+        headers: { cookie: `${COOKIE}=${session.cookieValue}` },
+        maxRedirects: 0,
+      })
+    ).status(),
+  ).toBe(404);
+});
+test("payment queue views persist, and their CSV follows the same filters", async ({ page, context }) => {
+  await signIn(context);
+  await page.goto("/admin/events/registrations");
+  await page.getByRole("button", { name: "Attention", exact: true }).click();
+  await expect(page).toHaveURL(/attention=1/);
+  await page.goto("/admin/events/registrations");
+  await expect(page.getByRole("link", { name: "Export CSV" })).toHaveAttribute("href", /attention=1/);
+  const session = await signInAs(context, f.personas.chair!);
+  expect(
+    (
+      await page.request.get("/admin/events/registrations.csv?payment=paid", {
+        headers: { cookie: `${COOKIE}=${session.cookieValue}` },
+        maxRedirects: 0,
+      })
+    ).status(),
+  ).toBe(403);
+});
+
+test("bulk ticket resend checks eligibility again and refuses a duplicate queue entry", async ({
+  page,
+  context,
+}) => {
+  await signIn(context);
+  await page.goto(`/admin/events/registrations?event=${event.id}`);
+  page.on("dialog", (dialog) => dialog.accept());
+  const send = async () => {
+    await page
+      .locator(".register-row")
+      .filter({ has: page.locator(`a[href="/admin/registrations/${registration.id}"]`) })
+      .getByRole("checkbox")
+      .check();
+    await page.getByRole("button", { name: "Resend tickets (1)" }).click();
+  };
+  await send();
+  await expect(page.getByText("1 ticket queued.")).toBeVisible();
+  await send();
+  await expect(page.getByText(/0 tickets queued/)).toContainText(registration.id);
+});
