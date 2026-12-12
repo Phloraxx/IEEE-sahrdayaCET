@@ -218,7 +218,8 @@ function Finder({ links, close }: { links: Desk["links"]; close: () => void }) {
     const i = items.indexOf(event.target as HTMLElement);
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
-      items[i + items.length + (event.key === "ArrowDown" ? 1 : -1)]?.focus();
+      const delta = event.key === "ArrowDown" ? 1 : -1;
+      items[(i + items.length + delta) % items.length]?.focus();
     }
     if (event.key === "Enter" && i === 0) items[1]?.click();
   };

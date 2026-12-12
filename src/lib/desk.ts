@@ -28,5 +28,9 @@ export function readPreference(cookies: string, id: string, key: string) {
   );
 }
 export function remember(id: string, key: string, value: string) {
-  document.cookie = `desk-${id}-${key}=${value}; Path=/admin; SameSite=Lax; Max-Age=31536000${location.protocol === "https:" ? "; Secure" : ""}`;
+  // Router navigations request /admin.data, outside the /admin cookie path.
+  // Keep record paths off public page and asset requests.
+  for (const path of key === "recent" ? ["/admin", "/admin.data"] : ["/admin"]) {
+    document.cookie = `desk-${id}-${key}=${value}; Path=${path}; SameSite=Lax; Max-Age=31536000${location.protocol === "https:" ? "; Secure" : ""}`;
+  }
 }

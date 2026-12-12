@@ -15,6 +15,7 @@ import { ArrowUpRight, BadgeCheck, Banknote, CheckCircle2, History, Plus, Refres
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { EventForm } from "@/features/admin/events/event-form";
 import { Register } from "@/features/admin/registrations/register";
 import { canRegisterForEvent, isPastEvent } from "@/lib/event-lifecycle";
 import { PanelHeader } from "@/components/admin/panel-header";
@@ -63,11 +64,8 @@ import type {
 import { parseEventPrivateDetails, parseEventSavePayload } from "@/server/admin/boundary-schemas";
 import { listSocietyOptions } from "@/server/admin/directory";
 
-// Tab-only panels are lazy: each mounts only when its `?tab=` is active, so
-// the overview first paint should not download/parse the certificate studio
-// (template editor + issuance + delivery), the attendance console, or the
-// full event editor. They hang off the same route loader/action; only the
-// component code splits.
+// Split the certificate studio and scanner. The controlled event editor needs
+// to hydrate in the same commit as its route to preserve the first edit.
 const CertificateTemplatePanel = lazy(() =>
   import("@/features/admin/events/certificate-template-panel").then((m) => ({
     default: m.CertificateTemplatePanel,
@@ -76,7 +74,6 @@ const CertificateTemplatePanel = lazy(() =>
 const AttendanceSessionPanel = lazy(() =>
   import("@/features/admin/events/attendance-session-panel").then((m) => ({ default: m.AttendanceSessionPanel })),
 );
-const EventForm = lazy(() => import("@/features/admin/events/event-form").then((m) => ({ default: m.EventForm })));
 const tabPanelFallback = (
   <div role="status" className="rounded-lg border border-border p-6 text-sm text-muted-foreground">
     Loading…
@@ -395,8 +392,7 @@ export default function EventWorkspace() {
               <Link className="lead" to={`/admin/check-in?event=${id}`}>
                 Open check-in
               </Link>
-            ) : canViewFinance &&
-              (data.flagged || data.requests || !permissions["registrations.view"]) ? (
+            ) : canViewFinance && (data.flagged || data.requests || !permissions["registrations.view"]) ? (
               <button className="lead" onClick={() => setTab("payments")}>
                 Review payments
               </button>
@@ -534,18 +530,16 @@ export default function EventWorkspace() {
         )}
         {data.tab === "activity" && <ActivityTab audit={audit} />}
         {data.tab === "settings" && data.editor && (
-          <Suspense fallback={tabPanelFallback}>
-            <EventForm
-              mode="edit"
-              eventId={id}
-              initial={data.editor.event}
-              bannerUrl={data.editor.event.banner ? `/files/events/${id}/${data.editor.event.banner}` : undefined}
-              societies={data.editor.societies}
-              coupons={data.editor.coupons}
-              privateDetails={data.editor.privateDetails}
-              allowSocietyTransfer={Boolean(permissions["events.edit"])}
-            />
-          </Suspense>
+          <EventForm
+            mode="edit"
+            eventId={id}
+            initial={data.editor.event}
+            bannerUrl={data.editor.event.banner ? `/files/events/${id}/${data.editor.event.banner}` : undefined}
+            societies={data.editor.societies}
+            coupons={data.editor.coupons}
+            privateDetails={data.editor.privateDetails}
+            allowSocietyTransfer={Boolean(permissions["events.edit"])}
+          />
         )}
       </div>
     </div>
