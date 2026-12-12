@@ -331,7 +331,10 @@ test.describe("release gate — browser", () => {
 		// `""`, `false` and `[]`.
 		await page.goto(`/admin/events/${eventId}?tab=settings&section=registration`);
 		await expect(page.locator("#capacity")).toHaveValue("71");
+		const setup = page.getByRole("navigation", { name: "Event setup sections" });
+		await setup.getByRole("button", { name: "Ticket rules" }).click();
 		await expect(page.locator("#evt-waitlist")).toBeChecked();
+		await setup.getByRole("button", { name: "Attendee form" }).click();
 		// Custom questions and preparation items are editable inputs, so assert on
 		// their DOM values rather than text.
 		const values = await page

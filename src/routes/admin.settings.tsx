@@ -40,7 +40,7 @@ export default function AdminSettings() {
   const counts = Object.entries(health.counts ?? {}) as Array<[string, number]>;
 
   return (
-    <div className="space-y-6">
+    <div className="health-page space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-medium text-muted-foreground">Technical access</p>
@@ -62,7 +62,7 @@ export default function AdminSettings() {
         </Button>
       </div>
 
-      <div className="flex flex-wrap gap-5">
+      <div className="flex flex-wrap items-center gap-4">
         <strong className={critical ? "text-danger" : ""}>{critical} critical</strong>
         <strong className={warnings ? "text-warning" : ""}>{warnings} warnings</strong>
         <small>Checked {formatDateTime(health.checkedAt)}</small>
@@ -108,10 +108,10 @@ export default function AdminSettings() {
           <h2 className="text-sm font-semibold">Record counts</h2>
           <p className="text-xs text-muted-foreground">Current database totals.</p>
         </div>
-        <div className="grid grid-cols-2 divide-x divide-border sm:grid-cols-4">
+        <div className="record-counts">
           {counts.map(([table, count]) => (
             <div key={table} className="p-4">
-              <div className="truncate text-xs text-muted-foreground">{table.replaceAll("_", " ")}</div>
+              <div className="text-xs text-muted-foreground">{table.replaceAll("_", " ")}</div>
               <div className="mt-1 font-mono text-lg font-semibold tabular-nums">
                 {count.toLocaleString("en-IN")}
               </div>

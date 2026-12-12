@@ -68,7 +68,7 @@ the cutover once already.
 
 ## Administrative workspaces
 
-The shell reads the session and current assignments on the server. The destination list is a convenience. Each route enforces access again. Per-account cookies hold theme, density, queue filters and recent paths. Treat them as untrusted input. Resolve recent paths and own activity against current scope before returning names. Command search at `/admin/find` runs on demand.
+The shell reads the session and current assignments on the server. The destination list is a convenience. Each route enforces access again. Per-account cookies hold theme, sidebar width, density, queue filters and recent paths. Treat them as untrusted input. Resolve recent paths and own activity against current scope before returning names. Command search at `/admin/find` runs on demand.
 
 The principal destinations are listed below.
 
@@ -82,7 +82,7 @@ The principal destinations are listed below.
 | `/admin/events/certificates` | certificate registry and exports |
 | `/admin/people` | accounts, the committee directory, workspace appointments |
 | `/admin/finance` | the branch ledger and its exceptions |
-| `/admin/website` | the public identity of each society |
+| `/admin/website` | Societies directory and public profiles |
 | `/admin/settings` | database consistency, record counts, integration state |
 
 `/admin/check-in` remains a destination of its own because the scan desk is a camera tool, not a report. The retired addresses (`/admin/dashboard`, `/admin/payments`, `/admin/registrations`, `/admin/certificates`, `/admin/societies`, `/admin/execom`, `/admin/users`, `/admin/access`, `/admin/data-health`) are 301 redirects served by `src/routes/admin.legacy-redirect.ts`.
