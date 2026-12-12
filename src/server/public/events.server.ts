@@ -9,6 +9,7 @@ import {
   getPublicEventBySlug,
   listPublicEvents,
   type EventRow,
+  type ListingRow,
 } from "./repo.server";
 
 export interface SerializableEvent {
@@ -96,10 +97,27 @@ function mapEventRow(row: EventRow): SerializableEvent {
   };
 }
 
-export async function fetchEvents(): Promise<SerializableEvent[]> {
+export function visibleEvent(row: ListingRow) {
+  return isPublicDisplayEvent({ ...row, timeTbc: row.time_tbc });
+}
+
+function summary(row: ListingRow) {
+  return {
+    id: row.id, slug: row.slug, title: row.title, date: row.date, endDate: row.end_date ?? "",
+    timeTbc: row.time_tbc === 1, venue: row.venue ?? "", price: row.price ?? 0,
+    status: row.status ?? "published",
+    society: row.society_row_id && row.society_name
+      ? { id: row.society_row_id, name: row.society_name, slug: row.society_slug ?? "" }
+      : undefined,
+  };
+}
+
+export async function fetchEvents() {
   try {
     const rows = await listPublicEvents();
-    return rows.map(mapEventRow).filter(isPublicDisplayEvent);
+    return rows.filter(visibleEvent).map((row) => ({
+      ...summary(row), createdAt: row.created_at, updatedAt: row.updated_at,
+    }));
   } catch (error) {
     publicDataUnavailable("fetchEvents", error);
   }
@@ -144,37 +162,31 @@ export interface SerializableEventListItem {
   society?: { id: string; name: string; slug: string };
 }
 
-function toListItem(event: SerializableEvent): SerializableEventListItem {
+export function toListItem(row: ListingRow): SerializableEventListItem {
+  const event = {
+    ...summary(row),
+    registrationOpen: row.registration_open === 1,
+    registrationMode: row.registration_mode,
+    externalFormUrl: row.external_form_url || undefined,
+    registrationStart: row.registration_start ?? "",
+    registrationDeadline: row.registration_deadline ?? "",
+  };
   return {
-    id: event.id,
-    slug: event.slug,
-    title: event.title,
-    description: htmlToPlainText(event.description),
-    date: event.date,
-    endDate: event.endDate,
-    timeTbc: event.timeTbc,
-    venue: event.venue,
-    price: event.price,
-    bannerUrl: event.bannerUrl,
-    status: event.status,
-    registrationOpen: event.registrationOpen,
-    registrationMode: event.registrationMode,
-    registrationStart: event.registrationStart,
-    registrationDeadline: event.registrationDeadline,
-    maxCapacity: event.maxCapacity,
-    registeredCount: event.registeredCount,
-    waitlistReservedCount: event.waitlistReservedCount,
-    externalFormUrl: event.externalFormUrl,
-    society: event.society
-      ? { id: event.society.id, name: event.society.name, slug: event.society.slug }
-      : undefined,
+    ...event,
+    description: htmlToPlainText(row.description ?? ""),
+    bannerUrl: row.banner ? buildFileUrl("events", row.id, row.banner) : "",
+    registrationMode: getRegistrationMode(event),
+    registrationOpen: canRegisterForEvent(event),
+    maxCapacity: row.max_capacity ?? 0,
+    registeredCount: row.registered_count ?? 0,
+    waitlistReservedCount: row.waitlist_reserved_count ?? 0,
   };
 }
 
 export async function fetchEventsForListing(): Promise<SerializableEventListItem[]> {
   try {
     const rows = await listPublicEvents();
-    return rows.map(mapEventRow).filter(isPublicDisplayEvent).map(toListItem);
+    return rows.filter(visibleEvent).map(toListItem);
   } catch (error) {
     publicDataUnavailable("fetchEventsForListing", error);
   }

@@ -7,6 +7,10 @@
  * read from the payments ledger and registration metadata.
  */
 
+import { parseJsonObject } from "@/lib/json";
+import { discountPaise } from "./helpers";
+import type { RegistrationRow } from "./waitlist";
+
 function asString(value: unknown): string {
 	return typeof value === "string" ? value : value == null ? "" : String(value);
 }
@@ -22,17 +26,7 @@ export const registrationSettlementColumns = `
 	  ORDER BY f.created_at DESC, f.id DESC LIMIT 1) AS active_refund
 `;
 
-export function parsePaymentData(value: unknown): Record<string, unknown> {
-	if (typeof value !== "string" || !value) return {};
-	try {
-		const parsed = JSON.parse(value);
-		return parsed && typeof parsed === "object" && !Array.isArray(parsed)
-			? (parsed as Record<string, unknown>)
-			: {};
-	} catch {
-		return {};
-	}
-}
+export { parseJsonObject as parsePaymentData };
 
 export interface PaymentProjectionRow {
 	collected_paise?: number;
@@ -44,7 +38,7 @@ export interface PaymentProjectionRow {
 }
 
 export function providerKind(row: PaymentProjectionRow): string {
-	const data = parsePaymentData(row.payment_data);
+	const data = parseJsonObject(row.payment_data);
 	if (data.manualConfirmation || data.provider === "manual") return "manual";
 	if (data.provider === "razorpay" || data.provider === "razorpay_live") return "razorpay";
 	if (data.provider === "paygate") return "paygate";
@@ -62,12 +56,8 @@ export function refundedAmount(row: PaymentProjectionRow): number {
 }
 
 export function paymentMethodOf(row: PaymentProjectionRow): string {
-	return asString(parsePaymentData(row.payment_data).paymentMethod);
+	return asString(parseJsonObject(row.payment_data).paymentMethod);
 }
-
-import { parseJsonObject } from "@/lib/json";
-import { discountPaise } from "./helpers";
-import type { RegistrationRow } from "./waitlist";
 
 /**
  * The operations-desk snapshot of one registration row.

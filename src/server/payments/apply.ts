@@ -7,6 +7,7 @@
  * reservation, ledger and notification outbox commit or roll back together.
  */
 
+import { parseJsonObject as parseData } from "@/lib/json";
 import { query, withTransaction } from "@/lib/db.server";
 import { enqueueForRegistration } from "@/server/notifications/outbox";
 import { finalFeePaise, generateTicketId } from "@/server/registration/helpers";
@@ -39,18 +40,6 @@ export interface ApplyRegistration {
 	discount_paise: number;
 	base_fee_paise: number;
 	amount: number | null;
-}
-
-function parseData(value: string | null): Record<string, unknown> {
-	if (!value) return {};
-	try {
-		const parsed: unknown = JSON.parse(value);
-		return parsed && typeof parsed === "object" && !Array.isArray(parsed)
-			? (parsed as Record<string, unknown>)
-			: {};
-	} catch {
-		return {};
-	}
 }
 
 /** Remember a webhook event id so a retry is recognised. */

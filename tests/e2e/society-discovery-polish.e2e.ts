@@ -6,6 +6,7 @@ test("society search and list view survive reload and detail-page Back", async (
   test.skip(await first.count() === 0, "No published communities in this dataset");
   const name = (await first.locator("h2").innerText()).trim();
   const search = page.getByRole("searchbox", { name: "Search societies", exact: true });
+  await expect(search).toBeEditable();
   await page.getByRole("button", { name: "List view" }).click();
   await search.fill(name);
   await expect(page).toHaveURL(/q=/);
@@ -31,19 +32,12 @@ test("filtered-out network destinations are disabled", async ({ page }) => {
   const entries = page.locator("[data-society-id]");
   test.skip(await entries.count() < 2, "Need two published communities");
   const name = (await entries.first().locator("h2").innerText()).trim();
-  await page.getByRole("searchbox", { name: "Search societies" }).fill(name);
-  // Hydration sync point: q= reaches the URL only once React has processed
-  // the input. Without it, a fill landing before hydration can be reset by
-  // the controlled input and the filter never applies — the flake that
-  // failed main CI twice at the enabled-count assertion below.
-  await expect(page).toHaveURL(/q=/);
-  // query derives from listingParams, which syncs from the router's
-  // searchParams in an effect — and that param change revalidates the
-  // route loader. On a loaded CI runner the whole chain can outlast the
-  // default expect timeout after q= is already in the URL (the enabled
-  // count then never settles in time). "Showing 1 of" is the rendered
-  // proof the filter applied; wait for it before counting nodes.
-  await expect(page.getByRole("status")).toContainText("Showing 1 of", { timeout: 15_000 });
+  const search = page.getByRole("searchbox", { name: "Search societies" });
+  await expect(search).toBeEditable();
+  await search.pressSequentially(name);
+  await expect(search).toHaveValue(name);
+  await expect(page).toHaveURL((url) => url.searchParams.get("q") === name);
+  await expect(page.getByRole("status")).toContainText("Showing 1 of");
   const enabled = page.locator("[data-society-node]:enabled");
   await expect(enabled).toHaveCount(1);
   await expect(page.locator("[data-society-node]:disabled").first()).toBeDisabled();

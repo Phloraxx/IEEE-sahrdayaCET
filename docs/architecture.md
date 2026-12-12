@@ -51,6 +51,10 @@ Sessions are opaque random tokens in an HttpOnly `__Host-` cookie. Only the
 sha256 of the token is stored, so logout is a `DELETE` and a database leak does
 not hand out live sessions. The browser never holds a readable credential.
 
+User and session queries live in `src/server/auth/identity.server.ts` and share
+the transaction queue in `src/lib/db.server.ts`. The backup worker opens its own
+read-only connection for the snapshot and scans uploads off the HTTP thread.
+
 Sessions, uploads and the database all live on host bind mounts, so a container replacement never moves state.
 
 ## Request ownership
@@ -127,7 +131,13 @@ A retried create reuses the stored idempotency identity. Once the provider
 authoritatively reports the session `expired` or `cancelled`, that id is
 recorded as `previousPaymentId` and the replacement attempt is posted with a
 new key, so a retry can never replay a dead session indefinitely. A replay that
-is already `paid` is not replaced; it is left for the transition to settle.
+is already `paid` keeps its payment ID for settlement. Each replacement uses the
+snapshot returned by the previous conditional write. A lost race stops the retry.
+
+Reconciliation prioritizes unpolled sessions and then the least recently polled.
+Failed reads back off exponentially up to five minutes. The single scheduler
+keeps these scheduling hints in memory and reconstructs its queue from SQLite
+on restart. Failed reads never authorize a seat release.
 
 Finance approves attendee requests for an explicit amount in paise. Approval
 adds a queued refund against a collected payment. Finance can record an external submission or a failed attempt and can retry
@@ -300,8 +310,9 @@ candidate worktree → scripts/deploy-local.sh --staging → isolated staging
 ```
 
 CD reacts only to successful CI from a push to this repository's `main`, verifies the tested SHA is still the
-branch head, pins that exact SHA to `deploy/production`, and asks Levelrail to
-roll the pinned digest out to `ieee-prod`.
+branch head and asks Levelrail to roll the pinned digest out to `ieee-prod`.
+The `deploy/production` branch records the last release that passed readiness,
+origin fingerprint and public content checks.
 
 Staging is not in CD. It follows the `:production` tag through Levelrail image
 auto-update, or `./scripts/deploy-local.sh --staging` builds the checked-out

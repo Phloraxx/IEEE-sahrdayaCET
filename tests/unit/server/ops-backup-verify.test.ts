@@ -102,6 +102,8 @@ describe("archive inspection", () => {
 		expect(busybox).toEqual({ type: "-", size: 7, rawName: "./uploads/a.png" });
 		const bsd = parseListingLine("-rw-r--r-- root/root 12 Nov 24 05:00 uploads/x");
 		expect(bsd).toEqual({ type: "-", size: 12, rawName: "uploads/x" });
+		expect(parseListingLine("-rw-r--r--  0 dev staff  123 Dec 12 12:58 ./uploads/my file.png"))
+			.toEqual({ type: "-", size: 123, rawName: "./uploads/my file.png" });
 		expect(parseListingLine("total 42")).toBeNull();
 	});
 

@@ -156,7 +156,7 @@ describe('public data failure semantics', () => {
   it('classifies past published events as history and sorts it chronologically', async () => {
     listPublicEvents.mockResolvedValue([
       eventRow({ id: 'older', title: 'Older published', date: '2020-01-01T00:00:00.000Z' }),
-      eventRow({ id: 'next', title: 'Upcoming', date: '2099-01-01T00:00:00.000Z' }),
+      eventRow({ id: 'next', title: 'Upcoming', price: 250, date: '2099-01-01T00:00:00.000Z' }),
       eventRow({
         id: 'recent',
         title: 'Recent completed',
@@ -166,7 +166,8 @@ describe('public data failure semantics', () => {
     ]);
 
     const result = await pricingLoader();
-    expect(result.current.map((e) => e.id)).toEqual(['next']);
+    expect(result.current).toMatchObject([{ id: 'next', price: 250 }]);
+    expect(result.current[0]).not.toHaveProperty('attendeeNote');
     expect(result.past.map((e) => e.id)).toEqual(['recent', 'older']);
   });
 });

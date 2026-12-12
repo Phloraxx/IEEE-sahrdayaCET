@@ -1,10 +1,8 @@
 import { buildFileUrl } from "@/lib/records";
-import { htmlToPlainText } from "@/lib/rich-text";
-import { canRegisterForEvent, isPastEvent } from "@/lib/event-lifecycle";
-import { isPublicDisplayEvent } from "@/lib/public-event-filter";
+import { toListItem, visibleEvent } from "./events.server";
 import { fetchExecomData } from "./execom.server";
 import { logError } from "@/lib/logger";
-import { countPastPublicEvents, listPublicSocieties, listUpcomingEvents, type EventRow } from "./repo.server";
+import { countPastPublicEvents, listPublicSocieties, listUpcomingEvents, type ListingRow } from "./repo.server";
 import type { ExecomMemberDoc } from "@/types/execom";
 import type { Society } from "@/types";
 
@@ -33,56 +31,15 @@ export interface HomeData {
   unavailable: string[];
 }
 
-function mapHomeEvent(row: EventRow): HomeEventSummary {
-  const status = row.status ?? "published";
-  const date = row.date ?? "";
-  const endDate = row.end_date ?? "";
-  const timeTbc = row.time_tbc === 1;
-  const registrationOpen = row.registration_open === 1;
-  const registrationMode = row.registration_mode ?? "";
-  const externalFormUrl = row.external_form_url ?? "";
-  const registrationStart = row.registration_start ?? "";
-  const registrationDeadline = row.registration_deadline ?? "";
-
-  // The home page renders this description only as a two-line clamp on the
-  // lead event (`NowAtSahrdaya`), so ship a trimmed plain-text excerpt
-  // instead of the full catalogue copy per event.
-  const plainDescription = htmlToPlainText(row.description ?? "");
-  const description =
-    plainDescription.length > 400
-      ? `${plainDescription.slice(0, 400).replace(/\s+\S*$/, "")}…`
-      : plainDescription;
-
+function mapHomeEvent(row: ListingRow): HomeEventSummary {
+  const { id, slug, title, description, date, endDate, timeTbc, venue, price,
+    bannerUrl, registrationOpen, society } = toListItem(row);
   return {
-    id: row.id,
-    slug: row.slug ?? "",
-    title: row.title ?? "",
-    description,
-    date,
-    endDate,
-    timeTbc,
-    venue: row.venue ?? "",
-    price: Number(row.price) || 0,
-    bannerUrl: row.banner ? buildFileUrl("events", row.id, row.banner) : "",
-    registrationAvailable: canRegisterForEvent({
-      status,
-      date,
-      endDate,
-      timeTbc,
-      registrationOpen,
-      registrationMode,
-      externalFormUrl,
-      registrationStart,
-      registrationDeadline,
-    }),
-    society:
-      row.society_row_id && row.society_name
-        ? {
-            id: row.society_row_id,
-            name: row.society_name,
-            slug: row.society_slug ?? "",
-          }
-        : undefined,
+    id, slug, title, date, endDate, timeTbc, venue, price, bannerUrl, society,
+    registrationAvailable: registrationOpen,
+    description: description.length > 400
+      ? `${description.slice(0, 400).replace(/\s+\S*$/, "")}…`
+      : description,
   };
 }
 
@@ -105,10 +62,8 @@ export async function fetchHomeData(): Promise<HomeData> {
   };
 
   try {
-    // Fetch a generous window of upcoming events, then filter past ones and
-    // slice — `isPastEvent` needs the event's own date/endDate, not SQL's.
     const [eventsResult, societiesResult, execomResult, pastResult] = await Promise.allSettled([
-      listUpcomingEvents(100),
+      listUpcomingEvents(),
       listPublicSocieties(),
       fetchExecomData(),
       countPastPublicEvents(),
@@ -126,9 +81,7 @@ export async function fetchHomeData(): Promise<HomeData> {
 
     const allUpcoming =
       eventsResult.status === "fulfilled"
-        ? eventsResult.value
-            .map(mapHomeEvent)
-            .filter((event) => isPublicDisplayEvent(event) && !isPastEvent(event))
+        ? eventsResult.value.filter(visibleEvent)
         : [];
 
     /* Past count as a SQL COUNT with the same visibility filter and
@@ -150,7 +103,7 @@ export async function fetchHomeData(): Promise<HomeData> {
           ? execomResult.value.filter((member) => member.sectionId === "core")
           : [],
       unavailable,
-      upcomingEvents: allUpcoming.slice(0, 4),
+      upcomingEvents: allUpcoming.slice(0, 4).map(mapHomeEvent),
       upcomingCount: allUpcoming.length,
       pastCount,
       societies,

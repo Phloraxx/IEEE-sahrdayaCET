@@ -7,7 +7,7 @@
 import { redirect, useLoaderData } from "react-router";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 
-import { EventForm } from "@/features/admin/events/event-form";
+import { lazy, Suspense } from "react";
 import { adminMeta } from "@/lib/admin-meta";
 import { AppError } from "@/server/http/errors";
 import { requireWorkspace } from "@/server/admin/guard";
@@ -50,11 +50,17 @@ export async function action({ request }: ActionFunctionArgs) {
   }
 }
 
+const EventForm = lazy(() =>
+  import("@/features/admin/events/event-form").then((m) => ({ default: m.EventForm })),
+);
+
 export default function NewEventPage() {
   const { societies, defaultSociety } = useLoaderData<typeof loader>();
   return (
     <div className="mx-auto max-w-4xl">
-      <EventForm mode="create" societies={societies} initialSocietyId={defaultSociety} />
+      <Suspense fallback={<div role="status">Loading event editor…</div>}>
+        <EventForm mode="create" societies={societies} initialSocietyId={defaultSociety} />
+      </Suspense>
     </div>
   );
 }

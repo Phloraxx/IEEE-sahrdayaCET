@@ -5,7 +5,7 @@ set -euo pipefail
 # slower parts of the fast path.
 #
 # The live scripts: the audit harness, release-gate runners and deploy tooling.
-find scripts tests/ci -type f \( -name '*.js' -o -name '*.mjs' \) -print0 \
+find scripts tests/ci src/server/jobs server.mjs -type f \( -name '*.js' -o -name '*.mjs' \) -print0 \
   | xargs -0 -P 8 -n 1 node --check
 
 while IFS= read -r -d '' file; do

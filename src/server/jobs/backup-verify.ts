@@ -242,7 +242,8 @@ export function parseListingLine(
 	const type = typeMatch[1] as string;
 	let rest = line.slice(typeMatch[0].length);
 
-	const sizeMatch = rest.match(/^(?:\S+\s+)?(\d+)\s+/);
+	// bsdtar emits link count, user and group as separate columns.
+	const sizeMatch = rest.match(/^(?:\d+\s+\S+\s+\S+\s+|\S+\s+)?(\d+)\s+/);
 	if (!sizeMatch) return null;
 	const size = Number(sizeMatch[1]);
 	rest = rest.slice(sizeMatch[0].length);

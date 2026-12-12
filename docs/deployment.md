@@ -179,9 +179,9 @@ no host cron entry. Every wall-clock minute it runs whatever is due:
 | Job | Cadence | What it does |
 | --- | --- | --- |
 | Notification outbox | every minute, 25 rows | sends due ticket / receipt / certificate mail |
-| Payment expiry | every minute | releases seats whose payment window closed |
+| Payment expiry | every minute | polls due sessions in fair order and releases eligible seats after reconciliation |
 | Session pruning | hourly | deletes expired session rows |
-| Backup | daily (24h since the newest archive) | `VACUUM INTO` + uploads archive, rotated |
+| Backup | daily (24h since the newest archive) | worker thread snapshots and checks SQLite, counts uploads, then the scheduler archives and rotates |
 | Maintenance | weekly | `PRAGMA optimize` + a WAL checkpoint |
 
 Why in-process: the timer ships with the app, reads the same environment and
@@ -755,9 +755,12 @@ The GitHub `Production` environment only allows the `main` branch.
 
 Before deployment, CD verifies that the SHA tested by CI is still the current
 head of `main`. If a newer commit exists, the older deployment is skipped.
-It then pins the SHA to `deploy/production` (the rollback anchor), resolves the
+It then resolves the
 CI-published `:tree-<tree>` image, verifies its `ieee.tree` label, and moves the
-mutable `:production` tag to that digest.
+mutable `:production` tag to that digest. The rollback anchor `deploy/production`
+advances only after Levelrail readiness, origin fingerprint and content checks pass.
+If verification or pinning fails, compare the live schema and digest with the
+last verified pin before retrying a migration.
 
 Production is deployed by **Levelrail**, not Dokploy. CD calls the official
 Levelrail GitHub Action with the resolved digest:
@@ -914,8 +917,8 @@ dev ──PR──▶ main ──CI──▶ CD ──▶ Levelrail deploys the 
 ```
 
 Nobody deploys production by hand in the normal course. CI must be green on the
-exact commit, CD pins it to `deploy/production`, and Levelrail rolls out the
-arm64 image CI built for that commit's tree.
+exact commit. Levelrail rolls out the arm64 image CI built for that tree,
+then CD verifies the origin and pins the SHA to `deploy/production`.
 
 ### Production break-glass: also from your machine
 
