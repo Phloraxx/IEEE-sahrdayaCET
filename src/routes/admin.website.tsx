@@ -131,7 +131,7 @@ function adminArtwork(id: string, field: "logo" | "banner", filename: string) {
 
 /** One consistent fallback style: initials derived from the society name. */
 function societyInitials(name: string) {
-  const words = name.trim().split(/\s+/).filter(Boolean);
+  const words = name.trim().split(/\s+/).filter((w) => /^[A-Za-z]/.test(w));
   if (words.length === 0) return "?";
   if (words.length === 1) return (words[0]!.slice(0, 2) || "?").toUpperCase();
   return (words[0]![0]! + words[1]![0]!).toUpperCase();

@@ -186,7 +186,7 @@ try {
     ["soc-hidden", "Hidden Society", "hidden-society", "Must never appear in a public listing.", 1, "hidden-society", true],
   ];
   const seedPng = Buffer.from(
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=",
+    "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAGUlEQVR4nGMQD9rznxLMMGrAqAGjBgwXAwDUKSQfacDKswAAAABJRU5ErkJggg==",
     "base64",
   );
   for (const [id, name, slug, bio, hidden, key, hasLogo] of societies) {

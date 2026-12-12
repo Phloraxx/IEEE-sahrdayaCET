@@ -165,7 +165,7 @@ export default function Overview() {
                 </div>
                 {events
                   .filter((e) => e !== next)
-                  .slice(0, 6)
+                  .slice(0, 5)
                   .map((e) => (
                     <Link key={e.id} to={`/admin/events/${e.id}`} className="line">
                       <time className="date-leaf" dateTime={e.date}>

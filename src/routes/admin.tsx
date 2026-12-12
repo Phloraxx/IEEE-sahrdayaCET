@@ -263,16 +263,16 @@ function DeskShell({ id, name, role, links, home, light, compact, collapsed }: D
       {/* One navigation surface at a time: this bottom bar replaces the rail
           at narrow widths (see desk.css); the rail is hidden there. */}
       <nav className="desk-bottomnav" aria-label="Primary">
-        {links.slice(0, 5).map((l) => {
+        {links.slice(0, 4).map((l) => {
           const Icon = icons[l.label] || LayoutDashboard;
           return (
             <Link key={l.to} to={l.to} aria-current={current === l ? "page" : undefined} aria-label={l.label}>
               <Icon size={19} strokeWidth={1.8} />
-              <span>{l.label}</span>
+              <span>{l.label === "Registrations" ? "Register" : l.label}</span>
             </Link>
           );
         })}
-        {links.length > 5 && (
+        {links.length > 4 && (
           <button type="button" onClick={() => show("Workspace")} aria-label="More destinations">
             <Menu size={19} />
             <span>More</span>
