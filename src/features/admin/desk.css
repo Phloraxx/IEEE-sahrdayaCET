@@ -1583,3 +1583,33 @@ body:has(.desk.dark),
   .statstrip > div { flex: 1 1 42%; border-bottom: 1px solid var(--border); }
   .ov-live-counts { margin-left: 0; }
 }
+
+/* --- Third pass: event workspace stepper + count strip --- */
+.ev-overview { display: grid; gap: 12px; }
+.ev-stepper {
+  display: flex; overflow-x: auto; border: 1px solid var(--border); background: var(--card);
+  border-radius: 10px; margin: 0; padding: 0; list-style: none;
+}
+.ev-step { flex: 1 0 118px; padding: 10px 12px; border-right: 1px solid var(--border); }
+.ev-step:last-child { border-right: 0; }
+.ev-step b { font-size: 12.5px; display: flex; gap: 7px; align-items: center; font-weight: 620; }
+.ev-step small { display: block; margin-top: 2px; font-size: 11.5px; }
+.ev-step.is-done b { color: var(--success); }
+.ev-step.is-now { background: var(--wash); box-shadow: inset 0 -3px 0 var(--primary); }
+.ev-step-mark { width: 18px; height: 18px; flex: none; display: grid; place-items: center; border: 1.5px solid var(--input); border-radius: 50%; background: var(--card); }
+.ev-step.is-done .ev-step-mark { background: var(--success); border-color: var(--success); color: #fff; }
+.ev-step.is-now .ev-step-mark { background: var(--primary); border-color: var(--primary); }
+.ev-step-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--primary-foreground); display: block; }
+.ev-counts-row { display: flex; gap: 12px; align-items: stretch; flex-wrap: wrap; }
+.ev-counts { flex: 1; margin: 0; }
+.ev-counts dd { margin-left: auto; }
+.ev-next-action { align-self: center; white-space: nowrap; }
+.ev-capacity { display: grid; gap: 6px; }
+@media (max-width: 720px) {
+  .ev-step { flex-basis: 92px; padding: 8px 8px; }
+  .ev-step b { font-size: 11px; }
+  .ev-step small { display: none; }
+  .ev-step.is-now small { display: block; }
+  .ev-next-action { width: 100%; justify-content: center; min-height: 48px; }
+  .ev-counts > div { flex: 1 1 42%; }
+}
