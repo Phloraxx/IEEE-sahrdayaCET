@@ -1,25 +1,15 @@
 /**
- * Payment-expiry reconciliation pass.
- *
- * Run this once a minute (systemd timer or cron):
- *
- *   SQLITE_PATH=/data/portal.db npx tsx scripts/reconcile-payments.ts
- *
- * It exists as a separate process on purpose. The web app must not own a cron
- * loop: a deploy would restart the timer, and a hung provider call would tie up
- * a request worker. A timer that exits is easier to observe and retry.
- *
- * Exit code 0 means the pass completed, whatever it released. A non-zero exit
- * means the pass itself failed and the timer should alert.
+ * One-off reconciliation for an isolated database. Production runs this
+ * inside the web scheduler, which shares polling order and retry backoff
+ * across ticks. Do not run an additional cron against that database.
  */
 
-import { closeDatabase, sessions } from "../src/lib/db.server";
+import { closeDatabase } from "../src/lib/db.server";
+import { sessions } from "../src/server/auth/identity.server";
 import { reconcileExpiredRegistrations } from "../src/server/payments/reconcile";
 
 async function main() {
 	const result = await reconcileExpiredRegistrations();
-	// Housekeeping that has no other caller: expired session rows would otherwise
-	// accumulate forever.
 	const prunedSessions = await sessions.deleteExpired();
 	console.log(
 		JSON.stringify({

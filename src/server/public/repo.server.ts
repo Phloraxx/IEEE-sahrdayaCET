@@ -88,15 +88,28 @@ export interface EventRow {
 	society_logo: string | null;
 }
 
-/**
- * Publicly visible events, oldest first (matches legacy `sort: "date"`).
- *
- * Memoised for `PUBLIC_DATA_TTL_MS`: this is the whole events list and it is
- * re-read on every `/events` and home render.
- */
-export const listPublicEvents = ttlMemo(async function listPublicEvents(): Promise<EventRow[]> {
-	const result = await query<EventRow>(
-		`SELECT ${EVENT_COLUMNS}, ${SOCIETY_COLUMNS}
+// Keep form fields, contact details and audience rules on detail reads only.
+const listingFields = [
+	"id", "title", "slug", "description", "date", "end_date", "time_tbc", "venue",
+	"price", "banner", "status", "registration_open", "registration_mode",
+	"registration_start", "registration_deadline", "max_capacity", "registered_count",
+	"waitlist_reserved_count", "external_form_url", "created_at", "updated_at",
+] as const satisfies readonly (keyof EventRow)[];
+export type ListingRow = Pick<EventRow, typeof listingFields[number] | "society_row_id" | "society_name" | "society_slug">;
+const listingColumns = `${listingFields.map((field) => `e.${field}`).join(", ")},
+	s.id AS society_row_id, s.name AS society_name, s.slug AS society_slug`;
+
+const fmt = "%Y-%m-%dT%H:%M:%fZ";
+const effectiveEnd = `CASE
+	WHEN strftime('${fmt}', e.end_date) IS NOT NULL THEN strftime('${fmt}', e.end_date)
+	WHEN strftime('${fmt}', e.date) IS NULL THEN NULL
+	WHEN e.time_tbc = 1 THEN strftime('${fmt}', e.date, '+330 minutes', 'start of day', '-330 minutes', '+1 day')
+	ELSE strftime('${fmt}', e.date)
+END`;
+
+export const listPublicEvents = ttlMemo(async function listPublicEvents(): Promise<ListingRow[]> {
+	const result = await query<ListingRow>(
+		`SELECT ${listingColumns}
 		   FROM events e
 		   LEFT JOIN societies s ON s.id = e.society_id
 		  WHERE e.is_deleted = 0 AND e.status IN ('published', 'completed')
@@ -121,13 +134,6 @@ export const listPublicEvents = ttlMemo(async function listPublicEvents(): Promi
  */
 const PAST_COUNT_SQL = (() => {
 	const trimChars = "char(9, 10, 11, 12, 13, 32)";
-	const fmt = "%Y-%m-%dT%H:%M:%fZ";
-	const effectiveEnd = `CASE
-		WHEN strftime('${fmt}', e.end_date) IS NOT NULL THEN strftime('${fmt}', e.end_date)
-		WHEN strftime('${fmt}', e.date) IS NULL THEN NULL
-		WHEN e.time_tbc = 1 THEN strftime('${fmt}', e.date, '+330 minutes', 'start of day', '-330 minutes', '+1 day')
-		ELSE strftime('${fmt}', e.date)
-	END`;
 	// `^(stem)([-_\\s\\d].*)?$` per stem, for title and slug (lower-cased, trimmed).
 	const stems = ["test", "tests", "testss", "testing", "tess", "dummy", "sample", "asdf", "qwerty", "placeholder"];
 	const prefixChecks = stems
@@ -220,19 +226,17 @@ export async function listPublicEventsForSociety(societyId: string): Promise<Eve
 	return result.rows;
 }
 
-/** Upcoming published events for the home page, soonest first. */
-/** Upcoming published events, memoised. Keyed on `limit`, which is bounded. */
-export const listUpcomingEvents = ttlMemo(async function listUpcomingEvents(
-	limit: number,
-): Promise<EventRow[]> {
-	const result = await query<EventRow>(
-		`SELECT ${EVENT_COLUMNS}, ${SOCIETY_COLUMNS}
+// Apply the same lifecycle boundary as the archive count before fetching rows.
+// The home page needs an exact count, so only limit the final rendered cards.
+export const listUpcomingEvents = ttlMemo(async function listUpcomingEvents(nowIso?: string) {
+	const result = await query<ListingRow>(
+		`SELECT ${listingColumns}
 		   FROM events e
 		   LEFT JOIN societies s ON s.id = e.society_id
 		  WHERE e.is_deleted = 0 AND e.status = 'published'
-		  ORDER BY e.date ASC
-		  LIMIT ?`,
-		[limit],
+		    AND coalesce((${effectiveEnd}) > strftime('${fmt}', ?), 1)
+		  ORDER BY e.date ASC, e.id`,
+		[nowIso ?? new Date().toISOString()],
 	);
 	return result.rows;
 });

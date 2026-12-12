@@ -155,6 +155,10 @@ export interface ReconcileResult {
 	confirmedIds: string[];
 }
 
+// Scheduling hints only. Restarting the single worker resets priority and
+// backoff, never payment state. Prune sessions that leave the pending set.
+const polls = new Map<string, { at: number; failures: number }>();
+
 /**
  * One reconciliation pass.
  *
@@ -186,7 +190,7 @@ export async function reconcileExpiredRegistrations(
 		         json_extract(CASE WHEN json_valid(payment_data) THEN payment_data ELSE '{}' END, '$.eventCancelledAt') IS NOT NULL AND
 		         json_extract(payment_data, '$.paymentId') IS NOT NULL AND
 		         json_extract(payment_data, '$.providerStatus') IN ('pending', 'unverified'))
-		  ORDER BY registration_date ASC`,
+		  ORDER BY registration_date ASC, id`,
 	);
 
 	const result: ReconcileResult = {
@@ -202,11 +206,17 @@ export async function reconcileExpiredRegistrations(
 		confirmedIds: [],
 	};
 
-	for (const row of pending.rows) {
-		// One tick must stay short: stop opening new reads after `pollBudgetMs`.
-		if (Date.now() - startedAt > pollBudgetMs) break;
-
+	const candidates = pending.rows.map((row) => {
 		const data = asObject(row.payment_data);
+		const key = String(data.paymentId ?? "");
+		return { row, data, key, last: polls.get(key) };
+	});
+	const active = new Set(candidates.map(({ key }) => key));
+	for (const key of polls.keys()) if (!active.has(key)) polls.delete(key);
+	// Unpolled sessions first, then least recently tried, even on failures.
+	candidates.sort((a, b) => (a.last?.at ?? 0) - (b.last?.at ?? 0));
+
+	for (const { row, data, key, last } of candidates) {
 		if (data.provider !== PAYGATE_PROVIDER) {
 			result.skipped += 1;
 			continue;
@@ -218,7 +228,9 @@ export async function reconcileExpiredRegistrations(
 		// about: the local clock is authoritative, after grace.
 		if (data.paymentId) {
 			const due = isProviderPollDue({ paymentData: data, nowMs, graceSeconds, intervalMs });
-			if (!due || result.polled >= pollLimit) {
+			const backoff = last?.failures ? Math.min(300_000, intervalMs * 2 ** (last.failures - 1)) : 0;
+			if (!due || result.polled >= pollLimit || Date.now() - startedAt >= pollBudgetMs ||
+				(last && nowMs - last.at < backoff)) {
 				result.skipped += 1;
 				continue;
 			}
@@ -228,6 +240,7 @@ export async function reconcileExpiredRegistrations(
 			if (jitterMs > 0) await new Promise((resolve) => setTimeout(resolve, jitterMs));
 
 			result.polled += 1;
+			polls.set(key, { at: nowMs, failures: 0 });
 			let read: ProviderRead;
 			try {
 				read = await probe(row);
@@ -267,6 +280,7 @@ export async function reconcileExpiredRegistrations(
 				// Read off, 404, 401/403 scope, 429, timeout or a contradictory
 				// body: none of these is an answer, so none may end a reservation.
 				// The seat is held and the next pass asks again.
+				polls.set(key, { at: nowMs, failures: Math.min(6, (last?.failures ?? 0) + 1) });
 				if (read.kind === "disabled") result.readsDisabled += 1;
 				else result.providerFailures += 1;
 				result.keptForProvider += 1;

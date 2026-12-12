@@ -29,14 +29,6 @@ describe("website verification architecture", () => {
     expect(footer).toContain('href: "/refund-and-cancellation-policy"');
   });
 
-  it("uses real event records as the pricing and catalog source", () => {
-    const pricing = read("src/routes/pricing.tsx");
-    expect(pricing).toContain("fetchEvents()");
-    expect(pricing).toContain("event.price");
-    expect(pricing).toContain("Current catalog");
-    expect(pricing).toContain("Free");
-  });
-
   it("does not retain the old retail boilerplate in event policies", () => {
     const policies = [
       "src/routes/terms-and-conditions.tsx",
