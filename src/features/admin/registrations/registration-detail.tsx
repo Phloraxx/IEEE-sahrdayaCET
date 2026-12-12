@@ -2,12 +2,22 @@ import { Fragment } from "react";
 import { Link } from "react-router";
 import type { AdminRegistrationRow } from "@/server/admin/service";
 import type { RegistrationAdminAction } from "@/server/admin/operations-types";
-import { BadgeCheck, CreditCard, Mail, Phone, ReceiptText, Send, Ticket, TriangleAlert, UserCheck } from "lucide-react";
+import {
+  BadgeCheck,
+  CreditCard,
+  Mail,
+  Phone,
+  ReceiptText,
+  Send,
+  Ticket,
+  TriangleAlert,
+  UserCheck,
+} from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { ConfirmButton } from "@/components/admin/confirm-button";
-import { formatDateTimeCell} from "@/lib/dates";
+import { formatDateTimeCell } from "@/lib/dates";
 
 interface PayGateRecordData {
   provider: string;
@@ -21,7 +31,6 @@ interface PayGateRecordData {
   manualReview: boolean;
   reviewReason: string;
 }
-
 
 function paymentDataValue(data: Record<string, unknown> | null | undefined, key: string): unknown {
   return data && typeof data === "object" ? data[key] : undefined;
@@ -74,19 +83,26 @@ interface RegistrationDetailProps {
  * named command to send back. It used to fetch all three itself and re-derive
  * the capabilities from a second workspace request.
  */
-export function RegistrationDetail({ registration: reg, notifications, permissions, pending, onCommand, onResend }: RegistrationDetailProps) {
+export function RegistrationDetail({
+  registration: reg,
+  notifications,
+  permissions,
+  pending,
+  onCommand,
+  onResend,
+}: RegistrationDetailProps) {
   const canViewFinance = permissions.viewFinance;
   const canFinance = permissions.finance;
   const canCheckIn = permissions.checkIn;
   const canManage = permissions.manage;
 
   const payGateRecord = canViewFinance ? getPayGateRecordData(reg.paymentData) : null;
-  const needsResolution = canViewFinance && Boolean(
-    reg.manualReview || (reg.registrationStatus === "cancelled" && reg.paymentStatus === "paid"),
-  );
+  const needsResolution =
+    canViewFinance &&
+    Boolean(reg.manualReview || (reg.registrationStatus === "cancelled" && reg.paymentStatus === "paid"));
 
   return (
-    <div className="grid gap-6">
+    <div className="grid gap-6 mx-auto max-w-5xl">
       {needsResolution && (
         <Card className="border-warning/30 bg-warning/5">
           <CardContent className="flex gap-3 p-5">
@@ -94,7 +110,9 @@ export function RegistrationDetail({ registration: reg, notifications, permissio
             <div className="min-w-0 flex-1">
               <p className="font-semibold">This registration needs an organizer decision</p>
               <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                {reg.reviewReason || payGateRecord?.reviewReason || "The registration is cancelled but the payment is recorded as paid."}
+                {reg.reviewReason ||
+                  payGateRecord?.reviewReason ||
+                  "The registration is cancelled but the payment is recorded as paid."}
               </p>
               <Button variant="outline" size="sm" className="mt-3" asChild>
                 <Link to={`/admin/events/${reg.eventId}?tab=payments`}>Review event payments</Link>
@@ -106,12 +124,11 @@ export function RegistrationDetail({ registration: reg, notifications, permissio
 
       {/* Identity + actions */}
       <Card>
-        <CardContent className="grid gap-4 p-6 md:flex md:items-start md:justify-between">
+        <CardContent className="grid gap-5 p-0 md:flex md:items-start md:justify-between">
           <div className="min-w-0">
-            <p className="text-xs font-medium uppercase tracking-[0.18em] text-primary">
-              Attendee
-            </p>
-            <h1 className="mt-1">{reg.userName||reg.userEmail}</h1><small>Registration {reg.id}</small>
+            <p className="text-xs font-medium uppercase tracking-[0.18em] text-primary">Attendee</p>
+            <h1 className="mt-1">{reg.userName || reg.userEmail}</h1>
+            <small>Registration {reg.id}</small>
             <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
               <span className="inline-flex items-center gap-1.5">
                 <Mail className="h-3.5 w-3.5" /> {reg.userEmail || "—"}
@@ -126,8 +143,9 @@ export function RegistrationDetail({ registration: reg, notifications, permissio
               </span>
             </div>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            {canFinance && reg.registrationStatus === "pending" &&
+          <div className="flex flex-wrap items-center gap-2">
+            {canFinance &&
+              reg.registrationStatus === "pending" &&
               reg.paymentStatus === "pending" &&
               (reg.amount ?? 0) > 0 && (
                 <ConfirmButton
@@ -135,7 +153,10 @@ export function RegistrationDetail({ registration: reg, notifications, permissio
                   confirmMessage={`Confirm ₹${reg.amount ?? 0} received? This will issue the ticket and queue the confirmation and receipt emails.`}
                   icon={<BadgeCheck className="h-3.5 w-3.5" />}
                   className="border-success/30 text-success hover:bg-success/8"
-                  onConfirm={() => { onCommand("confirm-payment"); return true; }}
+                  onConfirm={() => {
+                    onCommand("confirm-payment");
+                    return true;
+                  }}
                   disabled={pending}
                 />
               )}
@@ -144,16 +165,10 @@ export function RegistrationDetail({ registration: reg, notifications, permissio
                 label="Check in"
                 confirmMessage={`Record attendance for ${reg.userName} at ${reg.eventTitle}?`}
                 icon={<UserCheck className="h-3.5 w-3.5" />}
-                onConfirm={() => { onCommand("check-in"); return true; }}
-                disabled={pending}
-              />
-            )}
-            {canManage && reg.registrationStatus !== "cancelled" && reg.paymentStatus !== "paid" && reg.paymentStatus !== "refunded" && !reg.checkedIn && (
-              <ConfirmButton
-                label="Cancel registration"
-                confirmMessage={`Cancel ${reg.userName}’s seat at ${reg.eventTitle}? Their ticket will no longer admit them.`}
-                variant="destructive"
-                onConfirm={() => { onCommand("cancel"); return true; }}
+                onConfirm={() => {
+                  onCommand("check-in");
+                  return true;
+                }}
                 disabled={pending}
               />
             )}
@@ -164,92 +179,75 @@ export function RegistrationDetail({ registration: reg, notifications, permissio
         </CardContent>
       </Card>
 
-      {/* Status grid */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardContent className="p-5">
-            <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-              Status
-            </p>
-            <div className="mt-2">
-              <StatusBadge
-                status={reg.registrationStatus}
-                kind="registration"
-              />
-            </div>
-          </CardContent>
-        </Card>
+      <dl className="grid grid-cols-2 gap-5 border-y border-border py-5 sm:flex sm:gap-14">
+        <div>
+          <dt>Status</dt>
+          <dd className="mt-2">
+            <StatusBadge status={reg.registrationStatus} kind="registration" />
+          </dd>
+        </div>
         {canViewFinance && (
-          <Card>
-            <CardContent className="p-5">
-              <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                Payment
-              </p>
-              <div className="mt-2">
-                <StatusBadge status={reg.paymentStatus ?? ""} kind="payment" />
-              </div>
-            </CardContent>
-          </Card>
+          <div>
+            <dt>Payment</dt>
+            <dd className="mt-2">
+              <StatusBadge status={reg.paymentStatus ?? ""} kind="payment" />
+            </dd>
+          </div>
         )}
-        <Card>
-          <CardContent className="p-5">
-            <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-              Checked in
-            </p>
-            <p className="mt-2 text-sm font-semibold">
-              {reg.checkedIn ? (
-                <span className="text-success">✓ Yes</span>
-              ) : (
-                <span className="text-muted-foreground">No</span>
-              )}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-5">
-            <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Source</p>
-            <p className="mt-2 text-sm font-semibold">
-              {reg.registrationSource === "admin" ? "Manual / admin" : "Self-service"}
-            </p>
-            {canViewFinance && <p className="mt-1 text-xs text-muted-foreground">{reg.provider || "legacy"}</p>}
-          </CardContent>
-        </Card>
-      </div>
-
-      {permissions.viewProfile && <Card>
-        <CardContent className="p-6">
-          <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">Academic & membership</p>
-          <dl className="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[max-content_1fr_max-content_1fr]">
-            <dt className="text-muted-foreground">Programme</dt>
-            <dd className="font-medium">{reg.programme || "—"}{reg.programmeCode && <span className="ml-2 font-mono text-xs text-muted-foreground">{reg.programmeCode}</span>}</dd>
-            <dt className="text-muted-foreground">Semester</dt>
-            <dd className="font-medium">{reg.semester || "—"}{reg.studyYear ? <span className="ml-2 text-xs text-muted-foreground">Year {reg.studyYear}</span> : null}</dd>
-            <dt className="text-muted-foreground">IEEE member</dt>
-            <dd>{reg.ieeeMember ? "Yes" : "No"}</dd>
-            <dt className="text-muted-foreground">Membership ID</dt>
-            <dd className="font-mono text-xs">{reg.ieeeMemberId || "—"}</dd>
-          </dl>
-        </CardContent>
-      </Card>}
-
+        <div>
+          <dt>Checked in</dt>
+          <dd className="mt-2 font-semibold">{reg.checkedIn ? "Yes" : "No"}</dd>
+        </div>
+        <div>
+          <dt>Source</dt>
+          <dd className="mt-2 font-semibold">{reg.registrationSource === "admin" ? "Manual" : "Self-service"}</dd>
+        </div>
+      </dl>
       {notifications && (
         <Card>
-          <CardContent className="p-6">
+          <CardContent className="p-0">
             <div className="flex items-center gap-2">
               <Mail className="h-4 w-4 text-primary" />
-              <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">Email delivery</p>
+              <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
+                Email delivery
+              </p>
             </div>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              {([
-                ["ticket", "Ticket email", notifications.notifications.ticket, notifications.ticketAvailable, Send],
-                ["receipt", "Receipt email", notifications.notifications.receipt, notifications.receiptAvailable, ReceiptText],
-              ] as const).map(([kind, label, state, available, Icon]) => (
+              {(
+                [
+                  [
+                    "ticket",
+                    "Ticket email",
+                    notifications.notifications.ticket,
+                    notifications.ticketAvailable,
+                    Send,
+                  ],
+                  [
+                    "receipt",
+                    "Receipt email",
+                    notifications.notifications.receipt,
+                    notifications.receiptAvailable,
+                    ReceiptText,
+                  ],
+                ] as const
+              ).map(([kind, label, state, available, Icon]) => (
                 <div key={kind} className="rounded-xl border border-border p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <div className="flex items-center gap-2"><Icon className="h-4 w-4 text-primary" /><p className="text-sm font-semibold">{label}</p></div>
+                      <div className="flex items-center gap-2">
+                        <Icon className="h-4 w-4 text-primary" />
+                        <p className="text-sm font-semibold">{label}</p>
+                      </div>
                       <p className="mt-2 text-xs text-muted-foreground">
-                        {state?.status === "sent" ? `Sent${state.sentAt ? ` · ${formatDateTimeCell(state.sentAt)}` : ""}` : state?.status === "failed" ? `Failed after ${state.attempts} attempt${state.attempts === 1 ? "" : "s"}` : state?.status ? state.status.charAt(0).toUpperCase() + state.status.slice(1) : available ? "Not queued yet" : "Not available"}
+                        {state?.status === "sent"
+                          ? `Sent${state.sentAt ? ` · ${formatDateTimeCell(state.sentAt)}` : ""}`
+                          : state?.status === "failed"
+                            ? `Failed after ${state.attempts} attempt${state.attempts === 1 ? "" : "s"}`
+                            : state?.status
+                              ? state.status.charAt(0).toUpperCase() + state.status.slice(1)
+                              : available
+                                ? "Not queued yet"
+                                : "Not available"}
                       </p>
                     </div>
                     {available && (
@@ -263,7 +261,11 @@ export function RegistrationDetail({ registration: reg, notifications, permissio
                       </button>
                     )}
                   </div>
-                  {state?.lastError && <p className="mt-3 break-words rounded-lg bg-destructive/5 px-3 py-2 text-xs text-destructive">{state.lastError}</p>}
+                  {state?.lastError && (
+                    <p className="mt-3 break-words rounded-lg bg-destructive/5 px-3 py-2 text-xs text-destructive">
+                      {state.lastError}
+                    </p>
+                  )}
                 </div>
               ))}
             </div>
@@ -271,12 +273,44 @@ export function RegistrationDetail({ registration: reg, notifications, permissio
         </Card>
       )}
 
+      {permissions.viewProfile && (
+        <Card>
+          <CardContent className="p-0">
+            <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
+              Academic & membership
+            </p>
+            <dl className="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[max-content_1fr_max-content_1fr]">
+              <dt className="text-muted-foreground">Programme</dt>
+              <dd className="font-medium">
+                {reg.programme || "—"}
+                {reg.programmeCode && (
+                  <span className="ml-2 font-mono text-xs text-muted-foreground">{reg.programmeCode}</span>
+                )}
+              </dd>
+              <dt className="text-muted-foreground">Semester</dt>
+              <dd className="font-medium">
+                {reg.semester || "—"}
+                {reg.studyYear ? (
+                  <span className="ml-2 text-xs text-muted-foreground">Year {reg.studyYear}</span>
+                ) : null}
+              </dd>
+              <dt className="text-muted-foreground">IEEE member</dt>
+              <dd>{reg.ieeeMember ? "Yes" : "No"}</dd>
+              <dt className="text-muted-foreground">Membership ID</dt>
+              <dd className="font-mono text-xs">{reg.ieeeMemberId || "—"}</dd>
+            </dl>
+          </CardContent>
+        </Card>
+      )}
+
       {canViewFinance && (
         <Card>
-          <CardContent className="p-6">
+          <CardContent className="p-0">
             <div className="flex items-center gap-2">
               <CreditCard className="h-4 w-4 text-primary" />
-              <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">Payment provenance</p>
+              <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
+                Payment provenance
+              </p>
             </div>
             <dl className="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[max-content_1fr_max-content_1fr]">
               <dt className="text-muted-foreground">Rail</dt>
@@ -294,7 +328,7 @@ export function RegistrationDetail({ registration: reg, notifications, permissio
 
       {payGateRecord && (
         <Card>
-          <CardContent className="p-6">
+          <CardContent className="p-0">
             <div className="flex items-center gap-2">
               <CreditCard className="h-4 w-4 text-primary" />
               <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
@@ -307,92 +341,111 @@ export function RegistrationDetail({ registration: reg, notifications, permissio
               <dt className="text-muted-foreground">Payment ID</dt>
               <dd className="break-all font-mono text-xs text-foreground">{payGateRecord.paymentId || "—"}</dd>
               <dt className="text-muted-foreground">Registration amount</dt>
-              <dd className="font-mono tabular-nums text-foreground">{formatPaise(payGateRecord.requestedAmountPaise)}</dd>
+              <dd className="font-mono tabular-nums text-foreground">
+                {formatPaise(payGateRecord.requestedAmountPaise)}
+              </dd>
               <dt className="text-muted-foreground">Exact payable</dt>
               <dd className="font-mono tabular-nums text-foreground">
-                {payGateRecord.payableAmount ? `₹${payGateRecord.payableAmount}` : formatPaise(payGateRecord.payableAmountPaise)}
+                {payGateRecord.payableAmount
+                  ? `₹${payGateRecord.payableAmount}`
+                  : formatPaise(payGateRecord.payableAmountPaise)}
               </dd>
               <dt className="text-muted-foreground">Expires</dt>
-              <dd className="font-mono text-xs text-foreground">{formatDateTimeCell(payGateRecord.expiresAt || null)}</dd>
+              <dd className="font-mono text-xs text-foreground">
+                {formatDateTimeCell(payGateRecord.expiresAt || null)}
+              </dd>
               <dt className="text-muted-foreground">Paid at</dt>
-              <dd className="font-mono text-xs text-foreground">{formatDateTimeCell(payGateRecord.paidAt || null)}</dd>
+              <dd className="font-mono text-xs text-foreground">
+                {formatDateTimeCell(payGateRecord.paidAt || null)}
+              </dd>
             </dl>
           </CardContent>
         </Card>
       )}
 
       {/* Money block */}
-      {canViewFinance && ((reg.amount ?? 0) > 0 || (reg.discountAmount ?? 0) > 0 || (reg.discountSource ?? "none") !== "none") && (
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Card>
-            <CardContent className="p-5">
-              <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                Registration fee
-              </p>
-              <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-foreground">
-                {(reg.amount ?? 0) > 0 ? `₹${reg.amount ?? 0}` : "—"}
-              </p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-5">
-              <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Discount</p>
-              <p className="mt-1.5 text-sm font-medium text-foreground">
-                {reg.discountSource === "ieee_member" ? "IEEE member" : reg.discountSource === "coupon" ? `Coupon${reg.couponCode ? ` ${reg.couponCode}` : ""}` : "None"}
-              </p>
-              {(reg.discountAmount ?? 0) > 0 && <p className="mt-1 text-xs text-muted-foreground">₹{reg.discountAmount ?? 0} off</p>}
-            </CardContent>
-          </Card>
-        </div>
-      )}
+      {canViewFinance &&
+        ((reg.amount ?? 0) > 0 || (reg.discountAmount ?? 0) > 0 || (reg.discountSource ?? "none") !== "none") && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Card>
+              <CardContent className="p-5">
+                <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  Registration fee
+                </p>
+                <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-foreground">
+                  {(reg.amount ?? 0) > 0 ? `₹${reg.amount ?? 0}` : "—"}
+                </p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-5">
+                <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Discount</p>
+                <p className="mt-1.5 text-sm font-medium text-foreground">
+                  {reg.discountSource === "ieee_member"
+                    ? "IEEE member"
+                    : reg.discountSource === "coupon"
+                      ? `Coupon${reg.couponCode ? ` ${reg.couponCode}` : ""}`
+                      : "None"}
+                </p>
+                {(reg.discountAmount ?? 0) > 0 && (
+                  <p className="mt-1 text-xs text-muted-foreground">₹{reg.discountAmount ?? 0} off</p>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        )}
 
       {/* Event + timeline */}
       <Card>
-        <CardContent className="p-6">
-          <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
-            Event
-          </p>
+        <CardContent className="p-0">
+          <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">Event</p>
           <h3 className="mt-1 text-lg font-semibold tracking-tight">
-            <Link to={`/admin/events/${reg.eventId}`} className="hover:underline">{reg.eventTitle || "—"}</Link>
+            <Link to={`/admin/events/${reg.eventId}`} className="hover:underline">
+              {reg.eventTitle || "—"}
+            </Link>
           </h3>
           <dl className="mt-4 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-2 text-sm border-t border-border pt-4">
             <dt className="text-muted-foreground">Registered</dt>
-            <dd className="font-mono tabular-nums text-foreground">
-              {formatDateTimeCell(reg.createdAt)}
-            </dd>
+            <dd className="font-mono tabular-nums text-foreground">{formatDateTimeCell(reg.createdAt)}</dd>
             <dt className="text-muted-foreground">Checked in</dt>
-            <dd className="font-mono tabular-nums text-foreground">
-              {formatDateTimeCell(reg.checkedInAt)}
-            </dd>
+            <dd className="font-mono tabular-nums text-foreground">{formatDateTimeCell(reg.checkedInAt)}</dd>
           </dl>
         </CardContent>
       </Card>
 
       {/* Form responses */}
-      {reg.formResponses &&
-        typeof reg.formResponses === "object" &&
-        Object.keys(reg.formResponses).length > 0 && (
-          <Card>
-            <CardContent className="p-6">
-              <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
-                Form responses
-              </p>
-              <dl className="mt-3 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-2 text-sm">
-                {Object.entries(
-                  reg.formResponses as Record<string, unknown>,
-                ).map(([k, v]) => (
-                  <Fragment key={k}>
-                    <dt className="text-muted-foreground capitalize">{k}</dt>
-                    <dd className="text-foreground break-words">
-                      {typeof v === "string" || typeof v === "number"
-                        ? String(v)
-                        : JSON.stringify(v)}
-                    </dd>
-                  </Fragment>
-                ))}
-              </dl>
-            </CardContent>
-          </Card>
+      {reg.formResponses && typeof reg.formResponses === "object" && Object.keys(reg.formResponses).length > 0 && (
+        <Card>
+          <CardContent className="p-0">
+            <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">Form responses</p>
+            <dl className="mt-3 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-2 text-sm">
+              {Object.entries(reg.formResponses as Record<string, unknown>).map(([k, v]) => (
+                <Fragment key={k}>
+                  <dt className="text-muted-foreground capitalize">{k}</dt>
+                  <dd className="text-foreground break-words">
+                    {typeof v === "string" || typeof v === "number" ? String(v) : JSON.stringify(v)}
+                  </dd>
+                </Fragment>
+              ))}
+            </dl>
+          </CardContent>
+        </Card>
+      )}
+      {canManage &&
+        reg.registrationStatus !== "cancelled" &&
+        reg.paymentStatus !== "paid" &&
+        reg.paymentStatus !== "refunded" &&
+        !reg.checkedIn && (
+          <ConfirmButton
+            label="Cancel registration"
+            confirmMessage={`Cancel ${reg.userName}’s seat at ${reg.eventTitle}? Their ticket will no longer admit them.`}
+            variant="destructive"
+            onConfirm={() => {
+              onCommand("cancel");
+              return true;
+            }}
+            disabled={pending}
+          />
         )}
     </div>
   );
