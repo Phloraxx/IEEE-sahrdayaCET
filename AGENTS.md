@@ -45,7 +45,7 @@ database rollback is a restore from backup, not a swap back to that service.
 src/routes.ts                 route ownership
 src/root.tsx                  document shell/providers/global metadata + cache middleware
 src/routes/                   React Router HTML/resource routes, including /api/*
-src/routes/admin.*            the seven administrative workspaces and their sub-routes
+src/routes/admin.*            the administrative workspaces and their sub-routes
 src/server/admin/guard.ts     the one administrative gate and AppError→HTTP mapping
 src/server/admin/catalog.ts   field allow-lists and audit for catalog rows
 src/server/admin/operations.ts barrel re-exporting operations-{read,manual,commands,cancellation,shared}.ts (event feed, manual registration, registration/waitlist/refund commands, cancellation decisions); DTOs in operations-types.ts
@@ -90,8 +90,7 @@ The public document is anonymous: authentication is resolved in the browser by
 user state into the SSR document — it would make the cache unsafe and the page
 uncacheable.
 
-Authenticated/admin reads happen in the browser and are authorized per request by
-the app server.
+Private admin documents render from server loaders. Authorize every loader, resource and command independently. Keep personalized documents outside the public cache.
 
 ## Backend change rules
 
@@ -175,7 +174,7 @@ Preserve the existing page-specific visual language instead of flattening the si
 
 - Public IEEE surfaces use the IEEE blue/slate system and existing expressive typography/motion.
 - The Events page intentionally uses playful handwritten annotations and editorial layouts.
-- Admin surfaces use the scoped `.vh-admin` design system.
+- Admin surfaces use the scoped `.desk` design system.
 - Respect `prefers-reduced-motion`.
 - Do not make critical information hover-only or color-only.
 - Keep touch targets usable on mobile.

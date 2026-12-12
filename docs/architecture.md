@@ -68,13 +68,18 @@ the cutover once already.
 
 ## Administrative workspaces
 
-Seven destinations own the administrative product:
+The shell reads the session and current assignments on the server. The destination list is a convenience. Each route enforces access again. Per-account cookies hold theme, density, queue filters and recent paths. Treat them as untrusted input. Resolve recent paths and own activity against current scope before returning names. Command search at `/admin/find` runs on demand.
+
+The principal destinations are listed below.
 
 | Destination | What it answers |
 | --- | --- |
 | `/admin` | the overview: attention queue, live events, recent audit |
 | `/admin/events` | the catalogue; `/admin/events/new` starts a draft |
-| `/admin/events/:id` | one event: overview, closeout, attendees, attendance, payments, coupons, certificates, team, activity, settings — each tab its own loader |
+| `/admin/events/:id` | one event: overview, closeout, attendees, attendance, payments, coupons, certificates, team, activity, settings — one loader selects the active tab |
+| `/admin/events/registrations` | filtered queue, bulk delivery and matching CSV |
+| `/admin/registrations/:id` | the same detail from search, queues and finance |
+| `/admin/events/certificates` | certificate registry and exports |
 | `/admin/people` | accounts, the committee directory, workspace appointments |
 | `/admin/finance` | the branch ledger and its exceptions |
 | `/admin/website` | the public identity of each society |
@@ -228,7 +233,7 @@ lets `src/server/http/cache.ts` mark public pages as shared-cacheable. Rendering
 user state into the document would make the cache unsafe and the page
 uncacheable.
 
-SSR public reads never impersonate a user. Authenticated/admin data is loaded in the browser and authorized per request by the app server.
+SSR public reads never impersonate a user. Admin loaders authorize private SSR reads per request.
 
 Account roles are `user`, `chair`, `content`, and `admin`, stored on `users.role` for
 compatibility. Scoped workspace assignments expose the capability roles

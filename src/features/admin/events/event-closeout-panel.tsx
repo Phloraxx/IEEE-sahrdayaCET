@@ -45,7 +45,7 @@ export function EventCloseoutPanel({
         : "No certificate work started";
   return (
     <div className="space-y-6">
-      <Card className={ready ? "border-emerald-500/30" : "border-amber-500/30"}>
+      <Card className={ready ? "border-success/30" : "border-warning/30"}>
         <CardContent className="p-6">
           <PanelHeader
             eyebrow="Closeout readiness"
@@ -54,9 +54,9 @@ export function EventCloseoutPanel({
               ? "No blocking registration, refund, or payment states remain. Attendance evidence is preserved for audit and certificates."
               : "Resolve every blocking item below. Warnings are evidence to review, not archive blockers in this phase."}
           />
-          <div className={`mt-5 rounded-xl border p-4 ${ready ? "border-emerald-500/25 bg-emerald-500/5" : "border-amber-500/25 bg-amber-500/5"}`}>
+          <div className={`mt-5 rounded-xl border p-4 ${ready ? "border-success/25 bg-success/5" : "border-warning/25 bg-warning/5"}`}>
             <div className="flex items-start gap-3">
-              {ready ? <CheckCircle2 className="mt-0.5 h-5 w-5 text-emerald-600" /> : <AlertTriangle className="mt-0.5 h-5 w-5 text-amber-600" />}
+              {ready ? <CheckCircle2 className="mt-0.5 h-5 w-5 text-success" /> : <AlertTriangle className="mt-0.5 h-5 w-5 text-warning" />}
               <div>
                 <p className="font-semibold">{ready ? "Ready to archive" : `${closeout.blockers.length} closeout blocker${closeout.blockers.length === 1 ? "" : "s"}`}</p>
                 <p className="mt-1 text-sm text-muted-foreground">Archive hides settled history from active operations without deleting attendee, attendance, payment, audit, or certificate records.</p>
@@ -85,7 +85,7 @@ export function EventCloseoutPanel({
       {closeout.blockers.length > 0 && <Card><CardContent className="p-6"><PanelHeader eyebrow="Blocking" title="Resolve before archive" description="These are server-enforced closeout blockers." /><div className="mt-5 space-y-3">
         {closeout.blockers.map((item) => {
           const Icon = areaIcon(item.area);
-          return <div key={item.code} className="flex flex-col gap-3 rounded-xl border border-border p-4 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-start gap-3"><Icon className="mt-0.5 h-4 w-4 text-amber-600" /><div><p className="text-sm font-semibold">{item.label}</p>{item.count > 0 && <p className="mt-1 text-xs text-muted-foreground">{item.count} record{item.count === 1 ? "" : "s"}</p>}{item.restricted && <p className="mt-1 text-xs text-muted-foreground">A finance-authorized organizer must resolve this item.</p>}</div></div>{!item.restricted && <Button size="sm" variant="outline" onClick={() => onOpenArea(item.area as CloseoutArea)}>{areaLabel(item.area)}</Button>}</div>;
+          return <div key={item.code} className="flex flex-col gap-3 rounded-xl border border-border p-4 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-start gap-3"><Icon className="mt-0.5 h-4 w-4 text-warning" /><div><p className="text-sm font-semibold">{item.label}</p>{item.count > 0 && <p className="mt-1 text-xs text-muted-foreground">{item.count} record{item.count === 1 ? "" : "s"}</p>}{item.restricted && <p className="mt-1 text-xs text-muted-foreground">A finance-authorized organizer must resolve this item.</p>}</div></div>{!item.restricted && <Button size="sm" variant="outline" onClick={() => onOpenArea(item.area as CloseoutArea)}>{areaLabel(item.area)}</Button>}</div>;
         })}
       </div></CardContent></Card>}
       {closeout.warnings.length > 0 && <Card><CardContent className="p-6"><PanelHeader eyebrow="Review" title="Closeout evidence" description="These items do not block archive. Review them before final archive when they matter to the event record or certificate evidence." /><div className="mt-5 space-y-3">

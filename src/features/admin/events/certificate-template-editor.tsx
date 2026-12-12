@@ -79,9 +79,9 @@ export function imageDimensions(blob: Blob) {
 }
 
 function statusClasses(status: CertificateTemplate["status"]) {
-  if (status === "published") return "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
+  if (status === "published") return "border-success/25 bg-success/10 text-success dark:text-success";
   if (status === "archived") return "border-border bg-muted text-muted-foreground";
-  return "border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300";
+  return "border-warning/25 bg-warning/10 text-warning dark:text-warning";
 }
 export function TemplatePreview({
   template,
@@ -242,7 +242,7 @@ export function TemplatePreview({
               key={name}
               type="button"
               onClick={() => setPreviewName(name)}
-              className={`rounded-full border px-2.5 py-1 text-xs font-medium transition ${previewName === name ? "border-sky-300/60 bg-sky-300/15 text-white" : "border-white/15 text-slate-300 hover:border-white/30 hover:text-white"}`}
+              className={`rounded-full border px-2.5 py-1 text-xs font-medium transition ${previewName === name ? "border-primary/60 bg-primary/15 text-white" : "border-white/15 text-slate-300 hover:border-white/30 hover:text-white"}`}
               title={name}
             >
               {index === 2 ? "Very long" : index === 3 ? "Hyphen / apostrophe" : index === 5 ? "Accented" : name}

@@ -15,7 +15,6 @@ import {
 	loadEvent,
 	num,
 	projectEvent,
-	projectSnapshot,
 	projectSummary,
 	projectionOf,
 	cancellationRequestSnapshot,
@@ -36,25 +35,27 @@ export async function getEventOperations(actor: Actor, eventId: string): Promise
 		permissions["events.edit"] === true ||
 		permissions["finance.view"] === true;
 	// 404, not 403: a foreign event must not confirm its own existence.
-	if (!mayView) fail(404, "EVENT_NOT_FOUND", "Event not found");
+	if (!mayView && !permissions["events.view"]) fail(404, "EVENT_NOT_FOUND", "Event not found");
 
 	const flags = projectionOf(permissions);
 
+	if (!mayView)
+		return {
+			event: projectEvent(eventPayload(event), flags),
+			permissions,
+			summary: {},
+		} as unknown as AdminEventOperations;
 	const registrations = await query<RegistrationRow>(
 		`SELECT r.*, ${registrationSettlementColumns} FROM registrations r WHERE event_id = ? ORDER BY registration_date DESC, id DESC`,
 		[eventId],
 	);
 	const summary = addToSummary(emptySummary(), registrations.rows);
 
-	const recent: unknown[] = [];
 	const attention: unknown[] = [];
 	const nowMs = Date.now();
-	for (const row of registrations.rows) {
+	for (const row of flags.finance ? registrations.rows : []) {
 		const snapshot = registrationSnapshot(row);
 		if (!snapshot) continue;
-		if ((flags.registrations || flags.finance) && recent.length < 8) {
-			recent.push(projectSnapshot(snapshot, flags));
-		}
 		const registrationTime = Date.parse(snapshot.registrationDate || "");
 		const stalePending =
 			snapshot.registrationStatus === "pending" &&
@@ -77,7 +78,6 @@ export async function getEventOperations(actor: Actor, eventId: string): Promise
 		summary: projectSummary(summary, flags),
 		permissions,
 	};
-	if (flags.registrations || flags.finance) response.recent = recent;
 
 	if (flags.registrations) {
 		const waiting = await query<{ n: number }>(
@@ -121,13 +121,10 @@ export async function getEventOperations(actor: Actor, eventId: string): Promise
 
 		const cancellationRequests = requests.rows.map((request) => ({
 			request: cancellationRequestSnapshot(request),
-			registration: registrationSnapshot(
-				registrationsById.get(str(request.registration_id)),
-			),
+			registration: registrationSnapshot(registrationsById.get(str(request.registration_id))),
 		}));
 		response.cancellationRequests = cancellationRequests;
-		response.financeDisclaimer =
-			"Recorded collections are an application ledger, not a live bank balance.";
+		response.financeDisclaimer = "Recorded collections are an application ledger, not a live bank balance.";
 	}
 
 	if (flags.edit) {
@@ -154,7 +151,7 @@ export async function getEventOperations(actor: Actor, eventId: string): Promise
 		response.audit = rows.rows.map((row) => ({
 			id: str(row.id),
 			action: str(row.action),
-			note: str(row.note),
+			note: flags.finance ? str(row.note) : "",
 			actor: str(row.actor_id),
 			registration: str(row.registration_id),
 			created: str(row.created_at),
@@ -163,10 +160,9 @@ export async function getEventOperations(actor: Actor, eventId: string): Promise
 
 	if (flags.attendance) {
 		const hasSessions = await eventHasSessions(eventId);
-		const count = await query<{ n: number }>(
-			`SELECT COUNT(*) AS n FROM event_sessions WHERE event_id = ?`,
-			[eventId],
-		);
+		const count = await query<{ n: number }>(`SELECT COUNT(*) AS n FROM event_sessions WHERE event_id = ?`, [
+			eventId,
+		]);
 		response.attendance = {
 			mode: hasSessions ? "sessions" : "legacy",
 			sessionCount: num(count.rows[0]?.n),
@@ -175,8 +171,22 @@ export async function getEventOperations(actor: Actor, eventId: string): Promise
 
 	// Closeout readiness is derived from the rows above and below it, not from
 	// the caller's paged view, so the tab and the archive command agree.
-	if (flags.edit || flags.reports || flags.registrations || flags.finance) {
-		response.closeout = await buildEventCloseout(eventId);
+	if (flags.edit || flags.reports) {
+		const closeout = await buildEventCloseout(eventId);
+		if (!flags.finance) {
+			const hidden = closeout.blockers.some((b) => b.restricted);
+			closeout.blockers = closeout.blockers.filter((b) => !b.restricted);
+			if (hidden)
+				closeout.blockers.push({
+					area: "overview",
+					code: "restricted",
+					label: "Ask the finance lead to finish reconciliation",
+					restricted: true,
+					count: 1,
+				});
+			const { paymentExceptions: _payments, unresolvedRefundRequests: _requests, ...metrics } = closeout.metrics;
+			response.closeout = { ...closeout, metrics };
+		} else response.closeout = closeout;
 	}
 
 	// The projections above strip finance/edit fields per caller; the DTO

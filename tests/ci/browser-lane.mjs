@@ -24,6 +24,7 @@ const LANES = {
   // Stays under the 10-minute required budget; the full run is ~3 minutes.
   contract: [
     "admin-gate.e2e.ts",
+    "admin-desk.e2e.ts",
     "admin-pages.e2e.ts",
     "admin-writes.e2e.ts",
     "attendance-qualification.e2e.ts",

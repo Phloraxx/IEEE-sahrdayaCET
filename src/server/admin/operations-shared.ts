@@ -52,6 +52,8 @@ export interface EventRow {
 	society_id: string | null;
 	max_capacity: number | null;
 	registration_open: number | null;
+	registration_start: string | null;
+	time_tbc: number;
 	registration_mode: string | null;
 	collect_ieee_member: number | null;
 	check_in_enabled: number | null;
@@ -259,6 +261,9 @@ export function eventPayload(event: EventRow) {
 		status: event.status ?? "",
 		price: num(event.price),
 		registrationOpen: num(event.registration_open) === 1,
+		registrationStart: event.registration_start,
+		registrationDeadline: event.registration_deadline,
+		timeTbc: Boolean(event.time_tbc),
 		registrationMode: event.registration_mode ?? "",
 		collectIeeeMember: num(event.collect_ieee_member) === 1,
 		eligibleSemesters: parseJsonStringArray(event.eligible_semesters),
@@ -277,7 +282,7 @@ export function projectEvent(payload: ReturnType<typeof eventPayload>, flags: Pr
 	if (flags.finance && flags.edit) return payload;
 	const keys = [
 		"id", "title", "slug", "date", "endDate", "venue", "status", "price",
-		"registrationOpen", "registrationMode", "checkInEnabled", "isArchived",
+		"registrationOpen", "registrationStart","registrationDeadline","timeTbc","registrationMode", "checkInEnabled", "isArchived",
 		"maxCapacity", "registeredCount", "checkedInCount", "society",
 	] as const;
 	const projected: Record<string, unknown> = {};

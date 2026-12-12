@@ -295,14 +295,14 @@ export function CertificateTemplatePanel({
                   className={`w-full rounded-xl border p-3 text-left transition-colors ${selected.id === template.id ? "border-primary/40 bg-primary/5" : "border-border hover:bg-muted/40"}`}
                 >
                   <div className="flex items-start justify-between gap-2"><p className="line-clamp-2 text-sm font-semibold">{template.name}</p><span className="font-mono text-xs text-muted-foreground">v{template.version}</span></div>
-                  <div className="mt-2 flex items-center justify-between gap-2"><span className="text-xs uppercase tracking-wider text-muted-foreground">{template.certificateType}</span><span className={`h-2 w-2 rounded-full ${template.status === "published" ? "bg-emerald-500" : template.status === "archived" ? "bg-slate-400" : "bg-amber-500"}`} aria-label={template.status} /></div>
+                  <div className="mt-2 flex items-center justify-between gap-2"><span className="text-xs uppercase tracking-wider text-muted-foreground">{template.certificateType}</span><span className={`h-2 w-2 rounded-full ${template.status === "published" ? "bg-success" : template.status === "archived" ? "bg-slate-400" : "bg-warning"}`} aria-label={template.status} /></div>
                 </button>
               ))}
             </aside>
 
             <div className="min-w-0 space-y-6">
               <div className="flex flex-col gap-4 border-b border-border pb-5 md:flex-row md:items-start md:justify-between">
-                <div><div className="flex flex-wrap items-center gap-2"><TemplateStatus template={selected} />{dirty && <span className="rounded-full bg-blue-500/10 px-2.5 py-1 text-xs font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-300">Unsaved changes</span>}</div><h3 className="mt-3 text-2xl font-semibold tracking-tight">{selected.name}</h3><p className="mt-1 text-sm text-muted-foreground">{CERTIFICATE_TYPES.find((item) => item.value === selected.certificateType)?.label} certificate · {selected.canvasWidth && selected.canvasHeight ? `${selected.canvasWidth}×${selected.canvasHeight}` : "canvas pending"}</p></div>
+                <div><div className="flex flex-wrap items-center gap-2"><TemplateStatus template={selected} />{dirty && <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold uppercase tracking-wider text-primary dark:text-primary">Unsaved changes</span>}</div><h3 className="mt-3 text-2xl font-semibold tracking-tight">{selected.name}</h3><p className="mt-1 text-sm text-muted-foreground">{CERTIFICATE_TYPES.find((item) => item.value === selected.certificateType)?.label} certificate · {selected.canvasWidth && selected.canvasHeight ? `${selected.canvasWidth}×${selected.canvasHeight}` : "canvas pending"}</p></div>
                 <div className="flex flex-wrap gap-2">
                   {editable && <Button size="sm" className="gap-2" disabled={busy || !dirty} onClick={() => saveMutation.mutate()}><Save className="h-4 w-4" />Save draft</Button>}
                   {editable && <Button size="sm" variant="outline" className="gap-2" disabled={busy || dirty} onClick={() => publishMutation.mutate()}><BadgeCheck className="h-4 w-4" />Publish</Button>}
@@ -315,9 +315,9 @@ export function CertificateTemplatePanel({
                 <div className="space-y-4">
                   <TemplatePreview template={selected} layout={layout} previewUrl={previewUrl} previewDimensions={previewDimensions} artworkPending={Boolean(renderBase)} editable={editable} onLayoutChange={setLayout} onPreviewLoad={releaseStalePreviewUrls} />
                   {(selected.preflightWarnings ?? []).length > 0 && (
-                    <div className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-4">
+                    <div className="rounded-xl border border-warning/25 bg-warning/5 p-4">
                       <div className="flex items-start gap-3">
-                        <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+                        <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-warning" />
                         <div>
                           <p className="text-sm font-semibold">Name-fit review recommended</p>
                           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">These are deterministic preflight warnings against the built-in stress names. They do not replace the authoritative renderer.</p>
@@ -325,7 +325,7 @@ export function CertificateTemplatePanel({
                             {(selected.preflightWarnings ?? []).slice(0, 5).map((warning, index) => (
                               <p key={`${warning.code}-${warning.name}-${index}`} className="text-xs text-muted-foreground"><span className="font-medium text-foreground">{warning.name}</span> — {warning.message}</p>
                             ))}
-                            {(selected.preflightWarnings ?? []).length > 5 && <p className="text-xs font-medium text-amber-700 dark:text-amber-300">+{(selected.preflightWarnings ?? []).length - 5} more preflight warning{(selected.preflightWarnings ?? []).length - 5 === 1 ? "" : "s"}</p>}
+                            {(selected.preflightWarnings ?? []).length > 5 && <p className="text-xs font-medium text-warning dark:text-warning">+{(selected.preflightWarnings ?? []).length - 5} more preflight warning{(selected.preflightWarnings ?? []).length - 5 === 1 ? "" : "s"}</p>}
                           </div>
                         </div>
                       </div>
@@ -378,7 +378,7 @@ export function CertificateTemplatePanel({
                               Send test email
                             </Button>
                           </div>
-                          {dirty && <p className="mt-2 text-xs font-medium text-amber-600">Save the current draft first so the test matches persisted email copy.</p>}
+                          {dirty && <p className="mt-2 text-xs font-medium text-warning">Save the current draft first so the test matches persisted email copy.</p>}
                         </div>
                       )}
                     </div>
