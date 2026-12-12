@@ -215,6 +215,17 @@ function DeskShell({ id, name, role, links, home, light, compact, collapsed }: D
           <span>Search</span>
           <kbd>⌘ K</kbd>
         </button>
+        <button
+          className="theme-toggle"
+          aria-label={day ? "Switch to dark theme" : "Switch to light theme"}
+          title={day ? "Switch to dark theme" : "Switch to light theme"}
+          onClick={() => {
+            remember(id, "theme", day ? "dark" : "light");
+            setDay(!day);
+          }}
+        >
+          {day ? <Moon size={17} /> : <Sun size={17} />}
+        </button>
         <div className="wide-menu">
           <Tooltip.Provider delayDuration={250}>{menu(mini)}</Tooltip.Provider>
         </div>
@@ -249,6 +260,25 @@ function DeskShell({ id, name, role, links, home, light, compact, collapsed }: D
           <Outlet context={{ id, name, role }} />
         </div>
       </main>
+      {/* One navigation surface at a time: this bottom bar replaces the rail
+          at narrow widths (see desk.css); the rail is hidden there. */}
+      <nav className="desk-bottomnav" aria-label="Primary">
+        {links.slice(0, 5).map((l) => {
+          const Icon = icons[l.label] || LayoutDashboard;
+          return (
+            <Link key={l.to} to={l.to} aria-current={current === l ? "page" : undefined} aria-label={l.label}>
+              <Icon size={19} strokeWidth={1.8} />
+              <span>{l.label}</span>
+            </Link>
+          );
+        })}
+        {links.length > 5 && (
+          <button type="button" onClick={() => show("Workspace")} aria-label="More destinations">
+            <Menu size={19} />
+            <span>More</span>
+          </button>
+        )}
+      </nav>
       <dialog className="desk-dialog" ref={modal} aria-label={panel} onClose={() => open("")}>
         <div className="flex items-center justify-between mb-4">
           <strong>{panel}</strong>
