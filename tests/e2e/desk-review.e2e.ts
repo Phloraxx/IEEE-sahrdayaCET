@@ -73,6 +73,14 @@ test("branch desk review", async ({ page, context }) => {
           await page.getByPlaceholder("Search by name or slug…").fill("NoMatchingRecord");
 
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+        const clipped = await page
+          .locator("button:visible")
+          .evaluateAll((buttons) =>
+            buttons
+              .filter((b) => b.scrollHeight > b.clientHeight + 4 && b.innerText.trim())
+              .map((b) => b.innerText),
+          );
+        if (clipped.length) errors.push(`${width} ${name} clipped buttons ${clipped.join(", ")}`);
         if (overflow > 1) errors.push(`${name} overflow ${overflow}`);
         if (process.env.DESK_AXE && width === 1366) {
           const { violations } = await new AxeBuilder({ page })
