@@ -109,7 +109,7 @@ export async function dataHealth(actor: Actor) {
 			detail: "The payment is recorded but no ticket id was issued, so the attendee cannot be checked in.",
 			affected: `${paidWithoutTicket} registration${paidWithoutTicket === 1 ? "" : "s"}`,
 			remediation:
-				"Open the paid registrations below, confirm the payment evidence in the registration detail, and re-queue the ticket from there. Do not mark them checked in manually.",
+				"Open the paid registrations via the link on this finding, confirm the payment evidence in the registration detail, and re-queue the ticket from there. Do not mark them checked in manually.",
 			href: "/admin/events/registrations?payment=paid",
 		});
 	}

@@ -68,7 +68,7 @@ export default function AdminSettings() {
 
       <div className="flex flex-wrap items-center gap-4">
         <strong className={critical ? "text-danger" : ""}>{critical} critical</strong>
-        <strong className={warnings ? "text-warning" : ""}>{warnings} warnings</strong>
+        <strong className={warnings ? "text-warning" : ""}>{warnings} warning{warnings === 1 ? "" : "s"}</strong>
         <small>Checked {formatDateTime(health.checkedAt)}</small>
       </div>
       <section className="overflow-hidden rounded-lg border border-border bg-card">
@@ -140,7 +140,7 @@ export default function AdminSettings() {
         <div className="record-counts">
           {counts.map(([table, count]) => (
             <div key={table} className="p-4">
-              <div className="text-xs text-muted-foreground">{table.replaceAll("_", " ")}</div>
+              <div className="text-xs text-muted-foreground">{table.replaceAll("_", " ").replace(/([a-z0-9])([A-Z])/g, "$1 $2")}</div>
               <div className="mt-1 font-mono text-lg font-semibold tabular-nums">
                 {count.toLocaleString("en-IN")}
               </div>

@@ -9,7 +9,7 @@
  */
 import { Link, useFetcher, useLoaderData, useNavigation, useSearchParams } from "react-router";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { KeyRound, Pencil, Plus, Search, Trash2, UserCheck, Users, X } from "lucide-react";
 
 import { PanelHeader } from "@/components/admin/panel-header";
@@ -251,6 +251,18 @@ export default function AdminPeople() {
   // One search for the one identity, whatever tab is open: administrators land
   // on the account directory, everyone else on Access (their only people view),
   // and the committee tab filters by the same term.
+  const onPersonSearchChange = (value: string) => {
+    setPersonSearch(value);
+    // Live-drive the current tab's search (members q / execom q); on Access the
+    // scoped account search runs on the Find button, as before.
+    if (data.tab === "access") return;
+    const params = new URLSearchParams(searchParams);
+    if (value.trim()) params.set("q", value.trim());
+    else params.delete("q");
+    params.delete("page");
+    setSearchParams(params, { replace: true });
+  };
+
   const submitPersonSearch = () => {
     const term = personSearch.trim();
     const params = new URLSearchParams();
@@ -290,7 +302,7 @@ export default function AdminPeople() {
             label="Find a person"
             placeholder="Name or college email — accounts, committee and access follow the same search"
             value={personSearch}
-            onChange={setPersonSearch}
+            onChange={onPersonSearchChange}
           />
         </div>
         <Button type="button" variant="outline" onClick={submitPersonSearch}>
@@ -378,7 +390,6 @@ function MembersTab({
     null,
   );
   const [identityUser, setIdentityUser] = useState<MembersResult["users"][number] | null>(null);
-  const [query, setQuery] = useState(searchParams.get("q") ?? "");
 
   const update = (next: Record<string, string | undefined>) => {
     const params = new URLSearchParams(searchParams);
@@ -399,16 +410,6 @@ function MembersTab({
   return (
     <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <SearchField
-          label="Search accounts"
-          placeholder="Search by name or email…"
-          value={query}
-          onChange={(value) => {
-            setQuery(value);
-            update({ q: value || undefined });
-          }}
-          className="max-w-sm flex-1"
-        />
         <Select value={searchParams.get("role") ?? "all"} onValueChange={(value) => update({ role: value })}>
           <SelectTrigger className="w-[170px]" aria-label="Filter by role">
             <SelectValue placeholder="All roles" />
@@ -756,6 +757,7 @@ function ExecomTab({
 }) {
   const [searchParams] = useSearchParams();
   const [search, setSearch] = useState(searchParams.get("q") ?? "");
+  useEffect(() => setSearch(searchParams.get("q") ?? ""), [searchParams]);
   const filtered = search.trim()
     ? execom.filter((member) =>
         [member.name, member.position, member.department, member.email, member.phone]
@@ -799,12 +801,6 @@ function ExecomTab({
             </Button>
           ) : undefined
         }
-      />
-      <SearchField
-        label="Search committee members"
-        placeholder="Search members…"
-        value={search}
-        onChange={setSearch}
       />
       {filtered.length === 0 ? (
         <Empty

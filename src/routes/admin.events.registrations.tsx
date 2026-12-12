@@ -145,7 +145,6 @@ export default function AdminRegistrations() {
     setSearchParams(params, { replace: true });
   };
   const closeDetail = () => {
-    const id = detail?.registration.id;
     const params = new URLSearchParams(searchParams);
     params.delete("detail");
     setSearchParams(params, { replace: true });
