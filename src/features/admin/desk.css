@@ -1548,10 +1548,6 @@ body:has(.desk.dark),
 @media (prefers-reduced-motion: no-preference) {
   .soc-switch span { transition: left .15s; }
 }
-@media (min-width: 1100px) {
-  .soc-list { max-height: calc(100dvh - 230px); overflow-y: auto; }
-}
-
 /* --- Third pass: overview stat strip, urgent exception, live card --- */
 .statstrip {
   display: flex; flex-wrap: wrap; border: 1px solid var(--border); background: var(--card);
@@ -1612,9 +1608,6 @@ body:has(.desk.dark),
   .ev-step.is-now small { display: block; }
   .ev-next-action { width: 100%; justify-content: center; min-height: 48px; }
   .ev-counts > div { flex: 1 1 42%; }
-}
-@media (min-width: 1100px) {
-  .soc-list { max-height: calc(100dvh - 310px); }
 }
 .ov-urgent { margin-bottom: 14px; }
 .ov-live { margin-bottom: 14px; padding: 14px 18px; }

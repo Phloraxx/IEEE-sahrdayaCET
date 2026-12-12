@@ -1,7 +1,6 @@
 import { Link, redirect, useLoaderData, type LoaderFunctionArgs } from "react-router";
 import {
   ArrowRight,
-  CalendarDays,
   CheckCircle2,
   ChevronRight,
   MailWarning,
@@ -113,7 +112,7 @@ export default function Overview() {
                     <CheckCircle2 className="text-success" />
                     <div>
                       Nothing needs you right now.
-                      <small>Pending registrations and failed deliveries will appear here first.</small>
+                      <small>No registrations are waiting, and no ticket or receipt mail has failed.</small>
                     </div>
                   </div>
                 </section>
@@ -124,10 +123,7 @@ export default function Overview() {
                   <div className="ov-live-head">
                     <div>
                       <h2>{live ? `Now live — ${next.title}` : `Next — ${next.title}`}</h2>
-                      <small>
-                        {formatDateTime(next.date)}
-                        {next.venue ? ` · ${next.venue}` : ""}
-                      </small>
+                      <small>{[next.host, formatDateTime(next.date), next.venue].filter(Boolean).join(" · ")}</small>
                     </div>
                     <dl className="ov-live-counts" aria-label="Live event counts">
                       <div>
@@ -215,7 +211,7 @@ export default function Overview() {
                 </div>
               )}
               <div className="recents ov-rail-card">
-                <h2>Recent work — your scope</h2>
+                <h2>Recent work</h2>
                 {recent
                   .filter((r, i, all) => all.findIndex((item) => item.to === r.to) === i)
                   .slice(0, 5)
@@ -228,19 +224,8 @@ export default function Overview() {
                       <ChevronRight />
                     </Link>
                   ))}
-                {!recent.length && <small>Open an event or registration to keep it close at hand.</small>}
+                {!recent.length && <small>Nothing here yet — events and registrations you open will show up here.</small>}
               </div>
-              {next && !live && (
-                <Link className="spotlight" to={`/admin/events/${next.id}`}>
-                  <div className="when">
-                    <CalendarDays size={16} />
-                    {formatDateTime(next.date)}
-                  </div>
-                  <h3>{next.title}</h3>
-                  <small>{next.host}</small>
-                  <small>{next.venue}</small>
-                </Link>
-              )}
             </section>
           </div>
         </>

@@ -129,9 +129,16 @@ function adminArtwork(id: string, field: "logo" | "banner", filename: string) {
   return `/api/admin/societies/${encodeURIComponent(id)}/${field}/${encodeURIComponent(filename)}`;
 }
 
-/** One consistent fallback style: initials derived from the society name. */
-function societyInitials(name: string) {
-  const words = name.trim().split(/\s+/).filter((w) => /^[A-Za-z]/.test(w));
+/**
+ * Fallback initials from the slug (name-derived initials collide: Computer
+ * Society, Communications Society and Circuits & Systems Society are all
+ * "CS"). The leading "ieee" segment is branch boilerplate, not identity.
+ */
+function societyInitials(society: Pick<Society, "name" | "slug">) {
+  const segments = society.slug.trim().toLowerCase().split("-").filter((s) => s && s !== "ieee");
+  if (segments.length === 1) return segments[0]!.slice(0, 2).toUpperCase();
+  if (segments.length > 1) return (segments[0]![0]! + segments[1]![0]!).toUpperCase();
+  const words = society.name.trim().split(/\s+/).filter((w) => /^[A-Za-z]/.test(w));
   if (words.length === 0) return "?";
   if (words.length === 1) return (words[0]!.slice(0, 2) || "?").toUpperCase();
   return (words[0]![0]! + words[1]![0]!).toUpperCase();
@@ -154,7 +161,7 @@ function SocietyTile({ society, small = false }: { society: Society; small?: boo
   }
   return (
     <span className={`soc-tile soc-tile-fallback${small ? " soc-tile-sm" : ""}`} aria-hidden="true">
-      {societyInitials(society.name)}
+      {societyInitials(society)}
     </span>
   );
 }
