@@ -15,6 +15,7 @@ import type { WorkspaceAccess, WorkspaceMe } from "@/lib/workspace-permissions";
 import { AppError } from "@/server/http/errors";
 
 export interface WorkspaceContext {
+  name: string;
   actor: Actor;
   workspace: WorkspaceMe;
 }
@@ -49,7 +50,12 @@ export async function requireWorkspace(
     if (!source.includes(capability)) forbidden();
   }
 
-  return { actor, workspace };
+  return {
+    actor,
+    workspace,
+    name:
+      context.user.display_name?.trim() || context.user.name?.trim() || context.user.email.split("@")[0] || "Team",
+  };
 }
 
 /**

@@ -86,7 +86,7 @@ export const CANONICAL_ROLE_CAPABILITIES = {
 		"registrations.manage",
 		"registrations.manual",
 	],
-	checkin_staff: ["workspace.view", "events.view", "registrations.view", "checkin.manage"],
+	checkin_staff: ["workspace.view", "checkin.manage"],
 	content_editor: ["workspace.view", "events.view", "societies.view", "content.manage"],
 } as const satisfies Record<string, readonly Capability[]>;
 

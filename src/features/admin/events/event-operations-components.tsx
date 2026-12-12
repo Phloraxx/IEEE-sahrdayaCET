@@ -199,7 +199,7 @@ export function ManualRegistrationDialog({
           />
         </div>
         {eventFull && (
-          <label className="mt-2 flex items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm">
+          <label className="mt-2 flex items-start gap-3 rounded-xl border border-warning/30 bg-warning/5 p-3 text-sm">
             <input
               type="checkbox"
               className="mt-1"
@@ -457,14 +457,14 @@ export function OperationRow({
   });
 
   return (
-    <div className={`rounded-xl border p-3 transition-colors ${isPaidCancelled || row.manualReview ? "border-amber-500/30 bg-amber-500/5" : "border-border bg-background hover:bg-muted/20"}`}>
+    <div className={`rounded-xl border p-3 transition-colors ${isPaidCancelled || row.manualReview ? "border-warning/30 bg-warning/5" : "border-border bg-background hover:bg-muted/20"}`}>
       <div className={`grid gap-3 ${compact ? "lg:grid-cols-[1.3fr_auto_auto]" : "lg:grid-cols-[1.35fr_0.9fr_0.9fr_auto]"} lg:items-center`}>
         <div className="min-w-0">
           <RegistrationIdentity row={row} />
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {canViewFinance && <ProviderPill provider={row.provider ?? "unknown"} />}
             {row.registrationSource === "admin" && <span className="rounded-full bg-primary/10 px-2 py-1 text-xs font-semibold uppercase tracking-wider text-primary">Manual entry</span>}
-            {canViewFinance && row.manualReview && <span className="rounded-full bg-amber-500/10 px-2 py-1 text-xs font-semibold uppercase tracking-wider text-amber-600">Review</span>}
+            {canViewFinance && row.manualReview && <span className="rounded-full bg-warning/10 px-2 py-1 text-xs font-semibold uppercase tracking-wider text-warning">Review</span>}
           </div>
         </div>
         {!compact && (
