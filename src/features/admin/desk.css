@@ -1551,3 +1551,35 @@ body:has(.desk.dark),
 @media (min-width: 1100px) {
   .soc-list { max-height: calc(100dvh - 230px); overflow-y: auto; }
 }
+
+/* --- Third pass: overview stat strip, urgent exception, live card --- */
+.statstrip {
+  display: flex; flex-wrap: wrap; border: 1px solid var(--border); background: var(--card);
+  border-radius: 10px; overflow: hidden; margin: 0 0 18px;
+}
+.statstrip > div { padding: 9px 16px; border-right: 1px solid var(--border); display: flex; gap: 8px; align-items: baseline; }
+.statstrip > div:last-child { border-right: 0; }
+.statstrip dt { font-size: 11.5px; color: var(--muted-foreground); font-weight: 620; text-transform: uppercase; letter-spacing: .05em; margin: 0; }
+.statstrip dd { margin: 0; font-size: 16px; font-weight: 680; font-variant-numeric: tabular-nums; text-align: right; }
+.ov-urgent { border: 1px solid var(--warning); border-left: 5px solid var(--warning); background: color-mix(in srgb, var(--warning) 7%, var(--card)); }
+.ov-urgent.is-urgent { border-color: var(--danger); border-left-color: var(--danger); background: color-mix(in srgb, var(--danger) 5%, var(--card)); }
+.ov-urgent-head { margin-bottom: 8px; }
+.ov-urgent-chip { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; font-weight: 680; }
+.ov-why { color: var(--muted-foreground); margin: 0 0 14px; max-width: 62ch; }
+.ov-urgent-action { width: fit-content; }
+.ov-live { border: 1px solid var(--border); border-radius: 12px; background: var(--card); padding: 18px 20px; margin-bottom: 22px; box-shadow: var(--desk-shadow); }
+.ov-live-head { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+.ov-live-counts { display: flex; margin: 0; border: 1px solid var(--border); border-radius: 9px; overflow: hidden; margin-left: auto; }
+.ov-live-counts > div { padding: 8px 14px; text-align: right; border-right: 1px solid var(--border); }
+.ov-live-counts > div:last-child { border-right: 0; }
+.ov-live-counts dd { margin: 0; font-size: 19px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.ov-live-counts dt { font-size: 10.5px; color: var(--muted-foreground); text-transform: uppercase; letter-spacing: .05em; font-weight: 620; margin: 0; }
+.ov-live-actions { margin-top: 14px; }
+.ov-num { font-variant-numeric: tabular-nums; text-align: right; }
+.ov-rail-card { border: 1px solid var(--border); border-radius: 12px; background: var(--card); padding: 16px 18px; margin-bottom: 18px; box-shadow: var(--desk-shadow); }
+.ov-rail-card h2 { margin-bottom: 8px; }
+.ov-rail-card .line:last-child { border-bottom: 0; }
+@media (max-width: 720px) {
+  .statstrip > div { flex: 1 1 42%; border-bottom: 1px solid var(--border); }
+  .ov-live-counts { margin-left: 0; }
+}
