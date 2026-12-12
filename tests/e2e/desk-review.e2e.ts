@@ -38,6 +38,9 @@ test("branch desk review", async ({ page, context }) => {
     "activity",
     "settings",
     "settings&section=registration",
+    "settings&section=audience",
+    "settings&section=questions",
+    "settings&section=policies",
     "settings&section=fees",
     "settings&section=communication",
     "settings&section=preview",
@@ -82,7 +85,10 @@ test("branch desk review", async ({ page, context }) => {
           );
         if (clipped.length) errors.push(`${width} ${name} clipped buttons ${clipped.join(", ")}`);
         if (overflow > 1) errors.push(`${name} overflow ${overflow}`);
-        if (process.env.DESK_AXE && width === 1366) {
+        // The synthetic baseline fits one desktop screen. Longer real records can grow naturally.
+        if (width === 1366 && (await page.evaluate(() => document.documentElement.scrollHeight > innerHeight + 1)))
+          errors.push(`${theme} ${name} exceeds one desktop screen`);
+        if (process.env.DESK_AXE && (width === 1366 || process.env.DESK_AXE === "all")) {
           const { violations } = await new AxeBuilder({ page })
             .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
             .analyze();

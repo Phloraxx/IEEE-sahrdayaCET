@@ -32,7 +32,7 @@ export const loader = ({ request }: LoaderFunctionArgs) =>
       search: url.searchParams.get("q") ?? undefined,
       status: url.searchParams.get("status") ?? undefined,
       page,
-      perPage: 20,
+      perPage: 8,
     });
 
     // Which rows may be archived is decided here, not in the browser: loader data
@@ -108,7 +108,7 @@ function Catalogue({
   };
 
   return (
-    <div className="space-y-5">
+    <div className="event-catalog space-y-5">
       <div className="title-line">
         <div>
           <h1>Events</h1>
@@ -177,7 +177,12 @@ function Catalogue({
           </p>
         </div>
       ) : (
-        <div className="divide-y divide-border">
+        <div className="event-list divide-y divide-border">
+          <div className="event-line event-head">
+            <span>Event & host</span>
+            <span>Status & date</span>
+            <span>Capacity</span>
+          </div>
           {events.events.map((event) => (
             <EventRow
               key={event.id}
@@ -238,7 +243,13 @@ function EventRow({ event, canArchive, pending }: { event: EventListRow; canArch
       </div>
       <div>
         {event.registeredCount}
-        {event.maxCapacity > 0 ? ` / ${event.maxCapacity}` : ""} seats<small>{event.checkedInCount} present</small>
+        {event.maxCapacity > 0 ? ` / ${event.maxCapacity}` : ""} seats
+        {event.maxCapacity > 0 && (
+          <div className="seat-track">
+            <i style={{ width: `${Math.min(100, (100 * event.registeredCount) / event.maxCapacity)}%` }} />
+          </div>
+        )}
+        <small>{event.checkedInCount} present</small>
       </div>
       <div>
         {canArchive && !confirming && (

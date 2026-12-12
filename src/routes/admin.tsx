@@ -1,3 +1,4 @@
+import { RouteSkeleton } from "@/components/admin/route-skeleton";
 import {
   Link,
   Outlet,
@@ -10,7 +11,29 @@ import {
   type LoaderFunctionArgs,
 } from "react-router";
 import { useEffect, useRef, useState } from "react";
-import { AlignJustify, ArrowUpRight, LogOut, Menu, Moon, Search, Sun, X } from "lucide-react";
+import { Tooltip } from "radix-ui";
+import {
+  LayoutDashboard,
+  CalendarDays,
+  ContactRound,
+  ScanLine,
+  WalletCards,
+  Award,
+  Users,
+  Building2,
+  Settings,
+  PanelLeftClose,
+  PanelLeftOpen,
+  ChevronsUpDown,
+  AlignJustify,
+  ArrowUpRight,
+  LogOut,
+  Menu,
+  Moon,
+  Search,
+  Sun,
+  X,
+} from "lucide-react";
 import { AppProviders } from "@/components/app-providers";
 import { useAuth } from "@/lib/auth-context";
 import { preferredWorkspacePath, requireWorkspace } from "@/server/admin/guard";
@@ -36,7 +59,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
     role,
     links: destinations(workspace),
     home: preferredWorkspacePath(workspace),
-    light: prefs("theme") === "light",
+    light: prefs("theme") !== "dark",
+    collapsed: prefs("rail") === "closed",
     compact: prefs("density") === "compact",
   };
 }
@@ -49,9 +73,10 @@ export default function Admin() {
     </AppProviders>
   );
 }
-function DeskShell({ id, name, role, links, home, light, compact }: Desk) {
+function DeskShell({ id, name, role, links, home, light, compact, collapsed }: Desk) {
   const { signOut, status, user } = useAuth();
   const { pathname } = useLocation();
+  const [mini, setMini] = useState(collapsed);
   const nav = useNavigation();
   const modal = useRef<HTMLDialogElement>(null);
   const [panel, open] = useState("");
@@ -88,22 +113,74 @@ function DeskShell({ id, name, role, links, home, light, compact }: Desk) {
       remember(id, "recent", [...new Set([pathname, ...prior])].slice(0, 5).join(","));
     }
   }, [pathname, id]);
+  const destination =
+    nav.state === "loading" && !nav.formMethod && nav.location.pathname !== pathname ? nav.location.pathname : "";
+  const [pending, setPending] = useState("");
+  useEffect(() => {
+    if (!destination) return;
+    const handle = setTimeout(() => setPending(destination), 240);
+    return () => {
+      clearTimeout(handle);
+      setPending("");
+    };
+  }, [destination]);
+  const waiting = Boolean(destination && pending === destination);
+  const activePath = pathname.startsWith("/admin/registrations/") ? "/admin/events/registrations" : pathname;
   const current = links
-    .filter((l) => pathname === l.to.split("?")[0] || pathname.startsWith(`${l.to.split("?")[0]}/`))
+    .filter((l) => activePath === l.to.split("?")[0] || activePath.startsWith(`${l.to.split("?")[0]}/`))
     .at(-1);
-  const menu = (
+  const icons: Record<string, typeof Users> = {
+    Overview: LayoutDashboard,
+    Events: CalendarDays,
+    Registrations: ContactRound,
+    "Check-in": ScanLine,
+    Finance: WalletCards,
+    Certificates: Award,
+    People: Users,
+    Societies: Building2,
+    Settings,
+  };
+  const menu = (compactNav = false) => (
     <aside aria-label="IEEE Workspace navigation">
       <nav className="desk-nav">
-        {links.map((l) => (
-          <Link
-            key={l.to}
-            to={l.to}
-            aria-current={current === l ? "page" : undefined}
-            onClick={() => modal.current?.close()}
-          >
-            {l.label}
-          </Link>
-        ))}
+        {["Workspace", "Branch"].map((group) => {
+          const entries = links.filter(
+            (l) => (["People", "Societies", "Settings"].includes(l.label) ? "Branch" : "Workspace") === group,
+          );
+          if (!entries.length) return null;
+          return (
+            <div className="nav-group" key={group}>
+              <span aria-hidden="true">{group}</span>
+              {entries.map((l) => {
+                const Icon = icons[l.label] || LayoutDashboard;
+                const link = (
+                  <Link
+                    key={l.to}
+                    to={l.to}
+                    aria-label={l.label}
+                    aria-current={current === l ? "page" : undefined}
+                    onClick={() => modal.current?.close()}
+                  >
+                    <Icon size={18} strokeWidth={1.8} />
+                    <span>{l.label}</span>
+                  </Link>
+                );
+                return compactNav ? (
+                  <Tooltip.Root key={l.to}>
+                    <Tooltip.Trigger asChild>{link}</Tooltip.Trigger>
+                    <Tooltip.Portal>
+                      <Tooltip.Content className="rail-tip" side="right" sideOffset={10}>
+                        {l.label}
+                      </Tooltip.Content>
+                    </Tooltip.Portal>
+                  </Tooltip.Root>
+                ) : (
+                  link
+                );
+              })}
+            </div>
+          );
+        })}
       </nav>
     </aside>
   );
@@ -124,36 +201,53 @@ function DeskShell({ id, name, role, links, home, light, compact }: Desk) {
     </>
   );
   return (
-    <div className={`desk ${day ? "" : "dark"}`} data-compact={dense}>
+    <div className={`desk ${day ? "" : "dark"}`} data-compact={dense} data-mini={mini}>
       <header className="mast">
-        <div className="desk-width">
-          <div className="mast-row">
-            <button className="small-menu" aria-label="Open sidebar" onClick={() => show("Workspace")}>
-              <Menu />
-            </button>
-            <Link to={home} className="desk-mark">
-              <img src="/emblem.png" alt="" width="34" height="34" />
-              IEEE Sahrdaya
-            </Link>
-            <button className="find" onClick={() => show("Find")} aria-label="Search workspace">
-              <Search size={17} />
-              <span>Find in workspace</span>
-              <kbd>⌘ K</kbd>
-            </button>
-            <button className="owner" onClick={() => show("Preferences")} aria-label={`Preferences for ${name}`}>
-              {identity}
-            </button>
-          </div>
-          <div className="wide-menu">{menu}</div>
+        <button className="small-menu" aria-label="Open sidebar" onClick={() => show("Workspace")}>
+          <Menu size={20} />
+        </button>
+        <Link to={home} className="desk-mark" aria-label="IEEE Sahrdaya">
+          <img src="/emblem.png" alt="" width="30" height="30" />
+          <span>IEEE Sahrdaya</span>
+        </Link>
+        <button className="find" onClick={() => show("Find")} aria-label="Search workspace">
+          <Search size={16} />
+          <span>Search</span>
+          <kbd>⌘ K</kbd>
+        </button>
+        <div className="wide-menu">
+          <Tooltip.Provider delayDuration={250}>{menu(mini)}</Tooltip.Provider>
         </div>
+        <button
+          className="rail-toggle"
+          onClick={() => {
+            remember(id, "rail", mini ? "open" : "closed");
+            setMini(!mini);
+          }}
+          aria-label={mini ? "Expand navigation" : "Collapse navigation"}
+        >
+          {mini ? (
+            <PanelLeftOpen size={17} />
+          ) : (
+            <>
+              <PanelLeftClose size={17} />
+              Collapse
+            </>
+          )}
+        </button>
+        <button className="owner" onClick={() => show("Preferences")} aria-label={`Preferences for ${name}`}>
+          <span className="owner-label">{identity}</span>
+          <ChevronsUpDown size={15} />
+        </button>
       </header>
-      {nav.state !== "idle" && (
-        <div className="working" role="status">
-          {nav.state === "submitting" ? "Saving…" : "Loading…"}
+      <main className="desk-width" data-page-content tabIndex={-1} aria-busy={nav.state !== "idle"}>
+        <span className="sr-only" aria-live="polite">
+          {nav.state === "submitting" ? "Saving changes" : waiting ? "Opening workspace" : ""}
+        </span>
+        {waiting && <RouteSkeleton />}
+        <div className="desk-page" key={pathname} hidden={waiting}>
+          <Outlet context={{ id, name, role }} />
         </div>
-      )}
-      <main className="desk-width" data-page-content tabIndex={-1}>
-        <Outlet key={pathname} context={{ id, name, role }} />
       </main>
       <dialog className="desk-dialog" ref={modal} aria-label={panel} onClose={() => open("")}>
         <div className="flex items-center justify-between mb-4">
@@ -162,7 +256,7 @@ function DeskShell({ id, name, role, links, home, light, compact }: Desk) {
             <X size={20} />
           </button>
         </div>
-        {panel === "Workspace" && menu}
+        {panel === "Workspace" && menu()}
         {panel === "Find" && <Finder links={links} close={() => modal.current?.close()} />}
         {panel === "Preferences" && (
           <div className="commands">

@@ -15,6 +15,7 @@ import { ArrowUpRight, BadgeCheck, Banknote, CheckCircle2, History, Plus, Refres
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { RouteSkeleton } from "@/components/admin/route-skeleton";
 import { EventForm } from "@/features/admin/events/event-form";
 import { Register } from "@/features/admin/registrations/register";
 import { canRegisterForEvent, isPastEvent } from "@/lib/event-lifecycle";
@@ -74,12 +75,7 @@ const CertificateTemplatePanel = lazy(() =>
 const AttendanceSessionPanel = lazy(() =>
   import("@/features/admin/events/attendance-session-panel").then((m) => ({ default: m.AttendanceSessionPanel })),
 );
-const tabPanelFallback = (
-  <div role="status" className="rounded-lg border border-border p-6 text-sm text-muted-foreground">
-    Loading…
-  </div>
-);
-
+const tabPanelFallback = <RouteSkeleton />;
 const TABS = [
   { id: "overview", label: "Overview" },
   { id: "closeout", label: "Closeout" },
@@ -348,6 +344,15 @@ export default function EventWorkspace() {
               : canRegisterForEvent(event, data.now)
                 ? "Registration open"
                 : "Published";
+  const milestones = [
+    "Draft",
+    "Published",
+    ...(event.registrationMode === "closed" ? [] : ["Registration open"]),
+    "Live",
+    ...(past ? [summary.checkedIn ? "Attendance recorded" : "Event ended"] : ["Attendance recorded"]),
+    "Certificates issued",
+    "Archived",
+  ];
   const setTab = (tab: Tab) => {
     const params = new URLSearchParams();
     if (tab !== "overview") params.set("tab", tab);
@@ -355,32 +360,36 @@ export default function EventWorkspace() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="title-line">
-        <div>
-          <Link className="text-sm text-primary" to="/admin/events">
-            Events
-          </Link>
-          <span className="text-muted-foreground"> / {stage}</span>
-          <h1 className="my-2">{event.title}</h1>
-          <small>
-            {formatDateTime(event.date)} · {event.venue || "Venue pending"}
-          </small>
-        </div>
-        {event.status === "published" && (
-          <Link className="flex gap-2 items-center" to={`/events/${event.slug}`}>
-            Public page <ArrowUpRight size={16} />
-          </Link>
-        )}
-      </div>
-      <nav className="tabs" aria-label="Event tools">
-        {data.tabs.map((tab) => (
-          <button key={tab} onClick={() => setTab(tab)} aria-current={data.tab === tab ? "page" : undefined}>
-            {TABS.find((t) => t.id === tab)?.label}
-            {tab === "closeout" && closeout?.blockers.length ? ` (${closeout.blockers.length})` : ""}
-          </button>
-        ))}
-      </nav>
+    <div className="event-work space-y-6" data-tool={data.tab}>
+      {data.tab !== "settings" && (
+        <>
+          <div className="title-line">
+            <div>
+              <Link className="text-sm text-primary" to="/admin/events">
+                Events
+              </Link>
+              {data.tab !== "overview" && <span className="text-muted-foreground"> / {stage}</span>}
+              <h1 className="my-1">{event.title}</h1>
+              <small>
+                {formatDateTime(event.date)} · {event.venue || "Venue pending"}
+              </small>
+            </div>
+            {event.status === "published" && (
+              <Link className="flex gap-2 items-center" to={`/events/${event.slug}`}>
+                Public page <ArrowUpRight size={16} />
+              </Link>
+            )}
+          </div>
+          <nav className="tabs" aria-label="Event tools">
+            {data.tabs.map((tab) => (
+              <button key={tab} onClick={() => setTab(tab)} aria-current={data.tab === tab ? "page" : undefined}>
+                {TABS.find((t) => t.id === tab)?.label}
+                {tab === "closeout" && closeout?.blockers.length ? ` (${closeout.blockers.length})` : ""}
+              </button>
+            ))}
+          </nav>
+        </>
+      )}
       {data.tab === "overview" && (
         <section className="inbox">
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -415,6 +424,15 @@ export default function EventWorkspace() {
               </button>
             ) : null}
           </div>
+          {stage !== "Cancelled" && (
+            <ol className="milestones" aria-label="Event lifecycle">
+              {milestones.map((label) => (
+                <li key={label} aria-current={label === stage ? "step" : undefined}>
+                  {label}
+                </li>
+              ))}
+            </ol>
+          )}
           {permissions["registrations.view"] && (
             <div className="mt-4">
               <span>Active seats</span>{" "}
@@ -435,7 +453,7 @@ export default function EventWorkspace() {
           )}
           {canViewFinance && (
             <p className="mt-4">
-              Recorded collected · {money(summary.paidAmount || 0)} · {data.flagged} flagged
+              Collected · {money(summary.paidAmount || 0)} · {data.flagged} flagged
             </p>
           )}
         </section>
@@ -452,7 +470,11 @@ export default function EventWorkspace() {
         )}
         {data.tab === "overview" && (
           <>
-            <WorkflowPanel eventId={id} event={event} permissions={permissions} />
+            <WorkflowPanel
+              eventId={id}
+              event={event}
+              permissions={{ ...permissions, "events.complete": past && !!permissions["events.complete"] }}
+            />
             {permissions["events.edit"] && (
               <details className="border-t border-border py-5">
                 <summary className="cursor-pointer">Reconcile or cancel event</summary>
@@ -815,7 +837,7 @@ function PaymentsTab({
   const providers = summary.providers ?? {};
 
   return (
-    <div className="space-y-6">
+    <div className="payment-ops space-y-6">
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <OpsMetric
           label="Collected"

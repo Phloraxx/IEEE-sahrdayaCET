@@ -48,7 +48,7 @@ export const loader = ({ request }: LoaderFunctionArgs) =>
       delivery: url.searchParams.get("delivery") ?? undefined,
       search: url.searchParams.get("q") ?? undefined,
       page,
-      perPage: 40,
+      perPage: 9,
     });
 
     if ("forbidden" in result) {
@@ -107,11 +107,22 @@ export default function AdminCertificates() {
         </a>
       </div>
       <div className="tabs">
-        <button onClick={() => update({ delivery: "all", page: 1 })}>All deliveries</button>
-        <button onClick={() => update({ delivery: "failed", page: 1 })}>
+        <button
+          aria-current={(filters.delivery || "all") === "all" ? "page" : undefined}
+          onClick={() => update({ delivery: "all", page: 1 })}
+        >
+          All deliveries
+        </button>
+        <button
+          aria-current={(filters.delivery || "all") === "failed" ? "page" : undefined}
+          onClick={() => update({ delivery: "failed", page: 1 })}
+        >
           Delivery issues ({result.summary.failed})
         </button>
-        <button onClick={() => update({ delivery: "missing_email", page: 1 })}>
+        <button
+          aria-current={(filters.delivery || "all") === "missing_email" ? "page" : undefined}
+          onClick={() => update({ delivery: "missing_email", page: 1 })}
+        >
           Missing email ({result.summary.missingEmail})
         </button>
       </div>
@@ -189,7 +200,7 @@ export default function AdminCertificates() {
         <>
           <div className="hidden overflow-hidden rounded-2xl border border-border bg-card md:block">
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[1120px] text-sm">
+              <table className="w-full min-w-[780px] registry text-sm">
                 <thead className="border-b border-border bg-muted/20 text-left text-xs uppercase tracking-[0.14em] text-muted-foreground">
                   <tr>
                     <th className="px-4 py-3">Recipient</th>
