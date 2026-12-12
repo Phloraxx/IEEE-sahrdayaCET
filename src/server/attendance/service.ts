@@ -160,7 +160,7 @@ export async function presentCount(sessionId: string): Promise<number> {
 	return confirmed.rows.length;
 }
 
-export async function sessionPayload(session: SessionRow): Promise<Record<string, unknown>> {
+export async function sessionPayload(session: SessionRow) {
 	return {
 		id: session.id,
 		eventId: session.event_id,

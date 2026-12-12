@@ -237,7 +237,7 @@ export async function getWorkspaceMe(actor: Actor): Promise<WorkspaceMe> {
 		legacyRole: authRole(actor),
 		capabilities,
 		branchCapabilities,
-		assignments: rows.map(formatAssignmentRow),
+		assignments: rows.filter(row => activeAssignments([toAssignment(row)]).length).map(formatAssignmentRow),
 	};
 }
 

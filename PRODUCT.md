@@ -31,10 +31,10 @@ Fonts bundled from `src/root.tsx` are:
 Existing registers use them differently:
 
 - normal public UI uses the global sans stack;
-- `.vh-admin` explicitly uses Geist Variable;
+- `.desk` explicitly uses Geist Variable;
 - `.font-pixel` uses Press Start 2P for retro IEEE/homepage accents;
 - handwritten event annotations use the Caveat-style handwritten treatment;
-- numeric/admin instrumentation should prefer the existing mono utilities/tokens.
+- admin numbers use tabular Geist figures.
 
 Do not introduce remote Google Font requests or a new display family for one isolated component without intentionally updating the global typography system.
 
@@ -104,18 +104,9 @@ The dedicated `/societies/wie` route uses the **WIE Field Notes** register: an e
 
 ## Admin register
 
-Admin pages are scoped under `.vh-admin` and use the submissionPortalV2-inspired instrument-panel language:
+Branch desk uses Geist Variable with tabular figures. Keep the branch emblem, the operator’s name and their assignment in the masthead. Use the horizontal navigation on wide screens and the menu on phones. Give the most urgent exception or next event action the strongest heading. Separate reference rows with rules and reserve panels for distinct tasks.
 
-- Geist Variable;
-- tight information density;
-- warm paper/amber light mode;
-- chrome-warm dark mode;
-- semantic shadcn variables;
-- compact radii;
-- tabular/mono numerics for operational data;
-- cards lift only when interactive.
-
-Prefer existing admin utilities such as `.vh-touch`, `.vh-press`, `.vh-mono`, `.vh-divider`, stagger helpers, and the shared shadcn/Radix primitives that remain in the repository.
+Use the tokens in `src/features/admin/desk.css`. Graphite is the default. The light theme uses a paper ground. Teal marks navigation, focus and action. Pair success, warning and danger with explicit words. The document body inherits the same tokens for portalled controls. Respect reduced motion and retain visible keyboard focus at both densities.
 
 ## Layout
 

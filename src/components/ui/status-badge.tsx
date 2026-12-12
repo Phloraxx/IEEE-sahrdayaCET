@@ -70,7 +70,7 @@ export function StatusBadge({ status, kind = "event", className, ...rest }: Stat
   const extra = EXTRA_CLASSES[status] ?? ""
 
   return (
-    <Badge variant={variant} className={`${extra} ${className ?? ""}`.trim()} {...rest}>
+    <Badge data-status={status} variant={variant} className={`${extra} ${className ?? ""}`.trim()} {...rest}>
       {label}
     </Badge>
   )

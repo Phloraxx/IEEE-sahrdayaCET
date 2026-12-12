@@ -60,7 +60,7 @@ export interface RegistrationNotificationState {
 interface RegistrationDetailProps {
   registration: AdminRegistrationRow;
   notifications: RegistrationNotificationState | null;
-  permissions: { viewFinance: boolean; finance: boolean; checkIn: boolean; manage: boolean };
+  permissions: { viewProfile: boolean; viewFinance: boolean; finance: boolean; checkIn: boolean; manage: boolean };
   pending: boolean;
   onCommand: (action: RegistrationAdminAction) => void;
   onResend: (kind: "ticket" | "receipt") => void;
@@ -88,16 +88,16 @@ export function RegistrationDetail({ registration: reg, notifications, permissio
   return (
     <div className="grid gap-6">
       {needsResolution && (
-        <Card className="border-amber-500/30 bg-amber-500/5">
+        <Card className="border-warning/30 bg-warning/5">
           <CardContent className="flex gap-3 p-5">
-            <TriangleAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+            <TriangleAlert className="mt-0.5 h-5 w-5 shrink-0 text-warning" />
             <div className="min-w-0 flex-1">
               <p className="font-semibold">This registration needs an organizer decision</p>
               <p className="mt-1 text-sm leading-6 text-muted-foreground">
                 {reg.reviewReason || payGateRecord?.reviewReason || "The registration is cancelled but the payment is recorded as paid."}
               </p>
               <Button variant="outline" size="sm" className="mt-3" asChild>
-                <Link to={`/admin/events/${reg.eventId}`}>Resolve in event workspace</Link>
+                <Link to={`/admin/events/${reg.eventId}?tab=payments`}>Review event payments</Link>
               </Button>
             </div>
           </CardContent>
@@ -111,9 +111,7 @@ export function RegistrationDetail({ registration: reg, notifications, permissio
             <p className="text-xs font-medium uppercase tracking-[0.18em] text-primary">
               Attendee
             </p>
-            <h2 className="mt-1 text-2xl font-semibold tracking-tight">
-              {reg.userName || "—"}
-            </h2>
+            <h1 className="mt-1">{reg.userName||reg.userEmail}</h1><small>Registration {reg.id}</small>
             <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
               <span className="inline-flex items-center gap-1.5">
                 <Mail className="h-3.5 w-3.5" /> {reg.userEmail || "—"}
@@ -144,7 +142,7 @@ export function RegistrationDetail({ registration: reg, notifications, permissio
             {canCheckIn && !reg.checkedIn && reg.registrationStatus === "confirmed" && (
               <ConfirmButton
                 label="Check in"
-                confirmMessage="Check in this attendee?"
+                confirmMessage={`Record attendance for ${reg.userName} at ${reg.eventTitle}?`}
                 icon={<UserCheck className="h-3.5 w-3.5" />}
                 onConfirm={() => { onCommand("check-in"); return true; }}
                 disabled={pending}
@@ -153,7 +151,7 @@ export function RegistrationDetail({ registration: reg, notifications, permissio
             {canManage && reg.registrationStatus !== "cancelled" && reg.paymentStatus !== "paid" && reg.paymentStatus !== "refunded" && !reg.checkedIn && (
               <ConfirmButton
                 label="Cancel registration"
-                confirmMessage={canViewFinance ? "Cancel this registration? Paid records remain visible for finance review." : "Cancel this registration?"}
+                confirmMessage={`Cancel ${reg.userName}’s seat at ${reg.eventTitle}? Their ticket will no longer admit them.`}
                 variant="destructive"
                 onConfirm={() => { onCommand("cancel"); return true; }}
                 disabled={pending}
@@ -218,7 +216,7 @@ export function RegistrationDetail({ registration: reg, notifications, permissio
         </Card>
       </div>
 
-      <Card>
+      {permissions.viewProfile && <Card>
         <CardContent className="p-6">
           <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">Academic & membership</p>
           <dl className="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[max-content_1fr_max-content_1fr]">
@@ -232,7 +230,7 @@ export function RegistrationDetail({ registration: reg, notifications, permissio
             <dd className="font-mono text-xs">{reg.ieeeMemberId || "—"}</dd>
           </dl>
         </CardContent>
-      </Card>
+      </Card>}
 
       {notifications && (
         <Card>
