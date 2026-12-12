@@ -4,6 +4,8 @@ Playwright captures from synthetic fixtures for [PR #337](https://github.com/Phl
 
 ![Overview](dark-1366/overview.png)
 
+[Check-in result at 360 px](scan-success.png) using a simulated video stream and a synthetic ticket.
+
 | Screen | Desktop dark | Desktop light | Phone dark | Phone light |
 | --- | --- | --- | --- | --- |
 | Access | [1366 px](dark-1366/access.png) | [1366 px](light-1366/access.png) | [360 px](dark-360/access.png) | [360 px](light-360/access.png) |
