@@ -77,8 +77,8 @@ test("branch desk review", async ({ page, context }) => {
           .locator("button:visible")
           .evaluateAll((buttons) =>
             buttons
-              .filter((b) => b.scrollHeight > b.clientHeight + 4 && b.innerText.trim())
-              .map((b) => b.innerText),
+              .filter((b) => b.scrollHeight > b.clientHeight + 4 && (b.textContent ?? "").trim())
+              .map((b) => b.textContent ?? ""),
           );
         if (clipped.length) errors.push(`${width} ${name} clipped buttons ${clipped.join(", ")}`);
         if (overflow > 1) errors.push(`${name} overflow ${overflow}`);
