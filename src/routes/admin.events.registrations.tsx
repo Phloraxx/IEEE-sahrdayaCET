@@ -2,7 +2,7 @@
 import { hasScopedWorkspaceCapability } from "@/lib/workspace-permissions";
 import { Link, useLoaderData, useSearchParams } from "react-router";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, ClipboardList, WalletCards } from "lucide-react";
 
 import { SearchField } from "@/components/admin/search-field";
@@ -149,10 +149,7 @@ export default function AdminRegistrations() {
     const params = new URLSearchParams(searchParams);
     params.delete("detail");
     setSearchParams(params, { replace: true });
-    // Return focus (and therefore scroll) to the row that opened the dialog.
-    requestAnimationFrame(() => {
-      if (id) document.querySelector<HTMLElement>(`[data-registration-row="${CSS.escape(id)}"]`)?.focus();
-    });
+    // Focus returns to the opening row via the effect below, after the list re-renders.
   };
   const detailCommand = (actionName: string) => {
     if (!detail) return;
@@ -169,6 +166,16 @@ export default function AdminRegistrations() {
     body.set("registrationId", detail.registration.id);
     detailFetcher.submit(body, { method: "post" });
   };
+
+  const wasDetailRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (detail) wasDetailRef.current = detail.registration.id;
+    else if (wasDetailRef.current) {
+      const id = wasDetailRef.current;
+      wasDetailRef.current = null;
+      document.querySelector<HTMLElement>(`[data-registration-row="${CSS.escape(id)}"]`)?.focus();
+    }
+  }, [detail]);
   const bulkScope = [
     filters.event ? `event filter applied` : "all events in scope",
     filters.status && filters.status !== "all" ? `${filters.status} only` : "all states",

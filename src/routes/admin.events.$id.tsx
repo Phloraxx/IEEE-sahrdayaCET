@@ -9,7 +9,7 @@
  */
 import { Link, redirect, useFetcher, useLoaderData, useParams, useSearchParams } from "react-router";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { ArrowUpRight, BadgeCheck, Banknote, CheckCircle2, History, Plus, RefreshCw, ScanLine, XCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -824,9 +824,7 @@ function AttendeesTab({
     const params = new URLSearchParams(searchParams);
     params.delete("registration");
     setSearchParams(params, { replace: true });
-    requestAnimationFrame(() => {
-      if (id) document.querySelector<HTMLElement>(`[data-registration-row="${CSS.escape(id)}"]`)?.focus();
-    });
+    void id; // focus restored by the effect below
   };
   const detailUrl = detail ? `/admin/registrations/${detail.registration.id}` : undefined;
   const detailCommand = (actionName: string) => {
@@ -842,6 +840,16 @@ function AttendeesTab({
     body.set("kind", kind);
     detailFetcher.submit(body, { method: "post", action: detailUrl });
   };
+
+  const wasDetailRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (detail) wasDetailRef.current = detail.registration.id;
+    else if (wasDetailRef.current) {
+      const id = wasDetailRef.current;
+      wasDetailRef.current = null;
+      document.querySelector<HTMLElement>(`[data-registration-row="${CSS.escape(id)}"]`)?.focus();
+    }
+  }, [detail]);
   const update = (next: Partial<typeof filters>) => {
     const merged = { ...filters, ...next };
     const params = new URLSearchParams();

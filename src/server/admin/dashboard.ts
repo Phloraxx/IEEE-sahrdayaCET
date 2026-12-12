@@ -74,8 +74,21 @@ FROM events e LEFT JOIN societies s ON s.id=e.society_id
   }
   const recent: { label: string; to: string; detail: string }[] = [];
   for (const to of readPreference(cookies, actor.id, "recent").split(",").slice(0, 5)) {
+    const inline = to.match(/^\/admin\/(?:events\/registrations|finance)\?detail=([\w-]+)$/) ||
+      to.match(/^\/admin\/events\/[\w-]+\?detail=([\w-]+)$/);
+    if (inline) {
+      const hit = (
+        await query<{ label: string }>(
+          `SELECT r.user_name label FROM events e JOIN registrations r ON e.id=r.event_id WHERE ${scope} AND r.id=? AND e.is_deleted=0`,
+          [...params, inline[1]],
+        )
+      ).rows[0];
+      if (hit) recent.push({ label: hit.label || inline[1]!, to, detail: "Registration" });
+      continue;
+    }
     const match = to.match(/^\/admin\/(events|registrations)\/([\w-]+)$/);
     if (!match) continue;
+    if (match[2] === "registrations" || match[2] === "certificates") continue;
     const reg = match[1] === "registrations";
     const hit = (
       await query<{ label: string }>(

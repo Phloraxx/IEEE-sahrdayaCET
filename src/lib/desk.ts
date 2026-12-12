@@ -24,7 +24,7 @@ export function readPreference(cookies: string, id: string, key: string) {
     cookies
       .split(/;\s*/)
       .find((c) => c.startsWith(`desk-${id}-${key}=`))
-      ?.split("=")[1] || ""
+      ?.slice(`desk-${id}-${key}=`.length) || ""
   );
 }
 export function remember(id: string, key: string, value: string) {

@@ -75,7 +75,7 @@ export default function Admin() {
 }
 function DeskShell({ id, name, role, links, home, light, compact, collapsed }: Desk) {
   const { signOut, status, user } = useAuth();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const [mini, setMini] = useState(collapsed);
   const nav = useNavigation();
   const modal = useRef<HTMLDialogElement>(null);
@@ -105,14 +105,25 @@ function DeskShell({ id, name, role, links, home, light, compact, collapsed }: D
     return () => root.classList.remove("dark");
   }, [day]);
   useEffect(() => {
-    if (
+    // Recent visits: event/registration detail pages, plus the inline
+    // registration detail (?detail=/?registration=) so opening a registration
+    // inline still records that registration as recently visited.
+    const params = new URLSearchParams(search);
+    const detailId = params.get("detail") || params.get("registration") || "";
+    const isDetailPath =
       /^\/admin\/(events|registrations)\/[\w-]+$/.test(pathname) &&
-      !["new", "registrations", "certificates"].includes(pathname.split("/").pop()!)
-    ) {
+      !["new", "registrations", "certificates"].includes(pathname.split("/").pop()!);
+    const isInlineDetail =
+      detailId &&
+      (pathname === "/admin/events/registrations" ||
+        pathname === "/admin/finance" ||
+        /^\/admin\/events\/[\w-]+$/.test(pathname));
+    if (isDetailPath || isInlineDetail) {
+      const entry = isInlineDetail && !isDetailPath ? `${pathname}?detail=${detailId}` : pathname;
       const prior = readPreference(document.cookie, id, "recent").split(",");
-      remember(id, "recent", [...new Set([pathname, ...prior])].slice(0, 5).join(","));
+      remember(id, "recent", [...new Set([entry, ...prior])].slice(0, 5).join(","));
     }
-  }, [pathname, id]);
+  }, [pathname, search, id]);
   const destination =
     nav.state === "loading" && !nav.formMethod && nav.location.pathname !== pathname ? nav.location.pathname : "";
   const [pending, setPending] = useState("");

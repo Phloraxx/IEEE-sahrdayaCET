@@ -6,6 +6,7 @@
  * that money is only known from recorded evidence: nothing here moves it.
  */
 import { Link, useFetcher, useLoaderData, useSearchParams } from "react-router";
+import { useEffect, useRef } from "react";
 import type { LoaderFunctionArgs } from "react-router";
 import { AlertTriangle, ChevronLeft, ChevronRight } from "lucide-react";
 
@@ -77,9 +78,7 @@ export default function AdminFinance() {
     const params = new URLSearchParams(searchParams);
     params.delete("detail");
     setSearchParams(params, { replace: true });
-    requestAnimationFrame(() => {
-      if (id) document.querySelector<HTMLElement>(`[data-registration-row="${CSS.escape(id)}"]`)?.focus();
-    });
+    void id; // focus restored by the effect below
   };
   // Money moves only through registration commands. The dialog on this
   // read-only page posts to the standalone registration action, which
@@ -99,6 +98,16 @@ export default function AdminFinance() {
     detailFetcher.submit(body, { method: "post", action: detailActionUrl });
   };
 
+
+  const wasDetailRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (detail) wasDetailRef.current = detail.registration.id;
+    else if (wasDetailRef.current) {
+      const id = wasDetailRef.current;
+      wasDetailRef.current = null;
+      document.querySelector<HTMLElement>(`[data-registration-row="${CSS.escape(id)}"]`)?.focus();
+    }
+  }, [detail]);
   const setFilters = (next: { q?: string; page?: number }) => {
     const params = new URLSearchParams(searchParams);
     const q = next.q ?? filters.search;

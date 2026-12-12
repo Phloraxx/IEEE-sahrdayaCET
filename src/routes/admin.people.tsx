@@ -622,18 +622,20 @@ function RoleDialog({
           request, and the change is audit-logged.
         </p>
         <Field label="New account role">
-          <Select value={role} onValueChange={setRole}>
-            <SelectTrigger aria-label="New account role">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {ACCOUNT_ROLES.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          {/* Native select: this dialog is a native <dialog> (top layer), where a
+              portalled Radix Select renders underneath it and cannot be clicked. */}
+          <select
+            aria-label="New account role"
+            value={role}
+            onChange={(e) => setRole(e.target.value)}
+            className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {ACCOUNT_ROLES.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
         </Field>
         <div className="grid gap-1.5 rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs leading-5 text-muted-foreground" role="note">
           {!changed && <p>Same role selected — nothing would change. Pick a different role to proceed.</p>}

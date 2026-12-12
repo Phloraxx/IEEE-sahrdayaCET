@@ -30,9 +30,15 @@ test("keyboard search opens a registration, preferences survive reload and stay 
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(new RegExp(registration.id));
-  await expect(page.getByRole("heading", { name: "E2E Attendee" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "E2E Attendee", exact: true })).toBeVisible();
+  // The detail is inline now: close it (back to the queue) before navigating away.
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
   await page.getByRole("link", { name: "Overview", exact: true }).click();
-  await expect(page.locator(`main a[href="/admin/registrations/${registration.id}"]`)).toBeVisible();
+  // Recent work now points at the same inline detail (queue + ?detail=), not the standalone hop.
+  await expect(
+    page.locator(`main a[href="/admin/events/registrations?detail=${registration.id}"]`),
+  ).toBeVisible();
   await signInAs(context, f.personas.branch!);
   await page.goto("/admin");
   await expect(page.locator(".desk")).not.toHaveClass(/dark/);
@@ -112,14 +118,16 @@ test("bulk ticket resend checks eligibility again and refuses a duplicate queue 
 }) => {
   await signIn(context);
   await page.goto(`/admin/events/registrations?event=${event.id}`);
-  page.on("dialog", (dialog) => dialog.accept());
   const send = async () => {
     await page
       .locator(".register-row")
-      .filter({ has: page.locator(`a[href="/admin/registrations/${registration.id}"]`) })
+      .filter({ has: page.locator(`[data-registration-row="${registration.id}"]`) })
       .getByRole("checkbox")
       .check();
     await page.getByRole("button", { name: "Resend tickets (1)" }).click();
+    // Bulk scope is confirmed inline (count + scope), not via window.confirm.
+    await expect(page.getByText(/Queue ticket emails again for 1 attendee/)).toBeVisible();
+    await page.getByRole("button", { name: "Yes, queue 1 ticket" }).click();
   };
   await send();
   await expect(page.getByText("1 ticket queued.")).toBeVisible();
