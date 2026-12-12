@@ -2,11 +2,15 @@
 import { hasScopedWorkspaceCapability } from "@/lib/workspace-permissions";
 import { Link, useLoaderData, useSearchParams } from "react-router";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, ClipboardList, WalletCards } from "lucide-react";
 
 import { SearchField } from "@/components/admin/search-field";
 import { Register } from "@/features/admin/registrations/register";
+import { RegistrationDetailDialog } from "@/features/admin/registrations/registration-detail";
+import { useFetcher } from "react-router";
+import { loadRegistrationDetail } from "@/server/admin/registration-detail.server";
+import { getRegistration } from "@/server/admin/service";
 import { resendRegistrationEmail } from "@/server/admin/notification-read";
 import { readPreference, remember } from "@/lib/desk";
 import { Button } from "@/components/ui/button";
@@ -53,8 +57,12 @@ export const loader = ({ request }: LoaderFunctionArgs) =>
       listEventRows(actor, { perPage: 100 }),
     ]);
 
+    const detailId = url.searchParams.get("detail") ?? "";
+    const detail = detailId ? await loadRegistrationDetail(actor, workspace, detailId) : null;
+
     return {
       registrations,
+      detail,
       events: events.events
         .filter((event) =>
           hasScopedWorkspaceCapability(workspace, "registrations.view", {
@@ -85,6 +93,13 @@ export async function action({ request }: ActionFunctionArgs) {
   const action = String(form.get("command") ?? "");
   const registrationId = String(form.get("registrationId") ?? "");
   try {
+    const intent = String(form.get("intent") ?? "");
+    if (intent === "resend") {
+      const kind = String(form.get("kind") ?? "");
+      if (kind !== "ticket" && kind !== "receipt") return { ok: false, error: "Invalid notification kind" };
+      await resendRegistrationEmail(actor, registrationId, kind);
+      return { ok: true, message: `Queued ${kind} email` };
+    }
     if (action === "tickets") {
       const ids = [...new Set(form.getAll("registrationId").map(String))];
       if (!ids.length || ids.length > 40) return { ok: false, error: "Select up to 40 tickets." };
@@ -94,12 +109,19 @@ export async function action({ request }: ActionFunctionArgs) {
           await resendRegistrationEmail(actor, id, "ticket");
         } catch (error) {
           if (!(error instanceof AppError)) throw error;
-          skipped.push(id);
+          // Enumerate partial failures by attendee, not just id, so the
+          // operator knows who to check before retrying.
+          let label = id;
+          try {
+            const row = (await getRegistration(actor, id)).registration;
+            label = `${row.userName || row.userEmail || id} (${id})`;
+          } catch { /* keep the id */ }
+          skipped.push(label);
         }
       }
       return {
         ok: !skipped.length,
-        message: `${ids.length - skipped.length} ticket${ids.length - skipped.length === 1 ? "" : "s"} queued.${skipped.length ? ` Check these registrations before retrying · ${skipped.join(", ")}` : ""}`,
+        message: `${ids.length - skipped.length} ticket${ids.length - skipped.length === 1 ? "" : "s"} queued.${skipped.length ? ` Not queued — check these registrations before retrying: ${skipped.join("; ")}` : ""}`,
       };
     }
     await runRegistrationCommand(actor, registrationId, { action });
@@ -111,10 +133,53 @@ export async function action({ request }: ActionFunctionArgs) {
 }
 
 export default function AdminRegistrations() {
-  const { registrations, events, manage, actorId, exportQuery, financeAuthorized, filters } =
+  const { registrations, detail, events, manage, actorId, exportQuery, financeAuthorized, filters } =
     useLoaderData<typeof loader>();
-  const [, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const detailFetcher = useFetcher<{ ok: boolean; message?: string; error?: string }>();
   const [query, setQuery] = useState(filters.q);
+
+  const openDetail = (id: string) => {
+    const params = new URLSearchParams(searchParams);
+    params.set("detail", id);
+    setSearchParams(params, { replace: true });
+  };
+  const closeDetail = () => {
+    const params = new URLSearchParams(searchParams);
+    params.delete("detail");
+    setSearchParams(params, { replace: true });
+    // Focus returns to the opening row via the effect below, after the list re-renders.
+  };
+  const detailCommand = (actionName: string) => {
+    if (!detail) return;
+    const body = new FormData();
+    body.set("command", actionName);
+    body.set("registrationId", detail.registration.id);
+    detailFetcher.submit(body, { method: "post" });
+  };
+  const detailResend = (kind: "ticket" | "receipt") => {
+    if (!detail) return;
+    const body = new FormData();
+    body.set("intent", "resend");
+    body.set("kind", kind);
+    body.set("registrationId", detail.registration.id);
+    detailFetcher.submit(body, { method: "post" });
+  };
+
+  const wasDetailRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (detail) wasDetailRef.current = detail.registration.id;
+    else if (wasDetailRef.current) {
+      const id = wasDetailRef.current;
+      wasDetailRef.current = null;
+      document.querySelector<HTMLElement>(`[data-registration-row="${CSS.escape(id)}"]`)?.focus();
+    }
+  }, [detail]);
+  const bulkScope = [
+    filters.event ? `event filter applied` : "all events in scope",
+    filters.status && filters.status !== "all" ? `${filters.status} only` : "all states",
+    `page ${filters.page} of the current filter (max 40 per send)`,
+  ].join(" · ");
 
   const update = (
     next: Partial<{
@@ -260,7 +325,13 @@ export default function AdminRegistrations() {
           </p>
         </div>
       ) : (
-        <Register key={exportQuery} rows={registrations.registrations} manage={manage} />
+        <Register
+          key={exportQuery}
+          rows={registrations.registrations}
+          manage={manage}
+          bulkScopeLabel={bulkScope}
+          onOpen={(row) => openDetail(row.id)}
+        />
       )}
 
       {registrations.total > registrations.perPage && (
@@ -288,6 +359,23 @@ export default function AdminRegistrations() {
           </div>
         </div>
       )}
+      {searchParams.get("detail") && !detail && (
+        <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+          That registration detail is not available with your current access.{" "}
+          <button type="button" className="underline" onClick={closeDetail}>
+            Back to the queue
+          </button>
+        </p>
+      )}
+      <RegistrationDetailDialog
+        detail={detail}
+        onClose={closeDetail}
+        onCommand={detailCommand}
+        onResend={detailResend}
+        pending={detailFetcher.state !== "idle"}
+        message={detailFetcher.state === "idle" && detailFetcher.data?.ok ? detailFetcher.data.message : undefined}
+        error={detailFetcher.data?.error}
+      />
     </div>
   );
 }

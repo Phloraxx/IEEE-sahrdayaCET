@@ -82,10 +82,10 @@ The principal destinations are listed below.
 | `/admin/events/certificates` | certificate registry and exports |
 | `/admin/people` | accounts, the committee directory, workspace appointments |
 | `/admin/finance` | the branch ledger and its exceptions |
-| `/admin/website` | Societies directory and public profiles |
+| `/admin/societies` (legacy `/admin/website` alias) | Societies directory and public profiles |
 | `/admin/settings` | database consistency, record counts, integration state |
 
-`/admin/check-in` remains a destination of its own because the scan desk is a camera tool, not a report. The retired addresses (`/admin/dashboard`, `/admin/payments`, `/admin/registrations`, `/admin/certificates`, `/admin/societies`, `/admin/execom`, `/admin/users`, `/admin/access`, `/admin/data-health`) are 301 redirects served by `src/routes/admin.legacy-redirect.ts`.
+`/admin/check-in` remains a destination of its own because the scan desk is a camera tool, not a report. The retired addresses (`/admin/dashboard`, `/admin/payments`, `/admin/registrations`, `/admin/certificates`, `/admin/execom`, `/admin/users`, `/admin/access`, `/admin/data-health`) are 301 redirects served by `src/routes/admin.legacy-redirect.ts`.
 
 Every workspace route follows the same shape:
 

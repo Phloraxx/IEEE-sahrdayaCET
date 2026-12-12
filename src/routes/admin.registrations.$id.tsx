@@ -10,60 +10,19 @@ import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 
 import {
   RegistrationDetail,
-  type RegistrationNotificationState,
 } from "@/features/admin/registrations/registration-detail";
 import { adminMeta } from "@/lib/admin-meta";
-import { hasScopedWorkspaceCapability } from "@/lib/workspace-permissions";
+import { loadRegistrationDetail } from "@/server/admin/registration-detail.server";
 import { AppError } from "@/server/http/errors";
 import { requireWorkspace } from "@/server/admin/guard";
 import { runRegistrationCommand } from "@/server/admin/operations";
-import { eventHasSessions } from "@/server/attendance/service";
-import { getRegistration } from "@/server/admin/service";
-import { getRegistrationDelivery, resendRegistrationEmail } from "@/server/admin/notification-read";
+import { resendRegistrationEmail } from "@/server/admin/notification-read";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { actor, workspace } = await requireWorkspace(request);
-  const registrationId = params.id ?? "";
-
-  let result;
-  try {
-    result = await getRegistration(actor, registrationId);
-  } catch (error) {
-    if (error instanceof AppError && [403, 404].includes(error.status))
-      throw new Response("Registration not found", { status: 404 });
-    throw error;
-  }
-
-  const registration = result.registration;
-  const context = { eventId: registration.eventId, societyId: registration.eventSocietyId };
-  const canViewFinance =
-    hasScopedWorkspaceCapability(workspace, "finance.view", context) ||
-    hasScopedWorkspaceCapability(workspace, "finance.manage", context);
-  const canManage = hasScopedWorkspaceCapability(workspace, "registrations.manage", context);
-
-  // Delivery state is only read for someone who may act on it.
-  let notifications: RegistrationNotificationState | null = null;
-  if (canManage) {
-    try {
-      notifications = await getRegistrationDelivery(actor, registrationId);
-    } catch {
-      notifications = null;
-    }
-  }
-
-  return {
-    registration,
-    notifications,
-    permissions: {
-      viewFinance: canViewFinance,
-      viewProfile: hasScopedWorkspaceCapability(workspace, "registrations.view", context),
-      finance: hasScopedWorkspaceCapability(workspace, "finance.manage", context),
-      checkIn:
-        hasScopedWorkspaceCapability(workspace, "checkin.manage", context) &&
-        !(await eventHasSessions(registration.eventId)),
-      manage: canManage,
-    },
-  };
+  const detail = await loadRegistrationDetail(actor, workspace, params.id ?? "");
+  if (!detail) throw new Response("Registration not found", { status: 404 });
+  return detail;
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {

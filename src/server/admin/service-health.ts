@@ -24,6 +24,10 @@ export interface DataHealthIssue {
 	category: string;
 	title: string;
 	detail: string;
+	/** How many/what records are affected, in operator terms. */
+	affected?: string;
+	/** The safe next step (and where it is done) — this page itself is read-only. */
+	remediation?: string;
 	href?: string;
 }
 
@@ -77,6 +81,9 @@ export async function dataHealth(actor: Actor) {
 			category: "database",
 			title: "Database integrity check failed",
 			detail: `PRAGMA integrity_check returned ${JSON.stringify(integrityResult)}. Back up before writing anything further.`,
+			affected: "The whole database file",
+			remediation:
+				"Stop making changes, take a verified backup first (scripts/ieee-backup-export.sh), then restore from the newest verified copy. Never rebuild the live database in place.",
 		});
 	}
 
@@ -87,6 +94,9 @@ export async function dataHealth(actor: Actor) {
 			category: "database",
 			title: `${foreignKeyViolations} orphaned foreign-key ${foreignKeyViolations === 1 ? "row" : "rows"}`,
 			detail: "Rows reference a parent that no longer exists. They will not appear in joined views.",
+			affected: `${foreignKeyViolations} row${foreignKeyViolations === 1 ? "" : "s"}`,
+			remediation:
+				"Identify the parent-missing rows before touching anything; restore the missing parents from backup where possible. There is deliberately no delete button for this on the read-only Technical page.",
 		});
 	}
 
@@ -97,7 +107,10 @@ export async function dataHealth(actor: Actor) {
 			category: "payments",
 			title: `${paidWithoutTicket} paid ${paidWithoutTicket === 1 ? "registration has" : "registrations have"} no ticket`,
 			detail: "The payment is recorded but no ticket id was issued, so the attendee cannot be checked in.",
-			href: "/admin/registrations?paymentStatus=paid",
+			affected: `${paidWithoutTicket} registration${paidWithoutTicket === 1 ? "" : "s"}`,
+			remediation:
+				"Open the paid registrations via the link on this finding, confirm the payment evidence in the registration detail, and re-queue the ticket from there. Do not mark them checked in manually.",
+			href: "/admin/events/registrations?payment=paid",
 		});
 	}
 
@@ -132,6 +145,22 @@ export async function dataHealth(actor: Actor) {
 		// shown in the identity section, not as a triage row.
 		if (check.name === "identity") continue;
 		const deploymentCritical = check.role === "readiness";
+		const readinessRemediation: Record<string, string> = {
+			database: "Check the app container and its SQLite volume on the host first; /healthz mirrors this failure as 503.",
+			schema: "Deploy the matching build (schema is upgraded in place at boot) — do not hand-edit the live database.",
+			jobs: "Inspect the job runner/watchdog on the host; mail and reconciliation jobs are paused until it ticks again.",
+			payments: "Open Finance exceptions and registration details to reconcile the affected payments from provider evidence.",
+			backups: "Run scripts/ieee-backup-export.sh on the host and confirm the offsite verification marker is fresh.",
+			identity: "This is a deploy-gate fact, not an operational fix — redeploy a numbered build.",
+		};
+		const readinessAffected: Record<string, string> = {
+			database: "All reads and writes",
+			schema: "All records (boot refuses to serve a mismatched shape)",
+			jobs: "Mail, reconciliation and scheduled jobs",
+			payments: "Unreconciled payment attempts",
+			backups: "Recovery point freshness",
+			identity: "Release identification only",
+		};
 		issues.push({
 			id: `readiness-${check.name}`,
 			severity: deploymentCritical ? "critical" : "warning",
@@ -146,11 +175,13 @@ export async function dataHealth(actor: Actor) {
 							: check.name === "payments"
 								? "Payment reconciliation needs attention"
 								: check.name === "backups"
-								? "Backups are past their cadence"
-								: "This build cannot be matched to a release",
+									? "Backups are past their cadence"
+									: "This build cannot be matched to a release",
 			detail: deploymentCritical
 				? `${check.detail}. /healthz is reporting 503 for this deployment.`
 				: `${check.detail}. The site is still serving; this needs attention but does not take it offline.`,
+			affected: readinessAffected[check.name] ?? check.name,
+			remediation: readinessRemediation[check.name] ?? "Follow the check detail above on the host / in Finance.",
 		});
 	}
 	for (const integration of integrationReport()) {
@@ -164,8 +195,16 @@ export async function dataHealth(actor: Actor) {
 					? "PayGate is configured but refused"
 					: "Mail is configured but refused",
 			detail: integration.reason,
+			affected: integration.name === "paygate" ? "New paid registrations" : "Outgoing mail (tickets, receipts)",
+			remediation:
+				integration.name === "paygate"
+					? "Fix the PayGate configuration named in the reason (environment-level, on the host) and re-run these checks — paid initiation fails closed until then."
+					: "Fix the mail configuration named in the reason (environment-level, on the host) and re-run these checks — queued mail keeps its backoff meanwhile.",
 		});
 	}
+
+	// Severity-ordered triage: critical findings always lead the page.
+	issues.sort((a, b) => (a.severity === b.severity ? 0 : a.severity === "critical" ? -1 : 1));
 
 	return {
 		// camelCase keys for the client type; the raw table names are not a stable

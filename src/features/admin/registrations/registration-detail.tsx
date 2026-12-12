@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { ConfirmButton } from "@/components/admin/confirm-button";
 import { formatDateTimeCell } from "@/lib/dates";
@@ -73,6 +74,74 @@ interface RegistrationDetailProps {
   pending: boolean;
   onCommand: (action: RegistrationAdminAction) => void;
   onResend: (kind: "ticket" | "receipt") => void;
+}
+
+export type RegistrationDetailData = {
+  registration: AdminRegistrationRow;
+  notifications: RegistrationNotificationState | null;
+  permissions: RegistrationDetailProps["permissions"];
+};
+
+/**
+ * The registration detail as an inline dialog over the list that opened it.
+ * Closing returns to the exact list URL (filters/page/scroll are untouched —
+ * the dialog is driven by a `?detail=`/`?registration=` search param, never a
+ * navigation away). Used from Registrations, Finance, event Attendees and
+ * (via deep link) shell search.
+ */
+export function RegistrationDetailDialog({
+  detail,
+  onClose,
+  onCommand,
+  onResend,
+  pending,
+  message,
+  error,
+}: {
+  detail: RegistrationDetailData | null;
+  onClose: () => void;
+  onCommand: RegistrationDetailProps["onCommand"];
+  onResend: RegistrationDetailProps["onResend"];
+  pending: boolean;
+  message?: string;
+  error?: string;
+}) {
+  return (
+    <Dialog open={Boolean(detail)} onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-3xl" aria-describedby={undefined}>
+        {detail && (
+          <>
+            <DialogHeader>
+              <DialogTitle className="sr-only">
+                Registration for {detail.registration.userName || detail.registration.userEmail}
+              </DialogTitle>
+              <DialogDescription className="sr-only">
+                Ticket, payment, notification history and permitted actions for this registration.
+              </DialogDescription>
+            </DialogHeader>
+            {message && (
+              <p role="status" className="rounded-md border border-success/30 bg-success/5 px-3 py-2 text-sm text-success">
+                {message}
+              </p>
+            )}
+            {error && (
+              <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+                {error}
+              </p>
+            )}
+            <RegistrationDetail
+              registration={detail.registration}
+              notifications={detail.notifications}
+              permissions={detail.permissions}
+              pending={pending}
+              onCommand={onCommand}
+              onResend={onResend}
+            />
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
 }
 
 /**

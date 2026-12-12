@@ -80,7 +80,8 @@ test.describe("IEEE Workspace role personas", () => {
     // one it is: sharing the link cannot show a screen the caller cannot use.
     await page.goto(`/admin/events/${eventId}?tab=payments`);
     await expect(page).toHaveURL(new RegExp(`/admin/events/${eventId}$`));
-    await expect(page.getByText("Active seats", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("Registered", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("Not yet arrived", { exact: true })).toBeVisible();
     await expect(page.getByText("Recorded collected", { exact: true })).toHaveCount(0);
 
     await page.goto(`/admin/events/${eventId}?tab=attendees`);
@@ -104,15 +105,16 @@ test.describe("IEEE Workspace role personas", () => {
     expect(response?.status()).toBe(404);
   });
 
-  test("mobile check-in workspace exposes the permitted drawer only", async ({ page }) => {
+  test("mobile check-in workspace exposes the permitted bottom nav only", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await signIn(page, personas.checkin);
     await page.goto("/admin/check-in");
     await expect(page.getByRole("heading", { name: "Attendance console" })).toBeVisible();
-    await page.getByRole("button", { name: "Open sidebar" }).click();
-    const workspaceNav = nav(page);
-    await expect(workspaceNav.getByRole("link", { name: "Check-in" })).toBeVisible();
-    await expect(workspaceNav.getByRole("link", { name: "Finance" })).toHaveCount(0);
+    // At phone width the bottom nav replaces the rail/drawer entirely.
+    await expect(page.getByRole("button", { name: "Open sidebar" })).toHaveCount(0);
+    const bottomNav = page.getByRole("navigation", { name: "Primary" });
+    await expect(bottomNav.getByRole("link", { name: "Check-in" })).toBeVisible();
+    await expect(bottomNav.getByRole("link", { name: "Finance" })).toHaveCount(0);
   });
 
   test("a retired workspace address redirects without disclosing access", async ({ page }) => {

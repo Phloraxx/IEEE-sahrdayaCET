@@ -100,7 +100,7 @@ export function preferredWorkspacePath(workspace: WorkspaceAccess): string {
   if (workspace.branchCapabilities.includes("technical.manage") || has("registrations.view")) return "/admin";
   if (workspace.branchCapabilities.includes("finance.view")) return "/admin/finance";
   if (has("events.view")) return "/admin/events";
-  if (has("societies.view")) return "/admin/website";
+  if (has("societies.view")) return "/admin/societies";
   return "/admin";
 }
 
