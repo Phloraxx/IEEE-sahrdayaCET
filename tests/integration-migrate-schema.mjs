@@ -824,7 +824,8 @@ try {
 		process.env.APP_URL = "http://localhost:5173";
 		process.env.NODE_ENV = "test";
 
-		const { users, query, withTransaction, closeDatabase, __dbTesting } = await import(
+		const { users } = await import("../src/server/auth/identity.server.ts");
+		const { query, withTransaction, closeDatabase, __dbTesting } = await import(
 			"../src/lib/db.server.ts"
 		);
 		const { transactionStorage } = __dbTesting;

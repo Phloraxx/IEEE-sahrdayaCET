@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { closeDatabase, query } from "@/lib/db.server";
 import { isPastEvent } from "@/lib/event-lifecycle";
 import { isPublicDisplayEvent } from "@/lib/public-event-filter";
-import { countPastPublicEvents, listPublicEvents } from "@/server/public/repo.server";
+import { countPastPublicEvents, listPublicEvents, listUpcomingEvents } from "@/server/public/repo.server";
 import { listMyEvents } from "@/server/registration/status";
 import { getWaitlistState } from "@/server/registration/attendee-surfaces";
 
@@ -69,6 +69,9 @@ describe("perf: SQL past-count and batched waitlist (DB-backed)", () => {
 		mkdirSync(join(rootDir, "uploads"), { recursive: true });
 
 		// --- past-count fixtures (now = 2026-06-15T12:00Z) ---
+		for (let i = 0; i < 101; i++) {
+			await insertEvent({ id: `archive-${i}`, slug: `archive-${i}`, title: "Archive", date: "2020-01-01T12:00:00Z" });
+		}
 		// Included:
 		await insertEvent({ id: "ev-completed", title: "Done Fest", slug: "done-fest", date: "2027-01-01T00:00:00.000Z", status: "completed", description: "x", banner: "b.webp" });
 		await insertEvent({ id: "ev-past", title: "Spring Workshop", slug: "spring-ws", date: "2026-06-01T10:00:00.000Z", description: "x" });
@@ -128,6 +131,13 @@ describe("perf: SQL past-count and batched waitlist (DB-backed)", () => {
 		rmSync(rootDir, { recursive: true, force: true });
 	});
 
+	it("finds upcoming and ongoing events beyond 100 published archive rows", async () => {
+		const rows = await listUpcomingEvents(NOW);
+		expect(rows.map((row) => row.id)).toEqual(expect.arrayContaining(["ev-future", "ev-endfuture", "ev-tbc-today"]));
+		expect(rows.some((row) => row.id.startsWith("archive-"))).toBe(false);
+		expect(rows[0]).not.toHaveProperty("form_template");
+	});
+
 	it("SQL past-count matches the JS filter over listPublicEvents", async () => {
 		const rows = await listPublicEvents();
 		const now = Date.parse(NOW);
@@ -145,7 +155,7 @@ describe("perf: SQL past-count and batched waitlist (DB-backed)", () => {
 				}) &&
 				isPastEvent({ status: row.status, date: row.date, endDate: row.end_date, timeTbc: row.time_tbc === 1 }, now),
 		).length;
-		expect(expected).toBe(4);
+		expect(expected).toBe(101 + 4);
 		await expect(countPastPublicEvents(NOW)).resolves.toBe(expected);
 	});
 

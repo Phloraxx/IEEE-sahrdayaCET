@@ -362,8 +362,7 @@ export function effectiveCapabilities(
  *     assignment at all: `""` is not a wildcard, it is "no society", so the
  *     organizer/finance roles fall back to branch managers only.
  */
-export function hasHigherScopeAssignmentManager(
-	actor: Actor | null | undefined,
+function hasHigherScopeAssignmentManager(
 	assignments: readonly Assignment[],
 	target: AssignmentTarget,
 	nowMs?: number,
@@ -436,7 +435,7 @@ export function mayGrantRole(
 	if (!mayManageAssignments(actor, assignments, target, nowMs)) return false;
 	if (scopeType === "branch") return false;
 
-	const higherScopeManager = hasHigherScopeAssignmentManager(actor, assignments, target, nowMs);
+	const higherScopeManager = hasHigherScopeAssignmentManager(assignments, target, nowMs);
 
 	if (scopeType === "society") {
 		if (accessRole === "organizer" || accessRole === "finance") return higherScopeManager;

@@ -12,12 +12,12 @@ export default defineConfig({
     // auto-detect whatever the developer machine happens to have (which made it
     // skip the render assertions entirely).
     env: {
-      CERTIFICATE_FONT_DIR: path.resolve(__dirname, './tests/fixtures/fonts'),
+      CERTIFICATE_FONT_DIR: path.resolve(import.meta.dirname, './tests/fixtures/fonts'),
     },
   },
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
+      '@': path.resolve(import.meta.dirname, './src'),
     },
   },
 })

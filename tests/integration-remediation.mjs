@@ -326,10 +326,14 @@ try {
 			db.pragma("busy_timeout = 5000");
 			db.exec("BEGIN IMMEDIATE");
 			db.exec("UPDATE events SET title = title WHERE id = 'cap-event'");
+			process.send("locked");
 			setTimeout(() => { db.exec("COMMIT"); db.close(); process.exit(0); }, 400);
-		`, dbPath], { cwd: process.cwd(), stdio: "ignore" });
+		`, dbPath], { cwd: process.cwd(), stdio: ["ignore", "ignore", "inherit", "ipc"] });
 		const exited = new Promise((resolve) => holder.on("exit", resolve));
-		await new Promise((resolve) => setTimeout(resolve, 150));
+		await Promise.race([
+			new Promise((resolve) => holder.once("message", resolve)),
+			exited.then(() => { throw new Error("Writer exited before locking the database"); }),
+		]);
 		const started = Date.now();
 		await withTransaction(async () => {
 			await query("INSERT INTO admin_audit_log (id, action, outcome) VALUES ('xconn', 'test.cross-connection', 'success')");
