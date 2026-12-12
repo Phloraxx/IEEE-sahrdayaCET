@@ -134,8 +134,20 @@ describe("dataHealth", () => {
 		const report = await dataHealth(actor);
 		const issue = report.issues.find((row) => row.id === "paid-without-ticket");
 		expect(issue?.severity).toBe("warning");
-		expect(issue?.href).toBe("/admin/registrations?paymentStatus=paid");
+		// The queue's real filter param is `payment` on /admin/events/registrations;
+		// the old href used a non-existent param and landed unfiltered.
+		expect(issue?.href).toBe("/admin/events/registrations?payment=paid");
 		expect(issue?.title).toContain("2 paid registrations");
+		expect(issue?.affected).toContain("2 registrations");
+		expect(issue?.remediation).toContain("registration detail");
+	});
+
+	it("orders critical findings before warnings", async () => {
+		primeQueries({ paidWithoutTicket: 1, foreignKeys: [{ table: "registrations", rowid: 3, parent: "events" }] });
+		const report = await dataHealth(actor);
+		const severities = report.issues.map((row) => row.severity);
+		expect(severities[0]).toBe("critical");
+		expect(severities.indexOf("warning")).toBeGreaterThan(severities.lastIndexOf("critical"));
 	});
 
 	it("refuses an actor without reports.view", async () => {
