@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -212,5 +212,40 @@ describe("production-health probe diagnostics", () => {
 		expect(yml).toMatch(/::error::missing security header/);
 		expect(yml).toMatch(/::error::TLS certificate/);
 		expect(yml).not.toMatch(/Dokploy/);
+	});
+});
+
+describe("PR migration rehearsal source", () => {
+	it("pairs historical DDL with its actual version and refuses unsafe sources", () => {
+		const dir = mkdtempSync(join(tmpdir(), "rehearsal-source-"));
+		const dest = join(dir, "output.sql");
+		const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8" }).trim();
+		const select = (base: string, version: string) => spawnSync("bash", [
+			join(process.cwd(), "scripts/ci-rehearsal-source.sh"), base, version, dest,
+		], { cwd: dir, encoding: "utf8" });
+		const commit = (version: number, table: string) => {
+			writeFileSync(join(dir, "src/lib/db-migrate.server.ts"), `export const SCHEMA_VERSION = ${version};\n`);
+			writeFileSync(join(dir, "sqlite/schema.sql"), `CREATE TABLE ${table}(id INTEGER);`);
+			git("add", "src", "sqlite");
+			git("-c", "user.name=fixture", "-c", "user.email=test@example.org", "-c", "commit.gpgsign=false", "commit", "-qm", table);
+			return git("rev-parse", "HEAD");
+		};
+		try {
+			git("init", "-q");
+			mkdirSync(join(dir, "src/lib"), { recursive: true });
+			mkdirSync(join(dir, "sqlite"));
+			const old = commit(5, "previous");
+			expect(select(old, "5").status).not.toBe(0);
+			const base = commit(6, "current_schema");
+			expect(select(base, "6").stdout.trim()).toBe("5");
+			expect(readFileSync(dest, "utf8")).toContain("previous");
+			expect(select(base, "7").stdout.trim()).toBe("6");
+			expect(readFileSync(dest, "utf8")).toContain("current_schema");
+			expect(select(base, "5").status).not.toBe(0);
+			commit(6, "unversioned_change");
+			expect(select(base, "6").status).not.toBe(0);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
 	});
 });

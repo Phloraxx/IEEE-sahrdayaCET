@@ -202,6 +202,14 @@ stamped with the pinned production version (`--from-version`, which CD
 passes) and verifies `user_version`, integrity and row counts; a rehearsal
 whose scratch DB is already current fails closed instead of passing vacuously.
 
+**PR migration rehearsal.** For a version increase CI boots the candidate with
+DDL and version from the target branch. If migration-sensitive code changes
+without a version change, `scripts/ci-rehearsal-source.sh` instead selects the
+immediate predecessor from the target branch’s first-parent history. Both DDL
+and version come from the same commit. Missing history, a downgrade or a change
+to `sqlite/schema.sql` without a bump blocks the review. The real container
+boot, forward-only check and integrity verification remain mandatory.
+
 **Staging and synthetic CI.** A fresh file takes the *create* path. The staging
 reset deletes its database, so it is a fresh file too. Nothing here requires
 special handling on either. `DEPLOY_ENV` unset also counts as non-production, so a
