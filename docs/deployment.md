@@ -528,13 +528,13 @@ allowlist with one Cloudflare WAF custom rule (`19ca8e12…`):
 | Allowed | Blocked |
 | --- | --- |
 | `POST /api/v1/ci/oidc-exchange` | dashboard `/`, `/api/v1/auth/*` |
-| `GET /api/v1/apps/ieee-prod` | any other app |
-| `GET`/`POST /api/v1/apps/ieee-prod/deploys` | `/exec`, terminal, admin APIs |
+| `GET /api/v1/apps/ieee-prod` or `ieee-staging` | any other app |
+| `GET`/`POST /api/v1/apps/{ieee-prod,ieee-staging}/deploys` | `/exec`, terminal, admin APIs |
 | `GET …/deploy-attempts`, `…/timeline`, `…/github-actions` | every other method/path |
 
 Authentication is Levelrail's own: a GitHub OIDC job token (trust restricted to
 this repository, `refs/heads/main`, the `production` environment and
-`ieee-prod`) is exchanged for a 15-minute app-scoped deploy token. There is no
+`ieee-prod`, or the separate `dev`/`staging`/`ieee-staging` trust) is exchanged for a 15-minute app-scoped deploy token. There is no
 long-lived deploy secret. Cloudflare Access is not used because the action's CLI
 sends only `Authorization: Bearer` and cannot add `CF-Access-*` headers.
 
@@ -801,9 +801,11 @@ comes from the artifact's own `ieee.tree` label, not from main's commit, so a
 merge commit whose SHA differs from the tested PR head still passes. A green CD
 run therefore means the new image is serving.
 
-Staging auto-update is disabled. The compiled release gate is the mandatory
-pre-production verification. Staging is an independent acceptance environment
-for checks that depend on real ingress or staging integration settings.
+Staging deploys automatically after successful pushes to `dev`: CI publishes and
+smoke-tests the ARM64 image, then `deploy-staging` uses a separate OIDC trust
+(`ieee-staging`, `refs/heads/dev`, environment `staging`) to deploy its immutable
+digest and verify the live build fingerprint. Manual local staging deploys remain
+available. Production CD remains restricted to `main`.
 
 `workflow_run` workflows are evaluated from the repository default branch, so
 this definition must exist on `main`.
