@@ -10,17 +10,17 @@ import { CanonicalLink } from "@/components/CanonicalLink";
 
 export { shouldRevalidatePublicListing as shouldRevalidate } from "@/lib/public-listing-navigation";
 
-const description = "Explore technical societies under IEEE Sahrdaya Student Branch — Computer Society, RAS, WIE, IAS, PES and more.";
+const description = "Explore technical societies and affinity groups of IEEE Sahrdaya Student Branch — Computer Society, RAS, WIE, IAS, PES and more.";
 
 export const meta = () => [
-  { title: "Societies | IEEE Sahrdaya Student Branch" },
+  { title: "Societies & Affinity Groups | IEEE Sahrdaya Student Branch" },
   { name: "description", content: description },
-  { property: "og:title", content: "Societies | IEEE Sahrdaya Student Branch" },
+  { property: "og:title", content: "Societies & Affinity Groups | IEEE Sahrdaya Student Branch" },
   { property: "og:description", content: description },
   { property: "og:image", content: `${APP_URL}/og.png` },
   { property: "og:url", content: `${APP_URL}/societies` },
   { name: "twitter:card", content: "summary_large_image" },
-  { name: "twitter:title", content: "Societies | IEEE Sahrdaya Student Branch" },
+  { name: "twitter:title", content: "Societies & Affinity Groups | IEEE Sahrdaya Student Branch" },
   { name: "twitter:description", content: description },
   { name: "twitter:image", content: `${APP_URL}/og.png` },
 ];

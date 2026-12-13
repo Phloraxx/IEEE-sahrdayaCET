@@ -41,3 +41,22 @@ test.describe("event detail programme", () => {
   });
 
 });
+
+test("published offers match participation fees and disappear after completion", async ({ page }) => {
+  const { paid, completed } = fixtures().events;
+  if (!paid || !completed) throw new Error("Missing paid or completed programme fixture");
+  for (const event of [paid, completed]) {
+    await page.goto(`/events/${event.slug}`);
+    const script = page.locator('script[type="application/ld+json"]').filter({ hasText: '"@type":"Event"' });
+    const schema = JSON.parse(await script.textContent() || "{}");
+    expect(schema.eventStatus).toBe("https://schema.org/EventScheduled");
+    await expect(page.getByRole("main")).toContainText(schema.organizer.name);
+    if (event === completed) {
+      expect(schema.offers).toBeUndefined();
+    } else {
+      expect(schema.offers.priceCurrency).toBe("INR");
+      expect(schema.offers.url).toContain(`/register/${event.id}`);
+      await expect(page.getByRole("main")).toContainText(`₹${schema.offers.price} INR`);
+    }
+  }
+});

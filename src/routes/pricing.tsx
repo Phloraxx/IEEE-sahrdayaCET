@@ -1,16 +1,17 @@
-import { ArrowLeft, ArrowUpRight, CalendarDays, IndianRupee } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, CalendarDays } from "lucide-react";
 import { Link, useLoaderData } from "react-router";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { CanonicalLink } from "@/components/CanonicalLink";
+import { EVENT_SERVICE_DESCRIPTION } from "@/lib/business-info";
 import { APP_URL } from "@/lib/constants";
 import { isPastEvent } from "@/lib/event-lifecycle";
 import { formatDate } from "@/lib/dates";
 import { fetchEvents } from "@/server/public/events.server";
 
-const title = "Event Pricing & Catalog";
+const title = "Programme Fees & Registration";
 const path = "/pricing";
-const description = "Current IEEE Sahrdaya event catalog with registration pricing and links to event details.";
+const description = "Find free and paid IEEE Sahrdaya programmes, registration fees in INR, discount rules and payment information.";
 
 export const meta = () => [
   { title: `${title} | IEEE Sahrdaya Student Branch` },
@@ -20,6 +21,9 @@ export const meta = () => [
   { property: "og:url", content: `${APP_URL}${path}` },
   { property: "og:image", content: `${APP_URL}/og.png` },
   { name: "twitter:card", content: "summary_large_image" },
+  { name: "twitter:title", content: `${title} | IEEE Sahrdaya Student Branch` },
+  { name: "twitter:description", content: description },
+  { name: "twitter:image", content: `${APP_URL}/og.png` },
 ];
 
 export async function loader() {
@@ -30,7 +34,7 @@ export async function loader() {
   };
 }
 function EventPriceCard({ event }: { event: Awaited<ReturnType<typeof fetchEvents>>[number] }) {
-  const price = event.price > 0 ? `₹${event.price.toLocaleString("en-IN")}` : "Free";
+  const price = event.price > 0 ? `₹${event.price.toLocaleString("en-IN")} INR` : "Free";
   return (
     <Link to={`/events/${event.slug}`} className="group min-w-0 w-full rounded-2xl border border-gray-200 bg-white p-5 transition hover:border-ieee-blue/40 hover:shadow-sm">
       <div className="flex items-start justify-between gap-4">
@@ -41,9 +45,9 @@ function EventPriceCard({ event }: { event: Awaited<ReturnType<typeof fetchEvent
         </div>
         <ArrowUpRight className="h-4 w-4 shrink-0 text-gray-600 transition group-hover:text-ieee-blue" />
       </div>
-      <div className="mt-5 flex items-center justify-between border-t border-gray-100 pt-4">
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-4">
         <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-gray-500">Registration fee</span>
-        <span className="inline-flex items-center gap-1 text-sm font-semibold text-gray-950">{event.price > 0 && <IndianRupee className="h-3.5 w-3.5" aria-hidden="true" />}{event.price > 0 ? event.price.toLocaleString("en-IN") : price}</span>
+        <span className="inline-flex items-center gap-1 text-sm font-semibold text-gray-950">{price}</span>
       </div>
     </Link>
   );
@@ -60,15 +64,15 @@ export default function PricingPage() {
             <ArrowLeft className="h-4 w-4" /> Back to IEEE Sahrdaya
           </Link>
           <header className="mt-8 max-w-4xl border-b border-gray-200 pb-8">
-            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.24em] text-ieee-blue">Pricing & catalog listings</p>
-            <h1 className="mt-3 text-3xl font-bold tracking-tight text-gray-950 sm:text-5xl">Event Pricing & Catalog</h1>
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.24em] text-ieee-blue">IEEE Sahrdaya Student Branch</p>
+            <h1 className="mt-3 text-3xl font-bold tracking-tight text-gray-950 sm:text-5xl">{title}</h1>
             <p className="mt-4 max-w-3xl text-base leading-7 text-gray-600">
-              IEEE Sahrdaya sells event-registration and participation services, not physical merchandise. Each listing shows the registration fee recorded for that event; the event detail page shows the final registration flow before payment.
+              {EVENT_SERVICE_DESCRIPTION} Open a programme to check eligibility, dates and registration instructions.
             </p>
           </header>
           <section className="mt-10">
             <div className="flex flex-wrap items-end justify-between gap-3">
-              <div><p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-ieee-blue">Current catalog</p><h2 className="mt-2 text-2xl font-semibold text-gray-950">Upcoming events</h2></div>
+              <div><p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-ieee-blue">Registration Fees</p><h2 className="mt-2 text-2xl font-semibold text-gray-950">Upcoming Programmes</h2></div>
               <Link to="/events" className="inline-flex min-h-11 items-center text-sm font-semibold text-ieee-blue hover:underline">Browse all events</Link>
             </div>
             {current.length ? (
@@ -77,23 +81,23 @@ export default function PricingPage() {
               </div>
             ) : (
               <div className="mt-5 rounded-2xl border border-dashed border-gray-300 bg-white px-5 py-10 text-center text-sm text-gray-600">
-                No upcoming event is currently announced. New listings and their prices will appear here when announced.
+                No upcoming programmes have been announced.
               </div>
             )}
           </section>
           {past.length > 0 && (
             <section className="mt-12 border-t border-gray-200 pt-10">
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-gray-500">Recent catalog history</p>
-              <h2 className="mt-2 text-2xl font-semibold text-gray-950">Completed events</h2>
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-gray-500">Recent programme archive</p>
+              <h2 className="mt-2 text-2xl font-semibold text-gray-950">Previous Programmes</h2>
               <div className="mt-5 grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {past.map((event) => <EventPriceCard key={event.id} event={event} />)}
               </div>
             </section>
           )}
           <section className="mt-12 rounded-2xl border border-gray-200 bg-white p-6 text-sm leading-7 text-gray-600">
-            <h2 className="text-lg font-semibold text-gray-950">Pricing notes</h2>
-            <p className="mt-2">Prices are shown in Indian Rupees (INR). A listing marked “Free” has no registration fee. Where a coupon or approved discount applies, the payable amount is calculated before payment confirmation.</p>
-            <p className="mt-2">Read more about ticket delivery and refund eligibility:</p>
+            <h2 className="text-lg font-semibold text-gray-950">Payment Information</h2>
+            <p className="mt-2">Fees are in Indian rupees (INR). “Free” means no registration fee. For registrations here, eligible IEEE member discounts and coupons do not combine. The better applicable discount determines the final amount shown before payment.</p>
+            <p className="mt-2">Paid registrations are confirmed after payment verification. For external forms, follow the organizer’s instructions.</p>
             <nav aria-label="Pricing policies" className="mt-2 flex flex-wrap gap-x-6 gap-y-1">
               <Link to="/shipping-and-delivery-policy" className="inline-flex min-h-11 items-center font-semibold text-ieee-blue hover:underline">Shipping & Delivery Policy</Link>
               <Link to="/refund-and-cancellation-policy" className="inline-flex min-h-11 items-center font-semibold text-ieee-blue hover:underline">Refund & Cancellation Policy</Link>

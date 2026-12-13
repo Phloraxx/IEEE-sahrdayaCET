@@ -45,6 +45,7 @@ export interface SerializableEvent {
   eligibleSemesters?: string[];
   requirements?: string[];
   attendeeNote?: string;
+  refundPolicy?: string;
   eligibleProgrammes?: string[];
   society?: { id: string; name: string; slug: string; logoUrl: string };
 }

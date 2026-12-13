@@ -1,3 +1,4 @@
+import { RegistrationPolicies } from "@/components/legal/RegistrationPolicies";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useFetcher, useNavigate, useRevalidator } from "react-router";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -726,6 +727,7 @@ export default function RegisterPage({ eventId, initialEvent, initialRegistratio
                           )}
                         </div>
                       )}
+                      <RegistrationPolicies refundPolicy={event.refundPolicy} />
                       <label className="flex cursor-pointer items-start gap-3"><input type="checkbox" checked={acceptedTerms} onChange={(e) => setAcceptedTerms(e.target.checked)} className="mt-1 h-4 w-4 accent-[#00629B]" /><span className="text-sm leading-6 text-black/70">I confirm that the information above is accurate and agree to the event terms.</span></label>
                       {errors.terms && <p className="mt-2 text-xs text-rose-600">{errors.terms}</p>}
                       {submitError && (

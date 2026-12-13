@@ -10,5 +10,7 @@ export const BUSINESS_INFO = {
   mapUrl: "https://maps.app.goo.gl/zeFMTMfB3fPeBNHq9",
 } as const;
 
+export const COLLEGE_NAME = "Sahrdaya College of Engineering and Technology";
+export const BRANCH_IDENTITY = `${BUSINESS_INFO.name} is a faculty-supervised technical and educational student organization affiliated with ${COLLEGE_NAME}, Kodakara, Kerala.`;
 export const EVENT_SERVICE_DESCRIPTION =
-  "Event registrations and participation services for workshops, seminars, hackathons, technical sessions and other IEEE Sahrdaya Student Branch activities.";
+  "The branch and its authorized IEEE societies organize technical programmes. Registration fees, where applicable, cover participation in the selected programme and only the services listed for it.";

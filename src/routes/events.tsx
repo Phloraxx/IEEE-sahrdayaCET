@@ -7,7 +7,7 @@ import EventsPageClient from "@/features/events/EventsPageClient";
 import { CanonicalLink } from "@/components/CanonicalLink";
 import type { SocietyStripItem } from "@/components/SocietyStrip";
 
-const description = "Browse upcoming and past IEEE Sahrdaya events — workshops, hackathons, seminars, conferences and more.";
+const description = "Explore workshops, hackathons, seminars and conferences organized by IEEE Sahrdaya Student Branch and its IEEE societies at Sahrdaya College.";
 
 export const meta = () => [
   { title: "Events | IEEE Sahrdaya Student Branch" },
