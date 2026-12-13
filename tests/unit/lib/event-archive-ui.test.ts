@@ -102,9 +102,12 @@ describe("event programme UI", () => {
     expect(note).not.toContain("Noted by hand");
     expect(note).not.toContain("text-[8px]");
     expect(note).not.toContain("Caveat");
-    expect(cover).toContain("Open the wall");
+    expect(cover).toContain("2025-evening-photo.webp");
+    expect(cover).toContain("<h1>Events</h1>");
+    expect(cover).not.toContain("<button");
     expect(cover).not.toContain("Caveat");
-    expect(client).toContain("font-pixel");
+    expect(client).toContain("<EventFilms />");
+    expect(client).toContain("<Pictures />");
     expect(chapter).not.toContain("Caveat");
     expect(client).not.toContain("Caveat");
 
@@ -115,8 +118,7 @@ describe("event programme UI", () => {
     expect(styles).not.toContain("--ev-paper");
     expect(client).not.toContain("--ev-cream");
 
-    // The old home page's moving society marquee is restored and shared with
-    // the events cover; it is a display strip, not an archive filter.
+    // The old home page's moving society marquee is retained on home; it is a display strip, not an archive filter.
     expect(strip).toContain('aria-label="Branch societies"');
     expect(strip).toContain("society-marquee-track");
     expect(strip).toContain("ieee-student-branch");

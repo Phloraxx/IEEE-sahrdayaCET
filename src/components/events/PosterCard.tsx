@@ -2,7 +2,7 @@ import { useRef, type PointerEvent as ReactPointerEvent } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { Link } from "react-router";
 import type { ExtendedEvent } from "@/types";
-import { formatDay, formatMonth } from "@/lib/dates";
+import { formatDay, formatMonth, formatYear } from "@/lib/dates";
 import { resolveEventArtwork } from "@/lib/event-artwork";
 import { EventArtworkPreview } from "./EventArtworkPreview";
 
@@ -28,7 +28,7 @@ export function PosterCard({ event }: { event: ExtendedEvent }) {
     <Link to={`/events/${event.slug}`} className="wall-card group block transition-opacity duration-300 focus-visible:outline-none">
       <div
         onPointerMove={handlePointerMove}
-        className="relative overflow-hidden rounded-[22px] bg-[var(--ev-deep)] shadow-[0_2px_14px_rgba(6,17,29,0.08)] ring-1 ring-black/[0.06] transition-transform duration-300 ease-out group-hover:-translate-y-1 group-focus-visible:ring-2 group-focus-visible:ring-[var(--ev-blue)] group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-[var(--ev-white)]"
+        className="relative overflow-hidden rounded-[15px] transition-transform duration-300 ease-out group-hover:-translate-y-1 group-focus-visible:ring-2 group-focus-visible:ring-[var(--ev-blue)] group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-[var(--ev-white)]"
       >
         <EventArtworkPreview
           mode="dynamic"
@@ -55,14 +55,9 @@ export function PosterCard({ event }: { event: ExtendedEvent }) {
         </span>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-black/65 sm:text-xs">
-        <span className="shrink-0 text-[var(--ev-blue)]">{formatMonth(event.date)} {formatDay(event.date)}</span>
-        <span aria-hidden="true" className="text-[var(--ev-deep)]/25">/</span>
-        <span className="min-w-0">{societyName}</span>
-      </div>
-      <h3 className="mt-1.5 line-clamp-2 text-[15px] font-semibold leading-[1.2] tracking-[-0.02em] text-[var(--ev-deep)] transition-colors duration-200 group-hover:text-[var(--ev-blue)] group-focus-visible:text-[var(--ev-blue)]">
-        {event.title}
-      </h3>
+      <time className="mt-4 block text-xs font-semibold uppercase tracking-wider text-[#00629b]">{formatDay(event.date)} {formatMonth(event.date)} {formatYear(event.date)}</time>
+      <h3 className="mt-1 text-base font-semibold leading-tight tracking-tight sm:text-lg group-hover:text-[#00629b]">{event.title}</h3>
+      <p className="mt-1 text-sm text-slate-600">{societyName}</p>
     </Link>
   );
 }

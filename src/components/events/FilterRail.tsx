@@ -55,7 +55,7 @@ export function FilterRail({
 
   return (
     <div className="mt-6 md:sticky md:top-20 md:z-20">
-      <div className="md:rounded-[24px] md:border md:border-[var(--ev-deep)]/12 md:bg-[var(--ev-surface)]/94 md:p-3 md:shadow-[0_14px_40px_-24px_rgba(6,17,29,0.28)] md:backdrop-blur-md">
+      <div className="md:bg-[var(--ev-surface)]/95 md:py-3 md:backdrop-blur-md">
         <div className="grid gap-2 pb-2.5 md:pb-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,15rem)_auto] lg:items-center lg:gap-3">
           <div className="min-w-0">
             <label htmlFor="events-programme-search" className="sr-only">
@@ -102,11 +102,11 @@ export function FilterRail({
             </select>
           </div>
 
-          <div className="flex items-center justify-between gap-2 lg:justify-end">
+          <div className="flex flex-wrap items-center justify-between gap-2 lg:justify-end">
             <div className="flex items-center gap-1 rounded-full bg-white p-0.5 ring-1 ring-[var(--ev-deep)]/10 md:bg-[var(--ev-wash)] md:ring-0" role="group" aria-label="Programme layout">
               {([
-                { value: "wall" as const, label: "Wall", Icon: LayoutGrid },
-                { value: "list" as const, label: "List", Icon: List },
+                { value: "wall" as const, label: "Posters", Icon: LayoutGrid },
+                { value: "list" as const, label: "All events", Icon: List },
               ]).map(({ value, label, Icon }) => {
                 const active = view === value;
                 return (
@@ -128,7 +128,7 @@ export function FilterRail({
 
             <div className="flex items-center gap-2 md:hidden">
               <span role="status" aria-live="polite" className="font-mono text-xs font-semibold uppercase tracking-[0.06em] text-black/65">
-                {resultCount} {resultCount === 1 ? "poster" : "posters"}
+                {resultCount} {view === "wall" ? "posters" : "events"}
               </span>
               {hasFilters ? (
                 <button
@@ -184,7 +184,7 @@ export function FilterRail({
 
           <div className="hidden shrink-0 items-center gap-2 md:flex">
             <span role="status" aria-live="polite" className="font-mono text-xs font-semibold uppercase tracking-[0.06em] text-black/65">
-              {resultCount} {resultCount === 1 ? "poster" : "posters"}
+              {resultCount} {view === "wall" ? "posters" : "events"}
             </span>
             {hasFilters ? (
               <button
