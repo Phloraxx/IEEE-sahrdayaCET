@@ -9,18 +9,18 @@
  * Run it with the deployment environment and a redirect target:
  *
  *   MAIL_DELIVERY_MODE=redirect MAIL_REDIRECT_TO=ops@example.com \
- *     npx tsx scripts/send-sample-notification.ts --registration <id> --kind receipt
+ *     npx tsx scripts/notifications/send-sample-notification.ts --registration <id> --kind receipt
  *
  * In `redirect` mode the message goes to the operator and the banner names the
  * student it was intended for. In `allowlist` mode the student's address itself
  * must be allowlisted, which is why a sample like this uses redirect.
  */
 
-import { closeDatabase, query } from "../src/lib/db.server";
-import { MailDeliveryBlockedError, prepare } from "../src/server/mail/policy";
-import { renderOutboxRow } from "../src/server/mail/render";
-import { fromAddress, getTransport, smtpSettings } from "../src/server/mail/transport.server";
-import type { OutboxRow } from "../src/server/mail/types";
+import { closeDatabase, query } from "../../src/lib/db.server";
+import { MailDeliveryBlockedError, prepare } from "../../src/server/mail/policy";
+import { renderOutboxRow } from "../../src/server/mail/render";
+import { fromAddress, getTransport, smtpSettings } from "../../src/server/mail/transport.server";
+import type { OutboxRow } from "../../src/server/mail/types";
 
 function argument(name: string): string {
 	const index = process.argv.indexOf(name);
@@ -30,7 +30,7 @@ function argument(name: string): string {
 async function main() {
 	const registrationId = argument("--registration");
 	const kind = argument("--kind") || "receipt";
-	if (!registrationId) throw new Error("usage: tsx scripts/send-sample-notification.ts --registration <id> [--kind ticket|receipt]");
+	if (!registrationId) throw new Error("usage: tsx scripts/notifications/send-sample-notification.ts --registration <id> [--kind ticket|receipt]");
 	if (kind !== "ticket" && kind !== "receipt") throw new Error("--kind must be ticket or receipt");
 
 	const found = await query<{ id: string; user_email: string | null }>(

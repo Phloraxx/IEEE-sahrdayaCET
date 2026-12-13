@@ -107,5 +107,3 @@ export function EventRow({ event, isNext = false }: EventRowProps) {
     </article>
   );
 }
-
-export { EventRow as AnnotatedEventCard };

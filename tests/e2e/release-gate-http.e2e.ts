@@ -336,7 +336,8 @@ function decodeData(text: string): { data: Record<string, unknown> } {
 			revision: string;
 			tree: string;
 		};
-		expect(info.version).toBe("3.1.0");
+		const manifest = JSON.parse(readFileSync(resolve(process.cwd(), "package.json"), "utf8"));
+		expect(info.version).toBe(manifest.version);
 
 		const expectedTree = process.env.RELEASE_GATE_EXPECT_TREE?.trim();
 		const expectedCommit = process.env.RELEASE_GATE_EXPECT_COMMIT?.trim();

@@ -64,16 +64,6 @@ export async function searchWorkspaceUsers(input: { q: string; scopeType: Worksp
   }>;
 }
 
-export async function runEventWorkflow(
-  eventId: string,
-  action: "publish" | "unpublish" | "complete",
-) {
-  return apiFetch(`/api/workspace/events/${encodeURIComponent(eventId)}/workflow`, {
-    method: "POST",
-    body: { action },
-  }) as Promise<{ event: Record<string, unknown> }>;
-}
-
 export async function checkInWorkspaceTicket(ticketId: string, eventId = "") {
   return apiFetch("/api/workspace/check-in", {
     method: "POST",

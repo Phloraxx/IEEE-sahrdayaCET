@@ -59,7 +59,8 @@ env:
 # migration-rehearsal PRs into main: when SCHEMA_VERSION or the migration
 #                files changed, boot the candidate image against a database
 #                built from the base branch's schema at the base version.
-# web-image    pushes to main or a manual run on main: publish by commit tree.
+# web-image    pushes to main/dev or a manual run on main: publish by commit tree.
+# deploy-staging successful dev pushes only: deploy the verified image digest.
 #
 # PocketBase is not built or booted in CI (removed 2026-11-24). Its smoke,
 # clean-room and Dockerfile-validation jobs exercised a backend that serves
@@ -533,10 +534,14 @@ jobs:
   # tree-tagged, in the registry. Running it in parallel with the gate takes
   # the image build off the critical path (was ~1 min of main-push wall).
   web-image:
+    outputs:
+      staging_digest: ${{ steps.smoke.outputs.staging_digest }}
+      tree: ${{ steps.tree.outputs.tree }}
     needs: [checks, integration]
     if: >-
-      github.ref == 'refs/heads/main' &&
-      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+      (github.ref == 'refs/heads/main' &&
+        (github.event_name == 'push' || github.event_name == 'workflow_dispatch')) ||
+      (github.ref == 'refs/heads/dev' && github.event_name == 'push')
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     env:
@@ -600,10 +605,78 @@ jobs:
           cache-to: type=gha,mode=max,scope=web
 
       - name: Smoke the published release image
+        id: smoke
         env:
           RELEASE_TREE: ${{ steps.tree.outputs.tree }}
         run: |
           set -euo pipefail
           release_image="$IMAGE:tree-$RELEASE_TREE"
+          if [[ "$GITHUB_REF" == refs/heads/dev ]]; then
+            digest=$(docker buildx imagetools inspect "$release_image" --format '{{.Manifest.Digest}}')
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+            release_image="$IMAGE@$digest"
+            echo "staging_digest=$digest" >> "$GITHUB_OUTPUT"
+          fi
           docker pull "$release_image"
           bash scripts/smoke-web-image.sh "$release_image"
+
+  # Staging uses the dev push identity, not a workflow_run on main.
+  # No production tags, deployment refs or credentials are changed here.
+  deploy-staging:
+    needs: [checks, integration, release-gate, web-image]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    environment: staging
+    permissions:
+      contents: read
+      id-token: write
+      deployments: write
+      checks: write
+    env:
+      DEPLOY_DIGEST: ${{ needs.web-image.outputs.staging_digest }}
+      DEPLOY_TREE: ${{ needs.web-image.outputs.tree }}
+    steps:
+      - name: Verify dev head and image identity
+        id: freshness
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          head=$(gh api "repos/$GITHUB_REPOSITORY/branches/dev" --jq .commit.sha)
+          if [[ "$head" != "$GITHUB_SHA" ]]; then
+            echo 'skip=true' >> "$GITHUB_OUTPUT"
+            echo 'Superseded dev push; skipping deployment.'
+            exit 0
+          fi
+          [[ "$DEPLOY_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          [[ "$DEPLOY_TREE" =~ ^[0-9a-f]{40}$ ]]
+      - name: Deploy verified staging digest with Levelrail
+        if: steps.freshness.outputs.skip != 'true'
+        uses: glincker/levelrail/integrations/github-action@10c4f45cd65ef753a1b253f4803c4cb0b276420a
+        with:
+          api-url: ${{ vars.LEVELRAIL_API_URL }}
+          oidc: "true"
+          app: ieee-staging
+          cli-version: v1.5.19
+          image: ${{ env.IMAGE }}@${{ env.DEPLOY_DIGEST }}
+          rollback-on-failure: "false"
+          wait: "true"
+          timeout: 5m
+          environment-url: https://staging.ieeesahrdaya.com
+          sha: ${{ github.sha }}
+      - name: Verify staging build fingerprint
+        if: steps.freshness.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          want=$(printf 'ieee-tree\0%s' "$DEPLOY_TREE" | sha256sum | cut -c1-16)
+          for attempt in $(seq 1 30); do
+            body=$(curl --max-time 10 -fsS https://staging.ieeesahrdaya.com/healthz || true)
+            if jq -e --arg want "$want" '.ok == true and .build == $want' <<<"$body" >/dev/null 2>&1; then
+              echo "Staging is healthy and serving build $want"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Staging did not report the expected healthy build $want"
+          exit 1

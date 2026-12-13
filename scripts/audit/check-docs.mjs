@@ -17,8 +17,8 @@ const LIVE_DOCS = [
 	"CONTRIBUTING.md",
 	"SECURITY.md",
 	"AGENTS.md",
-	"PRODUCT.md",
-	"DESIGN.md",
+	"docs/product.md",
+	"docs/design.md",
 	"docs/README.md",
 	"docs/architecture.md",
 	"docs/security-architecture.md",
@@ -73,7 +73,7 @@ function markdownFiles(dir) {
 }
 
 const allDocs = [
-	...["README.md", "CONTRIBUTING.md", "SECURITY.md", "AGENTS.md", "DESIGN.md", "PRODUCT.md"]
+	...["README.md", "CONTRIBUTING.md", "SECURITY.md", "AGENTS.md"]
 		.filter((f) => existsSync(join(ROOT, f))),
 	...markdownFiles("docs"),
 ];

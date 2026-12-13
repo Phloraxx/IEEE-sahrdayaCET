@@ -7,15 +7,15 @@
  * mail" endpoint would only add surface.
  *
  *   MAIL_DELIVERY_MODE=allowlist MAIL_ALLOWLIST=ops@example.com \
- *     npx tsx scripts/send-test-email.ts --to ops@example.com
+ *     npx tsx scripts/notifications/send-test-email.ts --to ops@example.com
  *
  * The message is the certificate sample, marked `TEST / NOT VALID`, and the
  * safety policy still applies: a blocked recipient is an error, not a skip.
  */
 
-import { MailDeliveryBlockedError, prepare } from "../src/server/mail/policy";
-import { certificateTestEmail } from "../src/server/mail/templates/certificate";
-import { fromAddress, getTransport, smtpSettings } from "../src/server/mail/transport.server";
+import { MailDeliveryBlockedError, prepare } from "../../src/server/mail/policy";
+import { certificateTestEmail } from "../../src/server/mail/templates/certificate";
+import { fromAddress, getTransport, smtpSettings } from "../../src/server/mail/transport.server";
 
 function argument(name: string): string {
 	const index = process.argv.indexOf(name);
@@ -25,7 +25,7 @@ function argument(name: string): string {
 
 async function main() {
 	const to = argument("--to");
-	if (!to) throw new Error("usage: tsx scripts/send-test-email.ts --to <address>");
+	if (!to) throw new Error("usage: tsx scripts/notifications/send-test-email.ts --to <address>");
 
 	const template = certificateTestEmail(
 		{
