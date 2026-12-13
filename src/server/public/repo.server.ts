@@ -297,6 +297,7 @@ export async function listSocietyChairIds(societyId: string): Promise<string[]> 
 // ---------------------------------------------------------------------------
 
 export interface ExecomRow {
+	society_id?: string | null;
 	id: string;
 	name: string;
 	position: string;
@@ -323,7 +324,7 @@ export interface ExecomRow {
 /** The whole execom list, memoised. Read by the home page and `/full-execom`. */
 export const listExecom = ttlMemo(async function listExecom(): Promise<ExecomRow[]> {
 	const result = await query<ExecomRow>(
-		`SELECT id, name, position, department, batch, section, section_id,
+		`SELECT id, society_id, name, position, department, batch, section, section_id,
 		        photo, linkedin, instagram, portfolio, sort_order
 		   FROM execom
 		  ORDER BY sort_order ASC, name ASC`,
