@@ -563,10 +563,10 @@ export default function RegisterPage({ eventId, initialEvent, initialRegistratio
               </div>
               <div>
                 <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-black/58">Where</p>
-                <p className="mt-2 text-sm font-semibold leading-snug">{event.venue}</p>
+                <p className="mt-2 text-sm font-semibold leading-snug">{event.attendanceMode === "online" ? "Online" : event.venue || event.locationAddress || "Venue to be confirmed"}</p>
               </div>
               <div>
-                <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-black/58">Entry</p>
+                <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-black/58">Registration fee (INR)</p>
                 <div className="mt-2 flex items-baseline gap-2">
                   <p className="text-3xl font-semibold tracking-[-0.05em]">{effectivePaid ? `₹${effectiveAmount}` : "Free"}</p>
                   {pricingPreview && pricingPreview.discountAmount > 0 && <span className="text-xs text-black/58 line-through">₹{event.price}</span>}
@@ -587,13 +587,18 @@ export default function RegisterPage({ eventId, initialEvent, initialRegistratio
 
           <section className="min-w-0">
             {authStatus === "loading" || registrationStateLoading || (Boolean(user) && capacityFull && event.waitlistEnabled && waitlistLoading) ? (
-              <div className="border-y border-black/12 py-12"><Loader2 className="h-7 w-7 animate-spin text-[#00629B]" /><p className="mt-4 text-sm text-black/58">Checking your registration…</p></div>
+              <div className="border-y border-black/12 py-12">
+                <div className="flex items-center gap-3 text-sm text-black/70"><Loader2 aria-hidden="true" className="h-7 w-7 animate-spin text-[#00629B]" />Checking your registration…</div>
+                <noscript>Enable JavaScript to sign in and complete registration.</noscript>
+                <RegistrationPolicies refundPolicy={event.refundPolicy} />
+              </div>
             ) : !user ? (
               <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="border-y border-black/12 py-10">
                 <ShieldCheck className="h-8 w-8 text-[#00629B]" />
                 <p className="mt-7 text-[9px] font-bold uppercase tracking-[0.18em] text-[#00629B]">Before we continue</p>
                 <h2 className="mt-3 text-4xl font-semibold tracking-[-0.055em]">Sign in once.</h2>
-                <p className="mt-3 max-w-xl text-sm leading-6 text-black/58">Your account keeps the registration, payment and ticket tied to you and prevents duplicate bookings.</p>
+                <p className="mt-3 max-w-xl text-sm leading-6 text-black/58">Your account keeps the registration, payment and ticket tied to you and prevents duplicate registrations.</p>
+                <RegistrationPolicies refundPolicy={event.refundPolicy} />
                 <button type="button" onClick={signIn} className="group mt-7 inline-flex items-center gap-3 border-y border-[#00629B] py-4 text-lg font-bold text-[#00629B]">Sign in with Google <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" /></button>
               </motion.div>
             ) : registrationState?.found ? (
