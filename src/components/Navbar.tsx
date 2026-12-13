@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import {
   CalendarDays,
@@ -308,12 +308,28 @@ export default function Navbar() {
     return pathname === item.href || pathname.startsWith(`${item.href}/`);
   };
 
-  const linkClass = (active: boolean) =>
-    `relative inline-flex min-h-11 items-center whitespace-nowrap rounded-full px-3 py-2 text-[10px] font-bold tracking-wide transition-all md:px-5 md:text-xs ${
-      active
-        ? "bg-white text-gray-900 shadow-xs"
-        : "text-gray-600 hover:bg-white/50 hover:text-blue-600"
-    }`;
+  const desktopNav = useRef<HTMLElement>(null);
+  const [hovered, setHovered] = useState<string | null>(null);
+  const [focused, setFocused] = useState<string | null>(null);
+  const highlighted = hovered ?? focused ?? navItems.find(isNavItemActive)?.href;
+
+  useLayoutEffect(() => {
+    const nav = desktopNav.current;
+    if (!nav || !highlighted) return;
+    const links = nav.querySelectorAll("a");
+    const target = Array.from(links).find(link => link.getAttribute("href") === highlighted);
+    if (!target) return;
+    const measure = () => {
+      nav.style.setProperty("--tab-left", `${target.offsetLeft}px`);
+      nav.style.setProperty("--tab-width", `${target.offsetWidth}px`);
+    };
+    measure();
+    // Font loading and desktop breakpoint changes can shift earlier links too.
+    const observer = new ResizeObserver(measure);
+    links.forEach(link => observer.observe(link));
+    return () => observer.disconnect();
+  }, [highlighted]);
+
   const onInfinia = pathname === "/infinia" || pathname.startsWith("/infinia/");
   const isMoreActive =
     pathname === "/full-execom" ||
@@ -329,6 +345,7 @@ export default function Navbar() {
       <Link
         key={label}
         to={href}
+        viewTransition={pathname !== href}
         prefetch="viewport"
         onClick={() => returnToTop(isActive)}
         aria-current={isActive ? "page" : undefined}
@@ -346,7 +363,7 @@ export default function Navbar() {
     <>
         <nav
           aria-label="Mobile site navigation"
-          className={`fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] z-[101] transition-opacity md:hidden ${mobileMenuOpen ? "pointer-events-none opacity-0" : "opacity-100"}`}
+          className={`branch-nav fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] z-[101] transition-opacity md:hidden ${mobileMenuOpen ? "pointer-events-none opacity-0" : "opacity-100"}`}
         >
           <div className="relative">
             <div
@@ -359,6 +376,7 @@ export default function Navbar() {
                   to the IEEE diamond. Temporary placement while we judge it. */}
               <Link
                 to="/infinia"
+                viewTransition={pathname !== "/infinia"}
                 prefetch="viewport"
                 aria-label="Infinia"
                 aria-current={onInfinia ? "page" : undefined}
@@ -396,26 +414,54 @@ export default function Navbar() {
           renders the navbar carried framer-motion for a no-op wrapper.
         */}
         <div
-          className={`pointer-events-none fixed left-0 right-0 top-6 z-[100] hidden justify-center px-4 transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none md:flex ${
+          className={`branch-nav pointer-events-none fixed left-0 right-0 top-6 z-[100] hidden justify-center px-4 transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none md:flex ${
             navHidden ? "-translate-y-[160%] opacity-0" : "translate-y-0 opacity-100"
           }`}
         >
           <div className="pointer-events-auto flex max-w-[98vw] items-center gap-1 rounded-full border border-white/20 bg-white/95 px-2 py-1.5 shadow-lg shadow-black/5 backdrop-blur-md">
             <nav
               aria-label="Primary navigation"
-              className="flex min-w-0 items-center gap-1 overflow-x-auto no-scrollbar"
+              ref={desktopNav}
+              onMouseLeave={() => setHovered(null)}
+              className="relative flex min-w-0 items-center gap-1 overflow-x-auto no-scrollbar"
             >
+              <svg aria-hidden="true" className="absolute size-0">
+                <filter id="desktop-goo" x="-25%" y="-100%" width="150%" height="300%">
+                  <feGaussianBlur stdDeviation="6" />
+                  <feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 24 -11" />
+                </filter>
+              </svg>
+              {highlighted && (
+                <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ filter: "url(#desktop-goo)" }}>
+                  {[650, 430].map(duration => (
+                    <span
+                      key={duration}
+                      className="absolute h-full rounded-full bg-[#00629B] motion-reduce:transition-none motion-safe:transition-[left,width] motion-safe:ease-[cubic-bezier(.2,.85,.23,1.13)]"
+                      style={{ left: "var(--tab-left)", width: "var(--tab-width)", transitionDuration: `${duration}ms` }}
+                    />
+                  ))}
+                </div>
+              )}
               {navItems.map((item) => {
+                const lit = item.href === highlighted;
                 const isActive = isNavItemActive(item);
                 return (
                   <Link
                     key={item.label}
                     to={item.href}
+                    viewTransition={pathname !== item.href}
                     prefetch="viewport"
                     aria-current={isActive ? "page" : undefined}
-                    className={linkClass(isActive)}
+                    onMouseEnter={() => setHovered(item.href)}
+                    onFocus={event => {
+                      if (event.currentTarget.matches(":focus-visible")) setFocused(item.href);
+                    }}
+                    onBlur={() => setFocused(null)}
+                    className={`relative inline-flex min-h-11 items-center whitespace-nowrap rounded-full px-5 py-2 text-xs font-bold tracking-wide motion-safe:transition-colors ${
+                      lit ? "text-white [nav:not([style])_&]:bg-[#00629B]" : "text-gray-600"
+                    }`}
                   >
-                    <span className={item.label === "INFINIA" ? "infinia-nav-rainbow" : undefined}>{item.label}</span>
+                    <span className={!lit && item.label === "INFINIA" ? "infinia-nav-rainbow" : undefined}>{item.label}</span>
                   </Link>
                 );
               })}
@@ -446,6 +492,7 @@ export default function Navbar() {
             <div className="sticky top-0 z-10 flex items-center justify-between border-b border-black/[0.08] bg-white/90 px-4 py-3 backdrop-blur-xl">
               <Link
                 to="/"
+                viewTransition={pathname !== "/"}
                 onClick={() => setMobileMenuOpen(false)}
                 className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-xl pr-3"
                 aria-label="IEEE Sahrdaya SB — home"
@@ -484,6 +531,7 @@ export default function Navbar() {
                     <Link
                       key={item.label}
                       to={item.href}
+                      viewTransition={pathname !== item.href}
                       prefetch="intent"
                       onClick={() => setMobileMenuOpen(false)}
                       aria-current={isActive ? "page" : undefined}
@@ -587,6 +635,7 @@ export default function Navbar() {
                       <Link
                         key={item.href}
                         to={item.href}
+                        viewTransition={pathname !== item.href}
                         prefetch="intent"
                         onClick={() => setMobileMenuOpen(false)}
                         aria-current={isActive ? "page" : undefined}

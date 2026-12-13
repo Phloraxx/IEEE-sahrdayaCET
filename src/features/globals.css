@@ -577,3 +577,40 @@
     animation: none !important;
   }
 }
+
+/* One continuous curtain, with a shorter travel distance on the outgoing
+   page. Both snapshots share a clock so there is no pause between routes. */
+@keyframes branch-recede {
+  from { transform: none; opacity: 1; }
+  to { transform: translateY(-9%); opacity: .76; }
+}
+
+@keyframes branch-curtain {
+  from {
+    transform: translateY(112%);
+    border-radius: 50% 50% 0 0 / 16% 16% 0 0;
+  }
+  to { transform: none; border-radius: 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Only one of the desktop bar and mobile dock is displayed at a time. */
+  .branch-nav { view-transition-name: branch-nav; }
+  ::view-transition-group(branch-nav) { z-index: 1; animation: none; }
+  ::view-transition-group(root) { animation: none; background: #041e35; }
+  ::view-transition-old(root), ::view-transition-new(root) {
+    mix-blend-mode: normal;
+    animation: branch-recede 620ms cubic-bezier(.65, 0, .16, 1) both;
+  }
+  ::view-transition-new(root) {
+    animation-name: branch-curtain;
+    box-shadow: 0 -7px 0 #000000, 0 -18px 45px #00000030;
+    overflow: clip;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(root), ::view-transition-image-pair(root),
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+  ::view-transition-old(root) { display: none; }
+}
