@@ -113,7 +113,7 @@ Use the tokens in `src/features/admin/desk.css`. White is the default canvas. Th
 - Mobile-first.
 - Avoid hover-only information on user-critical flows.
 - Keep touch targets at least 44px where practical.
-- Compact desktop tabs use dock glyphs, the grey infinity symbol for Infinia and a star shield for Execom. A trailing droplet splits from the pill and rejoins it. It uses a shared IEEE blue liquid indicator for hover, keyboard focus and current route. Reduced motion switches tabs instantly.
+- Compact desktop tabs use dock glyphs, the grey infinity symbol for Infinia and a star shield for Execom. The entire IEEE blue tab separates from the joined white groups on hover, keyboard focus and current route. Reduced motion switches tabs instantly.
 - Public navigation stays anchored while a curved, black-edged curtain lifts the next page over the outgoing one. Same-path links, reduced motion and unsupported browsers skip the effect.
 
 

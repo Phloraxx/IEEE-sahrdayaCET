@@ -615,27 +615,49 @@
   ::view-transition-old(root) { display: none; }
 }
 
-/* The smaller bead lags behind the pill, then merges into its centre. */
-.branch-pill, .branch-droplet {
+/* Split the surfaces, not the link hit areas. React Router can insert
+   prefetch links between anchors, so use the tab index for neighbours. */
+.branch-tab::before {
+  content: "";
   position: absolute;
-  border-radius: 999px;
+  inset: 0;
+  z-index: -1;
+  background: white;
+}
+.branch-tab:first-of-type::before,
+.branch-tab[data-after]::before {
+  border-radius: 12px 0 0 12px;
+}
+.branch-tab[data-after]::before { left: 7px; }
+.branch-tab[data-before]::before {
+  right: 7px;
+  border-top-right-radius: 12px;
+  border-bottom-right-radius: 12px;
+}
+.branch-tab[data-split]::before {
+  inset-inline: 7px;
+  border-radius: 12px;
   background: #00629b;
 }
-.branch-pill {
-  left: var(--tab-left);
-  width: var(--tab-width);
-  height: 100%;
+.branch-tab[data-split]:first-of-type::before { left: 0; }
+.branch-tab[data-split]:first-of-type > span,
+.branch-tab[data-before] > span { translate: -3.5px 0; }
+.branch-tab[data-after] > span { translate: 3.5px 0; }
+nav:has(.branch-tab:last-of-type[data-split]) + .branch-account {
+  transform: translateX(7px);
+  border-radius: 12px;
 }
-.branch-droplet {
-  left: calc(var(--tab-left) + var(--tab-width) / 2 - 11px);
-  top: calc(50% - 11px);
-  width: 22px;
-  height: 22px;
+nav:has(+ .branch-account:empty) .branch-tab:last-of-type::before {
+  border-top-right-radius: 12px;
+  border-bottom-right-radius: 12px;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .branch-pill { transition: left 340ms cubic-bezier(.2,.85,.24,1.05), width 280ms ease; }
-  .branch-droplet { transition: left 490ms cubic-bezier(.68,0,.18,1); }
-  .branch-glyph { transition: transform 260ms cubic-bezier(.2,.9,.35,1.6); }
+  .branch-account { transition: transform 300ms cubic-bezier(.2,.85,.25,1), border-radius 260ms; }
+  .branch-tab::before {
+    transition: inset 300ms cubic-bezier(.2,.85,.25,1), border-radius 260ms, background-color 150ms;
+  }
+  .branch-tab > span { transition: translate 300ms cubic-bezier(.2,.85,.25,1); }
+  .branch-tab > .branch-glyph { transition: translate 300ms cubic-bezier(.2,.85,.25,1), transform 260ms cubic-bezier(.2,.9,.35,1.6); }
   .branch-tab:is(:hover, :focus-visible) .branch-glyph { transform: translateY(-1px) rotate(-6deg); }
   .branch-tab:active .branch-glyph { transform: scale(.84); transition-duration: 80ms; }
 }
