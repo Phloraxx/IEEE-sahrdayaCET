@@ -16,16 +16,24 @@ import { IeeeMark } from "./IeeeMark";
 import { DockEvents, DockHome, DockSocieties } from "./MobileDockGlyphs";
 import { MobileMascot } from "./MobileMascot";
 
-function ExecomMascot() {
-  return <MobileMascot pixel={1.5} placement="sheet" />;
+function InfiniaSymbol() {
+  return <span className="block h-[11px] w-5 shrink-0 bg-current" style={{ mask: "url(/infinia-symbol.svg) center / contain no-repeat" }} />;
+}
+
+function ExecutiveBadge({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path fillRule="evenodd" d="M12 1.5 22 5v6c0 5.4-4.9 9.6-10 11.5C6.9 20.6 2 16.4 2 11V5L12 1.5Zm0 4-1.8 3.6-4 .6 2.9 2.8-.7 4 3.6-1.9 3.6 1.9-.7-4 2.9-2.8-4-.6L12 5.5Z" />
+    </svg>
+  );
 }
 
 const navItems = [
   { label: "HOME", Glyph: DockHome, href: "/" },
   { label: "EVENTS", Glyph: DockEvents, href: "/events" },
-  { label: "INFINIA", Glyph: IeeeMark, href: "/infinia" },
+  { label: "INFINIA", Glyph: InfiniaSymbol, href: "/infinia" },
   { label: "SOCIETIES", Glyph: DockSocieties, href: "/societies" },
-  { label: "EXECOM", Glyph: ExecomMascot, href: "/full-execom" },
+  { label: "EXECOM", Glyph: ExecutiveBadge, href: "/full-execom" },
 ];
 
 const mobilePrimaryItems = [
@@ -197,7 +205,7 @@ export default function Navbar() {
       return (
         <button
           onClick={() => { loginFromMobile.current = false; setIsLoginModalOpen(true); }}
-          className="min-h-[44px] whitespace-nowrap rounded-full px-3 py-2 text-[10px] font-bold tracking-wide text-blue-600 transition-all hover:bg-white/50 md:px-5 md:text-xs"
+          className="min-h-9 whitespace-nowrap rounded-full px-3 py-2 text-[10px] font-bold tracking-wide text-blue-600 transition-all hover:bg-white/50 md:px-3 md:text-[11px]"
         >
           SIGN IN
         </button>
@@ -230,7 +238,7 @@ export default function Navbar() {
           aria-label="Open account menu"
           aria-haspopup="menu"
           aria-controls="user-account-menu"
-          className="flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full px-3 py-2 text-[10px] font-bold tracking-wide text-blue-600 transition-all hover:bg-white/50 md:px-4 md:text-xs"
+          className="flex min-h-9 items-center gap-2 whitespace-nowrap rounded-full px-3 py-2 text-[10px] font-bold tracking-wide text-blue-600 transition-all hover:bg-white/50 md:px-3 md:text-[11px]"
         >
           <User className="h-3 w-3 md:h-4 md:w-4" />
           <span className="hidden md:inline">{authenticatedUser.name?.split(" ")[0]}</span>
@@ -422,7 +430,7 @@ export default function Navbar() {
             navHidden ? "-translate-y-[160%] opacity-0" : "translate-y-0 opacity-100"
           }`}
         >
-          <div className="pointer-events-auto flex max-w-[98vw] items-center gap-1 rounded-full border border-white/20 bg-white/95 px-2 py-1.5 shadow-lg shadow-black/5 backdrop-blur-md">
+          <div className="pointer-events-auto flex max-w-[98vw] items-center gap-1 rounded-full border border-white/20 bg-white/95 px-1.5 py-1 shadow-lg shadow-black/5 backdrop-blur-md">
             <nav
               aria-label="Primary navigation"
               ref={desktopNav}
@@ -431,19 +439,14 @@ export default function Navbar() {
             >
               <svg aria-hidden="true" className="absolute size-0">
                 <filter id="desktop-goo" x="-25%" y="-100%" width="150%" height="300%">
-                  <feGaussianBlur stdDeviation="6" />
+                  <feGaussianBlur stdDeviation="4.5" />
                   <feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 24 -11" />
                 </filter>
               </svg>
               {highlighted && (
                 <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ filter: "url(#desktop-goo)" }}>
-                  {[650, 430].map(duration => (
-                    <span
-                      key={duration}
-                      className="absolute h-full rounded-full bg-[#00629B] motion-reduce:transition-none motion-safe:transition-[left,width] motion-safe:ease-[cubic-bezier(.2,.85,.23,1.13)]"
-                      style={{ left: "var(--tab-left)", width: "var(--tab-width)", transitionDuration: `${duration}ms` }}
-                    />
-                  ))}
+                  <span className="branch-droplet" />
+                  <span className="branch-pill" />
                 </div>
               )}
               {navItems.map((item) => {
@@ -462,15 +465,15 @@ export default function Navbar() {
                       if (event.currentTarget.matches(":focus-visible")) setFocused(item.href);
                     }}
                     onBlur={() => setFocused(null)}
-                    className={`relative inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-xs font-bold tracking-wide motion-safe:transition-colors lg:gap-2 lg:px-4 ${
+                    className={`branch-tab relative inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold tracking-wide motion-safe:transition-colors lg:px-3 ${
                       lit ? "text-white [--calendar-cells:#00629B] [nav:not([style])_&]:bg-[#00629B]" : "text-gray-600"
                     }`}
                   >
                     <span
                       aria-hidden="true"
-                      className={`flex size-[18px] shrink-0 items-center justify-center motion-safe:transition-transform motion-safe:duration-300 ${lit ? "scale-110" : ""}`}
+                      className={`branch-glyph flex shrink-0 items-center justify-center ${lit ? "motion-safe:scale-105" : ""}`}
                     >
-                      <Glyph className="size-[18px]" />
+                      <Glyph className="size-4" />
                     </span>
                     <span className={!lit && item.label === "INFINIA" ? "infinia-nav-rainbow" : undefined}>{item.label}</span>
                   </Link>

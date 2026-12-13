@@ -614,3 +614,28 @@
   ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
   ::view-transition-old(root) { display: none; }
 }
+
+/* The smaller bead lags behind the pill, then merges into its centre. */
+.branch-pill, .branch-droplet {
+  position: absolute;
+  border-radius: 999px;
+  background: #00629b;
+}
+.branch-pill {
+  left: var(--tab-left);
+  width: var(--tab-width);
+  height: 100%;
+}
+.branch-droplet {
+  left: calc(var(--tab-left) + var(--tab-width) / 2 - 11px);
+  top: calc(50% - 11px);
+  width: 22px;
+  height: 22px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .branch-pill { transition: left 340ms cubic-bezier(.2,.85,.24,1.05), width 280ms ease; }
+  .branch-droplet { transition: left 490ms cubic-bezier(.68,0,.18,1); }
+  .branch-glyph { transition: transform 260ms cubic-bezier(.2,.9,.35,1.6); }
+  .branch-tab:is(:hover, :focus-visible) .branch-glyph { transform: translateY(-1px) rotate(-6deg); }
+  .branch-tab:active .branch-glyph { transform: scale(.84); transition-duration: 80ms; }
+}
