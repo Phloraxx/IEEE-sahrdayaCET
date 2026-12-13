@@ -32,7 +32,7 @@ const EVENT_COLUMNS = `
 	e.registered_count, e.waitlist_enabled, e.waitlist_reserved_count,
 	e.external_form_url, e.external_link, e.collect_ieee_member,
 	e.ieee_member_discount_percent, e.eligible_semesters, e.eligible_programmes,
-	e.requirements, e.attendee_note, e.tags, e.contact_email, e.contact_phone,
+	e.requirements, e.attendee_note, e.refund_policy, e.allow_self_cancellation, e.tags, e.contact_email, e.contact_phone,
 	e.is_deleted, e.check_in_enabled, e.form_template, e.created_at, e.updated_at,
 	e.society_id
 `;
@@ -73,6 +73,8 @@ export interface EventRow {
 	eligible_programmes: string | null;
 	requirements: string | null;
 	attendee_note: string | null;
+	refund_policy?: string | null;
+	allow_self_cancellation?: number;
 	tags: string | null;
 	contact_email: string | null;
 	contact_phone: string | null;

@@ -45,7 +45,7 @@ const mobilePrimaryItems = [
 const mobileHelpItems = [
   { label: "Contact & support", href: "/contact" },
   { label: "Verify a certificate", href: "/verify" },
-  { label: "Event pricing", href: "/pricing" },
+  { label: "Programme fees", href: "/pricing" },
   { label: "About the branch", href: "/about" },
 ] as const;
 

@@ -1,5 +1,7 @@
 import { getFlagship, type FlagshipImage } from "@/lib/flagships";
 
+export const INFINIA_DESCRIPTION = "INFINIA is IEEE Sahrdaya’s flagship multidisciplinary technical programme. Students meet industry professionals at workshops, exhibitions and expert sessions, then come together for cultural activities.";
+
 // Historical figures and media mapping: docs/infinia-showcase-20261004.md.
 export const INFINIA = getFlagship("infinia")!;
 export const INFINIA_STATS = [

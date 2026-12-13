@@ -1,4 +1,5 @@
 import { useLoaderData, useRevalidator } from 'react-router'
+import { BRANCH_IDENTITY } from "@/lib/business-info";
 import { APP_URL } from '@/lib/constants'
 import { fetchHomeData, type HomeData } from '@/server/public/home.server'
 import Navbar from '@/components/Navbar'
@@ -14,17 +15,17 @@ import { FloatingAction } from '@/components/FloatingAction'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { CanonicalLink } from "@/components/CanonicalLink";
 
-const description = "Official IEEE Sahrdaya Student Branch — technical events, workshops, societies & execom directory. Sahrdaya College of Engineering, Thrissur, Kerala.";
+const description = BRANCH_IDENTITY;
 
 export const meta = () => [
-  { title: "Home | IEEE Sahrdaya Student Branch" },
+  { title: "IEEE Sahrdaya Student Branch | Technical Education in Kodakara" },
   { name: "description", content: description },
-  { property: "og:title", content: "Home | IEEE Sahrdaya Student Branch" },
+  { property: "og:title", content: "IEEE Sahrdaya Student Branch | Technical Education in Kodakara" },
   { property: "og:description", content: description },
   { property: "og:image", content: `${APP_URL}/og.png` },
   { property: "og:url", content: `${APP_URL}/` },
   { name: "twitter:card", content: "summary_large_image" },
-  { name: "twitter:title", content: "Home | IEEE Sahrdaya Student Branch" },
+  { name: "twitter:title", content: "IEEE Sahrdaya Student Branch | Technical Education in Kodakara" },
   { name: "twitter:description", content: description },
   { name: "twitter:image", content: `${APP_URL}/og.png` },
 ];

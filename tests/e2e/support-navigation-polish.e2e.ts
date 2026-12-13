@@ -10,7 +10,7 @@ for (const width of [320, 390]) {
     const dialog = page.getByRole("dialog", { name: "Site navigation" });
     const help = dialog.getByRole("navigation", { name: "Mobile help navigation" });
     await expect(help.getByRole("link", { name: "Contact & support" })).toHaveAttribute("aria-current", "page");
-    for (const label of ["Contact & support", "Verify a certificate", "Event pricing", "About the branch"]) {
+    for (const label of ["Contact & support", "Verify a certificate", "Programme fees", "About the branch"]) {
       const link = help.getByRole("link", { name: label, exact: true });
       await link.scrollIntoViewIfNeeded();
       await expect(link).toBeInViewport();
@@ -18,7 +18,7 @@ for (const width of [320, 390]) {
     }
     // The sticky close control stays reachable after scrolling to secondary links.
     await expect(dialog.getByRole("button", { name: "Close menu" })).toBeInViewport();
-    await help.getByRole("link", { name: "Event pricing", exact: true }).click();
+    await help.getByRole("link", { name: "Programme fees", exact: true }).click();
     await expect(page).toHaveURL(/\/pricing$/);
     await expect(dialog).toHaveCount(0);
     await expect(more).toHaveAttribute("aria-current", "page");
@@ -69,14 +69,14 @@ test("desktop policy contents map every section and retain a readable column", a
 });
 
 for (const width of [320, 390, 768, 1440]) {
-  test(`support, catalog and policies fit ${width}px with complete titles`, async ({ page }) => {
+  test(`support, fees and policies fit ${width}px with complete titles`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     for (const path of ["/contact", "/pricing", "/privacy-policy", "/terms-and-conditions", "/refund-and-cancellation-policy", "/shipping-and-delivery-policy", "/about"]) {
       const response = await page.goto(path);
       expect(response?.ok(), path).toBeTruthy();
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(1);
       if (path === "/pricing") {
-        await expect(page.getByText("Current catalog", { exact: true })).toBeVisible();
+        await expect(page.getByText("Registration Fees", { exact: true })).toBeVisible();
         const cards = page.locator('main a[href^="/events/"]').filter({ has: page.locator("h3") });
         await expect(cards.first()).toContainText(/Free|₹/);
         const clipped = await page.locator("main h3").evaluateAll(nodes => nodes.filter(node => getComputedStyle(node).textOverflow === "ellipsis" || node.scrollWidth > node.clientWidth + 1).map(node => node.textContent));
@@ -90,3 +90,23 @@ for (const width of [320, 390, 768, 1440]) {
     }
   });
 }
+
+test.describe("public programme information without JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("the branch, not the college, operates the site", async ({ page }) => {
+    for (const path of ["/", "/about"]) {
+      await page.goto(path);
+      const identity = page.getByRole("main").getByText(/faculty-supervised technical and educational student organization/);
+      await expect(identity).toBeVisible();
+      await expect(identity).toContainText("Sahrdaya College of Engineering and Technology");
+      const documents = await page.locator('script[type="application/ld+json"]').allTextContents();
+      const schema = documents.map(text => JSON.parse(text)).find(item => item["@type"] === "Organization");
+      expect(schema).toMatchObject({
+        "@type": "Organization",
+        name: "IEEE Sahrdaya Student Branch",
+        location: { "@type": "CollegeOrUniversity" },
+      });
+    }
+  });
+});

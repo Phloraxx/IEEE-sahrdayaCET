@@ -478,7 +478,7 @@ export default function SocietiesClient({ societies, activityBySociety, upcoming
 
             <div className="mt-7 grid gap-7 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-end lg:gap-12">
               <div>
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-ieee-blue">Community directory / {String(societies.length).padStart(2, "0")}</p>
+                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-ieee-blue">Societies &amp; Affinity Groups / {String(societies.length).padStart(2, "0")}</p>
                 <h1 className="mt-4 max-w-4xl text-[1.8rem] font-semibold leading-[0.98] tracking-[-0.045em] text-slate-950 sm:text-[2.8rem] lg:text-[3.55rem]">
                   A home for the communities that build beyond the classroom.
                 </h1>
