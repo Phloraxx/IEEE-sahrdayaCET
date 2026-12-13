@@ -178,9 +178,9 @@ Preserve the existing page-specific visual language instead of flattening the si
 - Respect `prefers-reduced-motion`.
 - Do not make critical information hover-only or color-only.
 - Keep touch targets usable on mobile.
-- Keep the homepage identity and every homepage section visible without JavaScript (see "Homepage cold-load behaviour" in `DESIGN.md`).
+- Keep the homepage identity and every homepage section visible without JavaScript (see "Homepage cold-load behaviour" in `docs/design.md`).
 
-See `DESIGN.md` for the current design contract.
+See `docs/design.md` for the current design contract.
 
 ## Important commands
 
@@ -345,8 +345,8 @@ Primary docs:
 
 - `README.md`
 - `AGENTS.md`
-- `DESIGN.md`
-- `PRODUCT.md`
+- `docs/design.md`
+- `docs/product.md`
 - `docs/architecture.md`
 - `docs/security-architecture.md`
 - `docs/deployment.md`

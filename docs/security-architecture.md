@@ -265,9 +265,10 @@ that uses them. They are server-only and must never reach the browser bundle.
 - The certificate renderer is rate-limited and capability-scoped.
 - CD holds no long-lived deploy secret: it exchanges the job OIDC identity for a
   short-lived Levelrail deploy token (CI trust on `ieee-prod`), and the control
-  plane URL is a repository variable. Staging follows the published image tag.
+  plane URL is a repository variable. Staging uses a separate dev-only OIDC trust
+  and deploys the CI-verified image digest.
 - The deploy endpoint (`deploy.drbijoy.in`) is a Cloudflare Tunnel hostname whose
-  WAF rule allows only the seven CI paths/methods; the control plane stays bound
+  WAF rule allows only the CI deployment paths/methods for production and staging; the control plane stays bound
   to `127.0.0.1:8080`. Cloudflare Access is not used because the action cannot
   send its service-token headers. The tunnel's ingress list is remote-managed in
   Cloudflare; the local `cloudflared` config is not authoritative.

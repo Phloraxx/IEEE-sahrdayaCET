@@ -14,7 +14,7 @@ const read = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8"
  * never defined anywhere. Their exclusive keyframes went with them.
  *
  * The `@theme` ieee palette tokens were deliberately NOT removed: they
- * were unused as utilities too, but DESIGN.md publishes them as the
+ * were unused as utilities too, but docs/design.md publishes them as the
  * state palette (`--color-ieee-success` etc.), so dropping them is a
  * design-doc decision, not a cleanup.
  */

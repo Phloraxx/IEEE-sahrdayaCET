@@ -1,6 +1,4 @@
-# Production only. Staging follows the published image on its own (Levelrail's
-# image auto-update), and both lanes remain distinct: the gate protects
-# production, and nothing gates the staging playground.
+# Production only. Staging deploys independently after successful dev push CI.
 #
 # Deployment belongs to Levelrail. This workflow promotes the CI-published image
 # for the tested tree onto the mutable `:production` tag and then asks Levelrail

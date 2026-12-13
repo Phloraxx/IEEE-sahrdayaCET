@@ -73,7 +73,7 @@ uses a synthetic SQLite database and does not require live credentials.
 
 - [Contributing](./CONTRIBUTING.md) — branches, local checks, and pull requests
 - [Architecture](./docs/architecture.md) — routing, storage, and application boundaries
-- [Design](./DESIGN.md) — public and admin interface conventions
+- [Design](./docs/design.md) — public and admin interface conventions
 - [Deployment](./docs/deployment.md) and [release checklist](./docs/release-checklist.md) — staging, production, and recovery
 - [Contributor contract](./AGENTS.md) — invariants and where to make changes
 
