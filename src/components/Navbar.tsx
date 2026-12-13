@@ -345,6 +345,7 @@ export default function Navbar() {
       <Link
         key={label}
         to={href}
+        viewTransition={pathname !== href}
         prefetch="viewport"
         onClick={() => returnToTop(isActive)}
         aria-current={isActive ? "page" : undefined}
@@ -375,6 +376,7 @@ export default function Navbar() {
                   to the IEEE diamond. Temporary placement while we judge it. */}
               <Link
                 to="/infinia"
+                viewTransition={pathname !== "/infinia"}
                 prefetch="viewport"
                 aria-label="Infinia"
                 aria-current={onInfinia ? "page" : undefined}
@@ -447,6 +449,7 @@ export default function Navbar() {
                   <Link
                     key={item.label}
                     to={item.href}
+                    viewTransition={pathname !== item.href}
                     prefetch="viewport"
                     aria-current={isActive ? "page" : undefined}
                     onMouseEnter={() => setHovered(item.href)}
@@ -489,6 +492,7 @@ export default function Navbar() {
             <div className="sticky top-0 z-10 flex items-center justify-between border-b border-black/[0.08] bg-white/90 px-4 py-3 backdrop-blur-xl">
               <Link
                 to="/"
+                viewTransition={pathname !== "/"}
                 onClick={() => setMobileMenuOpen(false)}
                 className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-xl pr-3"
                 aria-label="IEEE Sahrdaya SB — home"
@@ -527,6 +531,7 @@ export default function Navbar() {
                     <Link
                       key={item.label}
                       to={item.href}
+                      viewTransition={pathname !== item.href}
                       prefetch="intent"
                       onClick={() => setMobileMenuOpen(false)}
                       aria-current={isActive ? "page" : undefined}
@@ -630,6 +635,7 @@ export default function Navbar() {
                       <Link
                         key={item.href}
                         to={item.href}
+                        viewTransition={pathname !== item.href}
                         prefetch="intent"
                         onClick={() => setMobileMenuOpen(false)}
                         aria-current={isActive ? "page" : undefined}
