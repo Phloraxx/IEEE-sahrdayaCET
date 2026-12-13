@@ -99,7 +99,7 @@ function Chapter({
     .trim();
   const summary =
     bio.match(/^.{1,215}?[.!?](?=\s|$)/)?.[0] ||
-    (bio.length > 215 ? bio.slice(0, 215).replace(/\s+\S*$/, "") + "…" : bio);
+    (bio.length > 215 ? `${bio.slice(0, 215).replace(/\s+\S*$/, "")}…` : bio);
   const limit = Math.max(3, c.events.filter((e) => !e.past).length);
   const renderEvents = (events: Chapters[number]["events"]) =>
     events.map((e) => (
@@ -374,9 +374,7 @@ export default function SocietiesClient({ chapters }: { chapters: Chapters }) {
           id="sb-index"
           ref={sheet}
           aria-labelledby="sb-sheet-title"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) sheet.current?.close();
-          }}
+          closedby="any"
         >
           <div>
             <div className="sb-sheet-head">
