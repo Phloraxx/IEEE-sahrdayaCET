@@ -3,7 +3,7 @@
  *
  * Run this once a minute (systemd timer or cron):
  *
- *   SQLITE_PATH=/data/portal.db npx tsx scripts/send-notifications.ts
+ *   SQLITE_PATH=/data/portal.db npx tsx scripts/notifications/send-notifications.ts
  *
  * Same reasoning as the payment reconciler: the web app must not own a timer.
  * The pass exits, prints one JSON line per run, and leaves every decision in the
@@ -13,8 +13,8 @@
  * the pass itself failed and the timer should alert.
  */
 
-import { closeDatabase } from "../src/lib/db.server";
-import { runOutboxPass } from "../src/server/mail/worker";
+import { closeDatabase } from "../../src/lib/db.server";
+import { runOutboxPass } from "../../src/server/mail/worker";
 
 async function main() {
 	const result = await runOutboxPass({ limit: 25 });

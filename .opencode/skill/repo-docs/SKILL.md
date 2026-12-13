@@ -16,8 +16,8 @@ the change:
 ```text
 README.md                     overview, stack, commands, CI/CD, release flow
 AGENTS.md                     contributor/agent contract and boundaries
-DESIGN.md                     visual and interaction contract
-PRODUCT.md                    product scope and behavior
+docs/design.md                     visual and interaction contract
+docs/product.md                    product scope and behavior
 docs/architecture.md          runtime, ownership, storage, branch model
 docs/security-architecture.md trust boundary, authz, audit, secrets
 docs/deployment.md            environments, CI/CD, deploy, verify, backup

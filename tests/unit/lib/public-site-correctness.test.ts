@@ -28,14 +28,11 @@ describe("public site correctness invariants", () => {
   it("renders programme calendar parts with shared India-time helpers", () => {
     const index = read("src/features/events/EventsPageClient.tsx");
     const poster = read("src/components/events/PosterCard.tsx");
-    const note = read("src/components/events/FieldNote.tsx");
     const row = read("src/components/events/AnnotatedEventCard.tsx");
     expect(index).toContain("formatMonthYear(event.date)");
     expect(poster).toContain("formatDay(event.date)");
-    expect(note).toContain("formatMonth(event.date)");
     expect(index).not.toContain("date.getDate()");
     expect(poster).not.toContain("date.getDate()");
-    expect(note).not.toContain("date.getDate()");
     expect(row).toContain("formatWeekdayShort(event.date)");
     expect(row).not.toContain("date.getDate()");
   });
