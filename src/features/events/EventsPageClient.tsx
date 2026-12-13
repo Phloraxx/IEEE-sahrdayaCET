@@ -1,6 +1,9 @@
 import { useEffect, useMemo } from "react";
-import { Link, useRevalidator, useSearchParams } from "react-router";
+import { useRevalidator, useSearchParams } from "react-router";
 import "@/styles/events.css";
+import { EventFilms, Pictures } from './EventMedia';
+import { resolveEventArtwork } from '@/lib/event-artwork';
+import './programme.css';
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { EventRow } from "@/components/events/AnnotatedEventCard";
@@ -111,20 +114,22 @@ export default function EventsPageClient({ initialEvents, societies }: EventsPag
     });
   }, [pastEvents, search, society, year]);
 
+  const illustrated = useMemo(() => filteredEvents.filter(event => resolveEventArtwork(event)), [filteredEvents]);
+  const results = view === 'wall' ? illustrated : filteredEvents;
   const isAllYears = year === ALL_YEARS;
 
   /* Every year keeps a chapter on the page: with "All years" active we cap each
      year instead of the total, so 2025–2023 are reachable without paging. */
   const yearBuckets = useMemo(() => {
     const buckets = new Map<string, ExtendedEvent[]>();
-    for (const event of filteredEvents) {
+    for (const event of results) {
       const key = formatYear(event.date);
       const list = buckets.get(key);
       if (list) list.push(event);
       else buckets.set(key, [event]);
     }
     return Array.from(buckets.entries()).sort((a, b) => Number(b[0]) - Number(a[0]));
-  }, [filteredEvents]);
+  }, [results]);
 
   const requestedLimit = Number(searchParams.get("limit")) || 0;
   const perYearCap = Math.max(8, requestedLimit || 8);
@@ -132,11 +137,11 @@ export default function EventsPageClient({ initialEvents, societies }: EventsPag
 
   const visibleEvents = isAllYears
     ? yearBuckets.flatMap(([, list]) => list.slice(0, perYearCap))
-    : filteredEvents.slice(0, totalCap);
+    : results.slice(0, totalCap);
 
   const hasMore = isAllYears
     ? yearBuckets.some(([, list]) => list.length > perYearCap)
-    : visibleEvents.length < filteredEvents.length;
+    : visibleEvents.length < results.length;
 
   const nextLimit = isAllYears ? perYearCap + 8 : totalCap + pageSize;
 
@@ -191,32 +196,21 @@ export default function EventsPageClient({ initialEvents, societies }: EventsPag
 
   const hasFilters = Boolean(search) || society !== ALL_SOCIETIES || year !== ALL_YEARS;
   const currentYear = formatYear(new Date().toISOString());
-  const nextEvent = upcomingEvents[0] ?? null;
   const lastEvent = pastEvents[0] ?? null;
 
   return (
     <main className="events-page min-h-screen overflow-x-clip bg-[var(--ev-white)] text-[var(--ev-deep)] selection:bg-[var(--ev-blue)] selection:text-[var(--ev-white)]">
       <Navbar />
 
-      <EventsCover nextEvent={nextEvent} societies={societies} />
-      <CalendarSection upcoming={upcomingEvents} lastEvent={lastEvent} year={currentYear} />
-
-      <section id="event-archive" className="scroll-mt-24 px-5 pt-16 pb-24 sm:px-8 sm:pt-20 lg:px-12 lg:pt-24">
-        <div className="mx-auto max-w-[1440px]">
-          <div id="programme-wall" className="scroll-mt-28 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between lg:gap-8">
-            <div>
-              <p className="font-pixel text-[8px] uppercase leading-[1.6] tracking-[0.16em] text-[var(--ev-deep)]/75 sm:text-[9px]">
-                <span className="text-[var(--ev-blue)]">02</span> / Archive
-              </p>
-              <h2 className="mt-3 text-4xl font-semibold leading-none tracking-[-0.055em] text-[var(--ev-deep)] sm:text-5xl">
-                The wall
-              </h2>
-            </div>
-            <p className="max-w-sm text-sm leading-relaxed text-black/65 sm:text-right">
-              Every poster the branch has made, and a programme note where there was no poster to hang.
-            </p>
-          </div>
-
+      <EventsCover />
+      <div className="programme-body">
+      {upcomingEvents.length > 0 && <CalendarSection upcoming={upcomingEvents} lastEvent={lastEvent} year={currentYear} />}
+      <EventFilms />
+      {!upcomingEvents.length && <section className="programme-part programme-updates" id="on-the-calendar"><div><h2>Coming up</h2><p>No upcoming dates announced yet.</p></div><a href="https://www.instagram.com/ieeesahrdaya/">Follow for updates ↗</a></section>}
+      <Pictures />
+      <section id="event-archive" className="programme-part scroll-mt-24 pb-24">
+        <div id="programme-wall" className="scroll-mt-28">
+          <h2>Event archive</h2>
           <FilterRail
             years={yearOptions}
             activeYear={year}
@@ -228,7 +222,7 @@ export default function EventsPageClient({ initialEvents, societies }: EventsPag
             onSearch={(value) => setParam("q", value)}
             view={view}
             onView={(value) => setParam("view", value === "wall" ? "" : value)}
-            resultCount={filteredEvents.length}
+            resultCount={results.length}
             hasFilters={hasFilters}
             onReset={resetFilters}
           />
@@ -240,8 +234,8 @@ export default function EventsPageClient({ initialEvents, societies }: EventsPag
                 emptyTitle={pastEvents.length === 0 ? "The wall is still blank" : "No posters match that"}
                 emptyMessage={
                   pastEvents.length === 0
-                    ? "Completed programmes will hang here once the first season closes."
-                    : "Try another year, a different society, or a shorter search."
+                    ? "Completed events will appear here."
+                    : filteredEvents.length ? "Switch to All events to see entries without artwork." : "Try another year, society or search."
                 }
                 onReset={pastEvents.length > 0 ? resetFilters : undefined}
               />
@@ -297,38 +291,9 @@ export default function EventsPageClient({ initialEvents, societies }: EventsPag
             </div>
           ) : null}
 
-          <section className="relative mt-16 overflow-hidden rounded-[32px] bg-[var(--ev-deep)] px-6 py-14 text-center text-[var(--ev-white)] sm:mt-24 sm:px-10 sm:py-20">
-            <div aria-hidden="true" className="events-ripple-panel pointer-events-none absolute inset-0" />
-            <div className="relative mx-auto flex max-w-2xl flex-col items-center">
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#8fb9cf]">The wall keeps growing</p>
-              <h2 className="mt-3 text-balance text-3xl font-semibold leading-[1.02] tracking-[-0.045em] sm:text-4xl lg:text-5xl">
-                Every season hangs another row of posters.
-              </h2>
-              <p className="mt-4 max-w-md text-sm leading-relaxed text-[var(--ev-white)]/72">
-                Want yours on this wall? Join a society, or come to the next workshop.
-              </p>
-              <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-                <Link
-                  to="/societies"
-                  className="inline-flex min-h-12 items-center gap-2 rounded-full bg-[var(--ev-white)] px-6 text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--ev-deep)] transition-colors hover:bg-[var(--ev-wash)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--ev-white)]"
-                >
-                  Meet the societies
-                </Link>
-                <Link
-                  to="/contact"
-                  className="inline-flex min-h-12 items-center gap-2 rounded-full border border-[var(--ev-white)]/30 px-6 text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--ev-white)]/85 transition-colors hover:border-[var(--ev-white)] hover:text-[var(--ev-white)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--ev-white)]"
-                >
-                  Talk to the branch
-                </Link>
-              </div>
-              <p className="mt-8 font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-[var(--ev-white)]/72">
-                Sahrdaya College of Engineering &middot; Kodakara, Thrissur
-              </p>
-            </div>
-          </section>
         </div>
       </section>
-
+      </div>
       <Footer />
     </main>
   );
