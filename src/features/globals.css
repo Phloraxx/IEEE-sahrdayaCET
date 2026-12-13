@@ -132,8 +132,8 @@
 }
 
 @keyframes mobile-nav-sheet-in {
-  from { opacity: 0; transform: translateY(1.5rem) scale(0.985); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from { clip-path: inset(calc(100% - 52px) 0 0 round 26px); }
+  to { clip-path: inset(0 round 28px); }
 }
 
 @keyframes mobile-nav-overlay-in {
@@ -145,7 +145,19 @@
    pseudo-element replaces the old overlay div (in-animation only — a native
    dialog unmounts on close, so there is no exit animation). */
 .mobile-nav-sheet[open] {
-  animation: mobile-nav-sheet-in 240ms var(--vh-ease-glide) both;
+  animation: mobile-nav-sheet-in 360ms cubic-bezier(.2,.85,.25,1) both;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mobile-nav-sheet[open] > div > * { animation: more-rise 260ms ease-out both; }
+  .mobile-nav-sheet[open] nav { animation-delay: 55ms; }
+  .mobile-nav-sheet[open] a:first-child { animation-delay: 95ms; }
+  .mobile-nav-sheet[open] button[aria-label="Close menu"] svg { animation: more-turn 350ms ease-out both; }
+}
+@keyframes more-rise {
+  from { opacity: 0; transform: translateY(10px); }
+}
+@keyframes more-turn {
+  from { transform: rotate(-90deg); }
 }
 
 .mobile-nav-sheet::backdrop {
@@ -159,30 +171,6 @@
   }
 }
 
-/* ── Mobile dock cell ──
-   The dock floats and the active tab widens into a filled pill with its
-   label, so the state is carried by size and fill, not colour alone; the
-   glyph gets a short overshoot when it becomes current. Keyed off
-   `aria-current`, the same attribute assistive tech reads. */
-.mobile-dock-cell[aria-current="page"] {
-  background-color: rgb(0 98 155 / 0.08);
-}
-
-.mobile-dock-cell[aria-current="page"] .mobile-dock-glyph {
-  animation: mobile-dock-pop 420ms cubic-bezier(0.34, 1.55, 0.5, 1) both;
-}
-
-@keyframes mobile-dock-pop {
-  0% { transform: scale(0.84); }
-  55% { transform: scale(1.07); }
-  100% { transform: scale(1); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .mobile-dock-cell[aria-current="page"] .mobile-dock-glyph {
-    animation: none;
-  }
-}
 /* ═══════════════════════════════════════════════════════════
    SHADCN/UI BASE CSS VARIABLES — :root defaults
    ═══════════════════════════════════════════════════════════ */
@@ -371,18 +359,6 @@
   html { scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px)); }
   :where(a, button, input, select, textarea, [tabindex]) { scroll-margin-bottom: calc(5rem + env(safe-area-inset-bottom, 0px)); }
 }
-
-/* Rainbow text remains readable against both navigation backgrounds. */
-@supports (background-clip:text) {
- .infinia-nav-rainbow { background:linear-gradient(100deg,#9d174d,#854d0e,#166534,#075985,#5b21b6,#9d174d); background-size:300% 100%; background-clip:text; color:transparent; animation:infinia-rainbow 12s ease-in-out infinite; }
- .infinia-nav-rainbow-light { background-image:linear-gradient(100deg,#fff1f5,#fff5c2,#caffdf,#d1f1ff,#eee2ff,#fff1f5); }
- a:hover .infinia-nav-rainbow, a:focus-visible .infinia-nav-rainbow { animation-play-state:paused; }
-}
-@keyframes infinia-rainbow { 0%,100% { background-position:0% 50%; } 50% { background-position:100% 50%; } }
-@media (prefers-reduced-motion:reduce) { .infinia-nav-rainbow { animation:none; } }
-
-
-@media (forced-colors:active) { .infinia-nav-rainbow { background:none; color:LinkText; } }
 
 /* ── Homepage hero → programme handoff ────────────────────────────────
    The hero stays pinned while the next section rises over it as a sheet.
@@ -624,6 +600,10 @@
   z-index: -1;
   background: white;
 }
+/* Overlap adjoining white plates so fractional widths cannot reveal the page. */
+.branch-tab:not(:first-child):not([data-after]):not([data-split])::before {
+  left: -1px;
+}
 .branch-tab:first-of-type::before,
 .branch-tab[data-after]::before {
   border-radius: 12px 0 0 12px;
@@ -661,3 +641,18 @@ nav:has(+ .branch-account:empty) .branch-tab:last-of-type::before {
   .branch-tab:is(:hover, :focus-visible) .branch-glyph { transform: translateY(-1px) rotate(-6deg); }
   .branch-tab:active .branch-glyph { transform: scale(.84); transition-duration: 80ms; }
 }
+
+/* Compact gaps keep the split dock legible at 320px. */
+.mobile-dock-cell:last-child::before { right: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; border-top-right-radius: 12px; border-bottom-right-radius: 12px; }
+.mobile-dock-cell:last-child[data-after]::before { border-radius: 12px; }
+.mobile-dock-cell[data-split]::before { inset-inline: 2px; border-radius: 12px; }
+.mobile-dock-cell[data-split]:last-child::before { right: 0; }
+.mobile-dock-cell[data-before]::before { right: 2px; }
+.mobile-dock-cell[data-after]::before { left: 2px; }
+.mobile-dock-cell.branch-tab > span { translate: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .login-surface[open]::backdrop { animation: mobile-nav-overlay-in 240ms ease-out both; }
+  .login-surface[data-closing]::backdrop { animation: login-dim-out 150ms ease-in both; }
+}
+@keyframes login-dim-out { to { opacity: 0; } }

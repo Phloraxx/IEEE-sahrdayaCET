@@ -5,10 +5,11 @@ import { trapDialogTab } from "@/lib/dialog-focus-trap";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { InfiniaVideoChapters } from "@/components/InfiniaScene";
+import { InfiniaOpening } from "./InfiniaOpening";
 import { InfiniaHero } from "@/components/InfiniaHero";
 import { CanonicalLink } from "@/components/CanonicalLink";
 import { FLAGSHIP_TIMELINE, type FlagshipImage } from "@/lib/flagships";
-import { INFINIA_DESCRIPTION, INFINIA, INFINIA_2024_PHOTOS, INFINIA_EVENING, INFINIA_PANEL, INFINIA_PHOTOS, INFINIA_POSTERS, INFINIA_STATS, INFINIA_WORKSHOPS, infiniaPoster } from "@/lib/infinia";
+import { INFINIA, INFINIA_2024_PHOTOS, INFINIA_EVENING, INFINIA_PANEL, INFINIA_PHOTOS, INFINIA_POSTERS, INFINIA_STATS, INFINIA_WORKSHOPS, infiniaPoster } from "@/lib/infinia";
 import "./infinia.css";
 
 function Photo({ photo, priority = false, decorative = false }: { photo: FlagshipImage; priority?: boolean; decorative?: boolean }) {
@@ -103,13 +104,15 @@ export function InfiniaShowcase({ year = "2025", hub = false }: { year?: string;
     <CanonicalLink path={path} />
     <Navbar />
     <main>
-      <InfiniaHero key={path} hub={hub} latest={latest} title={hub ? "INFINIA" : edition.title} date={edition.date} photo={hub ? INFINIA.editions[1]!.image! : edition.image!} />
-      {(hub || !latest) && <InfiniaVideoChapters />}
+      {hub ? <InfiniaOpening /> : <>
+        <InfiniaHero key={path} hub={false} latest={latest} title={edition.title} date={edition.date} photo={edition.image!} />
+      {!latest && <InfiniaVideoChapters />}
       <Editions year={year} />
       <section id="experience" className="infinia-section infinia-intro" aria-labelledby="experience-heading">
-        <div><p className="infinia-eyebrow">{hub ? "The latest edition" : "The event"} / Sahrdaya, Kerala</p><h2 id="experience-heading">{edition.title}.<br /><em>{latest ? "26–28 September" : "27–29 September"}</em><br />{year}.</h2></div>
-        <div className="infinia-intro-copy">{hub && <p>{INFINIA_DESCRIPTION}</p>}<p>{edition.summary}</p><p>{latest ? "UIXOR teams designed a college companion app in Figma. QBIT participants worked with Verilog and a Basys 3 board. At IONIX, Hyundai brought an electric car for a live demonstration." : "The programme included a team hackathon, four expos and Bridge-the-Gap STEM outreach for pre-university students. Musical and cultural evenings followed the daytime sessions."}</p></div>
+        <div><p className="infinia-eyebrow">The event / Sahrdaya, Kerala</p><h2 id="experience-heading">{edition.title}.<br /><em>{latest ? "26–28 September" : "27–29 September"}</em><br />{year}.</h2></div>
+        <div className="infinia-intro-copy"><p>{edition.summary}</p><p>{latest ? "UIXOR teams designed a college companion app in Figma. QBIT participants worked with Verilog and a Basys 3 board. At IONIX, Hyundai brought an electric car for a live demonstration." : "The programme included a team hackathon, four expos and Bridge-the-Gap STEM outreach for pre-university students. Musical and cultural evenings followed the daytime sessions."}</p></div>
       </section>
+      </>}
       <figure className="infinia-community"><Photo photo={edition.image!} /><figcaption>{edition.image!.caption}</figcaption></figure>
       {latest && <section className="infinia-section infinia-numbers" aria-labelledby="numbers-heading">
         <div className="infinia-numbers-top"><h2 id="numbers-heading">Infinia 2.0<br />in numbers.</h2><p>26–28 September 2025<br />Figures from the completed event report.</p></div>
