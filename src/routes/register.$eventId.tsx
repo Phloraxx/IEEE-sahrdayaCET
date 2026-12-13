@@ -29,7 +29,7 @@ import type { PricingPreview, EventWaitlistResponse, PublicRegistrationEvent } f
 
 export const meta = () => [
   { title: "Register | IEEE Sahrdaya Student Branch" },
-  { name: "description", content: "Register for an IEEE Sahrdaya event" },
+  { name: "description", content: "Register for a technical programme of IEEE Sahrdaya Student Branch or its authorized IEEE societies." },
   { name: "robots", content: "noindex, nofollow" },
 ];
 

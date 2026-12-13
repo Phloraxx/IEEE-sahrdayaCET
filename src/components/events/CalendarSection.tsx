@@ -69,7 +69,7 @@ function NextSession({ event }: { event: ExtendedEvent }) {
               <span className="truncate">{event.venue || "Venue TBA"}</span>
             </span>
             <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--ev-white)]/72">
-              {event.price > 0 ? `₹${event.price} entry` : "Free entry"}
+              {event.price > 0 ? `Fee: ₹${event.price.toLocaleString("en-IN")} INR` : "Free"}
             </span>
           </div>
         </div>
@@ -271,7 +271,7 @@ export function CalendarSection({ upcoming, lastEvent, year }: CalendarSectionPr
               </h2>
             </div>
             <p className="max-w-sm text-sm leading-relaxed text-black/65 sm:text-right">
-              Tickets open on the event page. Free sessions still need a seat booked.
+              Check each programme for registration dates, eligibility and fees. Free sessions may also require registration.
             </p>
           </div>
         ) : null}

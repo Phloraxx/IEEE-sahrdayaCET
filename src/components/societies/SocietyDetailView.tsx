@@ -117,6 +117,7 @@ export function SocietyDetailView({ page, directory }: SocietyDetailViewProps) {
   return (
     <div className="min-h-screen bg-[#f7f8f8] text-[#111315] selection:bg-[#00629B] selection:text-white">
       <Navbar />
+      <main>
 
       <section data-testid="society-profile-hero" className="relative overflow-hidden border-b border-black/10 bg-[#f7f8f8]">
         <div className="pointer-events-none absolute inset-0 opacity-[0.26] [background-image:radial-gradient(circle_at_center,rgba(12,35,52,.18)_0.7px,transparent_0.8px)] [background-size:24px_24px]" />
@@ -199,7 +200,7 @@ export function SocietyDetailView({ page, directory }: SocietyDetailViewProps) {
           <div className="lg:col-span-7 lg:col-start-6">
             <p className="text-xl leading-[1.55] tracking-[-0.02em] text-black/68 sm:text-2xl">{bio}</p>
             <div className="mt-10 h-px w-24" style={{ backgroundColor: palette.accent }} />
-            <p className="mt-5 max-w-xl text-sm leading-6 text-black/60">Part of IEEE Sahrdaya Student Branch · Kodakara, Thrissur. Activity and leadership below are drawn from the branch’s public records.</p>
+            <p className="mt-5 max-w-xl text-sm leading-6 text-black/60">Part of IEEE Sahrdaya Student Branch at Sahrdaya College of Engineering and Technology, Kodakara. Activity and leadership below are drawn from the branch’s public records.</p>
           </div>
         </div>
       </section>
@@ -338,6 +339,7 @@ export function SocietyDetailView({ page, directory }: SocietyDetailViewProps) {
         </div>
       </section>
 
+      </main>
       <Footer />
     </div>
   );
