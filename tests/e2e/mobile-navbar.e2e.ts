@@ -50,17 +50,11 @@ test.describe("mobile public navigation", () => {
 
     const dialog = page.getByRole("dialog", { name: "Site navigation" });
     await expect(dialog).toBeVisible();
-    await expect(
-      dialog.getByRole("navigation", { name: "Mobile primary navigation" }),
-    ).toBeVisible();
-    for (const label of ["HOME", "EVENTS", "INFINIA", "SOCIETIES", "EXECOM"]) {
-      await expect(
-        dialog.getByRole("link", { name: new RegExp(label) }),
-      ).toBeVisible();
-    }
+    await expect(dialog.getByRole("link", { name: "Execom" })).toHaveAttribute("href", "/full-execom");
+    await expect(dialog.getByRole("link", { name: /^(home|events|infinia|societies)$/i })).toHaveCount(0);
     await expect(dialog.getByRole("button", { name: "Sign in" })).toBeVisible();
     // Deterministic settle: the sheet entrance animation shifts geometry
-    // for ~240ms; measure only the settled state (slower CI runners lag).
+    // for ~360ms; measure only the settled state (slower CI runners lag).
     await page.evaluate(async () => {
       const finite = document
         .getAnimations()
@@ -75,7 +69,9 @@ test.describe("mobile public navigation", () => {
       const rect = element.getBoundingClientRect();
       return { x: rect.x, right: rect.right, bottom: rect.bottom, height: rect.height };
     });
-    expect(geometry.x).toBeGreaterThanOrEqual(10);
+    expect(geometry.x).toBeCloseTo(dockGeometry.left, 0);
+    expect(geometry.right).toBeCloseTo(dockGeometry.right, 0);
+    expect(geometry.height).toBeLessThan(260);
     expect(geometry.right).toBeLessThanOrEqual(380);
     expect(geometry.bottom).toBeLessThanOrEqual(844);
     expect(geometry.height).toBeLessThan(844);
