@@ -11,7 +11,7 @@
 
 import { logError } from "@/lib/logger";
 import type { LoaderFunctionArgs } from "react-router";
-import { users } from "@/lib/db.server";
+import { users } from "@/server/auth/identity.server";
 import { completeSignIn, verifyState } from "@/server/auth/google.server";
 import { oauthStateCookie, startSession } from "@/server/auth/session.server";
 

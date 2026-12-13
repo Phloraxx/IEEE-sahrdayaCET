@@ -2,7 +2,8 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { closeDatabase, query, users, sessions } from "@/lib/db.server";
+import { closeDatabase, query } from "@/lib/db.server";
+import { users, sessions } from "@/server/auth/identity.server";
 import { isSafeUploadSegment, resolveContainedUploadPath, safeUnlinkUpload } from "@/server/uploads/paths";
 import { MAX_WEBHOOK_BYTES, readBoundedFormData, readBoundedText, readJson, readJsonBody } from "@/server/http/api";
 import { isMutationOriginAllowed } from "@/server/http/origin";

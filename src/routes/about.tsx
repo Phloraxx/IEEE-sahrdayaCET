@@ -1,10 +1,10 @@
 import { PolicyPage } from "@/components/legal/PolicyPage";
 import { APP_URL } from "@/lib/constants";
-import { BUSINESS_INFO, EVENT_SERVICE_DESCRIPTION } from "@/lib/business-info";
+import { BRANCH_IDENTITY, BUSINESS_INFO, EVENT_SERVICE_DESCRIPTION } from "@/lib/business-info";
 
 const title = "About Us";
 const path = "/about";
-const description = "About IEEE Sahrdaya Student Branch, its activities, services and campus presence.";
+const description = BRANCH_IDENTITY;
 
 export const meta = () => [
   { title: `${title} | IEEE Sahrdaya Student Branch` },
@@ -14,29 +14,37 @@ export const meta = () => [
   { property: "og:url", content: `${APP_URL}${path}` },
   { property: "og:image", content: `${APP_URL}/og.png` },
   { name: "twitter:card", content: "summary_large_image" },
+  { name: "twitter:title", content: `${title} | IEEE Sahrdaya Student Branch` },
+  { name: "twitter:description", content: description },
+  { name: "twitter:image", content: `${APP_URL}/og.png` },
 ];
 
-const intro = [
-  `${BUSINESS_INFO.name} is the IEEE student branch at Sahrdaya College of Engineering & Technology, Kodakara, Thrissur, Kerala. The branch brings students, faculty and IEEE communities together through technical learning, professional development and student-led activities.`,
-  "This website is the branch's public platform for event information, registrations, payment-enabled event enrolment where applicable, attendee tickets, certificates and related branch updates.",
-];
+const intro = [BRANCH_IDENTITY];
 const sections = [
   {
-    heading: "What we do",
-    paragraphs: [EVENT_SERVICE_DESCRIPTION],
-    items: [
-      "Publish event schedules, descriptions, venues, registration status and event-specific pricing.",
-      "Accept registrations for free and paid events when online registration is enabled.",
-      "Provide attendee-facing ticket, payment-status and certificate-verification experiences where applicable.",
-      "Share branch, society, affinity-group and executive-committee information with the IEEE Sahrdaya community.",
+    heading: "Engineering education in practice",
+    paragraphs: [
+      "Students build practical skills through workshops, technical competitions and hackathons. Seminars and conferences bring students into conversation with engineers and researchers about innovation and professional development.",
+      "At INFINIA 2.0, students designed a campus app in Figma, worked with Verilog on an FPGA board and explored electric vehicles through a live industry demonstration.",
+    ],
+  },
+  {
+    heading: "Student leadership and faculty supervision",
+    paragraphs: [
+      "Our student executive committee works with the Branch Counselor and faculty to plan programmes. IEEE technical societies and affinity groups, including Women in Engineering, give students opportunities to lead sessions, collaborate and learn from peers.",
+    ],
+  },
+  {
+    heading: "Participation and registration",
+    paragraphs: [
+      EVENT_SERVICE_DESCRIPTION,
+      "This official website supports registration, fee collection, attendance and certificate verification. For registrations here, check My events for confirmation and your QR admission ticket. Paid registrations require payment verification. Some programmes link to an external form with its own instructions.",
+      "Only authorized organizers can publish programmes. This is not a third-party marketplace: independent sellers cannot list events or resell tickets here.",
     ],
   },
   {
     heading: "Our campus",
-    paragraphs: [
-      `The branch operates from ${BUSINESS_INFO.address}.`,
-      "IEEE Sahrdaya Student Branch is a student-branch activity platform. This website is not a general retail marketplace and does not currently sell or ship physical merchandise.",
-    ],
+    paragraphs: [BUSINESS_INFO.address],
   },
   {
     heading: "Contact",

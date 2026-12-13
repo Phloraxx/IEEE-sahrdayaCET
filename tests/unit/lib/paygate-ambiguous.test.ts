@@ -669,3 +669,64 @@ describe("webhook permanent vs transient disposition", () => {
 		expect([409, 500, 503]).toContain(response.status);
 	});
 });
+
+describe("payment recovery regressions", () => {
+	it("persists a paid replacement after an expired replay", async () => {
+		const registration = await newRegistration();
+		await query("UPDATE registrations SET payment_data = ? WHERE id = ?", [
+			JSON.stringify({ provider: "paygate", paymentId: "pay_old", providerStatus: "expired" }),
+			registration.id,
+		]);
+		const provider = fakeProvider([
+			{ status: 200, body: providerResponse("pay_old", "expired", registration.id) },
+			{ status: 200, body: providerResponse("pay_new", "paid", registration.id) },
+		]);
+		const result = await startPayment(registration.id, registration.userId, provider.fetch);
+		expect(result).toMatchObject({ ok: false, code: "PAYMENT_AWAITING_CONFIRMATION" });
+		expect((await state(registration.id)).data).toMatchObject({
+			providerStatus: "paid", paymentId: "pay_new",
+		});
+	});
+
+	it("does not post a replacement after another request records a paid session", async () => {
+		const registration = await newRegistration();
+		const provider = fakeProvider([
+			{ status: 200, body: providerResponse("pay_old", "expired", registration.id) },
+		]);
+		const racingFetch: typeof fetch = async (url, options) => {
+			await query("UPDATE registrations SET payment_data = ? WHERE id = ?", [
+				JSON.stringify({ provider: "paygate", paymentId: "pay_other", providerStatus: "paid" }),
+				registration.id,
+			]);
+			return provider.fetch(url, options);
+		};
+		await startPayment(registration.id, registration.userId, racingFetch);
+		expect(provider.calls).toHaveLength(1);
+		expect((await state(registration.id)).data.paymentId).toBe("pay_other");
+	});
+
+	it("eventually polls all due rows when the oldest sessions remain unavailable", async () => {
+		const { reconcileExpiredRegistrations } = await import("@/server/payments/reconcile");
+		const now = Date.now();
+		for (let i = 0; i < 21; i++) {
+			const row = await newRegistration();
+			await query("UPDATE registrations SET payment_data = ?, registration_date = ? WHERE id = ?", [
+				JSON.stringify({ provider: "paygate", paymentId: row.id, providerStatus: "pending" }),
+				new Date(now - 1_000_000 + i).toISOString(), row.id,
+			]);
+		}
+		const seen = new Set<string>();
+		for (let i = 0; i < 3; i++) {
+			await reconcileExpiredRegistrations({
+				now: now + i * 60_000,
+				random: () => 0,
+				pollLimit: 20,
+				probeProvider: async (row) => {
+					seen.add(row.id);
+					return { kind: "unavailable", reason: "probe_failed" };
+				},
+			});
+		}
+		expect(seen.size).toBe(21);
+	});
+});

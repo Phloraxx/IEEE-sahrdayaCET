@@ -14,10 +14,20 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const url = new URL(request.url);
 
   const rows: Array<Array<string | number>> = [];
-  const header = ["Credential ID", "Recipient", "Email", "Event", "Type", "Status", "Delivery", "Issued", "Verify URL"];
+  const header = [
+    "Credential ID",
+    "Recipient",
+    "Email",
+    "Event",
+    "Type",
+    "Status",
+    "Delivery",
+    "Issued",
+    "Verify URL",
+  ];
 
   // The registry caps a page at 100; walk it rather than inventing a second query.
-  for (let page = 1; page <= 50; page += 1) {
+  for (let page = 1; ; page += 1) {
     const result = await registry(actor, {
       eventId: url.searchParams.get("event") ?? undefined,
       status: url.searchParams.get("status") ?? undefined,

@@ -51,7 +51,7 @@ const policyLinks = [
   { label: "About Us", href: "/about" },
   { label: "Infinia", href: "/infinia" },
   { label: "Contact Us", href: "/contact" },
-  { label: "Event Pricing", href: "/pricing" },
+  { label: "Programme Fees", href: "/pricing" },
   { label: "Shipping & Delivery", href: "/shipping-and-delivery-policy" },
   { label: "Terms & Conditions", href: "/terms-and-conditions" },
   { label: "Privacy Policy", href: "/privacy-policy" },
@@ -224,7 +224,7 @@ const Footer: React.FC<FooterProps> = ({ mobileActionClearance = false }) => {
               >
                 <PartnerLogo
                   src="/sahrdaya_footer.png"
-                  alt="Sahrdaya"
+                  alt="Sahrdaya College of Engineering and Technology"
                   label="Sahrdaya College"
                   width={1623}
                   height={531}
@@ -251,7 +251,7 @@ const Footer: React.FC<FooterProps> = ({ mobileActionClearance = false }) => {
           <nav aria-label="Branch and attendee links" className="flex flex-wrap items-center justify-center gap-x-6 gap-y-1 border-b border-white/10 py-5">
             {[
               { label: "Events", href: "/events" },
-              { label: "Communities", href: "/societies" },
+              { label: "Societies & Affinity Groups", href: "/societies" },
               { label: "Team", href: "/full-execom" },
               { label: "My events", href: "/my-events" },
               { label: "Verify a certificate", href: "/verify" },

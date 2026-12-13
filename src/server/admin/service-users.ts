@@ -1,4 +1,5 @@
-import { query, sessions, withTransaction } from "@/lib/db.server";
+import { query, withTransaction } from "@/lib/db.server";
+import { sessions } from "@/server/auth/identity.server";
 import { audit } from "@/server/audit";
 import { type Actor } from "@/server/authz/capabilities";
 import { fail } from "@/server/http/errors";

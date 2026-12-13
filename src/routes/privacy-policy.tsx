@@ -14,10 +14,13 @@ export const meta = () => [
   { property: "og:url", content: `${APP_URL}${path}` },
   { property: "og:image", content: `${APP_URL}/og.png` },
   { name: "twitter:card", content: "summary_large_image" },
+  { name: "twitter:title", content: `${title} | IEEE Sahrdaya Student Branch` },
+  { name: "twitter:description", content: description },
+  { name: "twitter:image", content: `${APP_URL}/og.png` },
 ];
 
 const intro = [
-  `${BUSINESS_INFO.name} uses personal information only as needed to operate this website, manage events and registrations, provide attendee support, maintain event records and comply with applicable obligations.`,
+  `${BUSINESS_INFO.name} uses personal information only as needed to operate this website, manage branch and society programmes and registrations, provide participant support, maintain event records and comply with applicable obligations.`,
 ];
 
 const sections = [
@@ -42,7 +45,7 @@ const sections = [
     heading: "Sharing and service providers",
     paragraphs: [
       "Registration data may be available to authorised IEEE Sahrdaya organisers and college/IEEE personnel involved in delivering the relevant event, subject to their operational role.",
-      "We may use service providers for hosting, payment processing, transactional communications and other technical functions. These providers receive only the information needed to perform the relevant service and may process it under their own privacy terms.",
+      "If you follow an external registration link, review the privacy terms of that form before submitting information. We may use service providers for hosting, payment processing, transactional communications and other technical functions. These providers receive only the information needed to perform the relevant service and may process it under their own privacy terms.",
       "We may disclose information when required by law, court order or a lawful request from an authorised government or law-enforcement agency.",
     ],
   },

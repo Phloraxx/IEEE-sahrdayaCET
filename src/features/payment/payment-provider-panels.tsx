@@ -1,3 +1,4 @@
+import { RegistrationPolicies } from "@/components/legal/RegistrationPolicies";
 import type { ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
@@ -329,6 +330,7 @@ export function PaymentProviderPanel({
               <p className="mt-4 inline-flex items-center justify-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-600">
                 <ShieldCheck className="h-3.5 w-3.5" /> Verified securely by PayGate
               </p>
+              <RegistrationPolicies />
             </div>
           </motion.section>
         </div>

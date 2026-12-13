@@ -14,10 +14,31 @@ import { csvDocument } from "@/lib/csv";
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const { actor } = await requireWorkspace(request, "events.view");
-  const page = await listEventRows(actor, { perPage: 100 });
+  const params = new URL(request.url).searchParams;
+  const filters = {
+    search: params.get("q") || undefined,
+    status: params.get("status") || undefined,
+    perPage: 100,
+  };
+  let page = await listEventRows(actor, filters);
+  const events = [...page.events];
+  while (page.hasMore) {
+    page = await listEventRows(actor, { ...filters, page: page.page + 1 });
+    events.push(...page.events);
+  }
 
-  const header = ["Title", "Society", "Date", "End date", "Venue", "Status", "Price (INR)", "Registrations", "Capacity"];
-  const rows = page.events.map((event) => [
+  const header = [
+    "Title",
+    "Society",
+    "Date",
+    "End date",
+    "Venue",
+    "Status",
+    "Price (INR)",
+    "Registrations",
+    "Capacity",
+  ];
+  const rows = events.map((event) => [
     event.title,
     event.societyName,
     event.date,

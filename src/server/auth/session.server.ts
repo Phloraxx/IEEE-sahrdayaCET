@@ -22,7 +22,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import { createCookie } from "react-router";
 import { getEnv } from "@/lib/env.server";
-import { nowIso, sessions, type SessionRow, type UserRow } from "@/lib/db.server";
+import { nowIso } from "@/lib/db.server";
+import { sessions, type SessionRow, type UserRow } from "@/server/auth/identity.server";
 
 /** How stale `last_seen_at` may get before we write it again. */
 const TOUCH_INTERVAL_MS = 60 * 60 * 1000; // 1 hour

@@ -41,3 +41,38 @@ test.describe("event detail programme", () => {
   });
 
 });
+
+test("published offers match participation fees and disappear after completion", async ({ page }) => {
+  const { paid, completed } = fixtures().events;
+  if (!paid || !completed) throw new Error("Missing paid or completed programme fixture");
+  for (const event of [paid, completed]) {
+    await page.goto(`/events/${event.slug}`);
+    const documents = await page.locator('script[type="application/ld+json"]').allTextContents();
+    const schema = documents.map(text => JSON.parse(text)).find(item => item["@type"] === "Event");
+    expect(schema.eventStatus).toBe("https://schema.org/EventScheduled");
+    await expect(page.getByRole("main")).toContainText(schema.organizer.name);
+    if (event === completed) {
+      expect(schema.offers).toBeUndefined();
+    } else {
+      expect(schema.offers.priceCurrency).toBe("INR");
+      expect(schema.offers.url).toContain(`/register/${event.id}`);
+      await expect(page.getByRole("main")).toContainText(`₹${schema.offers.price} INR`);
+    }
+  }
+});
+
+test.describe("registration information before sign-in", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("exposes fee scope, confirmation and policy links without hydration", async ({ page }) => {
+    const paid = requireFixture(fixtures().events.paid, "the paid event");
+    await page.goto(`/register/${paid.id}`);
+    const main = page.getByRole("main");
+    await expect(main).toContainText("Registration fee (INR)");
+    await expect(main).toContainText("Paid registrations require payment verification");
+    const policies = main.getByRole("navigation", { name: "Registration policies and support" });
+    for (const path of ["terms-and-conditions", "privacy-policy", "shipping-and-delivery-policy", "refund-and-cancellation-policy", "contact"]) {
+      await expect(policies.locator(`a[href="/${path}"]`)).toBeVisible();
+    }
+  });
+});

@@ -84,7 +84,7 @@ function StageRail({ stage }: { stage: Stage }) {
 
 function Metric({ label, value, warning = false }: { label: string; value: number; warning?: boolean }) {
   return (
-    <div className={`rounded-xl border p-4 ${warning ? "border-amber-500/25 bg-amber-500/5" : "border-border bg-muted/15"}`}>
+    <div className={`rounded-xl border p-4 ${warning ? "border-warning/25 bg-warning/5" : "border-border bg-muted/15"}`}>
       <p className="font-mono text-2xl font-semibold tabular-nums">{String(value).padStart(2, "0")}</p>
       <p className="mt-1 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">{label}</p>
     </div>
@@ -304,7 +304,7 @@ export function CertificateIssuancePanel({
                 <p className="mt-2 text-xs text-muted-foreground">Attendance-qualified issuance stays unavailable until a completed event has reconciled attendance and locked its required-session rules.</p>
               )}
               {attendanceQualificationLocked && attendanceQuery.data?.qualification && (
-                <p className="mt-2 text-xs text-emerald-700">Attendance qualification is locked at version {attendanceQuery.data.qualification.version} with {attendanceQuery.data.qualification.requiredSessionCount} required session{attendanceQuery.data.qualification.requiredSessionCount === 1 ? "" : "s"}.</p>
+                <p className="mt-2 text-xs text-success">Attendance qualification is locked at version {attendanceQuery.data.qualification.version} with {attendanceQuery.data.qualification.requiredSessionCount} required session{attendanceQuery.data.qualification.requiredSessionCount === 1 ? "" : "s"}.</p>
               )}
             </div>
             {audienceType === "selected" && (
@@ -384,7 +384,7 @@ export function CertificateIssuancePanel({
                           ) : (
                             <>
                               <Badge variant={candidate.registrationStatus === "confirmed" ? "secondary" : "outline"}>{candidate.registrationStatus || "unknown"}</Badge>
-                              {candidate.checkedIn && <span className="text-xs font-medium text-emerald-600">Checked in</span>}
+                              {candidate.checkedIn && <span className="text-xs font-medium text-success">Checked in</span>}
                             </>
                           )}
                         </span>
@@ -395,9 +395,9 @@ export function CertificateIssuancePanel({
               </div>
             )}
 
-            <div className="flex flex-col gap-3 rounded-xl border border-blue-500/20 bg-blue-500/5 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-start gap-3">
-                <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-blue-600" />
+                <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
                 <p className="text-sm leading-relaxed text-muted-foreground">
                   Review is mandatory. The system snapshots the exact audience before Issue is enabled.
                 </p>
@@ -437,8 +437,8 @@ export function CertificateIssuancePanel({
             </div>
 
             {preview.missingEmailCount > 0 && (
-              <div className="flex items-start gap-3 rounded-xl border border-amber-500/25 bg-amber-500/5 p-4 text-sm">
-                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+              <div className="flex items-start gap-3 rounded-xl border border-warning/25 bg-warning/5 p-4 text-sm">
+                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-warning" />
                 <p className="leading-relaxed text-muted-foreground">
                   {preview.missingEmailCount} recipient{preview.missingEmailCount === 1 ? " has" : "s have"} no email address. Their credentials can still be issued, but delivery later requires a corrected email or another delivery method.
                 </p>
@@ -446,9 +446,9 @@ export function CertificateIssuancePanel({
             )}
 
             {preview.renderWarnings.length > 0 && (
-              <div className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-4 text-sm">
+              <div className="rounded-xl border border-warning/25 bg-warning/5 p-4 text-sm">
                 <div className="flex items-start gap-3">
-                  <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+                  <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-warning" />
                   <div>
                     <p className="font-semibold">Review {renderWarningsByRegistration.size} recipient name{renderWarningsByRegistration.size === 1 ? "" : "s"} before Issue</p>
                     <p className="mt-1 text-xs leading-relaxed text-muted-foreground">Preflight predicts names that need font auto-fit, may exceed the configured minimum size, or need font-coverage review. It is intentionally advisory; the authoritative renderer still refuses clipping.</p>
@@ -456,7 +456,7 @@ export function CertificateIssuancePanel({
                       {preview.renderWarnings.slice(0, 8).map((warning, index) => (
                         <p key={`${warning.registrationId}-${warning.code}-${index}`} className="text-xs text-muted-foreground"><span className="font-medium text-foreground">{warning.name}</span> — {warning.message}</p>
                       ))}
-                      {preview.renderWarnings.length > 8 && <p className="text-xs font-medium text-amber-700 dark:text-amber-300">+{preview.renderWarnings.length - 8} more warning{preview.renderWarnings.length - 8 === 1 ? "" : "s"}</p>}
+                      {preview.renderWarnings.length > 8 && <p className="text-xs font-medium text-warning dark:text-warning">+{preview.renderWarnings.length - 8} more warning{preview.renderWarnings.length - 8 === 1 ? "" : "s"}</p>}
                     </div>
                   </div>
                 </div>
@@ -475,11 +475,11 @@ export function CertificateIssuancePanel({
                       <p className="font-medium">{recipient.name}</p>
                       <p className="truncate text-xs text-muted-foreground">{recipient.email || "No email address"}</p>
                       <div className="flex flex-wrap items-center gap-3 pt-1 text-xs">
-                        {nameWarnings.length > 0 ? <span className="font-medium text-amber-600">Name review ({nameWarnings.length})</span> : <span className="font-medium text-emerald-600">Preflight clear</span>}
+                        {nameWarnings.length > 0 ? <span className="font-medium text-warning">Name review ({nameWarnings.length})</span> : <span className="font-medium text-success">Preflight clear</span>}
                         {recipient.emailEligible ? (
-                          <span className="inline-flex items-center gap-1 font-medium text-emerald-600"><Mail className="h-3.5 w-3.5" />Email ready</span>
+                          <span className="inline-flex items-center gap-1 font-medium text-success"><Mail className="h-3.5 w-3.5" />Email ready</span>
                         ) : (
-                          <span className="font-medium text-amber-600">Missing email</span>
+                          <span className="font-medium text-warning">Missing email</span>
                         )}
                       </div>
                     </div>
@@ -499,13 +499,13 @@ export function CertificateIssuancePanel({
                           <td className="px-4 py-3 font-medium">{recipient.name}</td>
                           <td className="px-4 py-3 text-muted-foreground">{recipient.email || "—"}</td>
                           <td className="px-4 py-3">
-                            {nameWarnings.length > 0 ? <span className="text-xs font-medium text-amber-600">Review ({nameWarnings.length})</span> : <span className="text-xs font-medium text-emerald-600">Preflight clear</span>}
+                            {nameWarnings.length > 0 ? <span className="text-xs font-medium text-warning">Review ({nameWarnings.length})</span> : <span className="text-xs font-medium text-success">Preflight clear</span>}
                           </td>
                           <td className="px-4 py-3">
                             {recipient.emailEligible ? (
-                              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-600"><Mail className="h-3.5 w-3.5" />Email ready</span>
+                              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-success"><Mail className="h-3.5 w-3.5" />Email ready</span>
                             ) : (
-                              <span className="text-xs font-medium text-amber-600">Missing email</span>
+                              <span className="text-xs font-medium text-warning">Missing email</span>
                             )}
                           </td>
                         </tr>
@@ -571,9 +571,9 @@ export function CertificateIssuancePanel({
         )}
         {stage === "issued" && issued && (
           <div className="mt-6 space-y-6">
-            <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-5">
+            <div className="rounded-2xl border border-success/25 bg-success/5 p-5">
               <div className="flex items-start gap-3">
-                <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-emerald-600" />
+                <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-success" />
                 <div>
                   <h3 className="text-lg font-semibold">{issued.batch.issuedCount} certificate{issued.batch.issuedCount === 1 ? "" : "s"} issued</h3>
                   <p className="mt-1 text-sm text-muted-foreground">The credentials now have permanent IDs and verification tokens.</p>
@@ -602,7 +602,7 @@ export function CertificateIssuancePanel({
                     <p className="truncate text-xs text-muted-foreground">{certificate.recipientEmail || "No email"}</p>
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                       <span className="font-mono text-xs font-semibold">{certificate.credentialId}</span>
-                      {certificate.recipientEmail ? <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600"><Mail className="h-3.5 w-3.5" />Ready for later delivery</span> : <span className="text-xs font-medium text-amber-600">Missing email</span>}
+                      {certificate.recipientEmail ? <span className="inline-flex items-center gap-1 text-xs font-medium text-success"><Mail className="h-3.5 w-3.5" />Ready for later delivery</span> : <span className="text-xs font-medium text-warning">Missing email</span>}
                     </div>
                   </div>
                 ))}
@@ -616,7 +616,7 @@ export function CertificateIssuancePanel({
                         <td className="px-4 py-3"><p className="font-medium">{certificate.recipientName}</p><p className="mt-0.5 text-xs text-muted-foreground">{certificate.recipientEmail || "No email"}</p></td>
                         <td className="px-4 py-3 font-mono text-xs font-semibold">{certificate.credentialId}</td>
                         <td className="px-4 py-3">
-                          {certificate.recipientEmail ? <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-600"><Mail className="h-3.5 w-3.5" />Ready for later delivery</span> : <span className="text-xs font-medium text-amber-600">Missing email</span>}
+                          {certificate.recipientEmail ? <span className="inline-flex items-center gap-1.5 text-xs font-medium text-success"><Mail className="h-3.5 w-3.5" />Ready for later delivery</span> : <span className="text-xs font-medium text-warning">Missing email</span>}
                         </td>
                       </tr>
                     ))}

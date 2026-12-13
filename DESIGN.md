@@ -31,10 +31,10 @@ Fonts bundled from `src/root.tsx` are:
 Existing registers use them differently:
 
 - normal public UI uses the global sans stack;
-- `.vh-admin` explicitly uses Geist Variable;
+- `.desk` explicitly uses Geist Variable;
 - `.font-pixel` uses Press Start 2P for retro IEEE/homepage accents;
 - handwritten event annotations use the Caveat-style handwritten treatment;
-- numeric/admin instrumentation should prefer the existing mono utilities/tokens.
+- admin numbers use tabular Geist figures.
 
 Do not introduce remote Google Font requests or a new display family for one isolated component without intentionally updating the global typography system.
 
@@ -43,6 +43,7 @@ Do not introduce remote Google Font requests or a new display family for one iso
 The homepage is expressive/brand-first rather than dashboard-like:
 
 - large IEEE/Sahrdaya pixel hero;
+- The first programme introduction states branch identity, faculty supervision, college affiliation and site purpose in visible server-rendered text, outside the hero;
 - the hero is pinned for one viewport of scroll while the programme rises over it as a rounded, shadowed sheet (`.hero-stage` / `.hero-handoff` in `globals.css`). The stage height and the sheet's negative margin are the same number and must stay in step. The wordmark itself keeps its original staggered reveal; nothing inside the hero animates against the scroll. Reduced motion returns to plain document order;
 - restrained star/shooting-star motion;
 - bento-style `WHAT'S HAPPENING` section;
@@ -50,7 +51,7 @@ The homepage is expressive/brand-first rather than dashboard-like:
 - the curated event-photo strip restores the June 2026 light gallery: a white canvas, -3 degree oversized moving photo strip, centered Explore Events action, and large black scrolling category names; retain a pause control and reduced-motion behavior.
 - the What's Happening section closes with the **society marquee** restored from the pre-rewrite home: `OUR SOCIETIES` on a hairline, then a 40s seamless marquee of the uploaded logos at 40% opacity in grayscale, returning to colour and 90% opacity on hover. The track is masked at both edges so logos dissolve into the surface instead of being cut off. Four copies make the loop seamless; the duplicates are hidden from assistive technology. The marks are 56px (64px from `md`) and the rail bleeds past both edges of the page while the label keeps the 1320px column; the events cover keeps its smaller marks so its one-viewport composition does not change. The IEEE Student Branch is the parent, not a society: exclude it. Reduced motion stops the loop and makes the row horizontally scrollable.
 - the homepage Execom uses the original drag-and-inertia, automatically moving portrait carousel, with data read from the public Execom records rather than a hardcoded member list.
-- every figure row (homepage communities / upcoming / execom, and the execom section's roster / societies) has two registers and one definition, `src/components/home/SpecChips.tsx`. On phones it is a centred row of quiet spec chips — pixel numeral plus mono uppercase label on `bg-gray-100 rounded-md` — following the way mistral.ai lists model figures (`1.05T`, `52 ACTIVE`). From `md` up it is the branch's hairline ledger: three ruled columns divided by 1px lines, a large pixel numeral over a small tracked label (Desk 2026-11-29: Sourav asked for the ledger back after it was briefly chips at every breakpoint). Keep them metadata: the ledger's numerals stay at 30–36px, never hero scale.
+- every figure row (homepage communities / upcoming / execom, and the execom section's roster / societies) has two registers and one definition, `src/components/home/SpecChips.tsx`. On phones it is a centred row of quiet spec chips — pixel numeral plus mono uppercase label on `bg-gray-100 rounded-md` — following the way mistral.ai lists model figures (`1.05T`, `52 ACTIVE`). From `md` up it is the branch's hairline ledger: three ruled columns divided by 1px lines, a large pixel numeral over a small tracked label (Desk 2026-11-29: Sourav asked for the ledger back after it was briefly chips at every breakpoint). Keep them metadata: the ledger's numerals stay at 30–36px, never hero scale. Numeric figures roll up on odometer wheels the first time the row enters the viewport, but the wheel chunk (it carries framer-motion) is fetched only when the row comes within ~600px of the viewport — SSR and first paint are plain numerals, and the payload budget guards this.
 
 - When nothing is upcoming the homepage programme panel is the campus photograph with the statement and the two actions and nothing else: no body paragraph under the headline. The photograph scales 1.025 over 700ms on hover, the same as the lead event card.
 
@@ -64,7 +65,7 @@ The Events page is a **cover and a wall**: a cover in the home hero's language, 
 - The cover is **photographic**, not type-first: the campus fills the first screen in natural colour, and the statement is a small centred white caption (36px desktop / 26px mobile) near the foot, with a pixel `00 / The programme` index above it. It sits in one soft elliptical pool of dark shade. Keep the shared white navigation pill. No `IEEE / SAHRDAYA` lockup, subline, tagline, white scrim, dot field or second button.
 - The campus photograph `/AGM.webp` is used once, as a **photograph**: it is the full-bleed background of the cover, in its natural colour. No blue duotone, no blend layer, no desaturating filter, no halftone on top, no white plate and no horizontal band. One soft elliptical pool of dark shade (centre ~74% of the height, never a band edge) gives the caption ground while the top 40–50% of the frame stays clean. The closing panel keeps the dotted ripple; the photo does not.
 - The cover is **one viewport**: the photograph, the caption and the society marks share the first screen. The photograph fills the section; the caption sits above the marquee at the foot. Do not turn the photograph into a strip under the copy.
-- The cover's one action carries the state: with an upcoming event it is `Grab a ticket` (external form in a new tab where the event uses one, otherwise the internal registration page); between seasons it is `Open the wall`. It is a white underlined text link with an arrow — never a filled pill — and its geometry does not change between states. No counts, no fixed figures, no invented dates.
+- The cover's one action carries the state: with an upcoming event it is `Register` (external form in a new tab where the event uses one, otherwise the internal registration page); between seasons it is `Open the wall`. It is a white underlined text link with an arrow — never a filled pill — and its geometry does not change between states. No counts, no fixed figures, no invented dates.
 - The **societies strip** is that same home-page moving marquee, laid directly on the photograph at its foot — not below the image, not on a white band, and not a static row. It keeps the `OUR SOCIETIES` label and the 40s loop; no count. On the photograph the marks are rendered white with a soft shadow (the page version keeps the original 40% grayscale, colour on hover), and a subtle *dark* gradient may sit behind the strip for legibility; never reintroduce a white ground there. The IEEE Student Branch is the parent, not a society: exclude it. It is identity navigation, never an archive filter, and it links nowhere; the label is the directory's, not event statistics. The track is masked at both edges so logos dissolve into the photograph instead of being cut off. Reduced motion stops the loop and makes the row horizontally scrollable. Do not let the strip widen the document.
 - Section 01, **On the calendar**: with sessions ahead, the next event is a full-width deep-blue session card — date numeral, registration status, society, time, venue, entry and ticket action — followed by every remaining session as a hairline row. Never cap the list.
 - When nothing is upcoming — the normal case — section 01 becomes the **Between seasons** panel: a white panel with a hairline, carrying the `01 / On the calendar` label, the statement, archive and contact actions, the branch social links, and a small next-season ticket stub (`Date TBA`, perforation, drawn barcode) beside a link to the last programme on the wall. Never a sad empty grid, and never a fabricated date or signup promise.
@@ -76,7 +77,7 @@ The Events page is a **cover and a wall**: a cover in the home hero's language, 
 - Hovering one card recedes the rest of the wall to 42%, so the wall always has a single subject. A soft light follows the pointer across posters.
 - The page closes on a deep-blue ripple panel with the society and contact actions, not on the campus photograph.
 - Every card remains a direct, crawlable link with its date and title visible underneath — nothing is hover-only. Content stays in the server-rendered baseline; no scroll-triggered reveal may hide the wall without JavaScript. Honour `prefers-reduced-motion`; the cover's h1 stays static and opaque and the cover has no entrance animation.
-- An event detail page remains a **single ticket**: society, title, date numeral, time and venue in the body, then a perforated stub carrying `Admit one`, entry and status, and a drawn barcode. Real artwork appears as a small stamp in the corner; poster-less events simply omit it. Keep the page short — no related-events block. Restyling must never change registration behaviour: open, closed, full, waitlist, external form, payment review, confirmed and completed all keep their logic.
+- An event detail page remains a **single ticket**: society, title, date numeral, time and venue in the body, then a perforated stub carrying `Registration fee`, entry and status, and a drawn barcode. Real artwork appears as a small stamp in the corner; poster-less events simply omit it. Keep the page short — no related-events block. Restyling must never change registration behaviour: open, closed, full, waitlist, external form, payment review, confirmed and completed all keep their logic.
 
 ### SustainX event story
 
@@ -104,30 +105,19 @@ The dedicated `/societies/wie` route uses the **WIE Field Notes** register: an e
 
 ## Admin register
 
-Admin pages are scoped under `.vh-admin` and use the submissionPortalV2-inspired instrument-panel language:
+Branch desk uses Geist Variable with tabular figures. Keep the branch emblem, the operator’s name and their assignment in a single collapsible navy sidebar on wide screens. Use a compact menu on phones. Keep event setup in a focused editor with section buttons and visible save state. Give the most urgent exception or next event action the strongest heading. Separate reference rows with rules and reserve panels for distinct tasks.
 
-- Geist Variable;
-- tight information density;
-- Stripe-language light mode: `#F6F9FC` canvas, white cards, hairline
-  `#E3E8EE` borders, blurple `#635BFF` reserved for primary actions,
-  focus rings and links; light sidebar on the canvas ground with a
-  white-fill active item — no gradients anywhere in admin;
-- derived navy dark mode (`#0A1526` canvas, `#101D33` cards, lifted
-  blurple `#7A6CFF`), still gradient-free;
-- semantic shadcn variables (amber warning, rose error and green success
-  stay semantic, never brand-swept);
-- 12px card corners, 8px control corners (`--radius: 8px` base);
-- whisper card shadow at most (`0 1px 2px rgb(10 37 64 / .06)`);
-- tabular numerics for operational data;
-- cards lift only when interactive.
-
-Prefer existing admin utilities such as `.vh-touch`, `.vh-press`, `.vh-mono`, `.vh-divider`, stagger helpers, and the shared shadcn/Radix primitives that remain in the repository.
+Use the tokens in `src/features/admin/desk.css`. White is the default canvas. The optional dark theme uses navy surfaces. Blue indicates navigation, focus and action. Keep route transitions brief, reserve skeletons for slower reads and respect reduced motion. Pair success, warning and danger with explicit words. The document body inherits the same tokens for portalled controls. Respect reduced motion and retain visible keyboard focus at both densities.
 
 ## Layout
 
 - Mobile-first.
 - Avoid hover-only information on user-critical flows.
 - Keep touch targets at least 44px where practical.
+- Compact desktop tabs use dock glyphs, the grey infinity symbol for Infinia and a star shield for Execom. The entire IEEE blue tab separates from the joined white groups on hover, keyboard focus and current route. Reduced motion switches tabs instantly.
+- Public navigation stays anchored while a curved, black-edged curtain lifts the next page over the outgoing one. Same-path links, reduced motion and unsupported browsers skip the effect.
+
+
 - On mobile, the shared public shell uses a fixed bottom navigation dock with four cells (Home, Events, Societies, More); the `More` cell (the mascot) opens secondary navigation and account actions. There is no Blog destination — the public blog was removed. Use icons with visible labels; do not rely on icon-only navigation.
 - The mobile `More` action opens the shared navigation dialog as a contained bottom sheet. Keep its active-page state, account separation, focus handling, Escape/outside dismissal, scroll lock, and reduced-motion behavior intact.
 - Use existing page max-widths rather than forcing one width across the whole site.
@@ -191,10 +181,10 @@ Generic society profiles expose About/People/Activity shortcuts, semantic facts 
 
 ## Support and policy pages
 
-- The mobile More sheet includes a labelled Help & branch group for Contact, certificate verification, event pricing and About. Keep these routes in its active state and preserve account focus handling.
+- The mobile More sheet includes a labelled Help & branch group for Contact, certificate verification, programme fees and About. Keep these routes in its active state and preserve account focus handling.
 - Contact offers direct self-service links before official branch contact details. Any account requirement is visible before navigation; contact links never send automatically.
 - Long policy pages retain their official wording, use native section anchors and explicit ordered-list markers, and keep text within a readable column. Mobile contents use a compact visible link grid with stable height across fragment reloads; desktop contents remain alongside the text.
-- Catalog cards expose full event names and direct policy links. Display polish must not alter fees, discounts or payment behavior.
+- Programme fee cards expose full event names and direct policy links. Display polish must not alter fees, discounts or payment behavior.
 
 ## Verification and event detail usability
 

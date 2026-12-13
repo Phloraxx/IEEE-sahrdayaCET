@@ -615,6 +615,21 @@ describe("provider failure keeps the reservation and lets the next pass work", (
 		expect(recovered.released).toBe(1);
 	});
 
+	it("backs off repeated unavailable reads without releasing the reservation", async () => {
+		const row = await createPending({ registrationDate: longAgo });
+		const start = Date.now();
+		const pass = (seconds: number) => reconcileExpiredRegistrations({
+			now: start + seconds * 1000,
+			random: () => 0,
+			probeProvider: async () => ({ kind: "unavailable", reason: "timeout" }),
+		});
+		expect((await pass(0)).polled).toBe(1);
+		expect((await pass(30)).polled).toBe(1);
+		expect((await pass(60)).polled).toBe(0);
+		expect((await pass(90)).polled).toBe(1);
+		expect((await registrationState(row.id)).registration_status).toBe("pending");
+	});
+
 	it("does not let a throwing probe break the pass", async () => {
 		const registration = await createPending({ registrationDate: longAgo });
 		const result = await reconcileExpiredRegistrations({

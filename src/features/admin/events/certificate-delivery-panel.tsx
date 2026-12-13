@@ -25,24 +25,24 @@ function statusLabel(value: string) {
 }
 
 function batchStatusClasses(status: string) {
-  if (status === "sent") return "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
-  if (status === "partial_failure") return "border-red-500/25 bg-red-500/10 text-red-700 dark:text-red-300";
-  if (status === "sending") return "border-blue-500/25 bg-blue-500/10 text-blue-700 dark:text-blue-300";
+  if (status === "sent") return "border-success/25 bg-success/10 text-success dark:text-success";
+  if (status === "partial_failure") return "border-danger/25 bg-danger/10 text-danger dark:text-danger";
+  if (status === "sending") return "border-primary/25 bg-primary/10 text-primary dark:text-primary";
   return "border-border bg-muted/40 text-muted-foreground";
 }
 
 function deliveryStatus(row: CertificateDeliveryRow) {
-  if (row.deliveryStatus === "sent") return <span className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600"><CheckCircle2 className="h-3.5 w-3.5" />Accepted by Gmail SMTP</span>;
-  if (row.deliveryStatus === "pending" || row.deliveryStatus === "sending") return <span className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600"><Loader2 className={`h-3.5 w-3.5 ${row.deliveryStatus === "sending" ? "animate-spin" : ""}`} />{statusLabel(row.deliveryStatus)}</span>;
-  if (row.deliveryStatus === "failed") return <span className="inline-flex items-center gap-1.5 text-xs font-medium text-red-600"><AlertTriangle className="h-3.5 w-3.5" />SMTP failed</span>;
-  if (row.deliveryStatus === "missing_email") return <span className="text-xs font-medium text-amber-600">Missing email</span>;
+  if (row.deliveryStatus === "sent") return <span className="inline-flex items-center gap-1.5 text-xs font-medium text-primary"><CheckCircle2 className="h-3.5 w-3.5" />Accepted by Gmail SMTP</span>;
+  if (row.deliveryStatus === "pending" || row.deliveryStatus === "sending") return <span className="inline-flex items-center gap-1.5 text-xs font-medium text-primary"><Loader2 className={`h-3.5 w-3.5 ${row.deliveryStatus === "sending" ? "animate-spin" : ""}`} />{statusLabel(row.deliveryStatus)}</span>;
+  if (row.deliveryStatus === "failed") return <span className="inline-flex items-center gap-1.5 text-xs font-medium text-danger"><AlertTriangle className="h-3.5 w-3.5" />SMTP failed</span>;
+  if (row.deliveryStatus === "missing_email") return <span className="text-xs font-medium text-warning">Missing email</span>;
   if (row.deliveryStatus === "not_active") return <span className="text-xs font-medium text-muted-foreground">Credential not active</span>;
   return <span className="text-xs font-medium text-muted-foreground">Not queued</span>;
 }
 
 function Metric({ label, value, warning = false }: { label: string; value: number; warning?: boolean }) {
   return (
-    <div className={`rounded-xl border p-4 ${warning ? "border-amber-500/25 bg-amber-500/5" : "border-border bg-muted/15"}`}>
+    <div className={`rounded-xl border p-4 ${warning ? "border-warning/25 bg-warning/5" : "border-border bg-muted/15"}`}>
       <p className="font-mono text-2xl font-semibold tabular-nums">{String(value).padStart(2, "0")}</p>
       <p className="mt-1 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">{label}</p>
     </div>
@@ -144,7 +144,7 @@ export function CertificateDeliveryPanel({
         {readinessQuery.isLoading ? (
           <div className="mt-6 flex items-center gap-2 rounded-xl border border-border bg-muted/10 p-4 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Checking certificate mail readiness…</div>
         ) : readiness ? (
-          <div className={`mt-6 rounded-2xl border p-5 ${readiness.transportReady && readiness.safetyReady ? "border-emerald-500/25 bg-emerald-500/5" : "border-amber-500/30 bg-amber-500/5"}`}>
+          <div className={`mt-6 rounded-2xl border p-5 ${readiness.transportReady && readiness.safetyReady ? "border-success/25 bg-success/5" : "border-warning/30 bg-warning/5"}`}>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div>
                 <p className="text-sm font-semibold">{readiness.transportReady && readiness.safetyReady ? "Mail transport ready" : "Mail not ready"}</p>
@@ -212,7 +212,7 @@ export function CertificateDeliveryPanel({
                             <tr key={row.certificateId} className="border-b border-border align-top last:border-b-0">
                               <td className="px-4 py-3"><p className="font-medium">{row.recipientName}</p><p className="mt-0.5 text-xs text-muted-foreground">{row.recipientEmail || "No email snapshot"}</p></td>
                               <td className="px-4 py-3"><p className="font-mono text-xs font-semibold">{row.credentialId}</p><p className="mt-1 text-xs uppercase tracking-wider text-muted-foreground">{row.certificateStatus}</p>{row.revocationReason && <p className="mt-1 max-w-[260px] text-xs leading-relaxed text-muted-foreground" title={row.revocationReason}>{row.revocationReason}</p>}</td>
-                              <td className="max-w-[280px] px-4 py-3">{deliveryStatus(row)}{row.sentAt && <p className="mt-1 text-xs text-muted-foreground">{formatDateTime(row.sentAt)}</p>}{row.lastError && <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-red-600" title={row.lastError}>{row.lastError}</p>}</td>
+                              <td className="max-w-[280px] px-4 py-3">{deliveryStatus(row)}{row.sentAt && <p className="mt-1 text-xs text-muted-foreground">{formatDateTime(row.sentAt)}</p>}{row.lastError && <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-danger" title={row.lastError}>{row.lastError}</p>}</td>
                               <td className="px-4 py-3 font-mono text-xs tabular-nums">{row.attempts}</td>
                               <td className="px-4 py-3 text-right"><div className="flex justify-end gap-1"><Button variant="ghost" size="sm" asChild className="h-8 gap-1.5 text-xs"><a href={row.verificationUrl} target="_blank" rel="noreferrer">Verify <ExternalLink className="h-3.5 w-3.5" /></a></Button>{canRevoke && row.certificateStatus === "active" && <><Button variant="ghost" size="sm" className="h-8 text-xs text-destructive hover:text-destructive" onClick={() => setLifecycle({ mode: "revoke", row })}>Revoke</Button><Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setLifecycle({ mode: "replace", row })}>Replace</Button></>}</div></td>
                             </tr>
@@ -223,7 +223,7 @@ export function CertificateDeliveryPanel({
                   </div>
 
                   {delivery.batch.status === "partial_failure" && (
-                    <div className="flex items-start gap-3 rounded-xl border border-red-500/25 bg-red-500/5 p-4 text-sm"><AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" /><p className="leading-relaxed text-muted-foreground">One or more emails exhausted automatic retries or hit a permanent delivery-safety block. Review the error before using Retry failed.</p></div>
+                    <div className="flex items-start gap-3 rounded-xl border border-danger/25 bg-danger/5 p-4 text-sm"><AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-danger" /><p className="leading-relaxed text-muted-foreground">One or more emails exhausted automatic retries or hit a permanent delivery-safety block. Review the error before using Retry failed.</p></div>
                   )}
                 </>
               )}

@@ -10,6 +10,7 @@ export default [
   // Public file serving from the uploads volume (replaces the legacy /api/files).
   route("files/:collection/:recordId/:filename", "routes/files.$collection.$recordId.$filename.ts"),
   // Admin form uploads: one image, one column, capability-checked.
+  route("api/admin/societies/:id/:field/:filename", "routes/api.admin-societies.$id.$field.$filename.ts"),
   route("api/uploads/:collection/:recordId/:field", "routes/api.uploads.$collection.$recordId.$field.ts"),
 
   // Registration command surface (phase 2). Replaces the legacy /api/*
@@ -112,12 +113,17 @@ export default [
 
   route("admin", "routes/admin.tsx", [
     index("routes/admin.dashboard.tsx"),
+    route("find", "routes/admin.find.ts"),
     route("dashboard", "routes/admin.dashboard-redirect.ts"),
     // Seven principal destinations. Everything a page used to do on its own is a
     // tab inside one of them; the old addresses are redirects.
     route("people", "routes/admin.people.tsx"),
     route("finance", "routes/admin.finance.tsx"),
-    route("website", "routes/admin.website.tsx"),
+    // Canonical Societies workspace. The old /admin/website address mounts
+    // the same module (POST-safe: a stale page posting there still reaches
+    // the action) until bookmarks and printed links have had time to move.
+    route("societies", "routes/admin.website.tsx", { id: "admin-societies" }),
+    route("website", "routes/admin.website.tsx", { id: "admin-website-legacy" }),
     route("settings", "routes/admin.settings.tsx"),
     route("events", "routes/admin.events.index.tsx"),
     route("events/export.csv", "routes/admin.events-export.ts"),
@@ -142,7 +148,6 @@ export default [
     // the old transport and gets rebuilt with the event workspace tabs.
     route("registrations/:id", "routes/admin.registrations.$id.tsx"),
     route("certificates", "routes/admin.legacy-redirect.ts", { id: "admin-legacy-certificates" }),
-    route("societies", "routes/admin.legacy-redirect.ts", { id: "admin-legacy-societies" }),
     route("societies/new", "routes/admin.legacy-redirect.ts", { id: "admin-legacy-societies-new" }),
     route("societies/:id/edit", "routes/admin.legacy-redirect.ts", { id: "admin-legacy-societies-edit" }),
     route("events/:id/edit", "routes/admin.legacy-redirect.ts", { id: "admin-legacy-event-edit" }),

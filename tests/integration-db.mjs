@@ -132,9 +132,8 @@ const db = await import("../src/lib/db.server.ts");
 const booted = await db.checkDatabase();
 check(booted.to === db.SCHEMA_VERSION, "the boot path brought the v4 fixture to the current version", booted.to);
 check(booted.from === 4 && booted.action === "upgrade", "the boot path upgraded v4 in place", booted);
+const { users, sessions } = await import("../src/server/auth/identity.server.ts");
 const {
-	users,
-	sessions,
 	withTransaction,
 	query,
 	isForeignKeyViolation,

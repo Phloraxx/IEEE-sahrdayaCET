@@ -1,161 +1,418 @@
-import { Outlet, useLoaderData, useLocation, useNavigation } from "react-router";
-import type { LoaderFunctionArgs } from "react-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { RouteSkeleton } from "@/components/admin/route-skeleton";
+import {
+  Link,
+  Outlet,
+  isRouteErrorResponse,
+  useFetcher,
+  useLoaderData,
+  useLocation,
+  useNavigation,
+  useRouteError,
+  type LoaderFunctionArgs,
+} from "react-router";
+import { useEffect, useRef, useState } from "react";
+import { Tooltip } from "radix-ui";
+import {
+  LayoutDashboard,
+  CalendarDays,
+  ContactRound,
+  ScanLine,
+  WalletCards,
+  Award,
+  Users,
+  Building2,
+  Settings,
+  PanelLeftClose,
+  PanelLeftOpen,
+  ChevronsUpDown,
+  AlignJustify,
+  ArrowUpRight,
+  LogOut,
+  Menu,
+  Moon,
+  Search,
+  Sun,
+  X,
+} from "lucide-react";
 import { AppProviders } from "@/components/app-providers";
-import { AdminGuard } from "@/components/admin/admin-guard";
-import { AdminSidebar } from "@/components/admin/admin-sidebar";
-import { AdminTopbar } from "@/components/admin/admin-topbar";
-import { PageTransition } from "@/components/admin/page-transition";
 import { useAuth } from "@/lib/auth-context";
 import { preferredWorkspacePath, requireWorkspace } from "@/server/admin/guard";
+import { adminMeta } from "@/lib/admin-meta";
+import { destinations, readPreference, remember } from "@/lib/desk";
+import type { loader as find } from "./admin.find";
+import "@/features/admin/desk.css";
 
-
-export const meta = () => [
-  { name: "robots", content: "noindex, nofollow" },
-];
-
-/**
- * Server-side gate.
- *
- * The workspace gate is a client component, so an unauthenticated request for
- * `/admin` used to answer `200` with an empty document and only redirect once
- * JavaScript ran. A crawler, a no-JS client, or anything reading the status code
- * saw a successful page. Answering the redirect on the server makes the status
- * honest; the client guard still handles a session that lacks a workspace.
- */
-/**
- * The gate, answered once.
- *
- * The layout already needed the caller's workspace for the sidebar and topbar.
- * Returning it here — instead of letting the shell fetch `/api/workspace/me`
- * again — is what makes an administrative page one document load plus one
- * request, rather than one document plus a client round trip.
- */
+export const meta = () => adminMeta("Branch desk");
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { workspace } = await requireWorkspace(request);
+  const { workspace, actor, name } = await requireWorkspace(request);
+  const prefs = (key: string) => readPreference(request.headers.get("Cookie") || "", actor.id, key);
+  const job = workspace.assignments[0];
+  const role = job
+    ? [job.title || job.roleCode.replaceAll("_", " "), job.societyName || job.eventTitle]
+        .filter(Boolean)
+        .join(" · ")
+    : { admin: "Platform administrator", chair: "Society chair", content: "Content editor" }[actor.role] ||
+      "Branch team";
   return {
-    workspace,
-    homePath: preferredWorkspacePath(workspace),
+    id: actor.id,
+    name,
+    role,
+    links: destinations(workspace),
+    home: preferredWorkspacePath(workspace),
+    light: prefs("theme") !== "dark",
+    collapsed: prefs("rail") === "closed",
+    compact: prefs("density") === "compact",
   };
 }
-
-function useTheme() {
-  // Admin defaults to dark. The inline script in __root.tsx already
-  // toggled the `dark` class before paint on any /admin route, so SSR
-  // and the first client render match. We sync React state to that
-  // class here.
-  const [theme, setTheme] = useState<"light" | "dark">("dark");
-
-  useEffect(() => {
-    if (typeof document === "undefined") return;
-    const isDark = document.documentElement.classList.contains("dark");
-    setTheme(isDark ? "dark" : "light");
-  }, []);
-
-  const toggle = useCallback(() => {
-    setTheme((prev) => {
-      const next = prev === "dark" ? "light" : "dark";
-      try {
-        localStorage.setItem("ieee-theme", next);
-      } catch {
-        /* localStorage unavailable */
-      }
-      document.documentElement.classList.toggle("dark", next === "dark");
-      return next;
-    });
-  }, []);
-
-  return { theme, toggle };
-}
-
-export default function AdminLayoutRoute() {
-  // The provider must be above the component that queries, not inside it.
+type Desk = Awaited<ReturnType<typeof loader>>;
+export default function Admin() {
+  const data = useLoaderData<typeof loader>();
   return (
-    <AppProviders>
-      <AdminLayout />
+    <AppProviders key={data.id}>
+      <DeskShell {...data} />
     </AppProviders>
   );
 }
-
-function AdminLayout() {
-  const { user } = useAuth();
-  const { workspace } = useLoaderData<typeof loader>();
-  const location = useLocation();
-  const navigation = useNavigation();
-  const isNavigating = navigation.state !== "idle";
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const { theme, toggle } = useTheme();
-  const openTriggerRef = useRef<HTMLElement | null>(null);
-
-  // Escape-to-close + body scroll lock when the mobile drawer is open
+function DeskShell({ id, name, role, links, home, light, compact, collapsed }: Desk) {
+  const { signOut, status, user } = useAuth();
+  const { pathname, search } = useLocation();
+  const [mini, setMini] = useState(collapsed);
+  const nav = useNavigation();
+  const modal = useRef<HTMLDialogElement>(null);
+  const [panel, open] = useState("");
+  const [day, setDay] = useState(light);
+  const [dense, setDense] = useState(compact);
+  const show = (type: string) => {
+    open(type);
+    modal.current?.showModal();
+  };
   useEffect(() => {
-    if (!sidebarOpen) return;
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        setSidebarOpen(false);
+    if (status === "unauthenticated" || (user && user.id !== id)) window.location.replace("/");
+  }, [status, user, id]);
+  useEffect(() => {
+    const shortcut = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        show("Find");
       }
     };
-    document.addEventListener("keydown", onKeyDown);
-
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, []);
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle("dark", !day);
+    return () => root.classList.remove("dark");
+  }, [day]);
+  useEffect(() => {
+    // Recent visits: event/registration detail pages, plus the inline
+    // registration detail (?detail=/?registration=) so opening a registration
+    // inline still records that registration as recently visited.
+    const params = new URLSearchParams(search);
+    const detailId = params.get("detail") || params.get("registration") || "";
+    const isDetailPath =
+      /^\/admin\/(events|registrations)\/[\w-]+$/.test(pathname) &&
+      !["new", "registrations", "certificates"].includes(pathname.split("/").pop()!);
+    const isInlineDetail =
+      detailId &&
+      (pathname === "/admin/events/registrations" ||
+        pathname === "/admin/finance" ||
+        /^\/admin\/events\/[\w-]+$/.test(pathname));
+    if (isDetailPath || isInlineDetail) {
+      const entry = isInlineDetail && !isDetailPath ? `${pathname}?detail=${detailId}` : pathname;
+      const prior = readPreference(document.cookie, id, "recent").split(",");
+      remember(id, "recent", [...new Set([entry, ...prior])].slice(0, 5).join(","));
+    }
+  }, [pathname, search, id]);
+  const destination =
+    nav.state === "loading" && !nav.formMethod && nav.location.pathname !== pathname ? nav.location.pathname : "";
+  const [pending, setPending] = useState("");
+  useEffect(() => {
+    if (!destination) return;
+    const handle = setTimeout(() => setPending(destination), 240);
     return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener("keydown", onKeyDown);
-      openTriggerRef.current?.focus();
+      clearTimeout(handle);
+      setPending("");
     };
-  }, [sidebarOpen]);
-
-  const openSidebar = (e: React.MouseEvent<HTMLElement>) => {
-    openTriggerRef.current = e.currentTarget;
-    setSidebarOpen(true);
+  }, [destination]);
+  const waiting = Boolean(destination && pending === destination);
+  const activePath = pathname.startsWith("/admin/registrations/") ? "/admin/events/registrations" : pathname;
+  const current = links
+    .filter((l) => activePath === l.to.split("?")[0] || activePath.startsWith(`${l.to.split("?")[0]}/`))
+    .at(-1);
+  const icons: Record<string, typeof Users> = {
+    Overview: LayoutDashboard,
+    Events: CalendarDays,
+    Registrations: ContactRound,
+    "Check-in": ScanLine,
+    Finance: WalletCards,
+    Certificates: Award,
+    People: Users,
+    Societies: Building2,
+    Settings,
   };
-
-  return (
-    <AdminGuard>
-      <div className="vh-admin flex w-full min-w-0 vh-h-screen-dynamic overflow-hidden bg-background text-foreground">
-        {/* Skip-to-main link — keyboard only */}
-        <a
-          href="#primary-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground focus:shadow-lg focus:outline-none"
-        >
-          Skip to main content
-        </a>
-
-        <AdminSidebar
-          open={sidebarOpen}
-          onClose={() => setSidebarOpen(false)}
-          userRole={user?.role ?? ""}
-          userEmail={user?.email ?? undefined}
-          workspace={workspace}
-          theme={theme}
-          onThemeToggle={toggle}
-        />
-
-        <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
-          <AdminTopbar
-            onOpenSidebar={openSidebar}
-            sidebarOpen={sidebarOpen}
-            isNavigating={isNavigating}
-            workspace={workspace}
-          />
-
-          <main
-            id="primary-content"
-            tabIndex={-1}
-            className="min-w-0 flex-1 overflow-y-auto focus:outline-none"
-          >
-            <div className="mx-auto w-full min-w-0 max-w-[1600px] px-4 py-6 sm:px-6 sm:py-7 lg:px-8 lg:py-8">
-              <PageTransition key={location.pathname}>
-                <Outlet />
-              </PageTransition>
+  const menu = (compactNav = false) => (
+    <aside aria-label="IEEE Workspace navigation">
+      <nav className="desk-nav">
+        {["Workspace", "Branch"].map((group) => {
+          const entries = links.filter(
+            (l) => (["People", "Societies", "Settings"].includes(l.label) ? "Branch" : "Workspace") === group,
+          );
+          if (!entries.length) return null;
+          return (
+            <div className="nav-group" key={group}>
+              <span aria-hidden="true">{group}</span>
+              {entries.map((l) => {
+                const Icon = icons[l.label] || LayoutDashboard;
+                const link = (
+                  <Link
+                    key={l.to}
+                    to={l.to}
+                    aria-label={l.label}
+                    aria-current={current === l ? "page" : undefined}
+                    onClick={() => modal.current?.close()}
+                  >
+                    <Icon size={18} strokeWidth={1.8} />
+                    <span>{l.label}</span>
+                  </Link>
+                );
+                return compactNav ? (
+                  <Tooltip.Root key={l.to}>
+                    <Tooltip.Trigger asChild>{link}</Tooltip.Trigger>
+                    <Tooltip.Portal>
+                      <Tooltip.Content className="rail-tip" side="right" sideOffset={10}>
+                        {l.label}
+                      </Tooltip.Content>
+                    </Tooltip.Portal>
+                  </Tooltip.Root>
+                ) : (
+                  link
+                );
+              })}
             </div>
-          </main>
+          );
+        })}
+      </nav>
+    </aside>
+  );
+  const identity = (
+    <>
+      <span className="monogram">
+        {name
+          .split(/\s+/)
+          .slice(0, 2)
+          .map((x) => x[0])
+          .join("")
+          .toUpperCase()}
+      </span>
+      <span className="identity">
+        {name}
+        <small>{role}</small>
+      </span>
+    </>
+  );
+  return (
+    <div className={`desk ${day ? "" : "dark"}`} data-compact={dense} data-mini={mini}>
+      <header className="mast">
+        <button className="small-menu" aria-label="Open sidebar" onClick={() => show("Workspace")}>
+          <Menu size={20} />
+        </button>
+        <Link to={home} className="desk-mark" aria-label="IEEE Sahrdaya">
+          <img src="/emblem.png" alt="" width="30" height="30" />
+          <span>IEEE Sahrdaya</span>
+        </Link>
+        <button className="find" onClick={() => show("Find")} aria-label="Search workspace">
+          <Search size={16} />
+          <span>Search</span>
+          <kbd>⌘ K</kbd>
+        </button>
+        <button
+          className="theme-toggle"
+          aria-label={day ? "Switch to dark theme" : "Switch to light theme"}
+          title={day ? "Switch to dark theme" : "Switch to light theme"}
+          onClick={() => {
+            remember(id, "theme", day ? "dark" : "light");
+            setDay(!day);
+          }}
+        >
+          {day ? <Moon size={17} /> : <Sun size={17} />}
+        </button>
+        <div className="wide-menu">
+          <Tooltip.Provider delayDuration={250}>{menu(mini)}</Tooltip.Provider>
         </div>
+        <button
+          className="rail-toggle"
+          onClick={() => {
+            remember(id, "rail", mini ? "open" : "closed");
+            setMini(!mini);
+          }}
+          aria-label={mini ? "Expand navigation" : "Collapse navigation"}
+        >
+          {mini ? (
+            <PanelLeftOpen size={17} />
+          ) : (
+            <>
+              <PanelLeftClose size={17} />
+              Collapse
+            </>
+          )}
+        </button>
+        <button className="owner" onClick={() => show("Preferences")} aria-label={`Preferences for ${name}`}>
+          <span className="owner-label">{identity}</span>
+          <ChevronsUpDown size={15} />
+        </button>
+      </header>
+      <main className="desk-width" data-page-content tabIndex={-1} aria-busy={nav.state !== "idle"}>
+        <span className="sr-only" aria-live="polite">
+          {nav.state === "submitting" ? "Saving changes" : waiting ? "Opening workspace" : ""}
+        </span>
+        {waiting && <RouteSkeleton />}
+        <div className="desk-page" key={pathname} hidden={waiting}>
+          <Outlet context={{ id, name, role }} />
+        </div>
+      </main>
+      {/* One navigation surface at a time: this bottom bar replaces the rail
+          at narrow widths (see desk.css); the rail is hidden there. */}
+      <nav className="desk-bottomnav" aria-label="Primary">
+        {links.slice(0, 4).map((l) => {
+          const Icon = icons[l.label] || LayoutDashboard;
+          return (
+            <Link key={l.to} to={l.to} aria-current={current === l ? "page" : undefined} aria-label={l.label}>
+              <Icon size={19} strokeWidth={1.8} />
+              <span>{l.label === "Registrations" ? "Register" : l.label}</span>
+            </Link>
+          );
+        })}
+        {links.length > 4 && (
+          <button type="button" onClick={() => show("Workspace")} aria-label="More destinations">
+            <Menu size={19} />
+            <span>More</span>
+          </button>
+        )}
+      </nav>
+      <dialog className="desk-dialog" ref={modal} aria-label={panel} onClose={() => open("")}>
+        <div className="flex items-center justify-between mb-4">
+          <strong>{panel}</strong>
+          <button aria-label="Close" onClick={() => modal.current?.close()}>
+            <X size={20} />
+          </button>
+        </div>
+        {panel === "Workspace" && menu()}
+        {panel === "Find" && <Finder links={links} close={() => modal.current?.close()} />}
+        {panel === "Preferences" && (
+          <div className="commands">
+            <div className="owner">{identity}</div>
+            <button
+              onClick={() => {
+                remember(id, "theme", day ? "dark" : "light");
+                setDay(!day);
+              }}
+            >
+              {day ? <Moon /> : <Sun />}Switch to {day ? "dark" : "light"} mode
+            </button>
+            <button
+              onClick={() => {
+                remember(id, "density", dense ? "normal" : "compact");
+                setDense(!dense);
+              }}
+            >
+              <AlignJustify />
+              Use {dense ? "comfortable" : "compact"} rows
+            </button>
+            <Link to="/">
+              Visit branch website <ArrowUpRight />
+            </Link>
+            <button onClick={signOut}>
+              <LogOut />
+              Sign out
+            </button>
+          </div>
+        )}
+      </dialog>
+    </div>
+  );
+}
+function Finder({ links, close }: { links: Desk["links"]; close: () => void }) {
+  const [term, setTerm] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  const { load, data } = useFetcher<typeof find>();
+  const q = term.trim().slice(0, 100);
+  useEffect(() => {
+    input.current?.focus();
+  }, []);
+  useEffect(() => {
+    if (q.length >= 2) {
+      const t = setTimeout(() => void load(`/admin/find?q=${encodeURIComponent(q)}`), 160);
+      return () => clearTimeout(t);
+    }
+  }, [q, load]);
+  const matches = links.filter((l) => l.label.toLowerCase().includes(q.toLowerCase()));
+  const records = q === data?.q ? data.results : [];
+  const keys = (event: React.KeyboardEvent<HTMLElement>) => {
+    const items = [...event.currentTarget.parentElement!.querySelectorAll<HTMLElement>("input,a")];
+    const i = items.indexOf(event.target as HTMLElement);
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const delta = event.key === "ArrowDown" ? 1 : -1;
+      items[(i + items.length + delta) % items.length]?.focus();
+    }
+    if (event.key === "Enter" && i === 0) items[1]?.click();
+  };
+  return (
+    <div className="commands" role="search">
+      <input
+        onKeyDown={keys}
+        type="search"
+        ref={input}
+        aria-label="Find in workspace"
+        placeholder="Type a name, ticket or tool"
+        value={term}
+        onChange={(e) => setTerm(e.target.value)}
+      />
+      {matches.map((l) => (
+        <Link key={l.to} to={l.to} onKeyDown={keys} onClick={close}>
+          {l.label}
+        </Link>
+      ))}
+      {records.map((l, i) => (
+        <Link key={i} to={l.to} onKeyDown={keys} onClick={close}>
+          {l.label}
+          <small>{l.detail}</small>
+        </Link>
+      ))}
+      <small aria-live="polite">
+        {q.length >= 2 && data?.q !== q
+          ? "Searching…"
+          : !records.length && !matches.length
+            ? "No matches. Try another name or ticket."
+            : ""}
+      </small>
+    </div>
+  );
+}
+export function ErrorBoundary() {
+  const error = useRouteError();
+  const status = isRouteErrorResponse(error) ? error.status : 500;
+  return (
+    <main className="desk dark grid place-content-center p-6">
+      <h1>
+        {status === 403
+          ? "Access unavailable"
+          : status === 404
+            ? "Record unavailable"
+            : "Unable to load this workspace"}
+      </h1>
+      <p className="my-4">
+        {status === 403
+          ? "Your current assignment does not include this area."
+          : status === 404
+            ? "Check the link or choose another record."
+            : "Reload to check the current state before retrying a change."}
+      </p>
+      <div className="flex gap-5 text-primary">
+        <Link to="/admin">My workspace</Link>
+        <Link to="/">Branch website</Link>
       </div>
-    </AdminGuard>
+    </main>
   );
 }

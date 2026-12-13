@@ -449,8 +449,8 @@ jobs:
   # Prove the schema ladder in the PR that changes it — not for the first
   # time inside the production CD run for the bump itself. When the PR
   # changes SCHEMA_VERSION or any migration file, this builds the candidate
-  # image and boots it against a scratch DB created from the *base branch's*
-  # sqlite/schema.sql stamped with the base SCHEMA_VERSION, expecting the
+  # image and boots it against the base schema (or its actual predecessor
+  # for same-version changes), stamped with its own version, expecting the
   # candidate version afterwards (scripts/migration-rehearsal.sh, the same
   # gate CD runs). DDL-shape rehearsal only: row preservation across real
   # data is proven by the integration suite's v1/v3/v5 fixtures. The skip
@@ -489,14 +489,15 @@ jobs:
           grep -q "CREATE TABLE" "$RUNNER_TEMP/prev-schema.sql" \
             || { echo "::error::base schema has no CREATE TABLE; refusing to rehearse"; exit 1; }
           changed="$(git diff --name-only "$base...HEAD")"
-          migration_files='^(sqlite/schema\.sql|src/lib/db-migrate\.server\.ts|src/lib/schema-manifest\.server\.ts|src/lib/db\.server\.ts|scripts/migration-rehearsal\.sh)$'
-          if [ "$candidate_version" != "$base_version" ] || echo "$changed" | grep -Eq "$migration_files"; then
+          migration_files='^(sqlite/schema\.sql|src/lib/db-migrate\.server\.ts|src/lib/schema-manifest\.server\.ts|src/lib/db\.server\.ts|scripts/migration-rehearsal\.sh|scripts/ci-rehearsal-source\.sh)$'
+          if [ "$candidate_version" != "$base_version" ] || grep -Eq "$migration_files" <<< "$changed"; then
+            from_version=$(bash scripts/ci-rehearsal-source.sh "$base" "$candidate_version" "$RUNNER_TEMP/prev-schema.sql")
+            echo "from_version=$from_version" >> "$GITHUB_OUTPUT"
             echo "required=true" >> "$GITHUB_OUTPUT"
           else
             echo "::notice::SCHEMA_VERSION unchanged ($candidate_version) and no migration files changed; rehearsal not required"
             echo "required=false" >> "$GITHUB_OUTPUT"
           fi
-          echo "base_version=$base_version" >> "$GITHUB_OUTPUT"
           echo "candidate_version=$candidate_version" >> "$GITHUB_OUTPUT"
       - name: Record the commit tree
         if: steps.decide.outputs.required == 'true'
@@ -516,12 +517,12 @@ jobs:
             GIT_COMMIT=${{ github.sha }}
             GIT_TREE=${{ steps.tree.outputs.tree }}
           cache-from: type=gha,scope=web
-      - name: Rehearse the migration (base schema -> candidate)
+      - name: Rehearse the migration (previous schema -> candidate)
         if: steps.decide.outputs.required == 'true'
         run: |
           bash scripts/migration-rehearsal.sh \
             --from-schema "$RUNNER_TEMP/prev-schema.sql" \
-            --from-version "${{ steps.decide.outputs.base_version }}" \
+            --from-version "${{ steps.decide.outputs.from_version }}" \
             --expect-version "${{ steps.decide.outputs.candidate_version }}" \
             --image "$IMAGE:ci-rehearsal"
 

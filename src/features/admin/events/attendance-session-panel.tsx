@@ -264,7 +264,7 @@ export function AttendanceSessionPanel({
             </div>
           )}
           {rows.length > 0 && eventStatus === "completed" && (
-            <div className={`mt-5 rounded-xl border p-4 ${qualification.locked ? "border-emerald-500/25 bg-emerald-500/5" : "border-amber-500/25 bg-amber-500/5"}`}>
+            <div className={`mt-5 rounded-xl border p-4 ${qualification.locked ? "border-success/25 bg-success/5" : "border-warning/25 bg-warning/5"}`}>
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <p className="text-sm font-semibold">{qualification.locked ? `Certificate attendance locked · v${qualification.version}` : "Certificate attendance is unlocked"}</p>

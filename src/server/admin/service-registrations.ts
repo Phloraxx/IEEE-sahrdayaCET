@@ -1,12 +1,12 @@
 import { query } from "@/lib/db.server";
-import {
-	hasCapability,
-	hasEventCapability,
-	type Actor,
-} from "@/server/authz/capabilities";
+import { hasCapability, hasEventCapability, type Actor } from "@/server/authz/capabilities";
 import { loadAssignments } from "@/server/workspace/service";
 import { fail } from "@/server/http/errors";
-import { parsePaymentData, registrationSettlementColumns, registrationSnapshot } from "@/server/registration/projection";
+import {
+	parsePaymentData,
+	registrationSettlementColumns,
+	registrationSnapshot,
+} from "@/server/registration/projection";
 import { accessibleEventIds } from "./service-shared";
 
 // ---------------------------------------------------------------------------
@@ -22,6 +22,7 @@ export interface RegistrationFilters {
 	registeredFrom?: string;
 	registeredTo?: string;
 	attention?: boolean;
+	deliveryFailed?: boolean;
 	page?: number;
 	perPage?: number;
 }
@@ -88,6 +89,7 @@ function registrationProjection(
 	eventTitle: string,
 	eventSocietyId: string,
 	includeFinance: boolean,
+	includeProfile = true,
 ): AdminRegistrationRow {
 	const snap = registrationSnapshot(row)!;
 	const base: AdminRegistrationRow = {
@@ -96,10 +98,10 @@ function registrationProjection(
 		eventId: snap.event,
 		eventTitle,
 		eventSocietyId,
-		user: snap.user,
+		user: includeProfile ? snap.user : "",
 		userName: snap.userName,
 		userEmail: snap.userEmail,
-		userPhone: snap.userPhone,
+		userPhone: includeProfile ? snap.userPhone : "",
 		registrationStatus: snap.registrationStatus,
 		checkedIn: snap.checkedIn,
 		checkedInAt: typeof row.checked_in_at === "string" ? row.checked_in_at : null,
@@ -107,16 +109,33 @@ function registrationProjection(
 		registrationDate: snap.registrationDate,
 		createdAt: String(row.created_at ?? ""),
 		registrationSource: snap.registrationSource,
-		programmeCode: String(row.programme_code ?? ""),
-		programme: String(row.programme_code ?? ""),
-		semester: String(row.semester ?? ""),
+		programmeCode: includeProfile ? String(row.programme_code ?? "") : "",
+		programme: includeProfile ? String(row.programme_code ?? "") : "",
+		semester: includeProfile ? String(row.semester ?? "") : "",
 		studyYear: null,
-		ieeeMember: row.ieee_member === 1,
-		ieeeMemberId: String(row.ieee_member_id ?? ""),
-		formResponses: row.form_responses ? (JSON.parse(String(row.form_responses)) as Record<string, unknown>) : null,
+		ieeeMember: includeProfile ? row.ieee_member === 1 : false,
+		ieeeMemberId: includeProfile ? String(row.ieee_member_id ?? "") : "",
+		formResponses: includeProfile
+			? row.form_responses
+				? (JSON.parse(String(row.form_responses)) as Record<string, unknown>)
+				: null
+			: null,
 	};
 
 	if (!includeFinance) return base;
+	const data = parsePaymentData(row.payment_data) as Record<string, unknown> | null;
+	const allowed = [
+		"provider",
+		"providerStatus",
+		"paymentId",
+		"requestedAmountPaise",
+		"payableAmountPaise",
+		"payableAmount",
+		"expiresAt",
+		"paidAt",
+		"manualReview",
+		"reviewReason",
+	];
 
 	return {
 		...base,
@@ -129,7 +148,13 @@ function registrationProjection(
 		couponCode: snap.couponCode,
 		discountSource: String(row.discount_source ?? ""),
 		discountAmount: snap.discountAmount,
-		paymentData: parsePaymentData(row.payment_data) as Record<string, unknown> | null,
+		paymentData: data
+			? Object.fromEntries(
+					allowed
+						.filter((key) => ["string", "number", "boolean"].includes(typeof data[key]))
+						.map((key) => [key, data[key]]),
+				)
+			: null,
 		paymentTicketId: String(row.payment_ticket_id ?? ""),
 		provider: snap.provider,
 		providerStatus: snap.providerStatus,
@@ -161,6 +186,8 @@ export async function listRegistrations(actor: Actor, filters: RegistrationFilte
 		hasEventCapability(actor, "finance.view", { id: eventId, societyId }, assignments) ||
 		hasEventCapability(actor, "finance.manage", { id: eventId, societyId }, assignments);
 
+	const where: string[] = [];
+	const params: unknown[] = [];
 	if (filters.paymentStatus || filters.attention) {
 		if (filters.eventId) {
 			const eventRow = await query<{ id: string; society_id: string | null }>(
@@ -175,14 +202,13 @@ export async function listRegistrations(actor: Actor, filters: RegistrationFilte
 			const financeEvents = await accessibleEventIds(actor, "finance.view");
 			const financeManageEvents = await accessibleEventIds(actor, "finance.manage");
 			const mergedFinance = new Set([...(financeEvents ?? []), ...(financeManageEvents ?? [])]);
+			where.push(`r.event_id IN (${[...mergedFinance].map(() => "?").join(",")})`);
+			params.push(...mergedFinance);
 			if (mergedFinance.size === 0) {
 				fail(403, "FORBIDDEN", "Finance access is required for payment filters");
 			}
 		}
 	}
-
-	const where: string[] = [];
-	const params: unknown[] = [];
 
 	if (filters.eventId) {
 		where.push("r.event_id = ?");
@@ -191,6 +217,10 @@ export async function listRegistrations(actor: Actor, filters: RegistrationFilte
 		where.push(`r.event_id IN (${allowed.map(() => "?").join(", ")})`);
 		params.push(...allowed);
 	}
+	if (filters.deliveryFailed)
+		where.push(
+			"EXISTS (SELECT 1 FROM notification_outbox n WHERE n.registration_id=r.id AND n.kind IN ('ticket','receipt') AND n.status='failed' AND n.attempts>=8)",
+		);
 	if (filters.status) {
 		where.push("r.registration_status = ?");
 		params.push(filters.status);
@@ -223,23 +253,20 @@ export async function listRegistrations(actor: Actor, filters: RegistrationFilte
 		// a wildcard. The payment ledger already works this way.
 		const term = filters.q.toLowerCase();
 		where.push(
-			"(instr(lower(COALESCE(r.user_name, '')), ?) > 0 OR instr(lower(COALESCE(r.user_email, '')), ?) > 0 OR instr(lower(COALESCE(r.ticket_id, '')), ?) > 0)",
+			"(instr(lower(r.id), ?) > 0 OR instr(COALESCE(r.user_phone, ''), ?) > 0 OR instr(lower(COALESCE(r.user_name, '')), ?) > 0 OR instr(lower(COALESCE(r.user_email, '')), ?) > 0 OR instr(lower(COALESCE(r.ticket_id, '')), ?) > 0)",
 		);
-		params.push(term, term, term);
+		params.push(term, term, term, term, term);
 	}
 
 	const whereSql = where.length ? ` WHERE ${where.join(" AND ")}` : "";
 
-	const total = await query<{ count: number }>(
-		`SELECT COUNT(*) AS count FROM registrations r${whereSql}`,
-		params,
-	);
+	const total = await query<{ count: number }>(`SELECT COUNT(*) AS count FROM registrations r${whereSql}`, params);
 	const rows = await query<Record<string, unknown>>(
 		`SELECT r.*, ${registrationSettlementColumns}, e.title AS event_title, e.society_id AS event_society_id
 		   FROM registrations r
 		   LEFT JOIN events e ON e.id = r.event_id
 		   ${whereSql}
-		  ORDER BY r.created_at DESC
+		  ORDER BY r.created_at DESC, r.id
 		  LIMIT ? OFFSET ?`,
 		[...params, perPage, (page - 1) * perPage],
 	);
@@ -257,12 +284,7 @@ export async function listRegistrations(actor: Actor, filters: RegistrationFilte
 	}
 
 	const registrations = rows.rows.map((row) =>
-		registrationProjection(
-			row,
-			String(row.event_title ?? ""),
-			String(row.event_society_id ?? ""),
-			finance,
-		),
+		registrationProjection(row, String(row.event_title ?? ""), String(row.event_society_id ?? ""), finance),
 	);
 	const totalCount = total.rows[0]?.count ?? 0;
 
@@ -304,7 +326,7 @@ export async function getRegistration(actor: Actor, id: string) {
 			String(row.event_title ?? ""),
 			String(row.event_society_id ?? ""),
 			finance,
+			canView,
 		),
 	};
 }
-

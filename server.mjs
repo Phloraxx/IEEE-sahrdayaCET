@@ -59,8 +59,9 @@ app.use(
     maxAge: "1y",
   }),
 );
-app.use(build.publicPath, express.static(build.assetsBuildDirectory, { maxAge: "1h" }));
-app.use(express.static("public", { maxAge: "1h" }));
+// Let the router own directory URLs. On macOS /events also matches public/Events.
+app.use(build.publicPath, express.static(build.assetsBuildDirectory, { maxAge: "1h", redirect: false }));
+app.use(express.static("public", { maxAge: "1h", redirect: false }));
 
 // Authenticated documents must never be stored against a heuristic cache
 // entry. Anonymous public HTML gets its shared-cache directive from

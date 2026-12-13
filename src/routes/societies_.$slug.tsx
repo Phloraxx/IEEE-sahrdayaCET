@@ -22,7 +22,8 @@ function absoluteImage(value: string) {
 export const meta = ({ data }: { data?: SocietyDetailLoaderData }) => {
   const society = data?.page.society;
   const name = society?.name || "Society";
-  const description = htmlToPlainText(society?.bio || "").slice(0, 160) || `Learn about ${name} at IEEE Sahrdaya Student Branch.`;
+  const bio = htmlToPlainText(society?.bio || "");
+  const description = `${name} at IEEE Sahrdaya Student Branch. ${bio || "Explore student leadership and technical activities in Kodakara."}`.slice(0, 160);
   const url = society?.slug ? `${APP_URL}/societies/${society.slug}` : `${APP_URL}/societies`;
   return [
     { title: `${name} | IEEE Sahrdaya` },
@@ -60,7 +61,7 @@ export default function SocietyPage() {
     "@type": "Organization",
     name: society.name,
     url: `${APP_URL}/societies/${society.slug}`,
-    parentOrganization: { "@type": "Organization", name: "IEEE Sahrdaya Student Branch", url: APP_URL },
+    parentOrganization: { "@id": `${APP_URL}/#organization`, "@type": "Organization", name: "IEEE Sahrdaya Student Branch", url: APP_URL },
     ...(society.logoUrl ? { logo: absoluteImage(society.logoUrl) } : {}),
   };
 
