@@ -156,6 +156,10 @@ function toSchemaDate(value: string): string {
   return value.trim().replace(/^(\d{4}-\d{2}-\d{2})\s+/, "$1T");
 }
 
+function hasPublishedEnd(event: SerializableEvent) {
+  return Date.parse(event.endDate) > Date.parse(event.date);
+}
+
 function physicalLocation(event: SerializableEvent) {
   const venue = event.venue.trim();
   const address = event.locationAddress.trim();
@@ -210,7 +214,7 @@ export function buildEventSchemaJson(event: SerializableEvent): string {
     "@type": "Event",
     name: event.title,
     startDate: event.timeTbc ? formatAppDateISO(event.date) : toSchemaDate(event.date),
-    ...(event.endDate ? { endDate: event.timeTbc ? formatAppDateISO(event.endDate) : toSchemaDate(event.endDate) } : {}),
+    ...(hasPublishedEnd(event) ? { endDate: event.timeTbc ? formatAppDateISO(event.endDate) : toSchemaDate(event.endDate) } : {}),
     eventStatus: getSchemaEventStatus(event.status),
     eventAttendanceMode: getSchemaAttendanceMode({ attendanceMode: event.attendanceMode, venue: event.venue }),
     description: description || undefined,
@@ -451,7 +455,7 @@ function EventDetailPage() {
             <h2 className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#00629B]">About the event</h2>
             <div className="mt-4 space-y-1 break-words text-sm leading-6 text-slate-700">
               <p><strong>Organizer:</strong> {event.society?.name || "IEEE Sahrdaya Student Branch"}</p>
-              {event.endDate && <p><strong>Ends:</strong> {formatDate(event.endDate)} · {formatEventTime(event.endDate, event.timeTbc)}</p>}
+              {hasPublishedEnd(event) && <p><strong>Ends:</strong> {formatDate(event.endDate)} · {formatEventTime(event.endDate, event.timeTbc)}</p>}
               {event.attendanceMode === "hybrid" && <p>Hybrid programme: on site and online.</p>}
               {event.attendanceMode !== "online" && event.venue && event.locationAddress && <p>{event.locationAddress}</p>}
               {event.price > 0 && <p>The ₹{event.price.toLocaleString("en-IN")} INR registration fee covers participation and the services listed for this programme.</p>}

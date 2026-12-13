@@ -100,8 +100,9 @@ test.describe("public programme information without JavaScript", () => {
       const identity = page.getByRole("main").getByText(/faculty-supervised technical and educational student organization/);
       await expect(identity).toBeVisible();
       await expect(identity).toContainText("Sahrdaya College of Engineering and Technology");
-      const organization = page.locator('script[type="application/ld+json"]').filter({ hasText: "faculty-supervised" });
-      expect(JSON.parse(await organization.textContent() || "{}")).toMatchObject({
+      const documents = await page.locator('script[type="application/ld+json"]').allTextContents();
+      const schema = documents.map(text => JSON.parse(text)).find(item => item["@type"] === "Organization");
+      expect(schema).toMatchObject({
         "@type": "Organization",
         name: "IEEE Sahrdaya Student Branch",
         location: { "@type": "CollegeOrUniversity" },

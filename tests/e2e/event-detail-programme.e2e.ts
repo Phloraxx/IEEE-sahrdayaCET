@@ -47,8 +47,8 @@ test("published offers match participation fees and disappear after completion",
   if (!paid || !completed) throw new Error("Missing paid or completed programme fixture");
   for (const event of [paid, completed]) {
     await page.goto(`/events/${event.slug}`);
-    const script = page.locator('script[type="application/ld+json"]').filter({ hasText: '"@type":"Event"' });
-    const schema = JSON.parse(await script.textContent() || "{}");
+    const documents = await page.locator('script[type="application/ld+json"]').allTextContents();
+    const schema = documents.map(text => JSON.parse(text)).find(item => item["@type"] === "Event");
     expect(schema.eventStatus).toBe("https://schema.org/EventScheduled");
     await expect(page.getByRole("main")).toContainText(schema.organizer.name);
     if (event === completed) {
