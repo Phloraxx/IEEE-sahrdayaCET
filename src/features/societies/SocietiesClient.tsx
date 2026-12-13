@@ -1,640 +1,437 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useHydratedReducedMotion as useReducedMotion } from "@/lib/use-hydrated-reduced-motion";
-import { ArrowUpRight, Grid3X3, List, Search, X } from "lucide-react";
-import { Link, useNavigationType, useSearchParams } from "react-router";
-import Footer from "@/components/Footer";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { Link } from "react-router";
+import { ArrowDown, ArrowUpRight, List, X, ChevronDown } from "lucide-react";
 import Navbar from "@/components/Navbar";
-import { TechnicalDetails } from "@/components/TechnicalDetails";
-import { StarsBackground } from "@/components/ui/stars-background";
+import Footer from "@/components/Footer";
+import { SocietyStrip, logoSrc } from "@/components/SocietyStrip";
+import { personInitials } from "@/lib/society-presentation";
 import { htmlToPlainText } from "@/lib/rich-text";
-import type { Society } from "@/types";
+import { buildSrcSet } from "@/lib/image-srcset";
+import type { loader } from "@/routes/societies";
+import { ChapterOrbit } from "./ChapterOrbit";
+import "./gallery.css";
 
-export interface SocietyActivitySignal {
-  eventCount: number;
-  nextEvent?: { title: string; slug: string; date: string };
-}
-
-export interface UpcomingSocietyEvent {
-  id: string;
-  title: string;
-  slug: string;
-  date: string;
-  venue: string;
-  society: { id: string; name: string; slug: string };
-}
-
-interface SocietiesClientProps {
-  societies: Society[];
-  activityBySociety: Record<string, SocietyActivitySignal>;
-  upcomingEvents: UpcomingSocietyEvent[];
-}
-
-type ViewMode = "grid" | "list";
-
-type Accent = {
-  text: string;
-  wash: string;
-  line: string;
-  ghost: string;
-  color: string;
+type Chapters = Awaited<ReturnType<typeof loader>>;
+const colours: Record<string, string> = {
+  cas: "#151515",
+  cs: "#ffb63b",
+  css: "#1737be",
+  edsoc: "#542b97",
+  embs: "#9c175b",
+  "ieee-student-branch": "#00629b",
+  ies: "#a13710",
+  ias: "#c3ef59",
+  npss: "#691d48",
+  pes: "#006546",
+  ras: "#b82231",
+  sight: "#ffc652",
+  sps: "#005365",
+  wie: "#6a2593",
 };
-
-const DEFAULT_ACCENT: Accent = {
-  text: "group-hover:text-ieee-blue",
-  wash: "group-hover:bg-ieee-blue/[0.025]",
-  line: "bg-ieee-blue",
-  ghost: "text-ieee-blue/[0.055]", color: "#00629B",
-};
-const SOCIETY_ACCENTS: Record<string, Accent> = {
-  cas: { text: "group-hover:text-emerald-700", wash: "group-hover:bg-emerald-50/30", line: "bg-emerald-600", ghost: "text-emerald-500/[0.065]", color: "#15803d" },
-  css: { text: "group-hover:text-sky-700", wash: "group-hover:bg-sky-50/30", line: "bg-sky-600", ghost: "text-sky-500/[0.06]", color: "#0284c7" },
-  cs: { text: "group-hover:text-blue-700", wash: "group-hover:bg-blue-50/30", line: "bg-blue-600", ghost: "text-blue-500/[0.06]", color: "#2563eb" },
-  edsoc: { text: "group-hover:text-indigo-700", wash: "group-hover:bg-indigo-50/30", line: "bg-indigo-600", ghost: "text-indigo-500/[0.06]", color: "#4f46e5" },
-  embs: { text: "group-hover:text-fuchsia-700", wash: "group-hover:bg-fuchsia-50/30", line: "bg-fuchsia-600", ghost: "text-fuchsia-500/[0.06]", color: "#c026d3" },
-  ies: { text: "group-hover:text-orange-700", wash: "group-hover:bg-orange-50/30", line: "bg-orange-600", ghost: "text-orange-500/[0.06]", color: "#ea580c" },
-  ias: { text: "group-hover:text-lime-700", wash: "group-hover:bg-lime-50/30", line: "bg-lime-600", ghost: "text-lime-500/[0.065]", color: "#65a30d" },
-  npss: { text: "group-hover:text-rose-700", wash: "group-hover:bg-rose-50/30", line: "bg-rose-600", ghost: "text-rose-500/[0.06]", color: "#e11d48" },
-  pes: { text: "group-hover:text-emerald-700", wash: "group-hover:bg-emerald-50/30", line: "bg-emerald-600", ghost: "text-emerald-500/[0.065]", color: "#15803d" },
-  ras: { text: "group-hover:text-red-700", wash: "group-hover:bg-red-50/30", line: "bg-red-600", ghost: "text-red-500/[0.06]", color: "#dc2626" },
-  sight: { text: "group-hover:text-orange-700", wash: "group-hover:bg-orange-50/30", line: "bg-orange-600", ghost: "text-orange-500/[0.06]", color: "#ea580c" },
-  sps: { text: "group-hover:text-teal-700", wash: "group-hover:bg-teal-50/30", line: "bg-teal-600", ghost: "text-teal-500/[0.06]", color: "#0d9488" },
-  wie: { text: "group-hover:text-purple-700", wash: "group-hover:bg-purple-50/30", line: "bg-purple-600", ghost: "text-purple-500/[0.06]", color: "#9333ea" },
-};
-
-
-
-function societyAccent(slug: string): Accent {
-  return SOCIETY_ACCENTS[slug.toLowerCase()] ?? DEFAULT_ACCENT;
-}
-
-function societyDescription(society: Society) {
-  return htmlToPlainText(society.bio || "").replace(/\s+/g, " ").trim();
-}
-
-function formatSignalDate(value: string) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  const parts = new Intl.DateTimeFormat("en-US", { day: "2-digit", month: "short", timeZone: "Asia/Kolkata" }).formatToParts(date);
-  const day = parts.find((part) => part.type === "day")?.value ?? "";
-  const month = parts.find((part) => part.type === "month")?.value.toUpperCase() ?? "";
-  return `${day} ${month}`.trim();
-}
-
-function SocietyLogo({ society }: { society: Society }) {
-  return society.logoUrl ? (
-    <img src={society.logoUrl} alt={`${society.name} logo`} loading="lazy" className="max-h-full max-w-full object-contain" />
-  ) : (
-    <span className="text-2xl font-semibold text-slate-300">{society.name.charAt(0)}</span>
-  );
-}
-
-type BackdropPattern = "circuit" | "feedback" | "field" | "grid" | "orbit" | "wave";
-
-const BACKDROP_PATTERNS: Record<string, BackdropPattern> = {
-  cas: "circuit", css: "feedback", cs: "grid", edsoc: "grid", embs: "orbit",
-  ies: "circuit", ias: "circuit", npss: "orbit", pes: "field", ras: "circuit",
-  sight: "orbit", sps: "wave", wie: "orbit",
-};
-
-function ReactiveBackdrop({ society, reduceMotion }: { society: Society | null; reduceMotion: boolean }) {
-  if (!society) return null;
-  const accent = societyAccent(society.slug);
-  const pattern = BACKDROP_PATTERNS[society.slug.toLowerCase()] ?? "grid";
+const code = (slug: string) =>
+  slug === "ieee-student-branch" ? "SB" : slug.toUpperCase();
+const number = (n: number) => String(n).padStart(2, "0");
+// Each square switches from blue through a brief cyan highlight to the chapter colour.
+// The same thresholds apply in reverse when scrolling back to the cover.
+const tiles = Array.from({ length: 150 }, (_, i) => {
+  const jitter = (Math.sin((i + 1) * 637.3) * 4927) % 1;
+  const row = i / 150;
+  return {
+    start: 0.52 * (1 - row) + 0.42 * Math.abs(jitter),
+    flash: i % 6 === 0 ? 0.064 : 0,
+  };
+});
+function Pixels() {
+  const grid = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = grid.current!;
+    const cells = Array.from(el.children) as HTMLElement[];
+    let last = -1,
+      frame = 0;
+    function paint() {
+      frame = 0;
+      const rect = el.getBoundingClientRect();
+      const p = Math.min(
+        1,
+        Math.max(
+          0,
+          (window.innerHeight - rect.top) / (rect.height + window.innerHeight),
+        ),
+      );
+      if (p === last) return;
+      last = p;
+      tiles.forEach(({ start, flash }, i) => {
+        const next = p < start ? "blue" : p < start + flash ? "cyan" : "ink";
+        const cell = cells[i]!;
+        if (cell.dataset.fill !== next) cell.dataset.fill = next;
+      });
+    }
+    function queue() {
+      if (!frame) frame = requestAnimationFrame(paint);
+    }
+    paint();
+    window.addEventListener("scroll", queue, { passive: true });
+    window.addEventListener("resize", queue);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", queue);
+      window.removeEventListener("resize", queue);
+    };
+  }, []);
   return (
-    <div
-      key={society.id}
-      aria-hidden="true"
-      data-testid="society-reactive-backdrop"
-      className={`enter-fade-only pointer-events-none fixed inset-0 z-[1] hidden overflow-hidden lg:block`}
-      style={{ animationDuration: reduceMotion ? "0ms" : "450ms" }}
-    >
-      <svg viewBox="0 0 800 800" className="absolute -right-[7vw] top-[17vh] h-[58vw] w-[58vw] max-h-[820px] max-w-[820px]" style={{ color: accent.color }}>
-        <g fill="none" fillOpacity="0.075" stroke="currentColor" strokeWidth="1.2" strokeOpacity="0.045">
-          {pattern === "grid" && <>
-            {Array.from({ length: 9 }).map((_, i) => <path key={`gv-${i}`} d={`M${120 + i * 64} 90V710`} />)}
-            {Array.from({ length: 9 }).map((_, i) => <path key={`gh-${i}`} d={`M90 ${120 + i * 64}H710`} />)}
-            <circle cx="376" cy="376" r="108" /><circle cx="376" cy="376" r="7" fill="currentColor" />
-          </>}
-          {pattern === "wave" && <>
-            <path d="M90 300 C170 170 250 430 330 300 S490 170 570 300 S730 430 790 300" />
-            <path d="M70 360 C160 230 250 490 340 360 S520 230 610 360 S760 485 820 360" />
-            <path d="M95 420 C180 290 265 550 350 420 S520 290 610 420 S760 545 820 420" />
-            <path d="M110 480 C200 350 290 610 380 480 S560 350 650 480" />
-          </>}
-          {pattern === "field" && <>
-            {[80, 130, 180, 230, 280].map((r) => <ellipse key={r} cx="455" cy="390" rx={r} ry={Math.round(r * 0.62)} />)}
-            <path d="M115 390H735" /><path d="M455 95V685" />
-            <circle cx="455" cy="390" r="8" fill="currentColor" />
-          </>}
-          {pattern === "circuit" && <>
-            <path d="M110 220H270V330H420V190H650" />
-            <path d="M90 520H235V420H360V575H510V455H720" />
-            <path d="M180 115V220M650 190V95M235 520V650M510 575V705" />
-            {[['270','330'],['420','190'],['235','420'],['360','575'],['510','455']].map(([x,y]) => <circle key={`${x}-${y}`} cx={x} cy={y} r="7" fill="currentColor" />)}
-          </>}
-          {pattern === "feedback" && <>
-            <path d="M160 405 C160 240 290 130 445 130 C605 130 700 245 700 390 C700 535 595 650 440 650 C285 650 165 550 165 440" />
-            <path d="M220 405 C220 280 315 210 435 210 C550 210 630 290 630 395 C630 500 545 575 440 575 C330 575 245 510 225 435" />
-            <path d="M150 440L165 405L195 430M690 365L700 400L665 392" />
-            <circle cx="435" cy="395" r="52" /><circle cx="435" cy="395" r="7" fill="currentColor" />
-          </>}
-          {pattern === "orbit" && <>
-            <ellipse cx="430" cy="390" rx="300" ry="120" transform="rotate(-18 430 390)" />
-            <ellipse cx="430" cy="390" rx="285" ry="105" transform="rotate(38 430 390)" />
-            <ellipse cx="430" cy="390" rx="250" ry="86" transform="rotate(82 430 390)" />
-            <circle cx="430" cy="390" r="34" /><circle cx="430" cy="390" r="7" fill="currentColor" />
-            <circle cx="672" cy="283" r="9" fill="currentColor" /><circle cx="275" cy="585" r="9" fill="currentColor" />
-          </>}
-        </g>
-      </svg>
+    <div ref={grid} className="sb-pixels" aria-hidden="true">
+      {tiles.map((_, i) => (
+        <i key={i} />
+      ))}
     </div>
   );
 }
 
-function LiveActivitySection({ upcomingEvents, totalUpcoming, activeCommunities }: { upcomingEvents: UpcomingSocietyEvent[]; totalUpcoming: number; activeCommunities: number }) {
+function Chapter({
+  chapter: c,
+  index,
+}: {
+  chapter: Chapters[number];
+  index: number;
+}) {
+  const bio = htmlToPlainText(c.bio || "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const summary =
+    bio.match(/^.{1,215}?[.!?](?=\s|$)/)?.[0] ||
+    (bio.length > 215 ? bio.slice(0, 215).replace(/\s+\S*$/, "") + "…" : bio);
+  const limit = Math.max(3, c.events.filter((e) => !e.past).length);
+  const renderEvents = (events: Chapters[number]["events"]) =>
+    events.map((e) => (
+      <Link className="sb-event" key={e.slug} to={`/events/${e.slug}`}>
+        <span>
+          {e.past ? "" : "Upcoming · "}
+          {e.date.slice(0, 10)}
+        </span>
+        <b>{e.title}</b>
+        <ArrowUpRight size={18} />
+      </Link>
+    ));
+  const logo = logoSrc(c);
   return (
-    <section data-testid="society-live-activity" className="relative z-20 mt-10 border-t-2 border-ieee-blue bg-gray-950 text-white sm:mt-16">
-      <div className="mx-auto max-w-7xl px-5 pb-16 pt-12 sm:px-6 sm:pb-20 sm:pt-14">
-        <div className="grid gap-8 border-b border-white/15 pb-9 lg:grid-cols-[1fr_auto] lg:items-end">
-          <div>
-            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-sky-300">Live signal / IEEE Sahrdaya</p>
-            <h2 className="mt-4 text-4xl font-semibold tracking-[-0.045em] sm:text-5xl">What&apos;s happening next.</h2>
-          </div>
-          <div className="flex gap-8 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-white/65 lg:text-right">
-            <span>{String(totalUpcoming).padStart(2, "0")} upcoming events</span>
-            <span>{String(activeCommunities).padStart(2, "0")} communities with upcoming events</span>
-          </div>
+    <section
+      id={c.slug}
+      className="sb-chapter"
+      aria-labelledby={`title-${c.slug}`}
+      style={
+        {
+          "--paper": colours[c.slug] || "#103254",
+          "--logo-invert": ["cs", "ias", "sight"].includes(c.slug)
+            ? "invert(0)"
+            : "invert(1)",
+          "--ink": ["cs", "ias", "sight"].includes(c.slug)
+            ? "#151518"
+            : "#fffdf6",
+        } as CSSProperties
+      }
+    >
+      <div className="sb-info">
+        <div className="sb-id">
+          <span>
+            {number(index + 1)} / IEEE {code(c.slug)}
+          </span>
+          {logo && <img src={logo} loading="lazy" alt="" />}
         </div>
-
-        {upcomingEvents.length > 0 ? (
-          <div>
-            {upcomingEvents.map((event, index) => {
-              const accent = societyAccent(event.society.slug);
-              return (
-                <Link key={event.id} to={`/events/${event.slug}`} className="group relative grid gap-3 border-b border-white/12 py-6 transition-colors hover:bg-white/[0.025] sm:grid-cols-[105px_minmax(0,1fr)_140px_28px] sm:items-center sm:px-2">
-                  <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-white/65">
-                    <span className="mr-3 text-white/55">{String(index + 1).padStart(2, "0")}</span>{formatSignalDate(event.date)}
-                  </div>
-                  <div className="min-w-0">
-                    <h3 className="text-xl font-semibold tracking-[-0.025em] text-white transition-transform duration-300 group-hover:translate-x-1 motion-reduce:transform-none sm:text-2xl">{event.title}</h3>
-                    {event.venue && <p className="mt-1 truncate text-sm text-white/65">{event.venue}</p>}
-                  </div>
-                  <div className="flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-white/70">
-                    <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: accent.color }} />
-                    {event.society.slug.toUpperCase()}
-                  </div>
-                  <ArrowUpRight className="h-4 w-4 text-white/35 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 motion-reduce:transform-none" />
-                </Link>
-              );
-            })}
-            <div className="flex justify-end pt-8">
-              <Link to="/events" className="inline-flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-white/70 transition hover:text-white">Explore all events <ArrowUpRight className="h-4 w-4" /></Link>
-            </div>
+        <h2 id={`title-${c.slug}`}>{c.name}</h2>
+        {summary && <p>{summary}</p>}
+        <Link className="sb-more" to={`/societies/${c.slug}`}>
+          Full profile <ArrowUpRight size={18} />
+        </Link>
+      </div>
+      <div className="sb-content">
+        <h3>
+          Execom <span>{number(c.members.length)}</span>
+        </h3>
+        {c.members.length ? (
+          <div className="sb-roster">
+            {c.members.map((m) => (
+              <figure key={m.id}>
+                <div>
+                  <span className="sb-badge">{code(c.slug)}</span>
+                  {m.photoUrl ? (
+                    <img
+                      src={m.photoUrl}
+                      srcSet={buildSrcSet(m.photoUrl)}
+                      sizes="(max-width:767px) 44vw, 22vw"
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  ) : (
+                    personInitials(m.name)
+                  )}
+                </div>
+                <figcaption>
+                  <strong>{m.name}</strong>
+                  {m.position}
+                </figcaption>
+              </figure>
+            ))}
           </div>
         ) : (
-          <div className="flex flex-col gap-5 border-b border-white/12 py-10 sm:flex-row sm:items-center sm:justify-between">
-            <p className="max-w-xl text-lg text-white/70">No future events are published yet. Explore the directory and check back as communities announce their next sessions.</p>
-            <Link to="/events" className="inline-flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-white/75">Explore events <ArrowUpRight className="h-4 w-4" /></Link>
-          </div>
+          <p>Committee details are not published yet.</p>
+        )}
+        <h3>
+          Events <span>{number(c.events.length)}</span>
+        </h3>
+        {c.events.length ? (
+          <>
+            {renderEvents(c.events.slice(0, limit))}
+            {c.events.length > limit && (
+              <details>
+                <summary className="py-5 cursor-pointer font-semibold">
+                  {c.events.length - limit} more past events
+                </summary>
+                {renderEvents(c.events.slice(limit))}
+              </details>
+            )}
+          </>
+        ) : (
+          <p>No events published yet.</p>
         )}
       </div>
     </section>
   );
 }
-function GridCard({ society, index, total, activity, onActivate }: { society: Society; index: number; total: number; activity?: SocietyActivitySignal; onActivate: (id: string | null) => void }) {
-  const accent = societyAccent(society.slug);
-  const description = societyDescription(society);
-  const nextDate = activity?.nextEvent ? formatSignalDate(activity.nextEvent.date) : "";
-  return (
-    <Link
-      to={`/societies/${society.slug.toLowerCase()}`}
-      data-society-id={society.id}
-      onMouseEnter={() => onActivate(society.id)}
-      onMouseLeave={() => onActivate(null)}
-      onFocus={() => onActivate(society.id)}
-      onBlur={() => onActivate(null)}
-      className="group block h-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ieee-blue focus-visible:ring-offset-4"
-    >
-      <article className={`relative flex h-full min-h-[218px] flex-col overflow-hidden border-t border-slate-200 px-1 py-4 transition-colors duration-500 sm:min-h-[318px] sm:px-2 sm:pb-6 sm:pt-5 ${accent.wash}`}>
-        <div className={`absolute inset-x-0 top-0 h-px origin-left scale-x-0 transition-transform duration-500 group-hover:scale-x-100 ${accent.line}`} />
-        <span aria-hidden="true" className={`pointer-events-none absolute -bottom-3 right-1 hidden select-none font-sans text-[7.5rem] font-black uppercase leading-none tracking-[-0.09em] opacity-0 transition-all duration-500 group-hover:-translate-x-1 group-hover:opacity-100 motion-reduce:transform-none motion-reduce:transition-none lg:block ${accent.ghost}`}>
-          {society.slug}
-        </span>
+export default function SocietiesClient({ chapters }: { chapters: Chapters }) {
+  const main = useRef<HTMLElement>(null),
+    rail = useRef<HTMLElement>(null);
 
-        <div className="relative z-10 flex items-center justify-between gap-4 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500 sm:text-[10px]">
-          <span>IEEE / {society.slug.toUpperCase()}</span>
-          <span>{String(index + 1).padStart(2, "0")} / {String(total).padStart(2, "0")}</span>
-        </div>
-
-        <div className="relative z-10 mt-5 grid grid-cols-[minmax(0,1fr)_64px] items-start gap-4 sm:mt-8 sm:grid-cols-[minmax(0,1fr)_88px] sm:gap-4 lg:grid-cols-[minmax(0,1fr)_112px] lg:gap-6">
-          <div className="min-w-0">
-            <h2 className={`min-w-0 text-lg font-semibold leading-[1.04] tracking-[-0.035em] text-slate-950 transition-colors duration-300 sm:text-[1.5rem] lg:text-[1.72rem] ${accent.text}`}>
-              {society.name}
-            </h2>
-            {nextDate && (
-              <div className="mt-3 flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500 sm:text-[10px]">
-                <span className={`h-1.5 w-1.5 rounded-full ${accent.line}`} />
-                <span>NEXT / {nextDate}</span>
-                {activity && activity.eventCount > 1 && <span>+{activity.eventCount - 1}</span>}
-              </div>
-            )}
-          </div>
-          <div className="flex h-14 w-16 items-center justify-end transition-transform duration-500 group-hover:-translate-y-1 group-hover:scale-[1.06] motion-reduce:transform-none motion-reduce:transition-none sm:h-16 sm:w-[88px] lg:h-20 lg:w-28">
-            <SocietyLogo society={society} />
-          </div>
-        </div>
-
-        {description && (
-          <p className="relative z-10 mt-4 line-clamp-2 max-w-[38ch] text-[12px] leading-[1.55] text-slate-500 sm:mt-6 sm:line-clamp-3 sm:text-sm sm:leading-6">
-            {description}
-          </p>
-        )}
-
-        <div className="relative z-10 mt-auto flex items-end justify-between gap-4 pt-5 sm:pt-8">
-          <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500 transition-all duration-300 group-hover:tracking-[0.22em] group-hover:text-slate-700 sm:text-[10px]">
-            OPEN / {society.slug.toUpperCase()}
-          </span>
-          <span className="grid h-7 w-7 place-items-center rounded-full border border-slate-200 text-slate-500 transition-all duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 motion-reduce:transform-none motion-reduce:transition-none group-hover:border-slate-300 group-hover:bg-white sm:h-8 sm:w-8">
-            <ArrowUpRight className={`h-3.5 w-3.5 ${accent.text}`} />
-          </span>
-        </div>
-      </article>
-    </Link>
-  );
-}
-
-function ListRow({ society, index, activity, onActivate }: { society: Society; index: number; activity?: SocietyActivitySignal; onActivate: (id: string | null) => void }) {
-  const accent = societyAccent(society.slug);
-  const description = societyDescription(society);
-  const nextDate = activity?.nextEvent ? formatSignalDate(activity.nextEvent.date) : "";
-  return (
-    <Link
-      to={`/societies/${society.slug.toLowerCase()}`}
-      data-society-id={society.id}
-      onMouseEnter={() => onActivate(society.id)}
-      onMouseLeave={() => onActivate(null)}
-      onFocus={() => onActivate(society.id)}
-      onBlur={() => onActivate(null)}
-      className="group block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ieee-blue focus-visible:ring-offset-4"
-    >
-      <article className={`relative grid grid-cols-[42px_minmax(0,1fr)_auto] items-center gap-4 overflow-hidden border-t border-slate-200 px-1 py-4 transition-colors duration-500 sm:grid-cols-[32px_52px_minmax(0,1fr)_auto] lg:grid-cols-[42px_64px_minmax(0,1fr)_minmax(220px,0.85fr)_auto] sm:px-2 sm:py-5 ${accent.wash}`}>
-        <div className={`absolute inset-x-0 top-0 h-px origin-left scale-x-0 transition-transform duration-500 group-hover:scale-x-100 ${accent.line}`} />
-        <span aria-hidden="true" className={`pointer-events-none absolute right-20 top-1/2 hidden -translate-y-1/2 select-none text-6xl font-black uppercase tracking-[-0.08em] opacity-0 transition-opacity duration-500 group-hover:opacity-100 lg:block ${accent.ghost}`}>{society.slug}</span>
-        <span className="relative z-10 font-mono text-[10px] font-semibold tracking-[0.16em] text-slate-500">{String(index + 1).padStart(2, "0")}</span>
-        <div className="relative z-10 hidden h-10 w-14 items-center justify-start transition-transform duration-500 group-hover:scale-105 motion-reduce:transform-none motion-reduce:transition-none sm:flex"><SocietyLogo society={society} /></div>
-        <div className="relative z-10 min-w-0">
-          <p className="[overflow-wrap:anywhere] font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">IEEE / {society.slug.toUpperCase()}</p>
-          <h2 className={`mt-1 [overflow-wrap:anywhere] text-base font-semibold tracking-[-0.02em] text-slate-950 transition-colors sm:text-lg ${accent.text}`}>{society.name}</h2>
-          {nextDate && <p className="mt-1 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">NEXT / {nextDate}</p>}
-        </div>
-        <div className="relative z-10 hidden lg:block"><p className="line-clamp-2 text-sm leading-5 text-slate-600">{description}</p></div>
-        <ArrowUpRight className={`relative z-10 h-4 w-4 text-slate-500 transition duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 motion-reduce:transform-none motion-reduce:transition-none ${accent.text}`} />
-      </article>
-    </Link>
-  );
-}
-
-export default function SocietiesClient({ societies, activityBySociety, upcomingEvents }: SocietiesClientProps) {
-  const reduceMotion = useReducedMotion();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const [ready, setReady] = useState(false);
-  const navigation = useNavigationType();
-  const [filters, setFilters] = useState(searchParams);
-  const query = filters.get("q") ?? "";
-  const view: ViewMode = filters.get("view") === "list" ? "list" : "grid";
-
-  // Keystrokes update immediately. Router REPLACE completions can lag behind
-  // the input. Only history navigation and new links restore the URL state.
+  const [active, setActive] = useState(-1);
   useEffect(() => {
-    setReady(true);
-    if (navigation !== "REPLACE") setFilters(searchParams);
-  }, [navigation, searchParams]);
-
-  const updateParams = useCallback((key: "q" | "view", value: string) => {
-    const next = new URLSearchParams(filters);
-    if (value) next.set(key, value); else next.delete(key);
-    setFilters(next);
-    setSearchParams(next, { replace: true, preventScrollReset: true });
-  }, [filters, setSearchParams]);
-  const setQuery = useCallback((value: string) => updateParams("q", value), [updateParams]);
-  const chooseView = useCallback((next: ViewMode) => updateParams("view", next), [updateParams]);
-  const [hoveredSocietyId, setHoveredSocietyId] = useState<string | null>(null);
-  const [manualSocietyId, setManualSocietyId] = useState<string | null>(null);
-  const [scrollSocietyId, setScrollSocietyId] = useState<string | null>(null);
-  const manualTimerRef = useRef<number | null>(null);
-  const activeSocietyId = hoveredSocietyId ?? manualSocietyId ?? scrollSocietyId;
-
-  useEffect(() => {
-    setHoveredSocietyId(null);
-    setManualSocietyId(null);
-    setScrollSocietyId(null);
-    if (manualTimerRef.current) window.clearTimeout(manualTimerRef.current);
-  }, [query, view]);
-
-  useEffect(() => () => {
-    if (manualTimerRef.current) window.clearTimeout(manualTimerRef.current);
-  }, []);
-  useEffect(() => {
-    const handler = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
-      const target = event.target as HTMLElement | null;
-      if (target?.closest('[role="dialog"], [role="alertdialog"]')) return;
-      const editing = target?.tagName === "INPUT" || target?.tagName === "TEXTAREA" || target?.tagName === "SELECT" || target?.isContentEditable;
-      if (event.key === "Escape") {
-        if (query) setQuery("");
-        if (editing) target?.blur();
-        return;
-      }
-      if (editing) return;
-      const key = event.key.toLowerCase();
-      if (key === "/") {
-        event.preventDefault();
-        document.getElementById("society-search")?.focus();
-      } else if (key === "g") {
-        chooseView("grid");
-      } else if (key === "l") {
-        chooseView("list");
-      }
-    };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [query, setQuery, chooseView]);
-
-  const filtered = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    if (!needle) return societies;
-    return societies.filter((society) => {
-      const haystack = `${society.name} ${society.slug} ${societyDescription(society)}`.toLowerCase();
-      return haystack.includes(needle);
-    });
-  }, [query, societies]);
-
-  useEffect(() => {
-    const media = window.matchMedia("(min-width: 768px)");
+    const root = main.current!,
+      sections = Array.from(root.querySelectorAll<HTMLElement>(".sb-chapter"));
     let frame = 0;
-    const update = () => {
+    function update() {
       frame = 0;
-      if (!media.matches) {
-        setScrollSocietyId(null);
-        return;
-      }
-      const nodes = Array.from(document.querySelectorAll<HTMLElement>("[data-society-id]"));
-      const targetY = window.innerHeight * 0.52;
-      const targetX = window.innerWidth * 0.5;
-      const activationBottom = window.innerHeight * 0.62;
-      let closest: { id: string; distance: number } | null = null;
-      for (const node of nodes) {
-        const rect = node.getBoundingClientRect();
-        if (rect.bottom < 160 || rect.top > activationBottom) continue;
-        const id = node.dataset.societyId;
-        if (!id) continue;
-        const dy = rect.top + rect.height / 2 - targetY;
-        const dx = (rect.left + rect.width / 2 - targetX) * 0.45;
-        const distance = Math.hypot(dx, dy);
-        if (!closest || distance < closest.distance) closest = { id, distance };
-      }
-      setScrollSocietyId(closest?.id ?? null);
-    };
-    const schedule = () => {
-      if (frame) return;
-      frame = window.requestAnimationFrame(update);
-    };
-    schedule();
-    window.addEventListener("scroll", schedule, { passive: true });
-    window.addEventListener("resize", schedule);
-    media.addEventListener("change", schedule);
+      const h = window.innerHeight;
+      const index = sections.reduce(
+        (a, section, i) =>
+          section.getBoundingClientRect().top < h * 0.42 ? i : a,
+        -1,
+      );
+
+      rail.current?.classList.toggle(
+        "on-light",
+        sections[index]?.style.getPropertyValue("--ink") === "#151518",
+      );
+      setActive(index);
+    }
+    function queue() {
+      if (!frame) frame = requestAnimationFrame(update);
+    }
+    const observer = new ResizeObserver(queue);
+    observer.observe(root);
+    update();
+    window.addEventListener("scroll", queue, { passive: true });
+    window.addEventListener("resize", queue);
     return () => {
-      if (frame) window.cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", schedule);
-      media.removeEventListener("change", schedule);
+      observer.disconnect();
+      window.removeEventListener("scroll", queue);
+      window.removeEventListener("resize", queue);
+      cancelAnimationFrame(frame);
     };
-  }, [filtered, view]);
-
-  const scrollToSociety = (societyId: string) => {
-    const node = document.querySelector<HTMLElement>(`[data-society-id="${societyId}"]`);
-    if (!node) return;
-    setHoveredSocietyId(null);
-    setManualSocietyId(societyId);
-    setScrollSocietyId(societyId);
-    if (manualTimerRef.current) window.clearTimeout(manualTimerRef.current);
-    manualTimerRef.current = window.setTimeout(() => {
-      setManualSocietyId((current) => current === societyId ? null : current);
-      manualTimerRef.current = null;
-    }, 1400);
-
-    // The network lives in a sticky control strip. Let the click's native focus
-    // cycle finish first, then blur the sticky source before scrolling. Focus is
-    // transferred to the destination only after the scroll has settled so the
-    // browser cannot re-anchor the viewport to the sticky node mid-animation.
-    window.setTimeout(() => {
-      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-      const target = document.querySelector<HTMLElement>(`[data-society-id="${societyId}"]`);
-      if (!target) return;
-      const rect = target.getBoundingClientRect();
-      const top = Math.max(0, window.scrollY + rect.top + rect.height / 2 - window.innerHeight / 2);
-      window.scrollTo({ top, behavior: reduceMotion ? "auto" : "smooth" });
-      window.setTimeout(() => target.focus({ preventScroll: true }), reduceMotion ? 0 : 550);
-    }, 0);
-  };
-
-  const activeSociety = activeSocietyId ? societies.find((society) => society.id === activeSocietyId) ?? null : null;
-  const activeIndex = activeSociety ? societies.indexOf(activeSociety) : -1;
-  const activeActivity = activeSociety ? activityBySociety[activeSociety.id] : undefined;
-  const upcomingEventCount = Object.values(activityBySociety).reduce((total, signal) => total + signal.eventCount, 0);
-  const activeCommunityCount = Object.keys(activityBySociety).length;
-  return (
-    <div id="societies-top" className="relative min-h-screen w-full bg-white font-sans text-slate-950 selection:bg-ieee-blue/15">
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 h-dvh overflow-hidden">
-        <div className="absolute inset-0 opacity-70"><StarsBackground starDensity={0.00022} allStarsTwinkle starColor="#94a3b8" /></div>
-        <div className="relative z-10 h-full"><TechnicalDetails /></div>
-      </div>
-      <ReactiveBackdrop society={activeSociety} reduceMotion={Boolean(reduceMotion)} />
-      <Navbar />
-      {(scrollSocietyId || manualSocietyId) && activeSociety && (
-        <aside
-          key={activeSociety.id}
-          data-testid="society-position-indicator"
-          className="pointer-events-none fixed right-4 top-1/2 z-[19] hidden -translate-y-1/2 flex-col items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500 xl:flex"
-          aria-hidden="true"
+  }, [chapters]);
+  useEffect(() => {
+    const nav = rail.current;
+    const el = nav?.querySelector("[aria-current]") as HTMLElement | undefined;
+    if (!nav || !el) return;
+    nav.scrollLeft = el.offsetLeft - (nav.clientWidth - el.offsetWidth) / 2;
+    nav.scrollTop = el.offsetTop - (nav.clientHeight - el.offsetHeight) / 2;
+  }, [active]);
+  const sheet = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const wide = window.matchMedia("(min-width:768px)");
+    const close = () => {
+      if (wide.matches) sheet.current?.close();
+    };
+    wide.addEventListener("change", close);
+    return () => wide.removeEventListener("change", close);
+  }, []);
+  function jumpToChapter(
+    event: React.MouseEvent<HTMLAnchorElement>,
+    slug: string,
+  ) {
+    if (
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey ||
+      event.button !== 0
+    )
+      return;
+    const target = document.getElementById(slug);
+    if (!target) return;
+    event.preventDefault();
+    sheet.current?.close();
+    // Allow modal focus restoration and the page scroll lock to clear first.
+    requestAnimationFrame(() => {
+      if (!target.isConnected) return;
+      window.history.replaceState(window.history.state, "", `#${slug}`);
+      target.scrollIntoView({
+        block: "start",
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "instant"
+          : "smooth",
+      });
+    });
+  }
+  const links = (mobile: boolean) =>
+    ["overview", ...chapters.map((c) => c.slug)].map((slug, i) => {
+      const current = active + 1;
+      const indent = (n: number) => (n === 0 ? 8 : n === current ? 30 : 19);
+      const x = indent(i),
+        next = indent(i + 1);
+      const label = i ? chapters[i - 1]!.name : "Overview";
+      return (
+        <a
+          key={slug}
+          onClick={(event) => jumpToChapter(event, slug)}
+          href={`#${slug}`}
+          aria-label={label}
+          title={label}
+          aria-current={i === current ? "location" : undefined}
+          data-state={
+            i === current ? "current" : i < current ? "past" : "future"
+          }
+          style={{ "--indent": `${x}px` } as CSSProperties}
         >
-          <span>{String(activeIndex + 1).padStart(2, "0")}</span>
-          <span className="h-10 w-px bg-slate-200" />
-          <span>{String(societies.length).padStart(2, "0")}</span>
-          <span className="mt-1" style={{ color: societyAccent(activeSociety.slug).color }}>{activeSociety.slug.toUpperCase()}</span>
-        </aside>
-      )}
-
-      <main className="relative z-10 px-5 pb-0 pt-8 sm:px-6 sm:pt-20 md:pt-32">
-        <div className="mx-auto max-w-7xl">
-          <section
-            data-testid="society-antihero"
-            className="border-b border-slate-200 pb-7 sm:pb-8 lg:pb-9"
+          <svg
+            aria-hidden="true"
+            width="40"
+            height="32"
+            viewBox="0 0 40 32"
+            preserveAspectRatio="none"
           >
-            <div className="flex items-center justify-between gap-6 font-mono text-[10px] font-semibold uppercase tracking-[0.19em] text-slate-500 sm:text-[10px]">
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.19em] text-slate-500 sm:text-[10px]">IEEE Sahrdaya / Societies</p>
-              <span>Directory · 2026</span>
-            </div>
-
-            <div className="mt-7 grid gap-7 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-end lg:gap-12">
-              <div>
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-ieee-blue">Societies &amp; Affinity Groups / {String(societies.length).padStart(2, "0")}</p>
-                <h1 className="mt-4 max-w-4xl text-[1.8rem] font-semibold leading-[0.98] tracking-[-0.045em] text-slate-950 sm:text-[2.8rem] lg:text-[3.55rem]">
-                  A home for the communities that build beyond the classroom.
-                </h1>
-              </div>
-
-              <aside className="hidden border-l border-slate-200 pl-5 font-mono text-[10px] font-semibold uppercase leading-5 tracking-[0.16em] text-slate-500 sm:block sm:pl-6" aria-label="Branch activity summary">
-                <div className="flex items-center gap-2 text-slate-950">
-                  <span className={`h-1.5 w-1.5 rounded-full ${upcomingEventCount > 0 ? "bg-ieee-blue" : "bg-slate-300"}`} />
-                  Branch signal
-                </div>
-                <p className="mt-3">{String(upcomingEventCount).padStart(2, "0")} upcoming events</p>
-                <p>{String(activeCommunityCount).padStart(2, "0")} communities with upcoming events</p>
-                {upcomingEvents[0] ? (
-                  <p className="mt-3 border-t border-slate-200 pt-3 text-slate-600">
-                    Next / {formatSignalDate(upcomingEvents[0].date)} · {upcomingEvents[0].title}
-                  </p>
-                ) : (
-                  <p className="mt-3 border-t border-slate-200 pt-3 text-slate-500">No upcoming events published</p>
-                )}
-              </aside>
-            </div>
-
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4 font-mono text-[10px] font-semibold uppercase tracking-[0.17em] text-slate-500 sm:text-[10px]">
-              <span>{String(societies.length).padStart(2, "0")} communities · Thrissur · Kerala</span>
-              <span className="hidden text-slate-600 sm:block">Search · switch views · jump by index ↓</span>
-            </div>
-          </section>
-
-          <div id="society-directory" data-testid="society-directory-controls" className="sticky top-0 z-20 md:top-24 scroll-mt-24 bg-white/94 backdrop-blur-xl">
-          {societies.length > 0 && <section data-testid="society-network" className="hidden border-b border-slate-200 py-4 md:block" aria-label="Society network status">
-            <div className="flex items-center justify-between gap-6 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
-              <p
-                key={activeSociety?.id ?? "network-idle"}
-                className="enter-fade-only truncate"
-                style={{ animationDuration: reduceMotion ? "0ms" : "220ms" }}
-              >
-                {activeSociety
-                  ? `${String(activeIndex + 1).padStart(2, "0")} / ${String(societies.length).padStart(2, "0")} · ${activeSociety.slug.toUpperCase()} · ${activeSociety.name}`
-                  : `${String(societies.length).padStart(2, "0")} NODES · ONE STUDENT BRANCH`}
-              </p>
-              <p
-                key={activeActivity?.nextEvent?.slug ?? "activity-idle"}
-                className="enter-fade-only shrink-0 text-right"
-                style={{ animationDuration: reduceMotion ? "0ms" : "220ms" }}
-              >
-                {activeActivity?.nextEvent
-                  ? `NEXT / ${formatSignalDate(activeActivity.nextEvent.date)}`
-                  : upcomingEventCount > 0
-                    ? `${String(upcomingEventCount).padStart(2, "0")} UPCOMING EVENTS`
-                    : "DISCOVER · CONNECT · BUILD"}
-              </p>
-            </div>
-            <div className="relative mt-4 py-2">
-              <div
-                aria-hidden="true"
-                className={`absolute inset-x-0 top-1/2 h-px origin-left bg-slate-200 ${reduceMotion ? "" : "enter-grow-x"}`}
+            {i < chapters.length && (
+              <path
+                d={`M${x} 22V26L${next} 38V43`}
+                stroke="currentColor"
+                strokeWidth="1.4"
+                opacity=".6"
+                fill="none"
+                strokeDasharray={i >= current ? "2.5 3" : undefined}
               />
-              <div className="relative grid" style={{ gridTemplateColumns: `repeat(${societies.length}, minmax(0, 1fr))` }}>
-                {societies.map((society) => {
-                  const active = society.id === activeSocietyId;
-                  const accent = societyAccent(society.slug);
-                  const eventCount = activityBySociety[society.id]?.eventCount ?? 0;
-                  return (
-                    <button
-                      key={society.id}
-                      type="button"
-                      onPointerDown={(event) => {
-                        event.preventDefault();
-                        scrollToSociety(society.id);
-                      }}
-                      onClick={(event) => {
-                        if (event.detail === 0) scrollToSociety(society.id);
-                      }}
-                      onMouseEnter={() => setHoveredSocietyId(society.id)}
-                      onMouseLeave={() => setHoveredSocietyId(null)}
-                      onFocus={() => setHoveredSocietyId(society.id)}
-                      onBlur={() => setHoveredSocietyId(null)}
-                      title={society.name}
-                      data-society-node={society.slug.toLowerCase()}
-                      disabled={!filtered.some((entry) => entry.id === society.id)}
-                      aria-label={`${society.slug === "ieee-student-branch" ? "SB" : society.slug.toUpperCase()} — jump to ${society.name}${eventCount ? `, ${eventCount} upcoming ${eventCount === 1 ? "event" : "events"}` : ""}`}
-                      className="group/node flex min-h-11 flex-col items-center justify-center gap-2 disabled:cursor-default disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ieee-blue focus-visible:ring-offset-2"
-                    >
-                      <span className={`relative block rounded-full border transition-all duration-300 ${eventCount > 1 ? "h-3 w-3" : "h-2.5 w-2.5"} ${active ? `scale-[1.45] border-white ring-1 ring-slate-300 ${accent.line}` : eventCount ? `border-white ring-1 ring-slate-300 ${accent.line}` : "border-slate-300 bg-white"}`}>
-                        {eventCount > 1 && <span className="absolute inset-[-4px] rounded-full border opacity-35" style={{ borderColor: accent.color }} />}
-                        {eventCount === 1 && !active && <span className={`absolute inset-[-3px] rounded-full opacity-20 ${accent.line}`} />}
-                      </span>
-                      <span className="w-full truncate px-1 text-[10px] text-slate-600">{society.slug === "ieee-student-branch" ? "SB" : society.slug.toUpperCase()}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </section>}
-
-          <section className="border-b border-slate-200 py-3">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <label htmlFor="society-search" className="sr-only">Search societies</label>
-              <div className="relative min-w-0 flex-1">
-                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
-                <input type="search" id="society-search" readOnly={!ready} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search societies, fields or interests…" className="h-11 w-full border-0 bg-transparent pl-10 pr-12 text-base sm:pr-16 text-slate-900 outline-none transition placeholder:text-slate-500 focus:bg-slate-50/50 lg:text-sm" />
-                {query ? <button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="absolute right-0 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center text-slate-500 hover:bg-slate-100 hover:text-slate-700"><X className="h-4 w-4" /></button> : <kbd className="absolute right-3 top-1/2 hidden -translate-y-1/2 rounded border border-slate-200 bg-white px-2 py-1 font-mono text-[10px] text-slate-500 sm:block">/</kbd>}
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-3 px-1 sm:px-0">
-                <span role="status" className="font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-600 sm:pl-3">Showing {filtered.length} of {societies.length} communities</span>
-                <div className="flex border-l border-slate-200 pl-2" role="group" aria-label="Society view">
-                  <button type="button" aria-label="Grid view" title="Grid view (G)" aria-pressed={view === "grid"} onClick={() => chooseView("grid")} className={`inline-flex min-h-11 items-center justify-center gap-2 px-3 transition ${view === "grid" ? "text-slate-950" : "text-slate-500 hover:text-slate-700"}`}><Grid3X3 className="h-4 w-4" /><span className="text-xs font-semibold">Grid</span></button>
-                  <button type="button" aria-label="List view" title="List view (L)" aria-pressed={view === "list"} onClick={() => chooseView("list")} className={`inline-flex min-h-11 items-center justify-center gap-2 px-3 transition ${view === "list" ? "text-slate-950" : "text-slate-500 hover:text-slate-700"}`}><List className="h-4 w-4" /><span className="text-xs font-semibold">List</span></button>
-                </div>
-              </div>
-            </div>
-          </section>
-          </div>
-          <section className="mt-6 pb-20 sm:mt-8 sm:pb-28">
-            {filtered.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-300 bg-white/75 px-6 py-16 text-center">
-                <h2 className="text-2xl font-semibold tracking-tight text-slate-900">{societies.length ? "No communities match your search." : "The community directory is being updated."}</h2>
-                <p className="mt-3 text-sm leading-6 text-slate-600">{societies.length ? "Try a society name, abbreviation or area of interest." : "Community profiles will appear here when they are published."}</p>
-                {societies.length ? <button type="button" onClick={() => setQuery("")} className="mt-5 inline-flex min-h-11 items-center px-4 text-sm font-semibold text-ieee-blue hover:underline">Clear search</button> : <Link to="/events" className="mt-5 inline-flex min-h-11 items-center px-4 text-sm font-semibold text-ieee-blue hover:underline">Explore events</Link>}
-              </div>
-            ) : view === "grid" ? (
-              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-                {filtered.map((society) => (
-                  <div key={society.id}>
-                    <GridCard society={society} index={societies.indexOf(society)} total={societies.length} activity={activityBySociety[society.id]} onActivate={setHoveredSocietyId} />
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div>
-                {filtered.map((society) => (
-                  <div key={society.id}>
-                    <ListRow society={society} index={societies.indexOf(society)} activity={activityBySociety[society.id]} onActivate={setHoveredSocietyId} />
-                  </div>
-                ))}
-              </div>
             )}
-          </section>
-
-        </div>
-      </main>
-      <LiveActivitySection upcomingEvents={upcomingEvents} totalUpcoming={upcomingEventCount} activeCommunities={activeCommunityCount} />
-      <section data-testid="society-directory-end" className="relative z-20 border-y border-slate-200 bg-white">
-        <div className="mx-auto grid max-w-7xl gap-8 px-5 py-14 sm:px-6 sm:py-20 lg:grid-cols-[1fr_auto] lg:items-end">
+            {i === current ? (
+              <path fill="currentColor" d={`M${x - 6} 10l6 3 6-3-6 13Z`} />
+            ) : (
+              <circle
+                cx={x}
+                cy="16"
+                r="3.5"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                fill={i < current ? "currentColor" : "none"}
+              />
+            )}
+          </svg>
+          <span>{mobile ? label : i ? code(slug) : "Overview"}</span>
+        </a>
+      );
+    });
+  return (
+    <>
+      <Navbar />
+      <main className="sb-story" ref={main}>
+        <nav className="sb-rail" aria-label="Society index" ref={rail}>
+          <div className="sb-rail-title">
+            <List size={15} /> On this page
+          </div>
+          {links(false)}
+        </nav>
+        <button
+          type="button"
+          className="sb-picker"
+          aria-haspopup="dialog"
+          aria-controls="sb-index"
+          onClick={() => {
+            const panel = sheet.current!;
+            panel.showModal();
+            const nav = panel.querySelector("nav")!;
+            const selected = nav.querySelector<HTMLElement>("[aria-current]");
+            if (selected)
+              nav.scrollTop =
+                selected.offsetTop -
+                (nav.clientHeight - selected.offsetHeight) / 2;
+          }}
+        >
+          <List size={16} />
+          {chapters[active] ? (
+            <b>{code(chapters[active].slug)}</b>
+          ) : (
+            "Societies"
+          )}
+          <ChevronDown size={14} />
+        </button>
+        <dialog
+          className="sb-index"
+          id="sb-index"
+          ref={sheet}
+          aria-labelledby="sb-sheet-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) sheet.current?.close();
+          }}
+        >
           <div>
-            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.19em] text-slate-500">End / Society directory</p>
-            <h2 className="mt-4 max-w-2xl text-3xl font-semibold tracking-[-0.04em] text-slate-950 sm:text-4xl">Keep exploring IEEE Sahrdaya.</h2>
+            <div className="sb-sheet-head">
+              <h2 id="sb-sheet-title">Societies</h2>
+              <button
+                aria-label="Close society index"
+                onClick={() => sheet.current?.close()}
+              >
+                <X size={20} />
+              </button>
+            </div>
+            <nav aria-label="Society index">{links(true)}</nav>
           </div>
-          <div className="flex flex-wrap gap-x-7 gap-y-4 font-mono text-[10px] font-semibold uppercase tracking-[0.17em] text-slate-500">
-            <Link to="/events" className="inline-flex min-h-11 items-center transition hover:text-ieee-blue">Events ↗</Link>
-            <Link to="/#execom" className="inline-flex min-h-11 items-center transition hover:text-ieee-blue">Execom ↗</Link>
-            <a href="#societies-top" className="inline-flex min-h-11 items-center transition hover:text-ieee-blue">Back to top ↑</a>
+        </dialog>
+        <header id="overview">
+          <div className="sb-stage">
+            <ChapterOrbit labels={chapters.map((c) => code(c.slug))} />
+            <div className="sb-heading">
+              <p>IEEE Sahrdaya</p>
+              <h1>
+                Societies <br />
+                &amp; affinity groups
+              </h1>
+              {chapters[0] && (
+                <a
+                  className="sb-start"
+                  onClick={(event) => jumpToChapter(event, chapters[0]!.slug)}
+                  href={`#${chapters[0].slug}`}
+                >
+                  Explore communities <ArrowDown size={17} />
+                </a>
+              )}
+            </div>
+            <div className="sb-logos">
+              <SocietyStrip societies={chapters} surface="photo" className="" />
+            </div>
           </div>
-        </div>
-      </section>
+        </header>
+        {chapters[0] && (
+          <div
+            className="sb-break"
+            style={
+              {
+                "--ink": colours[chapters[0].slug] || "#103254",
+              } as CSSProperties
+            }
+          >
+            <Pixels />
+          </div>
+        )}
+        {chapters.map((c, i) => (
+          <Chapter key={c.id} chapter={c} index={i} />
+        ))}
+      </main>
       <Footer />
-    </div>
+    </>
   );
 }

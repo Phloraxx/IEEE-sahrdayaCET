@@ -1,3 +1,4 @@
+import "@/features/societies/profile.css";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -78,7 +79,7 @@ function EventVisual({ event, society }: { event: SocietyEvent; society: Society
 export function SocietyDetailView({ page, directory }: SocietyDetailViewProps) {
   const { society, members, events } = page;
   const palette = getSocietyPalette(society.slug);
-  const code = societyCode(society.slug);
+  const code = society.slug === "ieee-student-branch" ? "SB" : societyCode(society.slug);
   const { user } = useAuth();
   const workspace = useQuery({
     queryKey: ["workspace-me", user?.id],
@@ -104,7 +105,7 @@ export function SocietyDetailView({ page, directory }: SocietyDetailViewProps) {
   );
   const activity = [...upcoming, ...archive];
   const featuredEvent = activity[0];
-  const activityRows = activity.slice(featuredEvent ? 1 : 0, 7);
+  const activityRows = activity.slice(1);
   const directoryIndex = Math.max(0, directory.findIndex((item) => item.slug === society.slug));
   const previous = directoryIndex > 0 ? directory[directoryIndex - 1] : null;
   const next = directoryIndex >= 0 && directoryIndex < directory.length - 1 ? directory[directoryIndex + 1] : null;
@@ -112,12 +113,11 @@ export function SocietyDetailView({ page, directory }: SocietyDetailViewProps) {
   const heroSummary = bio.length > 220
     ? `${bio.slice(0, 220).replace(/\s+\S*$/, "").trim()}…`
     : bio;
-  const hiddenActivityCount = Math.max(0, activity.length - (featuredEvent ? 1 : 0) - activityRows.length);
 
   return (
     <div className="min-h-screen bg-[#f7f8f8] text-[#111315] selection:bg-[#00629B] selection:text-white">
       <Navbar />
-      <main>
+      <main className="chapter-profile">
 
       <section data-testid="society-profile-hero" className="relative overflow-hidden border-b border-black/10 bg-[#f7f8f8]">
         <div className="pointer-events-none absolute inset-0 opacity-[0.26] [background-image:radial-gradient(circle_at_center,rgba(12,35,52,.18)_0.7px,transparent_0.8px)] [background-size:24px_24px]" />
@@ -142,7 +142,7 @@ export function SocietyDetailView({ page, directory }: SocietyDetailViewProps) {
               <div className="mt-8 flex flex-wrap gap-x-6 gap-y-3 text-[10px] font-bold uppercase tracking-[0.18em]">
                 <a href="#about" className="inline-flex min-h-11 items-center gap-2 text-black/60 transition hover:text-black">About {code} <ArrowRight className="h-3.5 w-3.5" /></a>
                 <a href="#people" className="group inline-flex min-h-11 items-center gap-2 text-black/60 transition hover:text-black">Meet the people <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-1" /></a>
-                <a href="#activity" className="group inline-flex min-h-11 items-center gap-2 text-black/60 transition hover:text-black">See activity <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-1" /></a>
+                <a href="#activity" className="group inline-flex min-h-11 items-center gap-2 text-black/60 transition hover:text-black">See events <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-1" /></a>
                 {society.defaultWhatsappLink && (
                   <a href={society.defaultWhatsappLink} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2" style={{ color: palette.accent }}>Join community <ExternalLink className="h-3.5 w-3.5" /></a>
                 )}
@@ -181,6 +181,12 @@ export function SocietyDetailView({ page, directory }: SocietyDetailViewProps) {
         </div>
       </section>
 
+      <nav aria-label="Chapter sections" className="chapter-tabs">
+        <a href="#about">About</a>
+        <a href="#people">People · {members.length}</a>
+        <a href="#activity">Events · {activity.length}</a>
+      </nav>
+
       {society.bannerUrl && (
         <figure className="mx-auto max-w-[1440px] border-x border-b border-black/10 bg-[#111315]">
           <div className="relative aspect-[16/8] overflow-hidden sm:aspect-[16/6] lg:aspect-[16/5]">
@@ -195,7 +201,7 @@ export function SocietyDetailView({ page, directory }: SocietyDetailViewProps) {
         <div className="mx-auto grid max-w-[1440px] gap-8 border-b border-black/10 px-5 py-16 sm:px-8 sm:py-20 lg:grid-cols-12 lg:px-12 lg:py-24">
           <div className="lg:col-span-4">
             <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em]" style={{ color: palette.accent }}>01 / Mission</p>
-            <h2 className="mt-4 max-w-sm text-4xl font-semibold leading-[0.95] tracking-[-0.055em] sm:text-5xl">What {code} is here to advance.</h2>
+            <h2 className="mt-4 max-w-sm text-4xl font-semibold leading-[0.95] tracking-[-0.055em] sm:text-5xl">About {code}.</h2>
           </div>
           <div className="lg:col-span-7 lg:col-start-6">
             <p className="text-xl leading-[1.55] tracking-[-0.02em] text-black/68 sm:text-2xl">{bio}</p>
@@ -263,7 +269,7 @@ export function SocietyDetailView({ page, directory }: SocietyDetailViewProps) {
           <div className="grid gap-7 border-b border-black/12 pb-10 lg:grid-cols-12 lg:items-end">
             <div className="lg:col-span-8">
               <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em]" style={{ color: palette.accent }}>03 / Activity</p>
-              <h2 className="mt-4 text-5xl font-semibold leading-[0.9] tracking-[-0.065em] sm:text-6xl lg:text-7xl">Built, taught, tested.</h2>
+              <h2 className="mt-4 text-5xl font-semibold leading-[0.9] tracking-[-0.065em] sm:text-6xl lg:text-7xl">Events by {code}.</h2>
             </div>
             <div className="flex items-center gap-5 lg:col-span-4 lg:justify-self-end">
               {canEdit && <a href={`/admin/events/new?society=${society.id}`} className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.17em]" style={{ color: palette.accent }}><Plus className="h-4 w-4" /> Add event</a>}
@@ -300,12 +306,6 @@ export function SocietyDetailView({ page, directory }: SocietyDetailViewProps) {
                       </div>
                     </div>
                   ))}
-                  {hiddenActivityCount > 0 && (
-                    <Link to={`/events?society=${encodeURIComponent(society.name)}#event-archive`} className="group flex items-center justify-between border-b border-black/10 py-5 text-[10px] font-bold uppercase tracking-[0.17em] text-black/60 transition hover:text-black">
-                      <span>+ {hiddenActivityCount} more {hiddenActivityCount === 1 ? "record" : "records"} in the programme archive</span>
-                      <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
-                    </Link>
-                  )}
                 </div>
               )}
             </>
