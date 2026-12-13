@@ -156,7 +156,7 @@ dialog.infinia-viewer::backdrop{background:#08080bf0}
 /* Festival landing page — leave edition treatments independent. */
 .festival-cover {
   position:relative; isolation:isolate; display:flex; flex-direction:column; justify-content:flex-end;
-  min-height:100svh; padding:100px 5vw max(3.5svh,24px); color:#fffdf7; background:#141211;
+  min-height:100svh; padding:100px 5vw max(3.5svh,24px); color:#fffdf7; background:#141211 url(/media/infinia/techx-2024-film-1.webp) center 56% / cover no-repeat;
 }
 .festival-cover video,.festival-cover::after { position:absolute; inset:0; width:100%; height:100%; z-index:-2; object-fit:cover; object-position:50% 56% }
 .festival-cover::after {
@@ -203,3 +203,7 @@ dialog.infinia-viewer::backdrop{background:#08080bf0}
     @keyframes festival-arrive { from { translate: 0 24px; opacity: 0 } }
   }
 }
+
+.festival-film-control { position:absolute; top:100px; right:5vw; min-height:44px; min-width:64px; padding:0 16px; border:1px solid #fff9; border-radius:999px; background:#090804cc; color:white; font-size:13px; font-weight:600; }
+.festival-film-control:focus-visible { outline:2px solid white; outline-offset:3px; }
+@media (width < 48rem) { .festival-film-control { top:24px } }
