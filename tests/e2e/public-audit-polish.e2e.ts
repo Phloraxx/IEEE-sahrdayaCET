@@ -117,7 +117,7 @@ test('mobile sign-in closes back to the More control', async ({ page }) => {
   const signIn = page.getByRole('dialog', { name: 'SIGN IN', exact: true });
   await expect(signIn).toBeVisible();
   await signIn.evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
-  for (const [width, height] of [[390, 844], [320, 480], [375, 667]]) {
+  for (const [width, height] of [[390, 844], [320, 480], [375, 667]] as const) {
     await page.setViewportSize({ width, height });
     const rect = (await signIn.boundingBox())!;
     expect(rect.x).toBeGreaterThanOrEqual(16);
