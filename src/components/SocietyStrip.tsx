@@ -35,7 +35,7 @@ const DERIVED_SOCIETIES = new Set([
   "wie",
 ]);
 
-function logoSrc(society: SocietyStripItem): string | undefined {
+export function logoSrc(society: SocietyStripItem): string | undefined {
   if (DERIVED_SOCIETIES.has(society.slug)) return `/society-logos/${society.slug}.png`;
   return society.logoUrl;
 }

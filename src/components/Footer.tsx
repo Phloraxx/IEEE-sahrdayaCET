@@ -248,7 +248,7 @@ const Footer: React.FC<FooterProps> = ({ mobileActionClearance = false }) => {
           <nav aria-label="Branch and attendee links" className="flex flex-wrap items-center justify-center gap-x-6 gap-y-1">
             {[
               { label: "About Us", href: "/about" },
-              { label: "Team", href: "/full-execom" },
+              { label: "Team", href: "/societies#core-team" },
               { label: "Contact Us", href: "/contact" },
               { label: "Verify a certificate", href: "/verify" },
             ].map(link => <Link key={link.href} to={link.href} className="inline-flex min-h-11 items-center text-sm font-semibold text-white/80 hover:text-white">{link.label}</Link>)}

@@ -17,7 +17,7 @@ test.describe('Public pages smoke', () => {
     expect(response?.ok()).toBeTruthy()
   })
 
-  test('full execom page SSRs portfolio links', async ({ page }) => {
+  test('societies SSRs portfolio links from legacy bookmarks', async ({ page }) => {
     test.setTimeout(60_000)
 
     const rawResponse = await page.request.get('/full-execom')
@@ -34,19 +34,8 @@ test.describe('Public pages smoke', () => {
     }).first()
     await expect(cardPortfolio).toBeVisible()
 
-    // The card content is the accessible name (no aria-label override), so the
-    // member name alone is enough to target it.
-    const member = page.getByRole('button', {
-      name: /Portfolio Smoke Member/,
-    }).first()
-    await member.click()
-
-    const dialog = page.getByRole('dialog', { name: 'Portfolio Smoke Member' })
-    const modalPortfolio = dialog.getByRole('link', { name: /portfolio/i })
-    await expect(modalPortfolio).toHaveAttribute(
-      'href',
-      'https://example.com/execom-portfolio',
-    )
+    await expect(page).toHaveURL(/societies#core-team$/)
+    await expect(cardPortfolio).toHaveAttribute('href', 'https://example.com/execom-portfolio')
   })
 })
 
