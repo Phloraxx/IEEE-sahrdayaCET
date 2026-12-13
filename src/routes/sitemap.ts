@@ -57,7 +57,6 @@ export async function loader() {
     ...FLAGSHIPS.filter(flagship => flagship.slug === "altair").map(flagship => urlEntry(`/flagships/${flagship.slug}`)),
     ...FLAGSHIP_TIMELINE.map(item => urlEntry(item.href)),
     urlEntry("/societies"),
-    urlEntry("/full-execom"),
     urlEntry("/about"),
     urlEntry("/contact"),
     urlEntry("/pricing"),

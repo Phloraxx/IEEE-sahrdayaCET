@@ -321,7 +321,7 @@ export interface ExecomRow {
  * (`execom.pb.js`) strips them from public responses, and doing it in the SELECT
  * is stronger than doing it in a hook.
  */
-/** The whole execom list, memoised. Read by the home page and `/full-execom`. */
+/** The whole execom list, memoised. Read by the home page. */
 export const listExecom = ttlMemo(async function listExecom(): Promise<ExecomRow[]> {
 	const result = await query<ExecomRow>(
 		`SELECT id, society_id, name, position, department, batch, section, section_id,
@@ -331,6 +331,19 @@ export const listExecom = ttlMemo(async function listExecom(): Promise<ExecomRow
 	);
 	return result.rows;
 });
+
+/** Batch the visible society profiles. Unassigned core members have no public contact profile. */
+export async function listSocietyTeams() {
+	const result = await query<Pick<ExecomRow, "id" | "society_id" | "section_id" | "name" | "position" | "photo" | "linkedin" | "instagram" | "portfolio" | "email" | "phone">>(
+		`SELECT e.id, e.society_id, e.section_id, e.name, e.position, e.photo, e.linkedin, e.instagram, e.portfolio,
+		        CASE WHEN s.id IS NOT NULL THEN e.email END AS email,
+		        CASE WHEN s.id IS NOT NULL THEN e.phone END AS phone
+		   FROM execom e LEFT JOIN societies s ON s.id = e.society_id AND s.is_hidden = 0
+		  WHERE s.id IS NOT NULL OR (e.society_id IS NULL AND e.section_id = 'core')
+		  ORDER BY e.sort_order, e.name`,
+	);
+	return result.rows;
+}
 
 /** Directory members for one society, including contact details (society page). */
 export async function listExecomForSociety(societyId: string): Promise<ExecomRow[]> {

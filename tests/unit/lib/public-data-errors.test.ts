@@ -14,14 +14,14 @@ const {
   listPublicSocieties,
   getPublicEventBySlug,
   getEventById,
-  listExecom,
+  listSocietyTeams,
   listPublishedBlogs,
 } = vi.hoisted(() => ({
   listPublicEvents: vi.fn(),
   listPublicSocieties: vi.fn(),
   getPublicEventBySlug: vi.fn(),
   getEventById: vi.fn(),
-  listExecom: vi.fn(),
+  listSocietyTeams: vi.fn(),
   listPublishedBlogs: vi.fn(),
 }));
 
@@ -31,7 +31,7 @@ vi.mock('@/server/public/repo.server', () => ({
   getPublicEventBySlug,
   getEventById,
   listUpcomingEvents: listPublicEvents,
-  listExecom,
+  listSocietyTeams,
   countExecom: vi.fn().mockResolvedValue(0),
   listPublishedBlogs,
   listPublishedBlogsForSociety: vi.fn().mockResolvedValue([]),
@@ -48,14 +48,14 @@ vi.mock('@/lib/logger', () => ({ logError: vi.fn() }));
 import { fetchEvents, fetchEventBySlug } from '@/server/public/events.server';
 import { fetchSocieties } from '@/server/public/societies.server';
 import { loader as registerLoader } from '@/routes/register.$eventId';
-import { loader as directoryLoader } from '@/routes/full-execom';
+import { loader as directoryLoader } from '@/routes/societies';
 import { loader as pricingLoader } from '@/routes/pricing';
 
 beforeEach(() => {
   vi.clearAllMocks();
   listPublicEvents.mockResolvedValue([]);
   listPublicSocieties.mockResolvedValue([]);
-  listExecom.mockResolvedValue([]);
+  listSocietyTeams.mockResolvedValue([]);
 });
 
 /** A minimal EventRow as the repo returns it. */
@@ -133,7 +133,7 @@ describe('public data failure semantics', () => {
 
   it('keeps directory failures out of normal empty states', async () => {
     // The directory reads the execom table.
-    listExecom.mockRejectedValue(new Error('service unavailable'));
+    listSocietyTeams.mockRejectedValue(new Error('service unavailable'));
     await expect(directoryLoader()).rejects.toMatchObject({ status: 503 });
   });
 
