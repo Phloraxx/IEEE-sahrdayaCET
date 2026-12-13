@@ -614,3 +614,50 @@
   ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
   ::view-transition-old(root) { display: none; }
 }
+
+/* Split the surfaces, not the link hit areas. React Router can insert
+   prefetch links between anchors, so use the tab index for neighbours. */
+.branch-tab::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: white;
+}
+.branch-tab:first-of-type::before,
+.branch-tab[data-after]::before {
+  border-radius: 12px 0 0 12px;
+}
+.branch-tab[data-after]::before { left: 7px; }
+.branch-tab[data-before]::before {
+  right: 7px;
+  border-top-right-radius: 12px;
+  border-bottom-right-radius: 12px;
+}
+.branch-tab[data-split]::before {
+  inset-inline: 7px;
+  border-radius: 12px;
+  background: #00629b;
+}
+.branch-tab[data-split]:first-of-type::before { left: 0; }
+.branch-tab[data-split]:first-of-type > span,
+.branch-tab[data-before] > span { translate: -3.5px 0; }
+.branch-tab[data-after] > span { translate: 3.5px 0; }
+nav:has(.branch-tab:last-of-type[data-split]) + .branch-account {
+  transform: translateX(7px);
+  border-radius: 12px;
+}
+nav:has(+ .branch-account:empty) .branch-tab:last-of-type::before {
+  border-top-right-radius: 12px;
+  border-bottom-right-radius: 12px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .branch-account { transition: transform 300ms cubic-bezier(.2,.85,.25,1), border-radius 260ms; }
+  .branch-tab::before {
+    transition: inset 300ms cubic-bezier(.2,.85,.25,1), border-radius 260ms, background-color 150ms;
+  }
+  .branch-tab > span { transition: translate 300ms cubic-bezier(.2,.85,.25,1); }
+  .branch-tab > .branch-glyph { transition: translate 300ms cubic-bezier(.2,.85,.25,1), transform 260ms cubic-bezier(.2,.9,.35,1.6); }
+  .branch-tab:is(:hover, :focus-visible) .branch-glyph { transform: translateY(-1px) rotate(-6deg); }
+  .branch-tab:active .branch-glyph { transform: scale(.84); transition-duration: 80ms; }
+}
