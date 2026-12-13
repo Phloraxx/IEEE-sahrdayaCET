@@ -48,9 +48,6 @@ function PartnerLogo({
 }
 
 const policyLinks = [
-  { label: "About Us", href: "/about" },
-  { label: "Infinia", href: "/infinia" },
-  { label: "Contact Us", href: "/contact" },
   { label: "Programme Fees", href: "/pricing" },
   { label: "Shipping & Delivery", href: "/shipping-and-delivery-policy" },
   { label: "Terms & Conditions", href: "/terms-and-conditions" },
@@ -113,9 +110,9 @@ const Footer: React.FC<FooterProps> = ({ mobileActionClearance = false }) => {
 
               {/* Quick Links */}
               <div className="md:col-span-3 md:col-start-7">
-                <div className="font-mono text-[10px] font-bold tracking-[0.3em] text-white/85 uppercase mb-6">
+                <h3 className="mb-6 font-sans text-base font-semibold tracking-tight text-white md:text-lg">
                   Quick Links
-                </div>
+                </h3>
                 <nav className="grid grid-cols-2 gap-x-5 gap-y-1 md:flex md:flex-col md:space-y-4">
                   {[
                     {
@@ -159,9 +156,9 @@ const Footer: React.FC<FooterProps> = ({ mobileActionClearance = false }) => {
 
               {/* Contact */}
               <div className="md:col-span-4 md:col-start-10">
-                <div className="font-mono text-[10px] font-bold tracking-[0.3em] text-white/85 uppercase mb-6">
+                <h3 className="mb-6 font-sans text-base font-semibold tracking-tight text-white md:text-lg">
                   Contact
-                </div>
+                </h3>
                 <div className="space-y-2 md:space-y-4">
                   <a
                     href="mailto:ieee@sahrdaya.ac.in"
@@ -199,7 +196,7 @@ const Footer: React.FC<FooterProps> = ({ mobileActionClearance = false }) => {
             </div>
           </div>
           {/* Logos Row */}
-          <div className="border-b border-white/10 py-7 md:py-10">
+          <div className="pt-7 pb-5 md:pt-10 md:pb-7">
             <div className="grid grid-cols-3 items-stretch divide-x divide-white/40 sm:flex sm:items-center sm:justify-center sm:gap-8 sm:divide-x-0 md:gap-16">
               <a
                 href="https://ieee-link.org/"
@@ -248,18 +245,17 @@ const Footer: React.FC<FooterProps> = ({ mobileActionClearance = false }) => {
             </div>
           </div>
 
-          <nav aria-label="Branch and attendee links" className="flex flex-wrap items-center justify-center gap-x-6 gap-y-1 border-b border-white/10 py-5">
+          <nav aria-label="Branch and attendee links" className="flex flex-wrap items-center justify-center gap-x-6 gap-y-1">
             {[
-              { label: "Events", href: "/events" },
-              { label: "Societies & Affinity Groups", href: "/societies" },
+              { label: "About Us", href: "/about" },
               { label: "Team", href: "/full-execom" },
-              { label: "My events", href: "/my-events" },
+              { label: "Contact Us", href: "/contact" },
               { label: "Verify a certificate", href: "/verify" },
             ].map(link => <Link key={link.href} to={link.href} className="inline-flex min-h-11 items-center text-sm font-semibold text-white/80 hover:text-white">{link.label}</Link>)}
           </nav>
 
           {/* Policy Links */}
-          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-b border-white/10 py-4 md:gap-x-6 md:gap-y-3 md:py-5">
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-b border-white/10 pt-2 pb-6 md:gap-x-6 md:gap-y-3 md:pt-3 md:pb-9">
             {policyLinks.map((policy) => (
               <Link
                 key={policy.href}
