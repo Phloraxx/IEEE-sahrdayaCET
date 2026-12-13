@@ -1,70 +1,65 @@
 import { expect, test } from '@playwright/test'
 
 test.describe('societies directory', () => {
-  test('page opens with a shallow editorial entrance and visible directory', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 })
+  test.use({ viewport: { width: 1440, height: 900 } })
+
+  test.beforeEach(async ({ page }) => {
     await page.goto('/societies', { waitUntil: 'networkidle' })
-
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('A home for the communities')
-    const entrance = page.getByTestId('society-antihero')
-    await expect(entrance).toBeVisible()
-    await expect(entrance).toContainText('A home for the communities that build beyond the classroom.')
-    await expect(entrance.getByLabel('Branch activity summary')).toBeVisible()
-    await expect(entrance.locator('img')).toHaveCount(0)
-    await expect(page.getByTestId('society-field-hero')).toHaveCount(0)
-
-    const firstCard = page.locator('[data-society-id]').first()
-    const cardBox = await firstCard.boundingBox()
-    expect(cardBox).not.toBeNull()
-    expect(cardBox?.y ?? 9999).toBeLessThan(900)
-
-    await expect(page.locator('img[alt="IEEE SB Logo"]')).toBeVisible()
-    await expect(page.locator('img[alt="Sahrdaya Logo"]')).toBeVisible()
-
-    const liveBg = await page.getByTestId('society-live-activity').evaluate((node) => getComputedStyle(node).backgroundColor)
-    const endBg = await page.getByTestId('society-directory-end').evaluate((node) => getComputedStyle(node).backgroundColor)
-    expect(endBg).not.toBe(liveBg)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Societies & affinity groups')
   })
 
-  test('network nodes jump to and focus society entries', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 })
-    await page.goto('/societies', { waitUntil: 'networkidle' })
-
-    const nodes = page.locator('[data-society-node]')
-    expect(await nodes.count()).toBeGreaterThan(3)
-    const target = nodes.nth(Math.min(9, (await nodes.count()) - 1))
-    const slug = await target.getAttribute('data-society-node')
-    await target.click()
-    await page.waitForTimeout(900)
-
-    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(300)
-    expect(await page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.societyId || '')).not.toBe('')
-    await expect(page.getByTestId('society-network')).toContainText((slug || '').toUpperCase())
+  test('overview opens the first chapter and exposes the inline committee', async ({ page }) => {
+    const start = page.getByRole('link', { name: 'Explore communities' })
+    const first = page.locator('main section[aria-labelledby]').first()
+    await expect(start).toHaveAttribute('href', `#${await first.getAttribute('id')}`)
+    await start.click()
+    await expect(first).toBeInViewport()
+    const wie = page.getByRole('region', { name: 'Women in Engineering' })
+    await expect(wie.getByRole('heading', { name: /^Execom/ })).toBeVisible()
+    await expect(wie.locator('figcaption').filter({ hasText: 'Sneha Thomas' })).toContainText('Treasurer')
+    await expect(wie.getByRole('link', { name: 'Full profile' })).toHaveAttribute('href', '/societies/wie')
   })
 
-  test('keyboard view/search controls remain usable', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 900 })
-    await page.goto('/societies', { waitUntil: 'networkidle' })
-    await page.keyboard.press('l')
-    await expect(page.getByRole('button', { name: 'List view' })).toHaveAttribute('aria-pressed', 'true')
-    const societyName = (await page.locator('[data-society-id] h2').first().innerText()).trim()
-    await page.keyboard.press('/')
-    await expect(page.locator('#society-search')).toBeFocused()
-    await page.keyboard.type(societyName)
-    await expect(page.locator('#society-search')).toHaveValue(societyName)
-    await expect(page.locator('[data-society-id]')).toHaveCount(1)
-    await expect(page.locator('[data-society-id] h2')).toHaveText(societyName)
-    await page.keyboard.press('Escape')
-    await expect(page.locator('#society-search')).toHaveValue('')
+  test('rail tracks the chapter in view even when scrolling without a click', async ({ page }) => {
+    const rail = page.getByRole('navigation', { name: 'Society index' })
+    const overview = rail.getByRole('link', { name: 'Overview' })
+    await expect(overview).toHaveAttribute('aria-current', 'location')
+    await page.locator('#ras').evaluate(node => node.scrollIntoView({ behavior: 'instant' }))
+    await expect(rail.getByRole('link', { name: 'Robotics & Automation' })).toHaveAttribute('aria-current', 'location')
+    await expect(overview).not.toHaveAttribute('aria-current', 'location')
+    await overview.click()
+    await expect(overview).toHaveAttribute('aria-current', 'location')
   })
 
-  test('mobile stays overflow-free without desktop network chrome', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 })
-    await page.goto('/societies', { waitUntil: 'networkidle' })
-    await expect(page.getByTestId('society-network')).toBeHidden()
-    await expect(page.getByTestId('society-antihero')).toBeVisible()
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('A home for the communities')
-    await expect(page.locator('#society-search')).toBeVisible()
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+  test('keyboard navigation activates a chapter and updates its URL', async ({ page }) => {
+    const rail = page.getByRole('navigation', { name: 'Society index' })
+    const link = rail.getByRole('link', { name: 'Women in Engineering' })
+    await link.focus()
+    await expect(link).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(/#wie$/)
+    await expect(link).toHaveAttribute('aria-current', 'location')
+    await expect(page.locator('#wie h2')).toBeInViewport()
+  })
+
+  test.describe('mobile', () => {
+    test.use({ viewport: { width: 390, height: 844 } })
+
+    test('index closes on Escape and navigates without horizontal overflow', async ({ page }) => {
+      const picker = page.getByRole('button', { name: 'Societies', exact: true })
+      const dialog = page.getByRole('dialog', { name: 'Societies' })
+      await expect(page.getByRole('navigation', { name: 'Society index' })).toBeHidden()
+      await picker.click()
+      await expect(dialog).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(dialog).toBeHidden()
+      await expect(picker).toBeFocused()
+      await picker.click()
+      await dialog.getByRole('link', { name: 'Robotics & Automation' }).click()
+      await expect(dialog).toBeHidden()
+      await expect(page).toHaveURL(/#ras$/)
+      await expect(page.locator('#ras h2')).toBeInViewport()
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+    })
   })
 })

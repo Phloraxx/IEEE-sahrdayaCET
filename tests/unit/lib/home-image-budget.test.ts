@@ -18,10 +18,9 @@ describe("home page cold-load images", () => {
     // ~200px cards on phones, 270px above `sm`; no larger variant is painted.
     expect(carousel).toContain('const PORTRAIT_SIZES = "(min-width: 640px) 270px, 200px";');
 
-    // The same directory on /full-execom used the original uploads.
-    const directory = read("src/features/execom/ExecomClient.tsx");
+    const directory = read("src/features/societies/Team.tsx");
     expect(directory).toContain("buildSrcSet");
-    expect(directory).toContain("EXECOM_PORTRAIT_SIZES");
+    expect(directory).toContain("270px, 200px");
     // Society member portraits are uploads too.
     expect(read("src/components/societies/SocietyDetailView.tsx")).toContain("buildSrcSet");
   });

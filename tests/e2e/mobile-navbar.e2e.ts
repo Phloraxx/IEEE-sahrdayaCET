@@ -50,7 +50,7 @@ test.describe("mobile public navigation", () => {
 
     const dialog = page.getByRole("dialog", { name: "Site navigation" });
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole("link", { name: "Execom" })).toHaveAttribute("href", "/full-execom");
+    await expect(dialog.getByRole("link", { name: "Execom" })).toHaveCount(0);
     await expect(dialog.getByRole("link", { name: /^(home|events|infinia|societies)$/i })).toHaveCount(0);
     await expect(dialog.getByRole("button", { name: "Sign in" })).toBeVisible();
     // Deterministic settle: the sheet entrance animation shifts geometry
@@ -85,7 +85,7 @@ test.describe("mobile public navigation", () => {
       );
     expect(
       targetHeights.filter((height) => height >= 44).length,
-    ).toBeGreaterThanOrEqual(7);
+    ).toBeGreaterThanOrEqual(6);
     expect(
       await page.evaluate(() => getComputedStyle(document.body).overflow),
     ).toBe("hidden");

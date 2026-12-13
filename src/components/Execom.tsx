@@ -185,7 +185,11 @@ function useCardMetrics() {
     : { card: CARD_WIDTH, gap: GAP };
 }
 
-const DragCarousel: React.FC<{ members: Member[] }> = ({ members }) => {
+export function DragCarousel<T extends { id: string }>({ members, renderCard, controls = true }: {
+  members: T[];
+  renderCard: (member: T, index: number, duplicate: boolean) => React.ReactNode;
+  controls?: boolean;
+}) {
   const reduceMotion = useHydratedReducedMotion();
   const { card: cardWidth, gap } = useCardMetrics();
   const itemSize = cardWidth + gap;
@@ -367,16 +371,16 @@ const DragCarousel: React.FC<{ members: Member[] }> = ({ members }) => {
               key={`${member.id}-${index}`}
               role={index < members.length ? "listitem" : "presentation"}
               aria-hidden={index >= members.length || undefined}
-              inert={index >= members.length}
+              inert={controls && index >= members.length}
               className="shrink-0 transition-transform duration-300 ease-out hover:-translate-y-2"
               style={{ width: `${cardWidth}px` }}
             >
-              <MemberCard member={member} index={index % members.length} duplicate={index >= members.length} />
+              {renderCard(member, index % members.length, index >= members.length)}
             </div>
           ))}
         </div>
       </div>
-      <div className="mt-2 flex items-center justify-end gap-2">
+      {controls && <div className="mt-2 flex items-center justify-end gap-2">
         <button
           type="button"
           onClick={() => nudge(-1)}
@@ -393,10 +397,10 @@ const DragCarousel: React.FC<{ members: Member[] }> = ({ members }) => {
         >
           <ChevronRight className="h-4 w-4" aria-hidden="true" />
         </button>
-      </div>
+      </div>}
     </div>
   );
-};
+}
 
 /* ── Main Execom Section ── */
 export const Execom: React.FC<{ members: ExecomMemberDoc[] }> = ({
@@ -448,16 +452,16 @@ export const Execom: React.FC<{ members: ExecomMemberDoc[] }> = ({
 
         {/* Carousel */}
         <div>
-          {membersList.length ? <DragCarousel members={membersList} /> : <p className="mt-8 rounded-xl bg-gray-50 p-6 text-sm text-gray-600">The core team roster is not available here yet. Visit the full directory or contact the branch for current committee details.</p>}
+          {membersList.length ? <DragCarousel members={membersList} renderCard={(member, index, duplicate) => <MemberCard member={member} index={index} duplicate={duplicate} />} /> : <p className="mt-8 rounded-xl bg-gray-50 p-6 text-sm text-gray-600">The core team roster is not available here yet. Visit the full directory or contact the branch for current committee details.</p>}
         </div>
 
-        {/* View Full Execom */}
+        {/* View all teams */}
         <div className="mt-12 flex justify-center">
           <Link
-            to="/full-execom"
+            to="/societies#core-team"
             className="group relative inline-flex items-center justify-center px-8 py-3 font-mono text-sm uppercase tracking-widest text-white transition-all duration-300 bg-ieee-blue/90 hover:bg-ieee-blue rounded-full"
           >
-            <span>View Full Execom</span>
+            <span>View all teams</span>
             <ArrowUpRight className="ml-2 w-4 h-4 transition-transform duration-300 group-hover:translate-x-1 group-hover:-translate-y-1" />
           </Link>
         </div>

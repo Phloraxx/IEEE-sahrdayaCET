@@ -23,14 +23,6 @@ function InfiniaSymbol() {
   return <span className="block h-[13px] w-6 shrink-0 bg-current md:h-[11px] md:w-5" style={{ mask: "url(/infinia-symbol.svg) center / contain no-repeat" }} />;
 }
 
-function ExecutiveBadge({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <path fillRule="evenodd" d="M12 1.5 22 5v6c0 5.4-4.9 9.6-10 11.5C6.9 20.6 2 16.4 2 11V5L12 1.5Zm0 4-1.8 3.6-4 .6 2.9 2.8-.7 4 3.6-1.9 3.6 1.9-.7-4 2.9-2.8-4-.6L12 5.5Z" />
-    </svg>
-  );
-}
-
 function NavLabel({ label }: { label: string }) {
   if (label !== "INFINIA") return <span>{label}</span>;
   return <span className="inline-flex h-[1lh] items-center">
@@ -45,10 +37,8 @@ const navItems = [
   { label: "EVENTS", Glyph: DockEvents, href: "/events" },
   { label: "INFINIA", Glyph: InfiniaSymbol, href: "/infinia" },
   { label: "SOCIETIES", Glyph: DockSocieties, href: "/societies" },
-  { label: "EXECOM", Glyph: ExecutiveBadge, href: "/full-execom" },
 ];
 
-const mobilePrimaryItems = navItems.filter(item => item.href !== "/full-execom");
 
 const mobileHelpItems = [
   { label: "Contact & support", short: "Contact", href: "/contact", Glyph: MessageCircle },
@@ -315,7 +305,7 @@ export default function Navbar() {
         pathname === "/" && activeSection.includes(item.href.replace("/#", ""))
       );
     }
-    if (item.href === "/") return pathname === "/" && !hash;
+    if (item.href === "/") return pathname === "/";
     return pathname === item.href || pathname.startsWith(`${item.href}/`);
   };
 
@@ -324,19 +314,17 @@ export default function Navbar() {
   const highlighted = hovered ?? focused ?? navItems.find(isNavItemActive)?.href;
 
   const isMoreActive =
-    pathname === "/full-execom" ||
     pathname === "/flagships" || pathname.startsWith("/flagships/") ||
     pathname.startsWith("/my-events") ||
-    mobileHelpItems.some((item) => pathname === item.href) ||
-    (pathname === "/" && hash === "#execom");
+    mobileHelpItems.some((item) => pathname === item.href);
 
-  const activeTab = isMoreActive ? mobilePrimaryItems.length : mobilePrimaryItems.findIndex(isNavItemActive);
+  const activeTab = isMoreActive ? navItems.length : navItems.findIndex(isNavItemActive);
   const splitProps = (index: number) => ({
     "data-split": activeTab === index || undefined,
     "data-before": activeTab === index + 1 || undefined,
     "data-after": activeTab >= 0 && activeTab === index - 1 || undefined,
   });
-  const renderMobileTab = ({ label, href, Glyph }: (typeof mobilePrimaryItems)[number], index: number) => {
+  const renderMobileTab = ({ label, href, Glyph }: (typeof navItems)[number], index: number) => {
     const isActive = activeTab === index;
     return (
       <Link
@@ -366,9 +354,9 @@ export default function Navbar() {
         >
           <div className="mx-auto max-w-md drop-shadow-[0_4px_12px_rgba(0,26,48,0.18)]">
             <div className="flex items-stretch">
-              {mobilePrimaryItems.map(renderMobileTab)}
+              {navItems.map(renderMobileTab)}
               <button
-                  {...splitProps(mobilePrimaryItems.length)}
+                  {...splitProps(navItems.length)}
                   type="button"
                   ref={mobileMoreRef}
                   data-mobile-more-trigger
@@ -460,16 +448,6 @@ export default function Navbar() {
             <h2 id="mobile-site-navigation-title" className="sr-only">Site navigation</h2>
             <p id="mobile-site-navigation-description" className="sr-only">Branch links and account actions</p>
             <div className="p-2">
-              <Link
-                to="/full-execom"
-                aria-current={pathname === "/full-execom" ? "page" : undefined}
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex min-h-12 items-center gap-3 rounded-full px-4 text-base font-bold hover:bg-slate-100 aria-[current=page]:bg-slate-100"
-              >
-                <ExecutiveBadge className="size-5 text-[#00629B]" />
-                Execom
-                <ChevronRight className="ml-auto size-4 text-slate-500" />
-              </Link>
               <nav className="grid grid-cols-2 py-1" aria-label="Mobile help navigation">
                 {mobileHelpItems.map(({ href, label, short, Glyph }) => (
                   <Link key={href} to={href} aria-label={label}

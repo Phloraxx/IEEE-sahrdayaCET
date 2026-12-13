@@ -72,6 +72,9 @@ test.describe("release gate — HTTP contract", () => {
 	});
 
 	test("public pages server-render the seeded content", async ({ request }) => {
+		const legacy = await anonymous(request, "/full-execom");
+		expect(legacy.status()).toBe(301);
+		expect(legacy.headers().location).toBe("/societies#core-team");
 		const cases: Array<{ path: string; expect: RegExp[] }> = [
 			{ path: "/", expect: [/IEEE Sahrdaya/] },
 			{ path: "/events", expect: [/CI Release Gate Demo Event/] },
@@ -81,7 +84,6 @@ test.describe("release gate — HTTP contract", () => {
 			},
 			{ path: "/societies", expect: [/CI Test Society/] },
 			{ path: "/societies/ci-test-society", expect: [/CI Test Society/] },
-			{ path: "/full-execom", expect: [/<html/i] },
 			{ path: "/about", expect: [/<html/i] },
 		];
 

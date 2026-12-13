@@ -6,7 +6,7 @@ test('identity-first hero, directory navigation, and skip link are usable', asyn
   await expect(page.locator('main').getByRole('heading', { name: 'SAHRDAYA', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Explore events', exact: true })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Meet our communities', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('navigation', { name: 'Primary navigation', exact: true }).getByRole('link', { name: 'EXECOM' })).toHaveAttribute('href', '/full-execom');
+  await expect(page.getByRole('navigation', { name: 'Primary navigation', exact: true }).getByRole('link', { name: 'SOCIETIES' })).toHaveAttribute('href', '/societies');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Enter');
   await expect(page.locator('[data-page-content]').first()).toBeFocused();
