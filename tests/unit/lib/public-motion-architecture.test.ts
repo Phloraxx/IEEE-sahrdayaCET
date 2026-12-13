@@ -47,6 +47,22 @@ describe("public motion architecture", () => {
     expect(nav).not.toContain("<motion.");
   });
 
+  it("defers the figure counter chunk until the row nears the viewport", () => {
+    const chips = read("src/components/home/SpecChips.tsx");
+    // No static import: that put framer-motion into home's initial payload
+    // and blew the release-gate budget. The chunk may only be fetched by
+    // the proximity-gated dynamic import, never on mount/first render.
+    expect(chips).not.toContain('import { AnimatedCounter } from "@/components/ui/animated-counter"');
+    expect(chips).toContain('import("@/components/ui/animated-counter")');
+    expect(chips).toContain('const PREFETCH_ROOT_MARGIN = "600px"');
+    expect(chips).toContain("rootMargin: PREFETCH_ROOT_MARGIN");
+    // Reduced motion never loads it, and the vendored component stays the
+    // only place framer-motion is imported for this row.
+    expect(chips).not.toMatch(/from\s+["']framer-motion["']/);
+    expect(chips).toContain('window.matchMedia("(prefers-reduced-motion: reduce)")');
+    expect(read("src/components/ui/animated-counter.tsx")).toContain('from "framer-motion"');
+  });
+
   it("keeps the SustainX story and framer-motion off ordinary event pages", () => {
     const detail = read("src/routes/events.$slug.tsx");
     const routes = read("src/routes.ts");

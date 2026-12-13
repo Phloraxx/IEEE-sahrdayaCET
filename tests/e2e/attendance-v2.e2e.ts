@@ -1,3 +1,4 @@
+import QRCode from "qrcode";
 import { signIn } from "./support/session";
 import { fixtures, requireFixture } from "./support/fixtures";
 import { expect, test } from "@playwright/test";
@@ -10,7 +11,6 @@ const fixture = {
   attendeeName: requireFixture(registration.email ? "E2E Attendee" : "", "the attendance attendee"),
 };
 
-
 test.describe("Attendance V2 browser lifecycle", () => {
   test.describe.configure({ mode: "serial" });
 
@@ -19,7 +19,9 @@ test.describe("Attendance V2 browser lifecycle", () => {
   test("organizer turns a sessionless event into session attendance", async ({ page }) => {
     await signIn(page.context());
     await page.goto(`/admin/events/${fixture.eventId}?tab=attendance`);
-    await expect(page.getByText("Legacy single check-in is active", { exact: true })).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText("Legacy single check-in is active", { exact: true })).toBeVisible({
+      timeout: 10_000,
+    });
     await page.getByRole("button", { name: "Add session" }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByRole("heading", { name: "Add attendance session" })).toBeVisible();
@@ -29,7 +31,7 @@ test.describe("Attendance V2 browser lifecycle", () => {
     await expect(page.getByText("E2E Core Session", { exact: true })).toBeVisible();
     const scannerLink = page.getByRole("link", { name: "Open scanner" });
     await expect(scannerLink).toBeVisible();
-    scannerHref = await scannerLink.getAttribute("href") || "";
+    scannerHref = (await scannerLink.getAttribute("href")) || "";
     expect(scannerHref).toContain(`/admin/check-in?event=${fixture.eventId}&session=`);
 
     await page.getByRole("button", { name: "Attendees" }).click();
@@ -90,5 +92,39 @@ test.describe("Attendance V2 browser lifecycle", () => {
       document: document.documentElement.scrollWidth,
     }));
     expect(geometry.document).toBeLessThanOrEqual(geometry.viewport + 1);
+  });
+
+  test("a camera QR for the restored ticket reports a duplicate and stops scanning", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await signIn(page.context());
+    await page.goto(scannerHref);
+    await expect(page.locator("html")).toHaveAttribute("data-hydrated", "true");
+    // Supply actual video frames. Exercise the fallback decoder, URL parsing,
+    // assignment checks and recorded session without a physical device.
+    const code = await QRCode.toDataURL(`${f.baseURL  }/ticket/${  fixture.ticketId}`, { width: 440 });
+    await page.evaluate(async (data) => {
+      Object.defineProperty(window, "BarcodeDetector", { value: undefined });
+      const img = new Image();
+      img.src = data;
+      await img.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 440;
+      const ctx = canvas.getContext("2d")!;
+      navigator.mediaDevices.getUserMedia = async () => {
+        const stream = canvas.captureStream(15);
+        const timer = window.setInterval(() => {
+          if (!stream.active) window.clearInterval(timer);
+          else ctx.drawImage(img, 0, 0);
+        }, 90);
+        return stream;
+      };
+    }, code);
+    const start = page.getByRole("button", { name: "Start continuous scan" });
+    await start.click();
+    await expect(page.getByRole("alert")).toContainText("Attendee is already present for this session");
+    await expect(start).toBeVisible();
+    await expect(
+      page.getByText("Present", { exact: true }).locator("..").getByText("1", { exact: true }),
+    ).toBeVisible();
   });
 });

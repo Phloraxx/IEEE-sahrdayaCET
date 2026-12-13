@@ -17,7 +17,7 @@
  * not apply to them.
  */
 export const THEME_SCRIPT_HASH =
-  "sha256-Pt/n2axd+5lXpyJMbvmmHpXr44zXheeYYRRdMIAHr+A=";
+  "sha256-WSNiXoaQrpKZk3sLIsUgboEA1vMbD+eKUDSY94esF1o=";
 
 export function buildContentSecurityPolicy(nonce?: string): string {
   // Development keeps `unsafe-inline` because Vite's HMR client injects inline

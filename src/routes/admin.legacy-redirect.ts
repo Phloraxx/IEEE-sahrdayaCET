@@ -18,9 +18,8 @@ const STATIC: Record<string, string> = {
   "/admin/execom/new": "/admin/people?tab=execom&member=new",
   "/admin/registrations": "/admin/events/registrations",
   "/admin/certificates": "/admin/events/certificates",
-  "/admin/societies": "/admin/website",
-  "/admin/societies/new": "/admin/website?society=new",
-};
+  "/admin/societies/new": "/admin/societies?society=new",
+  };
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const path = new URL(request.url).pathname.replace(/\/+$/, "") || "/admin";
@@ -30,7 +29,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
   // A concrete society or committee member keeps its identity in the tab state.
   const society = /^\/admin\/societies\/([^/]+)\/edit$/.exec(path);
-  if (society) return redirect(`/admin/website?society=${encodeURIComponent(society[1]!)}`, 301);
+  if (society) return redirect(`/admin/societies?society=${encodeURIComponent(society[1]!)}`, 301);
 
   const member = /^\/admin\/execom\/([^/]+)\/edit$/.exec(path);
   if (member) return redirect(`/admin/people?tab=execom&member=${encodeURIComponent(member[1]!)}`, 301);

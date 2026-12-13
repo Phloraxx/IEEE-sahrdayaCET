@@ -1,3 +1,4 @@
+import { BRANCH_IDENTITY } from "@/lib/business-info";
 import { ArrowRight, ArrowUpRight, CalendarDays, MapPin } from "lucide-react";
 import { Link } from "react-router";
 import { HomeSectionHeading } from "@/components/home/HomeSectionHeading";
@@ -59,7 +60,7 @@ export function NowAtSahrdaya({ events, societies, upcomingCount, pastCount, soc
           
           label="Now at Sahrdaya"
           title={<>What&apos;s happening <span className="text-ieee-blue">right now.</span></>}
-          description="The next workshops, builds and sessions across the branch — pulled directly from the live programme."
+          description={<p className="text-gray-700">{BRANCH_IDENTITY} Explore our engineering workshops, seminars and hackathons, register for programmes and verify certificates here.</p>}
           action={<Link to="/events" className="group inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-gray-700 transition hover:text-ieee-blue">View programme <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" /></Link>}
         />
 
@@ -111,18 +112,13 @@ export function NowAtSahrdaya({ events, societies, upcomingCount, pastCount, soc
           <div className="group mt-10 overflow-hidden rounded-2xl bg-gray-950 text-white">
             <div className="relative min-h-[430px] sm:min-h-[520px]">
               <img src="/AGM.webp" alt="The IEEE Sahrdaya student branch community gathered at the college" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-[1.025]" />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-black/10" />
-              <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-4 p-5 font-mono text-[8px] font-semibold uppercase tracking-[0.18em] text-white/65 sm:p-7">
+              <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-4 p-5 font-mono text-[8px] font-semibold uppercase tracking-[0.18em] text-white/65 [text-shadow:0_1px_2px_rgba(0,0,0,0.65)] sm:p-7">
                 <span>Sahrdaya · Student branch</span>
                 <span>Programme coming soon</span>
               </div>
               <div className="absolute inset-x-0 bottom-0 p-5 sm:p-7 lg:p-8">
-                <p className="font-mono text-[9px] font-semibold uppercase tracking-[0.18em] text-blue-200">IEEE Sahrdaya</p>
-                <h3 className="mt-3 max-w-4xl text-4xl font-bold leading-[0.96] tracking-[-0.045em] sm:text-5xl lg:text-6xl">More events are on the way.</h3>
-                <div className="mt-6 flex flex-wrap items-center gap-3">
-                  <Link to="/events" className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-xs font-semibold backdrop-blur-sm transition hover:bg-white hover:text-gray-950">Browse past events <ArrowRight className="h-4 w-4" /></Link>
-                  <Link to="/societies" className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-xs font-semibold backdrop-blur-sm transition hover:bg-white hover:text-gray-950">Explore societies</Link>
-                </div>
+                <p className="font-mono text-[9px] font-semibold uppercase tracking-[0.18em] text-blue-200 [text-shadow:0_1px_2px_rgba(0,0,0,0.65)]">IEEE Sahrdaya</p>
+                <h3 className="mt-3 max-w-4xl text-4xl font-bold leading-[0.96] tracking-[-0.045em] [text-shadow:0_0_6px_rgba(0,0,0,0.7),0_1px_3px_rgba(0,0,0,0.7)] sm:text-5xl lg:text-6xl">More events are on the way.</h3>
               </div>
             </div>
           </div>

@@ -1,7 +1,6 @@
 import { Ticket } from "lucide-react";
 import type { ExtendedEvent } from "@/types";
-import { YearChapter } from "./YearChapter";
-import { YEAR_OPENERS } from "./year-openers";
+import { PosterCard } from "./PosterCard";
 
 export interface PosterGroup {
   year: string;
@@ -38,15 +37,8 @@ export function PosterWall({ groups, emptyTitle, emptyMessage, onReset }: Poster
   }
 
   return (
-    <div className="space-y-16 md:space-y-24">
-      {groups.map((group) => (
-        <YearChapter
-          key={group.year}
-          year={group.year}
-          events={group.events}
-          opener={YEAR_OPENERS[group.year]}
-        />
-      ))}
+    <div className="programme-prints">
+      {groups.flatMap(group=>group.events.map(event=><PosterCard key={event.id} event={event}/>))}
     </div>
   );
 }

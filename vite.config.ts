@@ -1,7 +1,6 @@
 import { reactRouter } from "@react-router/dev/vite";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig, loadEnv } from "vite";
-import tsconfigPaths from "vite-tsconfig-paths";
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -43,6 +42,7 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
 
   return {
+    resolve: { tsconfigPaths: true },
     define: { __BUILD_INFO__: JSON.stringify(buildInfo) },
     // Packages only the browser bundle needs. The SSR build imports some of
     // them (a route module that imports an icon or a motion component is
@@ -91,7 +91,6 @@ export default defineConfig(({ mode }) => {
     plugins: [
       tailwindcss(),
       reactRouter(),
-      tsconfigPaths(),
       {
         // `apply: "build"` keeps the dev server free of it. Written once, after
         // Vite has finished both environments, to build/build-info.json — the

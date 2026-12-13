@@ -146,7 +146,10 @@ export async function recomputeEvent(actor: Actor, eventId: string) {
 		fail(403, "FORBIDDEN", "You cannot recompute this event");
 	}
 
-	await recomputeEventCounters(eventId);
+	await withTransaction(async () => {
+		await recomputeEventCounters(eventId);
+		await audit({ actorId: actor.id, eventId, action: "event.recompute" });
+	});
 
 	const counters = await query<{ registered_count: number; checked_in_count: number }>(
 		`SELECT registered_count, checked_in_count FROM events WHERE id = ?`,

@@ -20,9 +20,18 @@ export async function loader({ request }: LoaderFunctionArgs) {
   // A link from a society page offers that society; otherwise the caller's first
   // society assignment is the sensible default.
   const requested = url.searchParams.get("society") ?? "";
-  const assignments = workspace.assignments.filter((assignment) => assignment.active && assignment.societyId);
-  const defaultSociety = requested || assignments[0]?.societyId || "";
-  return { societies: await listSocietyOptions(), defaultSociety };
+  const assignments = workspace.assignments.filter(
+    (assignment) => assignment.scopeType === "society" && assignment.capabilities.includes("events.create"),
+  );
+  const societies = (await listSocietyOptions()).filter(
+    (s) => workspace.branchCapabilities.includes("events.create") || assignments.some((a) => a.societyId === s.id),
+  );
+  if (!societies.length && !workspace.branchCapabilities.includes("events.create"))
+    throw new Response(null, { status: 403 });
+  return {
+    societies,
+    defaultSociety: societies.find((s) => s.id === requested)?.id || assignments[0]?.societyId || "",
+  };
 }
 
 export async function action({ request }: ActionFunctionArgs) {
@@ -38,7 +47,8 @@ export async function action({ request }: ActionFunctionArgs) {
       payload,
       banner: banner instanceof File ? banner : null,
       removeBanner: form.get("removeBanner") === "1",
-      privateDetails: typeof privateDetails === "string" ? (JSON.parse(privateDetails) as Record<string, unknown>) : null,
+      privateDetails:
+        typeof privateDetails === "string" ? (JSON.parse(privateDetails) as Record<string, unknown>) : null,
     });
     // A new draft has a new address. Answering with the redirect keeps that
     // transition on the server: the browser lands on the workspace that owns the

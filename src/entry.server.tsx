@@ -188,13 +188,9 @@ export default function handleRequest(
     // Ensure requests from bots and SPA Mode renders wait for all content to load before responding
     // https://react.dev/reference/react-dom/server/renderToPipeableStream#waiting-for-all-content-to-load-for-crawlers-and-static-generation
     //
-    // `nonce` forces the same path for everyone else. React's Suspense
-    // streaming emits its own inline scripts when a boundary resolves after
-    // the shell — `<script id="_R_">` and the `$RC` reveal calls — and those
-    // carry no nonce, so a nonce-based CSP blocks them and the boundary's
-    // content stays inside its hidden `<div>`. Rendering everything up front
-    // means React never emits them. The cost is TTFB: the response waits for
-    // the slowest loader instead of streaming the shell early.
+    // Keep production documents complete on first response. Large Suspense
+    // boundaries can still emit reveal scripts even with onAllReady, so
+    // pass the same nonce to React's renderer and to React Router.
     const readyOption: keyof RenderToPipeableStreamOptions =
       nonce || (userAgent && isbot(userAgent)) || routerContext.isSpaMode
         ? "onAllReady"
@@ -210,6 +206,7 @@ export default function handleRequest(
     const { pipe, abort } = renderToPipeableStream(
       <ServerRouter context={routerContext} url={request.url} nonce={nonce} />,
       {
+        nonce,
         [readyOption]() {
           shellRendered = true;
           const body = new PassThrough({

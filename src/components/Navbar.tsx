@@ -16,12 +16,24 @@ import { IeeeMark } from "./IeeeMark";
 import { DockEvents, DockHome, DockSocieties } from "./MobileDockGlyphs";
 import { MobileMascot } from "./MobileMascot";
 
-const navItems: NavItem[] = [
-  { label: "HOME", href: "/" },
-  { label: "EVENTS", href: "/events" },
-  { label: "INFINIA", href: "/infinia" },
-  { label: "SOCIETIES", href: "/societies" },
-  { label: "EXECOM", href: "/full-execom" },
+function InfiniaSymbol() {
+  return <span className="block h-[11px] w-5 shrink-0 bg-current" style={{ mask: "url(/infinia-symbol.svg) center / contain no-repeat" }} />;
+}
+
+function ExecutiveBadge({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path fillRule="evenodd" d="M12 1.5 22 5v6c0 5.4-4.9 9.6-10 11.5C6.9 20.6 2 16.4 2 11V5L12 1.5Zm0 4-1.8 3.6-4 .6 2.9 2.8-.7 4 3.6-1.9 3.6 1.9-.7-4 2.9-2.8-4-.6L12 5.5Z" />
+    </svg>
+  );
+}
+
+const navItems = [
+  { label: "HOME", Glyph: DockHome, href: "/" },
+  { label: "EVENTS", Glyph: DockEvents, href: "/events" },
+  { label: "INFINIA", Glyph: InfiniaSymbol, href: "/infinia" },
+  { label: "SOCIETIES", Glyph: DockSocieties, href: "/societies" },
+  { label: "EXECOM", Glyph: ExecutiveBadge, href: "/full-execom" },
 ];
 
 const mobilePrimaryItems = [
@@ -33,7 +45,7 @@ const mobilePrimaryItems = [
 const mobileHelpItems = [
   { label: "Contact & support", href: "/contact" },
   { label: "Verify a certificate", href: "/verify" },
-  { label: "Event pricing", href: "/pricing" },
+  { label: "Programme fees", href: "/pricing" },
   { label: "About the branch", href: "/about" },
 ] as const;
 
@@ -193,7 +205,7 @@ export default function Navbar() {
       return (
         <button
           onClick={() => { loginFromMobile.current = false; setIsLoginModalOpen(true); }}
-          className="min-h-[44px] whitespace-nowrap rounded-full px-3 py-2 text-[10px] font-bold tracking-wide text-blue-600 transition-all hover:bg-white/50 md:px-5 md:text-xs"
+          className="min-h-9 whitespace-nowrap rounded-full px-3 py-2 text-[10px] font-bold tracking-wide text-blue-600 transition-all hover:bg-white/50 md:px-3 md:text-[11px]"
         >
           SIGN IN
         </button>
@@ -226,7 +238,7 @@ export default function Navbar() {
           aria-label="Open account menu"
           aria-haspopup="menu"
           aria-controls="user-account-menu"
-          className="flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full px-3 py-2 text-[10px] font-bold tracking-wide text-blue-600 transition-all hover:bg-white/50 md:px-4 md:text-xs"
+          className="flex min-h-9 items-center gap-2 whitespace-nowrap rounded-full px-3 py-2 text-[10px] font-bold tracking-wide text-blue-600 transition-all hover:bg-white/50 md:px-3 md:text-[11px]"
         >
           <User className="h-3 w-3 md:h-4 md:w-4" />
           <span className="hidden md:inline">{authenticatedUser.name?.split(" ")[0]}</span>
@@ -308,12 +320,10 @@ export default function Navbar() {
     return pathname === item.href || pathname.startsWith(`${item.href}/`);
   };
 
-  const linkClass = (active: boolean) =>
-    `relative inline-flex min-h-11 items-center whitespace-nowrap rounded-full px-3 py-2 text-[10px] font-bold tracking-wide transition-all md:px-5 md:text-xs ${
-      active
-        ? "bg-white text-gray-900 shadow-xs"
-        : "text-gray-600 hover:bg-white/50 hover:text-blue-600"
-    }`;
+  const [hovered, setHovered] = useState<string | null>(null);
+  const [focused, setFocused] = useState<string | null>(null);
+  const highlighted = hovered ?? focused ?? navItems.find(isNavItemActive)?.href;
+
   const onInfinia = pathname === "/infinia" || pathname.startsWith("/infinia/");
   const isMoreActive =
     pathname === "/full-execom" ||
@@ -329,6 +339,7 @@ export default function Navbar() {
       <Link
         key={label}
         to={href}
+        viewTransition={pathname !== href}
         prefetch="viewport"
         onClick={() => returnToTop(isActive)}
         aria-current={isActive ? "page" : undefined}
@@ -346,7 +357,7 @@ export default function Navbar() {
     <>
         <nav
           aria-label="Mobile site navigation"
-          className={`fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] z-[101] transition-opacity md:hidden ${mobileMenuOpen ? "pointer-events-none opacity-0" : "opacity-100"}`}
+          className={`branch-nav fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] z-[101] transition-opacity md:hidden ${mobileMenuOpen ? "pointer-events-none opacity-0" : "opacity-100"}`}
         >
           <div className="relative">
             <div
@@ -359,6 +370,7 @@ export default function Navbar() {
                   to the IEEE diamond. Temporary placement while we judge it. */}
               <Link
                 to="/infinia"
+                viewTransition={pathname !== "/infinia"}
                 prefetch="viewport"
                 aria-label="Infinia"
                 aria-current={onInfinia ? "page" : undefined}
@@ -396,32 +408,53 @@ export default function Navbar() {
           renders the navbar carried framer-motion for a no-op wrapper.
         */}
         <div
-          className={`pointer-events-none fixed left-0 right-0 top-6 z-[100] hidden justify-center px-4 transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none md:flex ${
+          className={`branch-nav pointer-events-none fixed left-0 right-0 top-6 z-[100] hidden justify-center px-4 transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none md:flex ${
             navHidden ? "-translate-y-[160%] opacity-0" : "translate-y-0 opacity-100"
           }`}
         >
-          <div className="pointer-events-auto flex max-w-[98vw] items-center gap-1 rounded-full border border-white/20 bg-white/95 px-2 py-1.5 shadow-lg shadow-black/5 backdrop-blur-md">
+          <div className="pointer-events-auto flex max-w-full items-center drop-shadow-[0_3px_8px_rgba(0,26,48,0.13)]">
             <nav
               aria-label="Primary navigation"
-              className="flex min-w-0 items-center gap-1 overflow-x-auto no-scrollbar"
+              onMouseLeave={() => setHovered(null)}
+              className="flex min-w-0 items-center overflow-x-auto no-scrollbar"
             >
-              {navItems.map((item) => {
+              {navItems.map((item, index) => {
+                const { Glyph } = item;
+                const lit = item.href === highlighted;
                 const isActive = isNavItemActive(item);
                 return (
                   <Link
                     key={item.label}
                     to={item.href}
+                    viewTransition={pathname !== item.href}
                     prefetch="viewport"
                     aria-current={isActive ? "page" : undefined}
-                    className={linkClass(isActive)}
+                    onMouseEnter={() => setHovered(item.href)}
+                    onFocus={event => {
+                      if (event.currentTarget.matches(":focus-visible")) setFocused(item.href);
+                    }}
+                    onBlur={() => setFocused(null)}
+                    data-split={lit || undefined}
+                    data-before={(highlighted && navItems[index + 1]?.href === highlighted) || undefined}
+                    data-after={(highlighted && navItems[index - 1]?.href === highlighted) || undefined}
+                    className={`branch-tab relative isolate inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap px-4 py-1 text-[11px] font-bold tracking-wide motion-safe:transition-colors ${
+                      lit ? "text-white [--calendar-cells:#00629B]" : "text-gray-600"
+                    }`}
                   >
-                    <span className={item.label === "INFINIA" ? "infinia-nav-rainbow" : undefined}>{item.label}</span>
+                    <span
+                      aria-hidden="true"
+                      className={`branch-glyph flex shrink-0 items-center justify-center ${lit ? "motion-safe:scale-105" : ""}`}
+                    >
+                      <Glyph className="size-4" />
+                    </span>
+                    <span className={!lit && item.label === "INFINIA" ? "infinia-nav-rainbow" : undefined}>{item.label}</span>
                   </Link>
                 );
               })}
             </nav>
-            <div className="mx-1 h-4 w-px shrink-0 bg-gray-300" />
-            {renderAuth()}
+            <div className="branch-account flex min-h-10 shrink-0 items-center rounded-r-xl bg-white pr-1 empty:hidden">
+              {renderAuth()}
+            </div>
           </div>
         </div>
 
@@ -446,6 +479,7 @@ export default function Navbar() {
             <div className="sticky top-0 z-10 flex items-center justify-between border-b border-black/[0.08] bg-white/90 px-4 py-3 backdrop-blur-xl">
               <Link
                 to="/"
+                viewTransition={pathname !== "/"}
                 onClick={() => setMobileMenuOpen(false)}
                 className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-xl pr-3"
                 aria-label="IEEE Sahrdaya SB — home"
@@ -484,6 +518,7 @@ export default function Navbar() {
                     <Link
                       key={item.label}
                       to={item.href}
+                      viewTransition={pathname !== item.href}
                       prefetch="intent"
                       onClick={() => setMobileMenuOpen(false)}
                       aria-current={isActive ? "page" : undefined}
@@ -587,6 +622,7 @@ export default function Navbar() {
                       <Link
                         key={item.href}
                         to={item.href}
+                        viewTransition={pathname !== item.href}
                         prefetch="intent"
                         onClick={() => setMobileMenuOpen(false)}
                         aria-current={isActive ? "page" : undefined}

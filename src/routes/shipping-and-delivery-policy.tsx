@@ -14,24 +14,27 @@ export const meta = () => [
   { property: "og:url", content: `${APP_URL}${path}` },
   { property: "og:image", content: `${APP_URL}/og.png` },
   { name: "twitter:card", content: "summary_large_image" },
+  { name: "twitter:title", content: `${title} | IEEE Sahrdaya Student Branch` },
+  { name: "twitter:description", content: description },
+  { name: "twitter:image", content: `${APP_URL}/og.png` },
 ];
 
 const intro = [
-  "IEEE Sahrdaya Student Branch currently provides event-registration and participation services through this website. We do not currently sell or ship physical merchandise through the website.",
+  "This policy covers registrations made here for programmes organized by IEEE Sahrdaya Student Branch and its authorized societies. There is no physical shipment. If a programme uses an external registration form, follow the instructions on that form.",
 ];
 
 const sections = [
   {
-    heading: "Electronic delivery",
+    heading: "Registration Confirmation & Admission",
     paragraphs: [
-      "For free events, registration confirmation and any available attendee ticket are provided after the registration is successfully confirmed.",
+      "Free registrations do not require payment. Once confirmed, sign in to My events to open your digital ticket and show its QR code at check-in. A ticket email is also queued for your registration address.",
       "For paid events, confirmation and ticket access are provided after the payment is successfully verified against the registration. Payment-provider or network delays can delay this confirmation.",
     ],
   },
   {
-    heading: "Event service delivery",
+    heading: "Programme delivery",
     paragraphs: [
-      "The service purchased is participation in the event listed on the website. The event page states the scheduled date, time, venue or online format, and any event-specific instructions available at the time of registration.",
+      "Your registration covers participation and the services listed for that programme. The event page states the scheduled date, time, venue or online format, and any event-specific instructions available at the time of registration.",
       "If an organiser changes the schedule, venue or delivery format, the updated event information will be reflected on the website and communicated through the contact channels available for that event where practicable.",
     ],
   },

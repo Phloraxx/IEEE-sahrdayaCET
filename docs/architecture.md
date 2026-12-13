@@ -51,6 +51,10 @@ Sessions are opaque random tokens in an HttpOnly `__Host-` cookie. Only the
 sha256 of the token is stored, so logout is a `DELETE` and a database leak does
 not hand out live sessions. The browser never holds a readable credential.
 
+User and session queries live in `src/server/auth/identity.server.ts` and share
+the transaction queue in `src/lib/db.server.ts`. The backup worker opens its own
+read-only connection for the snapshot and scans uploads off the HTTP thread.
+
 Sessions, uploads and the database all live on host bind mounts, so a container replacement never moves state.
 
 ## Request ownership
@@ -64,19 +68,24 @@ the cutover once already.
 
 ## Administrative workspaces
 
-Seven destinations own the administrative product:
+The shell reads the session and current assignments on the server. The destination list is a convenience. Each route enforces access again. Per-account cookies hold theme, sidebar width, density, queue filters and recent paths. Treat them as untrusted input. Resolve recent paths and own activity against current scope before returning names. Command search at `/admin/find` runs on demand.
+
+The principal destinations are listed below.
 
 | Destination | What it answers |
 | --- | --- |
 | `/admin` | the overview: attention queue, live events, recent audit |
 | `/admin/events` | the catalogue; `/admin/events/new` starts a draft |
-| `/admin/events/:id` | one event: overview, closeout, attendees, attendance, payments, coupons, certificates, team, activity, settings — each tab its own loader |
+| `/admin/events/:id` | one event: overview, closeout, attendees, attendance, payments, coupons, certificates, team, activity, settings — one loader selects the active tab |
+| `/admin/events/registrations` | filtered queue, bulk delivery and matching CSV |
+| `/admin/registrations/:id` | the same detail from search, queues and finance |
+| `/admin/events/certificates` | certificate registry and exports |
 | `/admin/people` | accounts, the committee directory, workspace appointments |
 | `/admin/finance` | the branch ledger and its exceptions |
-| `/admin/website` | the public identity of each society |
+| `/admin/societies` (legacy `/admin/website` alias) | Societies directory and public profiles |
 | `/admin/settings` | database consistency, record counts, integration state |
 
-`/admin/check-in` remains a destination of its own because the scan desk is a camera tool, not a report. The retired addresses (`/admin/dashboard`, `/admin/payments`, `/admin/registrations`, `/admin/certificates`, `/admin/societies`, `/admin/execom`, `/admin/users`, `/admin/access`, `/admin/data-health`) are 301 redirects served by `src/routes/admin.legacy-redirect.ts`.
+`/admin/check-in` remains a destination of its own because the scan desk is a camera tool, not a report. The retired addresses (`/admin/dashboard`, `/admin/payments`, `/admin/registrations`, `/admin/certificates`, `/admin/execom`, `/admin/users`, `/admin/access`, `/admin/data-health`) are 301 redirects served by `src/routes/admin.legacy-redirect.ts`.
 
 Every workspace route follows the same shape:
 
@@ -127,7 +136,13 @@ A retried create reuses the stored idempotency identity. Once the provider
 authoritatively reports the session `expired` or `cancelled`, that id is
 recorded as `previousPaymentId` and the replacement attempt is posted with a
 new key, so a retry can never replay a dead session indefinitely. A replay that
-is already `paid` is not replaced; it is left for the transition to settle.
+is already `paid` keeps its payment ID for settlement. Each replacement uses the
+snapshot returned by the previous conditional write. A lost race stops the retry.
+
+Reconciliation prioritizes unpolled sessions and then the least recently polled.
+Failed reads back off exponentially up to five minutes. The single scheduler
+keeps these scheduling hints in memory and reconstructs its queue from SQLite
+on restart. Failed reads never authorize a seat release.
 
 Finance approves attendee requests for an explicit amount in paise. Approval
 adds a queued refund against a collected payment. Finance can record an external submission or a failed attempt and can retry
@@ -218,7 +233,7 @@ lets `src/server/http/cache.ts` mark public pages as shared-cacheable. Rendering
 user state into the document would make the cache unsafe and the page
 uncacheable.
 
-SSR public reads never impersonate a user. Authenticated/admin data is loaded in the browser and authorized per request by the app server.
+SSR public reads never impersonate a user. Admin loaders authorize private SSR reads per request.
 
 Account roles are `user`, `chair`, `content`, and `admin`, stored on `users.role` for
 compatibility. Scoped workspace assignments expose the capability roles
@@ -300,8 +315,9 @@ candidate worktree → scripts/deploy-local.sh --staging → isolated staging
 ```
 
 CD reacts only to successful CI from a push to this repository's `main`, verifies the tested SHA is still the
-branch head, pins that exact SHA to `deploy/production`, and asks Levelrail to
-roll the pinned digest out to `ieee-prod`.
+branch head and asks Levelrail to roll the pinned digest out to `ieee-prod`.
+The `deploy/production` branch records the last release that passed readiness,
+origin fingerprint and public content checks.
 
 Staging is not in CD. It follows the `:production` tag through Levelrail image
 auto-update, or `./scripts/deploy-local.sh --staging` builds the checked-out

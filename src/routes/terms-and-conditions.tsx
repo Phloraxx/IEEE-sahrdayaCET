@@ -14,10 +14,13 @@ export const meta = () => [
   { property: "og:url", content: `${APP_URL}${path}` },
   { property: "og:image", content: `${APP_URL}/og.png` },
   { name: "twitter:card", content: "summary_large_image" },
+  { name: "twitter:title", content: `${title} | IEEE Sahrdaya Student Branch` },
+  { name: "twitter:description", content: description },
+  { name: "twitter:image", content: `${APP_URL}/og.png` },
 ];
 
 const intro = [
-  `${BUSINESS_INFO.name} operates ieeesahrdaya.com as the online platform for its student-branch activities at Sahrdaya College of Engineering & Technology. By using the website or registering for an event, you agree to these terms and the policies linked from the website footer.`,
+  `${BUSINESS_INFO.name} operates this official website for its faculty-supervised programmes at Sahrdaya College of Engineering and Technology. By using the website or registering for an event, you agree to these terms and the policies linked from the website footer.`,
   EVENT_SERVICE_DESCRIPTION,
 ];
 
@@ -26,14 +29,14 @@ const sections = [
     heading: "Event information and registration",
     items: [
       "You must provide accurate registration and contact information. Event eligibility requirements, capacity limits and registration deadlines shown on the event page form part of that event's registration terms.",
-      "A registration is confirmed only when the website records it as confirmed. For paid events, confirmation may depend on successful payment verification.",
+      "A registration is confirmed only when the website records it as confirmed. Paid registrations here require successful payment verification. For external registration forms, follow the linked organizer’s instructions.",
       "Event tickets or registration references are intended for the registered attendee unless the event page expressly permits transfer.",
     ],
   },
   {
-    heading: "Pricing and payment",
+    heading: "Registration fees and payment",
     items: [
-      "Event prices are shown in Indian Rupees (INR) on the website. A listing marked Free has no registration fee.",
+      "Programme fees are shown in Indian Rupees (INR) on the website. A listing marked Free has no registration fee.",
       "Where a coupon or approved discount applies, the payable amount is calculated before payment confirmation.",
       "Payments may be processed by third-party payment providers. We do not ask you to disclose an OTP, UPI PIN, card PIN or banking password to IEEE Sahrdaya support.",
     ],
@@ -54,7 +57,7 @@ const sections = [
   {
     heading: "Website use and third-party services",
     paragraphs: [
-      "You may not misuse the website, attempt unauthorised access, interfere with payment or registration records, impersonate another attendee, or use the platform for unlawful purposes.",
+      "You may not misuse the website, attempt unauthorised access, interfere with payment or registration records, impersonate another attendee, or use the website for unlawful purposes.",
       "The website may link to IEEE, the college, payment providers and other third-party services. Those services are governed by their own terms and privacy policies.",
     ],
   },

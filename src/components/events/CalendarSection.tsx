@@ -26,7 +26,7 @@ function NextSession({ event }: { event: ExtendedEvent }) {
   const { href, external } = registerHref(event);
   const societyName = typeof event.society === "object" ? event.society.name : "IEEE Sahrdaya";
   const statusLabel = canGrab ? "Registration open" : availability.label;
-  const cta = canGrab ? "Grab a ticket" : "See the event";
+  const cta = canGrab ? "Register" : "See the event";
 
   return (
     <article className="relative mt-7 overflow-hidden rounded-[28px] bg-[var(--ev-deep)] text-[var(--ev-white)] shadow-[0_30px_60px_-40px_rgba(6,48,76,0.75)]">
@@ -69,7 +69,7 @@ function NextSession({ event }: { event: ExtendedEvent }) {
               <span className="truncate">{event.venue || "Venue TBA"}</span>
             </span>
             <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--ev-white)]/72">
-              {event.price > 0 ? `₹${event.price} entry` : "Free entry"}
+              {event.price > 0 ? `Fee: ₹${event.price.toLocaleString("en-IN")} INR` : "Free"}
             </span>
           </div>
         </div>
@@ -224,7 +224,7 @@ function BetweenSeasons({ lastEvent, year }: { lastEvent: ExtendedEvent | null; 
             </div>
             <div className="mt-6 flex items-center justify-between gap-4 border-t border-dashed border-[var(--ev-white)]/25 pt-4">
               <span className="font-mono text-[9px] font-semibold uppercase leading-relaxed tracking-[0.12em] text-[var(--ev-white)]/72">
-                Admit one, when it&rsquo;s announced
+                Registration not yet open
               </span>
               <div aria-hidden="true" className="flex h-7 shrink-0 items-end gap-[1.5px]">
                 {BARS.map((width, index) => (
@@ -271,7 +271,7 @@ export function CalendarSection({ upcoming, lastEvent, year }: CalendarSectionPr
               </h2>
             </div>
             <p className="max-w-sm text-sm leading-relaxed text-black/65 sm:text-right">
-              Tickets open on the event page. Free sessions still need a seat booked.
+              Check each programme for registration dates, eligibility and fees. Free sessions may also require registration.
             </p>
           </div>
         ) : null}

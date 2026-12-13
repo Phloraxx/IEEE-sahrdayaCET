@@ -53,6 +53,7 @@ export interface BasePublicEventProjection {
 	eligibleProgrammes: string[];
 	requirements: string[];
 	attendeeNote: string;
+	refundPolicy?: string;
 }
 
 export function mapBasePublicEvent(row: EventRow): BasePublicEventProjection {
@@ -89,5 +90,6 @@ export function mapBasePublicEvent(row: EventRow): BasePublicEventProjection {
 		eligibleProgrammes: normalizeEligibleProgrammes(parseJsonStringArray(row.eligible_programmes)),
 		requirements: normalizeEventRequirements(parseJsonStringArray(row.requirements)),
 		attendeeNote: row.attendee_note ?? "",
+		refundPolicy: price > 0 && row.allow_self_cancellation === 1 ? row.refund_policy?.trim() : undefined,
 	};
 }

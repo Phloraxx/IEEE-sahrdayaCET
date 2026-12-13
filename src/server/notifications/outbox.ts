@@ -63,7 +63,7 @@ export async function enqueue(
 		if (force) {
 			await query(
 				`UPDATE notification_outbox
-				    SET status = 'pending', next_attempt_at = ?, last_error = '', recipient = ?, updated_at = ?
+				    SET status = 'pending', attempts = 0, sent_at = NULL, next_attempt_at = ?, last_error = '', recipient = ?, updated_at = ?
 				  WHERE id = ?`,
 				[new Date().toISOString(), recipient, new Date().toISOString(), existing.id],
 			);

@@ -33,6 +33,7 @@ export interface PublicRegistrationEvent {
   eligibleSemesters: string[];
   requirements: string[];
   attendeeNote: string;
+  refundPolicy?: string;
   eligibleProgrammes: string[];
   formFields: FormField[];
 }
