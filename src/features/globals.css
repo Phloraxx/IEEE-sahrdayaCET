@@ -578,35 +578,34 @@
   }
 }
 
-/* Sahrdaya iris: expose the branch lockup between two diamond-shaped
-   snapshots. The radius reaches every corner, including ultrawide screens. */
-@keyframes branch-iris {
-  from { clip-path: polygon(50% 50%, 50% 50%, 50% 50%, 50% 50%); }
-  to {
-    clip-path: polygon(50% calc(50% - 101vmax), calc(50% + 101vmax) 50%,
-                       50% calc(50% + 101vmax), calc(50% - 101vmax) 50%);
+/* One continuous curtain, with a shorter travel distance on the outgoing
+   page. Both snapshots share a clock so there is no pause between routes. */
+@keyframes branch-recede {
+  from { transform: none; opacity: 1; }
+  to { transform: translateY(-9%); opacity: .76; }
+}
+
+@keyframes branch-curtain {
+  from {
+    transform: translateY(112%);
+    border-radius: 50% 50% 0 0 / 16% 16% 0 0;
   }
+  to { transform: none; border-radius: 0; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  ::view-transition-group(root) {
-    animation: none;
-    background:
-      url('/Ieee.svg') center / clamp(142px, 17vw, 232px) auto no-repeat,
-      radial-gradient(ellipse at center, white 6%, transparent 57%),
-      linear-gradient(45deg, transparent 49%, #00629b12 50%, transparent 51%) center / 48px 48px,
-      linear-gradient(-45deg, transparent 49%, #00629b12 50%, transparent 51%) center / 48px 48px,
-      radial-gradient(ellipse, #f4fbff 22%, #c8e9fc 75%, #91ceef);
-  }
+  /* Only one of the desktop bar and mobile dock is displayed at a time. */
+  .branch-nav { view-transition-name: branch-nav; }
+  ::view-transition-group(branch-nav) { z-index: 1; animation: none; }
+  ::view-transition-group(root) { animation: none; background: #041e35; }
   ::view-transition-old(root), ::view-transition-new(root) {
     mix-blend-mode: normal;
-    object-fit: cover;
-    animation: branch-iris 330ms cubic-bezier(.2,.72,.26,1) 300ms both;
+    animation: branch-recede 620ms cubic-bezier(.65, 0, .16, 1) both;
   }
-  ::view-transition-old(root) {
-    animation-duration: 245ms;
-    animation-direction: reverse;
-    animation-delay: 0ms;
+  ::view-transition-new(root) {
+    animation-name: branch-curtain;
+    box-shadow: 0 -2px 0 #bfeaff, 0 -7px 0 #00629b, 0 -18px 45px #00294730;
+    overflow: clip;
   }
 }
 

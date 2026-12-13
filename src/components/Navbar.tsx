@@ -363,7 +363,7 @@ export default function Navbar() {
     <>
         <nav
           aria-label="Mobile site navigation"
-          className={`fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] z-[101] transition-opacity md:hidden ${mobileMenuOpen ? "pointer-events-none opacity-0" : "opacity-100"}`}
+          className={`branch-nav fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] z-[101] transition-opacity md:hidden ${mobileMenuOpen ? "pointer-events-none opacity-0" : "opacity-100"}`}
         >
           <div className="relative">
             <div
@@ -414,7 +414,7 @@ export default function Navbar() {
           renders the navbar carried framer-motion for a no-op wrapper.
         */}
         <div
-          className={`pointer-events-none fixed left-0 right-0 top-6 z-[100] hidden justify-center px-4 transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none md:flex ${
+          className={`branch-nav pointer-events-none fixed left-0 right-0 top-6 z-[100] hidden justify-center px-4 transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none md:flex ${
             navHidden ? "-translate-y-[160%] opacity-0" : "translate-y-0 opacity-100"
           }`}
         >
