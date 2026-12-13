@@ -19,8 +19,8 @@ The product and design references sit at the repository root, because they are
 read before the code:
 
 - [`../README.md`](../README.md) — what this is, the stack, local development, CI/CD.
-- [`../PRODUCT.md`](../PRODUCT.md) — what the product is for and what it refuses to be.
-- [`../DESIGN.md`](../DESIGN.md) — tokens, typography, motion and page patterns.
+- [`./product.md`](./product.md) — what the product is for and what it refuses to be.
+- [`./design.md`](./design.md) — tokens, typography, motion and page patterns.
 - [`../AGENTS.md`](../AGENTS.md) — the contract for anyone (or anything) changing the code.
 
 ## Archive

@@ -2,7 +2,7 @@
  * Outbox worker.
  *
  * Claims a small batch of due rows, sends them, and records the outcome. It runs
- * as a separate process (`scripts/send-notifications.ts`) on a one-minute timer,
+ * as a separate process (`scripts/notifications/send-notifications.ts`) on a one-minute timer,
  * exactly like the previous scheduler did, so a slow SMTP relay can never hold a web
  * request open.
  *

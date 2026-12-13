@@ -114,7 +114,11 @@ Use the tokens in `src/features/admin/desk.css`. White is the default canvas. Th
 - Mobile-first.
 - Avoid hover-only information on user-critical flows.
 - Keep touch targets at least 44px where practical.
-- On mobile, the shared public shell uses a floating dock inset from the viewport edges: Home, Events, the Infinia mark, Societies and More — five equal cells, each with an icon and a visible label except the mark. The current cell is ink on a tinted plate, the others are grey. Use icons with visible labels; do not rely on icon-only navigation.
+- Compact desktop tabs use dock glyphs, the grey infinity symbol for Infinia and a star shield for Execom. The entire IEEE blue tab separates from the joined white groups on hover, keyboard focus and current route. Reduced motion switches tabs instantly.
+- Public navigation stays anchored while a curved, black-edged curtain lifts the next page over the outgoing one. Same-path links, reduced motion and unsupported browsers skip the effect.
+
+
+- The floating mobile dock contains Home, Events, INFINIA, Societies and More. More uses the mascot and opens secondary navigation and account actions.
 - The mobile `More` action opens the shared navigation dialog as a contained bottom sheet. Keep its active-page state, account separation, focus handling, Escape/outside dismissal, scroll lock, and reduced-motion behavior intact.
 - Use existing page max-widths rather than forcing one width across the whole site.
 - Preserve meaningful whitespace; avoid nested cards for every grouping.
@@ -122,7 +126,7 @@ Use the tokens in `src/features/admin/desk.css`. White is the default canvas. Th
 
 ## Motion
 
-Framer Motion is available and global CSS defines several motion utilities.
+Framer Motion is route-scoped, not global: only motion-led routes (Infinia, WIE, the SustainX story, transactional islands) import it, and the root document mounts no providers for it. Global CSS defines several motion utilities, and homepage/public motion is CSS/IntersectionObserver.
 
 Motion should communicate hierarchy/state, not exist everywhere:
 
@@ -133,7 +137,7 @@ Motion should communicate hierarchy/state, not exist everywhere:
 - no heavy WebGL dependency for decorative sections;
 - scroll-linked motion belongs to decorative exits only (the programme sheet) and must reverse cleanly rather than gate content.
 
-Feature-level motion stays in Framer Motion; the homepage handoff is CSS-only (sticky stage plus a negative margin), so it needs no scroll library.
+Motion-heavy features use Framer Motion locally; the homepage handoff is CSS-only (sticky stage plus a negative margin), so it needs no scroll library.
 
 Global `prefers-reduced-motion` handling sharply reduces animation/transition duration. Feature code should not deliberately defeat it.
 
@@ -145,6 +149,9 @@ Global `prefers-reduced-motion` handling sharply reduces animation/transition du
 - Modal/dialog flows must keep focus handling and Escape behaviour.
 - Decorative oversized type/doodles should be hidden from assistive technology when they duplicate visible copy.
 - Images need useful alt text when informative and empty/decorative treatment when they add no content.
+
+- Analytics: none, deliberately. No analytics or error-tracking snippet ships; field measurement is not collected, so payload budgets in the release gate are the performance evidence.
+- i18n: none, deliberately. The site is single-locale English (`lang="en"`, en-IN dates/numbers hardcode); add locales only on audience evidence.
 
 ## Icons
 
@@ -160,16 +167,17 @@ When a design change introduces a reusable token, font, motion rule, or layout c
 
 ## Public audit interaction update (October 2026)
 
-Desktop navigation remains available during scroll. Homepage core-team cards use the directory's public projection and manual scroll controls; names and published contacts remain visible. The curated photo gallery is free of a visible pause button: pointer hover, keyboard focus or a touch on the gallery pauses it; reduced-motion users receive a static seven-photo set. Motion resumes where it paused rather than snapping backward. The hero identity, tagline and live strip form a single centered, responsive column, without absolute bottom positioning. The identity hero occupies at least the full dynamic viewport height on desktop and mobile. Keep the title, tagline, and live programme strip vertically grouped with natural flex spacing; the next section must not peek into the initial viewport at scroll position zero. The decorative mascot is positioned within and clipped by the hero rather than fixed to the browser viewport, so it never covers subsequent headings. Paused animations keep their duplicate strips mounted inside clipped containers so native scrollbars never appear. The Home hero intentionally contains only IEEE/Sahrdaya identity, the branch tagline, and the small live programme strip: no descriptive paragraph or CTA buttons. Events and communities remain reachable from shared navigation and programme content. The shorter desktop composition and real content are visible without a staged reveal. Shared focus outlines and anchor offsets apply across page families; error and empty states must distinguish service failure from a genuinely empty programme. The hero ground is plain white — no blue radial wash behind the stars. The mobile dock has five equal cells (Home, Events, Infinia, Societies, More); Execom lives in More. An empty or unevenly weighted cell is a bug — the five centres must sit on one grid at every width from 320px up. The mobile dock mascot shares the desktop idle register — blink, look, jump, crouch and head bob — but never walks: its cell in the four-cell dock stays fixed, and reduced motion freezes it.
+Desktop navigation remains available during scroll. Homepage core-team cards use the directory's public projection and manual scroll controls; names and published contacts remain visible. The curated photo gallery is free of a visible pause button: pointer hover, keyboard focus or a touch on the gallery pauses it; reduced-motion users receive a static seven-photo set. Motion resumes where it paused rather than snapping backward. The hero identity, tagline and live strip form a single centered, responsive column, without absolute bottom positioning. The identity hero occupies at least the full dynamic viewport height on desktop and mobile. Keep the title, tagline, and live programme strip vertically grouped with natural flex spacing; the next section must not peek into the initial viewport at scroll position zero. The decorative mascot is positioned within and clipped by the hero rather than fixed to the browser viewport, so it never covers subsequent headings. Paused animations keep their duplicate strips mounted inside clipped containers so native scrollbars never appear. The Home hero intentionally contains only IEEE/Sahrdaya identity, the branch tagline, and the small live programme strip: no descriptive paragraph or CTA buttons. Events and communities remain reachable from shared navigation and programme content. The shorter desktop composition and real content are visible without a staged reveal. Shared focus outlines and anchor offsets apply across page families; error and empty states must distinguish service failure from a genuinely empty programme. The hero ground is plain white — no blue radial wash behind the stars. The mobile bar has four cells (Home, Events, Societies, More); Infinia and Execom live in More, so a fifth empty column is a bug. The mobile dock mascot shares the desktop idle register — blink, look, jump, crouch and head bob — but never walks: its cell in the four-cell dock stays fixed, and reduced motion freezes it.
 
 ## Public discovery refinements (October 2026)
 
-An empty programme uses a compact editorial row and a direct archive action.; the featured promotion yields to active search/topic results. Blog and Execom search, group/topic and view preferences live in URL parameters and survive reload/Back. Public filters use at least 44px controls with readable mono labels; mobile Execom groups use full names in a native select. Member profiles use the shared Radix modal with background isolation and focus restoration. Empty data states describe unpublished content; filtered zero-results states offer a reset.
+An empty programme uses a compact editorial row and a direct archive action. Execom search, group/topic and view preferences live in URL parameters and survive reload/Back. Public filters use at least 44px controls with readable mono labels; mobile Execom groups use full names in a native select. Member profiles use the shared Radix modal with background isolation and focus restoration. Empty data states describe unpublished content; filtered zero-results states offer a reset.
 
 
 ## Society discovery refinements (October 2026)
 
 The community directory follows the shared URL-based discovery pattern: search and grid/list view survive reload and detail-page Back navigation. Search counts describe the current subset without repeating unbounded input. Network nodes show abbreviations, provide 44px targets, and disable destinations excluded by the active search. Full community names wrap in the list; descriptions join the row only when desktop width allows them. Directory content is visible in the server-rendered baseline. Generic society profiles use readable metadata and wrapping titles, with touch-sized activity links. Empty published data and zero search results have different recovery actions.
+Generic society profiles expose About/People/Activity shortcuts, semantic facts in two columns on phones, complete wrapping headings and touch-sized community links. Preserve all public record counts and the bespoke WIE surface.
 
 ## Support and policy pages
 
@@ -184,16 +192,7 @@ The community directory follows the shared URL-based discovery pattern: search a
 - The GET lookup remains usable without JavaScript, moves keyboard focus to its result after submission, and restores the displayed ID on browser history navigation. Invalid QR references offer an ID lookup recovery link.
 - Generic event details show date/time/full venue/entry status before artwork on phones and below the title/artwork row on desktop. Use semantic facts and wrap all venue text. Critical title/navigation/artwork/actions remain server-visible.
 
-## Article reading and profile navigation
-
-- Article contents remain available below 1280px through a native disclosure; desktop uses its sticky contents rail. All section links have 44px targets and work without JavaScript. Keep a single article h1 and stable section anchors.
-- Article metadata uses readable 11px mono labels and sufficient contrast. Long titles, authors and inline URLs wrap; preformatted code retains its horizontal scroll area.
-- Every article offers archive and back-to-top navigation, including when it has no related stories.
-- Generic society profiles expose About/People/Activity shortcuts, semantic facts in two columns on phones, complete wrapping headings and touch-sized community links. Preserve all public record counts and the bespoke WIE surface.
-
 Mobile native scrolling keeps focused controls clear of the fixed dock using bottom scroll padding/margins, including when JavaScript is disabled.
-
-Article sidebars must stick to the page viewport. Use horizontal clipping that does not create a scroll container, place sticky positioning on the grid item itself and keep long desktop contents scrollable within the viewport.
 
 ## Infinia showcase and Altair archive
 
@@ -216,12 +215,6 @@ The homepage identity is the LCP element on a cold phone, so it may never wait f
 
 ## Mobile dock and split brand (November 2026)
 
-The dock keeps its four destinations and the mascot stays the More trigger — no menu icon replaces it, and no extra cell appears.
-
-- Every cell carries the same 32px icon slot, so the four labels share one baseline. The mascot is 16x32 and the glyphs are 20px; without the slot the "More" label rides higher than the rest.
-- The dock uses its own solid two-tone glyphs (`MobileDockGlyphs.tsx`) rather than the site's line icons: a solid house, a calendar with punched-out date cells, overlapping figures. At 20px they hold their silhouette next to the pixel mascot, and the fill is a second state signal that does not depend on hue.
-- The active state is a tinted plate behind the glyph plus a 420ms overshoot (`mobile-dock-cell` in `globals.css`), keyed off `aria-current`. No bar pinned to the cell's top edge — that collided with the dock's own hairline — and no colour-only cue. The plate's fade and the glyph pop are disabled under reduced motion.
-- Labels are 10px, semibold, tracked 0.07em; glyphs are 20px. Cells keep `min-h-16`, the safe-area padding, a 44px-plus target, a visible focus ring, no tap highlight flash and a 0.97 press scale.
 - Tapping the tab you are already on scrolls back to the top (smooth, or instant under reduced motion); other tabs navigate and keep the scroll position.
 - The More sheet's brand row separates the two halves of the `/Ieee.svg` lockup: `IeeeMark` at 24px in IEEE blue, then "IEEE SAHRDAYA SB" as 11px tracked uppercase type. The mark and the wordmark size independently. The Sahrdaya crest is no longer used there — at 36px its arced "Education is Dedication" wording is unreadable, and it is the college mark, not the branch's.
 - `src/components/IeeeMark.tsx` is the single source for the diamond; it is extracted from the same SVG so the geometry cannot drift from the footer and hero lockups.

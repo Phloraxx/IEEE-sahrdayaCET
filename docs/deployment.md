@@ -153,7 +153,7 @@ The safety policy:
 use `allowlist` with one or two operator inboxes.
 
 Delivery is driven by the app's own job runner (see **Scheduled work** below),
-never inside the request that queued the row. `scripts/send-notifications.ts`
+never inside the request that queued the row. `scripts/notifications/send-notifications.ts`
 remains for a manual pass or a one-off probe.
 
 The worker claims a row with a conditional `UPDATE`, sends it, and records

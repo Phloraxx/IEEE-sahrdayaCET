@@ -84,9 +84,7 @@ describe("event programme UI", () => {
 
   it("enforces accessible controls, a horizontal mobile year rail, and the events type system", () => {
     const rail = read("src/components/events/FilterRail.tsx");
-    const note = read("src/components/events/FieldNote.tsx");
     const cover = read("src/components/events/EventsCover.tsx");
-    const chapter = read("src/components/events/YearChapter.tsx");
     const client = read("src/features/events/EventsPageClient.tsx");
     const strip = read("src/components/SocietyStrip.tsx");
     const home = read("src/components/home/NowAtSahrdaya.tsx");
@@ -99,16 +97,14 @@ describe("event programme UI", () => {
     expect(rail).toContain("md:sticky");
     expect(rail).toContain("min-h-11");
 
-    expect(note).not.toContain("Noted by hand");
-    expect(note).not.toContain("text-[8px]");
-    expect(note).not.toContain("Caveat");
+    expect(client).not.toContain("Noted by hand");
+    expect(client).not.toContain("text-[8px]");
     expect(cover).toContain("2025-evening-photo.webp");
     expect(cover).toContain("<h1>Events</h1>");
     expect(cover).not.toContain("<button");
     expect(cover).not.toContain("Caveat");
     expect(client).toContain("<EventFilms />");
     expect(client).toContain("<Pictures />");
-    expect(chapter).not.toContain("Caveat");
     expect(client).not.toContain("Caveat");
 
     // The cover is a photograph, not a tint plate, and the page is white.
