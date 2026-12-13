@@ -61,7 +61,7 @@ export function EventRow({ event, isNext = false }: EventRowProps) {
               <div className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs font-semibold uppercase tracking-[0.06em] text-black/65">
                 <span className="break-words">{societyName}</span>
                 <span aria-hidden="true" className="text-black/25">/</span>
-                <span>{event.price > 0 ? `₹${event.price} entry` : "Free entry"}</span>
+                <span>{event.price > 0 ? `Fee: ₹${event.price.toLocaleString("en-IN")} INR` : "Free"}</span>
               </div>
               <h3 className="max-w-3xl break-words text-[1.18rem] font-semibold leading-[1.04] tracking-[-0.045em] transition-colors duration-200 group-hover:text-[var(--ev-blue)] group-focus-visible:text-[var(--ev-blue)] sm:text-2xl lg:text-[2rem]">{event.title}</h3>
               <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs leading-tight text-black/65 sm:hidden">

@@ -60,3 +60,19 @@ test("published offers match participation fees and disappear after completion",
     }
   }
 });
+
+test.describe("registration information before sign-in", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("exposes fee scope, confirmation and policy links without hydration", async ({ page }) => {
+    const paid = requireFixture(fixtures().events.paid, "the paid event");
+    await page.goto(`/register/${paid.id}`);
+    const main = page.getByRole("main");
+    await expect(main).toContainText("Registration fee (INR)");
+    await expect(main).toContainText("Paid registrations require payment verification");
+    const policies = main.getByRole("navigation", { name: "Registration policies and support" });
+    for (const path of ["terms-and-conditions", "privacy-policy", "shipping-and-delivery-policy", "refund-and-cancellation-policy", "contact"]) {
+      await expect(policies.locator(`a[href="/${path}"]`)).toBeVisible();
+    }
+  });
+});
