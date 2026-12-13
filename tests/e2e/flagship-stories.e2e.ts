@@ -405,11 +405,12 @@ test.describe("Infinia showcase and independent Altair archive", () => {
     await page.goto("/infinia/2024");
     await page.getByRole("button", { name: "Open more navigation" }).click();
     const sheet = page.getByRole("dialog", { name: "Site navigation" });
-    await expect(sheet.getByRole("link", { name: /INFINIA/ })).toHaveAttribute("aria-current", "page");
+    await expect(sheet).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("button", { name: "Open more navigation" })).toBeFocused();
-    await page.getByRole("button", { name: "Open more navigation" }).click();
-    await sheet.getByRole("link", { name: /INFINIA/ }).click();
+    const infinia = page.getByRole("link", { name: "Infinia", exact: true }).first();
+    await expect(infinia).toHaveAttribute("aria-current", "page");
+    await infinia.click();
     await expect(page).toHaveURL(/\/infinia$/);
     await expect(sheet).toHaveCount(0);
     await expect(page.getByText("Two identities. A shared spirit.", { exact: true })).toHaveCount(0);

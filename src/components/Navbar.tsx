@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import {
+  BadgeCheck,
+  Building2,
+  ReceiptText,
+  MessageCircle,
   CalendarDays,
   ChevronRight,
   LayoutDashboard,
@@ -12,7 +16,6 @@ import { type NavItem } from "@/types";
 import { useAuth } from "@/lib/auth-context";
 import { trapDialogTab } from "@/lib/dialog-focus-trap";
 import LoginModal from "./LoginModal";
-import { IeeeMark } from "./IeeeMark";
 import { DockEvents, DockHome, DockSocieties } from "./MobileDockGlyphs";
 import { MobileMascot } from "./MobileMascot";
 
@@ -36,30 +39,17 @@ const navItems = [
   { label: "EXECOM", Glyph: ExecutiveBadge, href: "/full-execom" },
 ];
 
-const mobilePrimaryItems = [
-  { label: "Home", href: "/", Glyph: DockHome },
-  { label: "Events", href: "/events", Glyph: DockEvents },
-  { label: "Societies", href: "/societies", Glyph: DockSocieties },
-] as const;
+const mobilePrimaryItems = navItems.filter(item => item.href !== "/full-execom");
 
 const mobileHelpItems = [
-  { label: "Contact & support", href: "/contact" },
-  { label: "Verify a certificate", href: "/verify" },
-  { label: "Programme fees", href: "/pricing" },
-  { label: "About the branch", href: "/about" },
+  { label: "Contact & support", short: "Contact", href: "/contact", Glyph: MessageCircle },
+  { label: "Verify a certificate", short: "Verify", href: "/verify", Glyph: BadgeCheck },
+  { label: "Programme fees", short: "Fees", href: "/pricing", Glyph: ReceiptText },
+  { label: "About the branch", short: "About", href: "/about", Glyph: Building2 },
 ] as const;
 
-/**
- * One cell of the dock. The label sits with the same 32px icon slot in every
- * cell so the four baselines line up — the mascot is 16x32 and the glyphs are
- * 20px, and without the slot the "More" label rides higher than the rest.
- *
- * The active state is the plate + glyph pop defined by `.mobile-dock-cell` in
- * globals.css: a tinted rounded plate behind the solid glyph, keyed off
- * `aria-current`, so the shape carries the state and not the colour alone.
- */
 const mobileCellClass =
-  "mobile-dock-cell relative flex min-w-0 flex-1 select-none touch-manipulation flex-col items-center justify-center gap-1 rounded-[18px] px-0.5 py-1.5 text-[9px] font-semibold uppercase leading-none tracking-[0.03em] transition duration-150 min-[380px]:text-[10px] min-[380px]:tracking-[0.06em] [-webkit-tap-highlight-color:transparent] active:scale-[0.97] focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00629B]";
+  "branch-tab mobile-dock-cell isolate relative flex min-w-0 flex-1 select-none touch-manipulation flex-col items-center justify-center gap-1 rounded-[18px] px-0.5 py-1.5 text-[9px] font-bold uppercase leading-none tracking-[0.03em] motion-safe:transition-colors min-[380px]:text-[10px] min-[380px]:tracking-[0.06em] [-webkit-tap-highlight-color:transparent] focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00629B]";
 
 /**
  * Tapping the tab you are already on scrolls back to the top, the way native
@@ -324,7 +314,6 @@ export default function Navbar() {
   const [focused, setFocused] = useState<string | null>(null);
   const highlighted = hovered ?? focused ?? navItems.find(isNavItemActive)?.href;
 
-  const onInfinia = pathname === "/infinia" || pathname.startsWith("/infinia/");
   const isMoreActive =
     pathname === "/full-execom" ||
     pathname === "/flagships" || pathname.startsWith("/flagships/") ||
@@ -332,23 +321,30 @@ export default function Navbar() {
     mobileHelpItems.some((item) => pathname === item.href) ||
     (pathname === "/" && hash === "#execom");
 
-  /** One tab of the floating dock: glyph over label, ink when current. */
-  const renderMobileTab = ({ label, href, Glyph }: (typeof mobilePrimaryItems)[number]) => {
-    const isActive = isNavItemActive({ label: label.toUpperCase(), href });
+  const activeTab = isMoreActive ? mobilePrimaryItems.length : mobilePrimaryItems.findIndex(isNavItemActive);
+  const splitProps = (index: number) => ({
+    "data-split": activeTab === index || undefined,
+    "data-before": activeTab === index + 1 || undefined,
+    "data-after": activeTab >= 0 && activeTab === index - 1 || undefined,
+  });
+  const renderMobileTab = ({ label, href, Glyph }: (typeof mobilePrimaryItems)[number], index: number) => {
+    const isActive = activeTab === index;
     return (
       <Link
         key={label}
+        {...splitProps(index)}
+        aria-label={label[0] + label.slice(1).toLowerCase()}
         to={href}
         viewTransition={pathname !== href}
         prefetch="viewport"
         onClick={() => returnToTop(isActive)}
         aria-current={isActive ? "page" : undefined}
-        className={`${mobileCellClass} ${isActive ? "text-[#111315]" : "text-[#646d77] hover:text-[#111315]"}`}
+        className={`${mobileCellClass} ${isActive ? "text-white [--calendar-cells:#00629B]" : "text-gray-600"}`}
       >
-        <span aria-hidden="true" className="mobile-dock-glyph flex h-7 items-center justify-center">
+        <span aria-hidden="true" className="branch-glyph flex h-7 items-center justify-center">
           <Glyph className="h-5 w-5" />
         </span>
-        <span className="truncate">{label}</span>
+        <span className={!isActive && href === "/infinia" ? "infinia-nav-rainbow" : undefined}>{label}</span>
       </Link>
     );
   };
@@ -359,29 +355,11 @@ export default function Navbar() {
           aria-label="Mobile site navigation"
           className={`branch-nav fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] z-[101] transition-opacity md:hidden ${mobileMenuOpen ? "pointer-events-none opacity-0" : "opacity-100"}`}
         >
-          <div className="relative">
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 rounded-[26px] border border-black/[0.06] bg-white shadow-[0_12px_28px_rgba(6,17,29,0.14)]"
-            />
-            <div className="relative flex items-center gap-0.5 p-1.5">
-              {mobilePrimaryItems.slice(0, 2).map(renderMobileTab)}
-              {/* The flagship, sitting in the row: the desktop rainbow, masked
-                  to the IEEE diamond. Temporary placement while we judge it. */}
-              <Link
-                to="/infinia"
-                viewTransition={pathname !== "/infinia"}
-                prefetch="viewport"
-                aria-label="Infinia"
-                aria-current={onInfinia ? "page" : undefined}
-                className={`${mobileCellClass} text-[#111315]`}
-              >
-                <span aria-hidden="true" className="mobile-dock-glyph flex h-7 items-center justify-center">
-                  <IeeeMark className="h-7 w-7" />
-                </span>
-              </Link>
-              {mobilePrimaryItems.slice(2).map(renderMobileTab)}
+          <div className="mx-auto max-w-md drop-shadow-[0_4px_12px_rgba(0,26,48,0.18)]">
+            <div className="flex items-stretch">
+              {mobilePrimaryItems.map(renderMobileTab)}
               <button
+                  {...splitProps(mobilePrimaryItems.length)}
                   type="button"
                   ref={mobileMoreRef}
                   data-mobile-more-trigger
@@ -391,9 +369,9 @@ export default function Navbar() {
                   aria-current={isMoreActive ? "page" : undefined}
                   aria-controls="mobile-site-navigation"
                   aria-expanded={mobileMenuOpen}
-                  className={`${mobileCellClass} ${isMoreActive ? "text-[#111315]" : "text-[#646d77] hover:text-[#111315]"}`}
+                  className={`${mobileCellClass} ${isMoreActive ? "text-white [--calendar-cells:#00629B]" : "text-gray-600"}`}
                 >
-                  <span aria-hidden="true" className="mobile-dock-glyph flex h-7 items-center justify-center">
+                  <span aria-hidden="true" className="branch-glyph flex h-7 items-center justify-center">
                     <MobileMascot pixel={2} placement="dock" />
                   </span>
                   <span>More</span>
@@ -468,172 +446,97 @@ export default function Navbar() {
             onClose={handleMobileDialogClose}
             onKeyDown={trapDialogTab}
             onClick={(event) => { if (event.target === event.currentTarget) event.currentTarget.close(); }}
-            className="mobile-nav-sheet m-0 fixed left-[calc(0.75rem+env(safe-area-inset-left,0px))] right-[calc(0.75rem+env(safe-area-inset-right,0px))] bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] top-auto z-[102] max-h-[calc(100dvh-1.5rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] overflow-y-auto rounded-[28px] border border-black/10 bg-white/[0.96] p-0 shadow-2xl shadow-black/20 backdrop-blur-2xl backdrop:bg-[#06111d]/35 backdrop:backdrop-blur-[2px] md:hidden"
+            className="mobile-nav-sheet fixed inset-x-0 top-auto bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] mx-auto my-0 w-[calc(100%-1.5rem)] max-w-md max-h-[calc(100dvh-1.5rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] overflow-y-auto rounded-[28px] border-0 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/25 md:hidden"
           >
-            <h2 id="mobile-site-navigation-title" className="sr-only">
-              Site navigation
-            </h2>
-            <p id="mobile-site-navigation-description" className="sr-only">
-              Navigate the IEEE Sahrdaya website and account areas.
-            </p>
-            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-black/[0.08] bg-white/90 px-4 py-3 backdrop-blur-xl">
+            <h2 id="mobile-site-navigation-title" className="sr-only">Site navigation</h2>
+            <p id="mobile-site-navigation-description" className="sr-only">Branch links and account actions</p>
+            <div className="p-2">
               <Link
-                to="/"
-                viewTransition={pathname !== "/"}
+                to="/full-execom"
+                aria-current={pathname === "/full-execom" ? "page" : undefined}
                 onClick={() => setMobileMenuOpen(false)}
-                className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-xl pr-3"
-                aria-label="IEEE Sahrdaya SB — home"
+                className="flex min-h-12 items-center gap-3 rounded-full px-4 text-base font-bold hover:bg-slate-100 aria-[current=page]:bg-slate-100"
               >
-                {/* Mark and wordmark are separate: the diamond stays a crisp
-                    24px square, the branch name is set as type. */}
-                <IeeeMark className="h-6 w-6 shrink-0 text-[#00629B]" />
-                <span className="truncate text-[11px] font-bold uppercase tracking-[0.16em] text-[#111315]">
-                  IEEE Sahrdaya SB
-                </span>
+                <ExecutiveBadge className="size-5 text-[#00629B]" />
+                Execom
+                <ChevronRight className="ml-auto size-4 text-slate-500" />
               </Link>
-              <div className="flex items-center gap-3">
-                <MobileMascot placement="sheet" />
-                <button
-                    type="button"
-                    onClick={() => mobileDialogRef.current?.close()}
-                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-black/[0.045] text-[#17202b] transition-colors hover:bg-black/[0.08]"
-                    aria-label="Close menu"
+              <nav className="grid grid-cols-2 py-1" aria-label="Mobile help navigation">
+                {mobileHelpItems.map(({ href, label, short, Glyph }) => (
+                  <Link key={href} to={href} aria-label={label}
+                    aria-current={pathname === href ? "page" : undefined}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex min-h-11 items-center gap-2.5 rounded-full px-4 text-sm font-semibold text-slate-700 hover:bg-slate-100 aria-[current=page]:bg-slate-100 aria-[current=page]:text-[#00629B]"
                   >
-                    <X className="h-5 w-5" />
-                  </button>
-              </div>
-            </div>
-
-            <div className="px-3 pb-4 pt-3">
-              <p className="px-3 pb-2 text-[9px] font-bold uppercase tracking-[0.18em] text-black/58">
-                Explore
-              </p>
-              <nav
-                className="grid gap-1"
-                aria-label="Mobile primary navigation"
-              >
-                {navItems.map((item, index) => {
-                  const isActive = isNavItemActive(item);
-                  return (
-                    <Link
-                      key={item.label}
-                      to={item.href}
-                      viewTransition={pathname !== item.href}
-                      prefetch="intent"
-                      onClick={() => setMobileMenuOpen(false)}
-                      aria-current={isActive ? "page" : undefined}
-                      className={`group flex min-h-[54px] items-center gap-3 rounded-2xl px-4 transition-colors ${isActive ? "bg-[#00629B] text-white" : "text-[#1e2732] hover:bg-black/[0.045]"}`}
-                    >
-                      <span
-                        className={`w-5 font-mono text-[9px] ${isActive ? "text-white/55" : "text-black/58"}`}
-                      >
-                        {String(index + 1).padStart(2, "0")}
-                      </span>
-                      <span className={`flex-1 text-sm font-bold tracking-[0.06em] ${item.label === "INFINIA" ? `infinia-nav-rainbow${  isActive ? " infinia-nav-rainbow-light" : ""}` : ""}`}>
-                        {item.label}
-                      </span>
-                      {isActive ? (
-                        <span className="text-[9px] font-bold uppercase tracking-[0.12em] text-white/70">
-                          Here
-                        </span>
-                      ) : (
-                        <ChevronRight className="h-4 w-4 text-black/25 transition-transform group-hover:translate-x-0.5" />
-                      )}
-                    </Link>
-                  );
-                })}
+                    <Glyph className="size-4 text-[#00629B]" />{short}
+                  </Link>
+                ))}
               </nav>
-
-              <div className="mt-3 border-t border-black/[0.08] pt-3">
-                <p className="px-3 pb-2 text-[9px] font-bold uppercase tracking-[0.18em] text-black/58">
-                  Account
-                </p>
-                {loading ? (
-                  <div className="mx-1 h-12 animate-pulse rounded-2xl bg-black/[0.04]" />
-                ) : !authenticatedUser ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      handoffToLoginRef.current = true;
-                      loginFromMobile.current = true;
-                      setMobileMenuOpen(false);
-                      setIsLoginModalOpen(true);
-                    }}
-                    className="flex min-h-[52px] w-full items-center justify-between rounded-2xl bg-[#e9f6fc] px-4 text-left text-sm font-bold text-[#00629B] transition-colors hover:bg-[#dff1fa]"
-                  >
-                    <span className="flex items-center gap-3">
-                      <User className="h-4 w-4" />
-                      Sign in
-                    </span>
-                    <ChevronRight className="h-4 w-4" />
-                  </button>
-                ) : (
-                  <div className="space-y-1">
-                    <div className="mb-2 rounded-2xl bg-black/[0.035] px-4 py-3">
-                      <p className="truncate text-sm font-bold text-[#111315]">
-                        {authenticatedUser.name}
-                      </p>
-                      <p className="mt-0.5 truncate text-[11px] text-black/58">
-                        {authenticatedUser.email}
-                      </p>
-                    </div>
-                    <Link
-                      to="/my-events"
-                      prefetch="intent"
-                      onClick={() => setMobileMenuOpen(false)}
-                      className="flex min-h-[50px] items-center gap-3 rounded-2xl px-4 text-sm font-semibold text-[#1e2732] hover:bg-black/[0.045]"
-                    >
-                      <CalendarDays className="h-4 w-4 text-[#00629B]" />
-                      <span className="flex-1">My Events</span>
-                      <ChevronRight className="h-4 w-4 text-black/25" />
-                    </Link>
-                    {hasWorkspace && (
-                      <Link
-                        to={workspacePath}
-                        prefetch="intent"
-                        onClick={() => setMobileMenuOpen(false)}
-                        className="flex min-h-[50px] items-center gap-3 rounded-2xl px-4 text-sm font-semibold text-[#1e2732] hover:bg-black/[0.045]"
-                      >
-                        <LayoutDashboard className="h-4 w-4 text-[#00629B]" />
-                        <span className="flex-1">IEEE Workspace</span>
-                        <ChevronRight className="h-4 w-4 text-black/25" />
-                      </Link>
-                    )}
+              <div className="flex items-end gap-2 pt-2">
+                <div className="min-w-0 flex-1">
+                  {loading ? (
+                    <div className="mx-1 h-12 animate-pulse rounded-2xl bg-slate-100" />
+                  ) : !authenticatedUser ? (
                     <button
                       type="button"
                       onClick={() => {
-                        handleLogout();
+                        handoffToLoginRef.current = true;
+                        loginFromMobile.current = true;
                         setMobileMenuOpen(false);
+                        setIsLoginModalOpen(true);
                       }}
-                      className="flex min-h-[50px] w-full items-center gap-3 rounded-2xl px-4 text-left text-sm font-semibold text-red-600 hover:bg-red-50 focus:bg-red-50 focus:outline-none"
+                      className="flex min-h-11 w-full items-center justify-between rounded-full bg-[#00629B] px-4 text-left text-sm font-bold text-white transition-colors hover:bg-[#004f80]"
                     >
-                      <LogOut className="h-4 w-4" />
-                      <span>Sign out</span>
+                      <span className="flex items-center gap-3">
+                        <User className="h-4 w-4" />
+                        Sign in
+                      </span>
+                      <ChevronRight className="h-4 w-4" />
                     </button>
-                  </div>
-                )}
-              </div>
-              <div className="mt-3 border-t border-black/[0.08] pt-3">
-                <p className="px-3 pb-2 text-[11px] font-bold uppercase tracking-[0.18em] text-black/60">Help & branch</p>
-                <nav className="grid gap-1" aria-label="Mobile help navigation">
-                  {mobileHelpItems.map((item) => {
-                    const isActive = pathname === item.href;
-                    return (
+                  ) : (
+                    <div className="space-y-1">
                       <Link
-                        key={item.href}
-                        to={item.href}
-                        viewTransition={pathname !== item.href}
+                        to="/my-events"
                         prefetch="intent"
                         onClick={() => setMobileMenuOpen(false)}
-                        aria-current={isActive ? "page" : undefined}
-                        className={`flex min-h-12 items-center justify-between gap-3 rounded-2xl px-4 text-sm font-semibold ${isActive ? "bg-[#e9f6fc] text-[#00629B]" : "text-[#1e2732] hover:bg-black/[0.045]"}`}
+                        className="flex min-h-[50px] items-center gap-3 rounded-2xl px-4 text-sm font-semibold text-slate-900 hover:bg-slate-100"
                       >
-                        <span>{item.label}</span>
-                        <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <CalendarDays className="h-4 w-4 text-[#00629B]" />
+                        <span className="flex-1">My Events</span>
+                        <ChevronRight className="h-4 w-4 text-slate-500" />
                       </Link>
-                    );
-                  })}
-                </nav>
+                      {hasWorkspace && (
+                        <Link
+                          to={workspacePath}
+                          prefetch="intent"
+                          onClick={() => setMobileMenuOpen(false)}
+                          className="flex min-h-[50px] items-center gap-3 rounded-2xl px-4 text-sm font-semibold text-slate-900 hover:bg-slate-100"
+                        >
+                          <LayoutDashboard className="h-4 w-4 text-[#00629B]" />
+                          <span className="flex-1">IEEE Workspace</span>
+                          <ChevronRight className="h-4 w-4 text-slate-500" />
+                        </Link>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleLogout();
+                          setMobileMenuOpen(false);
+                        }}
+                        className="flex min-h-[50px] w-full items-center gap-3 rounded-2xl px-4 text-left text-sm font-semibold text-rose-700 hover:bg-slate-100 focus:bg-slate-100 focus:outline-none"
+                      >
+                        <LogOut className="h-4 w-4" />
+                        <span>Sign out</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+                <button type="button" aria-label="Close menu"
+                  onClick={() => mobileDialogRef.current?.close()}
+                  className="grid size-11 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-900"
+                >
+                  <X className="size-5" />
+                </button>
               </div>
             </div>
           </dialog>

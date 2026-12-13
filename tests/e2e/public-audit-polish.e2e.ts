@@ -116,6 +116,16 @@ test('mobile sign-in closes back to the More control', async ({ page }) => {
   await page.getByRole('dialog', { name: 'Site navigation' }).getByRole('button', { name: 'Sign in', exact: true }).click();
   const signIn = page.getByRole('dialog', { name: 'SIGN IN', exact: true });
   await expect(signIn).toBeVisible();
+  await signIn.evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
+  for (const [width, height] of [[390, 844], [320, 480], [375, 667]]) {
+    await page.setViewportSize({ width, height });
+    const rect = (await signIn.boundingBox())!;
+    expect(rect.x).toBeGreaterThanOrEqual(16);
+    expect(rect.y).toBeGreaterThanOrEqual(16);
+    expect(rect.x * 2 + rect.width).toBeCloseTo(width, 0);
+    expect(rect.y * 2 + rect.height).toBeCloseTo(height, 0);
+    await expect(signIn.getByRole('button', { name: /continue with google/i })).toBeInViewport({ ratio: 1 });
+  }
   await page.keyboard.press('Escape');
   await expect(signIn).not.toBeVisible();
   await expect(more).toBeFocused();
