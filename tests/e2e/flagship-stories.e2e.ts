@@ -6,9 +6,10 @@ test.describe("Infinia showcase and independent Altair archive", () => {
     const page = await context.newPage();
     try {
       await page.goto("/infinia");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("INFINIA");
+      await expect(page.getByRole("heading", { level: 1, name: "INFINIA", exact: true })).toBeVisible();
+      await expect(page.locator(".festival-cover img")).toHaveAttribute("src", "/media/infinia/lettering.svg");
       await expect(page.locator(".infinia-scene-media video")).toHaveCount(0);
-      await expect(page.locator(".infinia-video-chapter h2")).toHaveText(["Robot football."]);
+      await expect(page.locator(".infinia-video-chapter")).toHaveCount(0);
       const footer = page.getByRole("contentinfo");
       await expect(footer.getByRole("navigation", { name: "Branch and attendee links" })).toBeVisible();
       await expect(footer.getByRole("link", { name: "Verify a certificate", exact: true })).toHaveAttribute("href", "/verify");
@@ -20,6 +21,9 @@ test.describe("Infinia showcase and independent Altair archive", () => {
       const workshop = page.locator(".infinia-workshop-grid article").first();
       await workshop.locator("summary").click();
       await expect(workshop.getByText(/63 attendees reported for this workshop/)).toBeVisible();
+      await page.getByRole("link", { name: "TechX Infinia", exact: true }).click();
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("TechX Infinia");
+      await expect(page.locator(".infinia-video-chapter h2")).toHaveText(["Robot football."]);
       const editions = page.getByRole("navigation", { name: "Infinia editions" });
       await expect(editions.getByRole("link")).toHaveText(["Altair archive", "Infinia 2.02025", "TechX Infinia2024"]);
       await editions.getByRole("link", { name: /TechX Infinia/ }).click();
@@ -39,11 +43,8 @@ test.describe("Infinia showcase and independent Altair archive", () => {
     try {
       const page = await context.newPage();
       await page.goto("/infinia");
-      await page.getByRole("link", { name: "Explore Infinia 2.0", exact: true }).click();
-      await expect(page).toHaveURL(/#experience$/);
-      await expect(page.getByRole("heading", { name: /Infinia 2.0.*26–28 September.*2025/ })).toBeInViewport();
-      await page.getByRole("link", { name: "Explore the timeline", exact: true }).click();
-      await expect(page).toHaveURL(/#timeline$/);
+      await expect(page.getByRole("heading", { name: "About Infinia", exact: true })).toBeVisible();
+      await page.goto("/infinia#timeline");
       const timeline = page.getByRole("region", { name: "Flagship timeline", exact: true });
       await expect(timeline.getByRole("heading", { name: "Flagship timeline", exact: true })).toBeInViewport();
       await expect(timeline.getByRole("link")).toHaveCount(4);
@@ -70,10 +71,54 @@ test.describe("Infinia showcase and independent Altair archive", () => {
     } finally { await context.close(); }
   });
 
-  test("plays sequential scenes, follows scroll and suspends inactive footage", async ({ page }) => {
+  test("festival reel respects visibility, manual pause, reduced motion and data saving", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.goto("/infinia");
+    const cover = page.locator(".festival-cover");
+    const video = cover.locator("video");
+    await expect(cover.getByRole("heading", { name: "INFINIA", exact: true })).toBeVisible();
+    await expect(video).toHaveCount(1);
+    await expect(video).toHaveAttribute("src", /\/media\/infinia\/infinia-reel\.(webm|mp4)$/);
+    await expect.poll(() => video.evaluate(v => !(v as HTMLVideoElement).paused)).toBe(true);
+    await cover.getByRole("button", { name: "Pause festival film" }).click();
+    await expect.poll(() => video.evaluate(v => (v as HTMLVideoElement).paused)).toBe(true);
+    await cover.getByRole("button", { name: "Play festival film" }).click();
+    await expect.poll(() => video.evaluate(v => !(v as HTMLVideoElement).paused)).toBe(true);
+    await page.evaluate(() => { Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" }); document.dispatchEvent(new Event("visibilitychange")); });
+    await expect.poll(() => video.evaluate(v => (v as HTMLVideoElement).paused)).toBe(true);
+    await page.evaluate(() => { Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" }); document.dispatchEvent(new Event("visibilitychange")); });
+    await expect.poll(() => video.evaluate(v => !(v as HTMLVideoElement).paused)).toBe(true);
+    await page.locator("#timeline").scrollIntoViewIfNeeded();
+    await expect.poll(() => video.evaluate(v => (v as HTMLVideoElement).paused)).toBe(true);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/infinia");
+    await expect(video).not.toHaveAttribute("src", /infinia-reel/);
+    await expect(cover.getByRole("button", { name: "Play festival film" })).toBeVisible();
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.addInitScript(() => Object.defineProperty(navigator, "connection", { configurable: true, value: Object.assign(new EventTarget(), { saveData: true }) }));
+    const requests: string[] = [];
+    page.on("request", request => { if (/infinia-reel\.(webm|mp4)/.test(request.url())) requests.push(request.url()); });
+    await page.reload();
+    await expect(cover.getByRole("button", { name: "Play festival film" })).toBeVisible();
+    await expect(video).not.toHaveAttribute("src", /infinia-reel/);
+    expect(requests).toEqual([]);
+  });
+
+  test("festival cover retains its title and poster if playback fails", async ({ page }) => {
+    await page.route(/\/media\/infinia\/infinia-reel\.(webm|mp4)$/, route => route.abort());
+    await page.goto("/infinia");
+    const cover = page.locator(".festival-cover");
+    await expect(cover.getByRole("heading", { name: "INFINIA" })).toBeVisible();
+    await expect(cover.getByRole("button", { name: "Play festival film" })).toBeVisible();
+    await expect.poll(() => cover.evaluate(e => getComputedStyle(e).backgroundImage)).toContain("techx-2024-film-1.webp");
+    await expect(page.getByRole("heading", { name: "About Infinia" })).toBeVisible();
+  });
+
+  test("plays sequential scenes, follows scroll and suspends inactive footage", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto("/infinia/2024");
     const hero = page.locator(".infinia-hero");
     const car = hero.locator(".infinia-hero-panel-car video");
     await expect(car).toHaveCount(1);
@@ -96,7 +141,7 @@ test.describe("Infinia showcase and independent Altair archive", () => {
     await expect.poll(() => car.evaluate(element => (element as HTMLVideoElement).paused)).toBe(true);
     await expect(page.locator("#flight-demo, #lantern-fest")).toHaveCount(0);
     await expect.poll(() => page.locator(".infinia-scene-media video").evaluateAll(elements => elements.filter(element => !(element as HTMLVideoElement).paused).length)).toBe(1);
-    await page.getByRole("link", { name: "Explore the programme", exact: true }).click();
+    await page.locator("#expo-floor").getByRole("link", { name: "Explore the programme", exact: true }).click();
     await expect(page).toHaveURL(/#experience$/);
     await expect.poll(() => robot.evaluate(element => (element as HTMLVideoElement).paused)).toBe(true);
     await page.evaluate(() => window.scrollTo(0,0));
@@ -118,7 +163,7 @@ test.describe("Infinia showcase and independent Altair archive", () => {
 
   test("pauses on page hiding and handles rejected autoplay with a usable play button", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "no-preference" });
-    await page.goto("/infinia");
+    await page.goto("/infinia/2024");
     const video = page.locator(".infinia-hero-panel-car video");
     await expect.poll(() => video.evaluate(element => !(element as HTMLVideoElement).paused)).toBe(true);
     await page.evaluate(() => { Object.defineProperty(document,"visibilityState",{configurable:true,value:"hidden"}); document.dispatchEvent(new Event("visibilitychange")); });
@@ -130,7 +175,7 @@ test.describe("Infinia showcase and independent Altair archive", () => {
     await expect(page.locator(".infinia-hero video")).toHaveCount(3);
     await expect(page.getByRole("button", {name:"Play hero films",exact:true})).toBeVisible();
     await expect(page.locator(".infinia-hero img").first()).toBeVisible();
-    await page.getByRole("link", {name:"Explore Infinia 2.0",exact:true}).click();
+    await page.locator(".infinia-hero").getByRole("link", {name:"Explore the programme",exact:true}).click();
     await expect(page).toHaveURL(/#experience$/);
   });
 
@@ -138,7 +183,7 @@ test.describe("Infinia showcase and independent Altair archive", () => {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "no-preference", baseURL: test.info().project.use.baseURL });
     try {
       const page = await context.newPage();
-      await page.goto("/infinia");
+      await page.goto("/infinia/2024");
       await expect(page.locator(".infinia-hero video")).toHaveCount(1);
       await expect(page.getByRole("button", { name: "Pause hero films", exact: true })).toBeVisible();
       await page.getByRole("link", {name:"See it in motion",exact:true}).click();
@@ -166,14 +211,14 @@ test.describe("Infinia showcase and independent Altair archive", () => {
   test("retains the photo, story and film link if background playback fails", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.route("**/media/infinia/techx-2024-film-*", route => route.abort());
-    await page.goto("/infinia");
+    await page.goto("/infinia/2024");
     const hero = page.locator(".infinia-hero");
     await expect(page.getByRole("button", { name: "SIGN IN", exact: true })).toBeVisible();
     await expect(hero.locator("video")).toHaveCount(0);
     await expect(hero.locator("img").first()).toBeVisible();
-    await expect(hero.getByRole("heading", { level: 1 })).toHaveText("INFINIA");
+    await expect(hero.getByRole("heading", { level: 1 })).toHaveText("TechX Infinia");
     await expect(hero.getByRole("link", { name: "Watch the 2024 film", exact: true })).toHaveAttribute("href", "/infinia/2024#film");
-    await hero.getByRole("link", { name: "Explore Infinia 2.0", exact: true }).click();
+    await hero.getByRole("link", { name: "Explore the programme", exact: true }).click();
     await expect(page).toHaveURL(/#experience$/);
   });
 
@@ -181,7 +226,7 @@ test.describe("Infinia showcase and independent Altair archive", () => {
     await page.emulateMedia({reducedMotion:"no-preference"});
     for (const height of [740,900]) for (const width of [1440,1760]) {
       await page.setViewportSize({width,height});
-      await page.goto("/infinia");
+      await page.goto("/infinia/2024");
       const stage = page.locator(".infinia-hero-stage");
       await expect(page.getByRole("button",{name:"Pause hero films",exact:true})).toBeVisible();
       expect(await stage.evaluate(element => getComputedStyle(element).position)).toBe(height < 850 ? "relative" : "sticky");
@@ -201,7 +246,7 @@ test.describe("Infinia showcase and independent Altair archive", () => {
     for (const width of [390,1440]) {
       await page.setViewportSize({width,height:900});
       await page.emulateMedia({reducedMotion:"reduce"});
-      await page.goto("/infinia");
+      await page.goto("/infinia/2024");
       const hero=page.locator(".infinia-hero");
       await expect(hero.locator(".infinia-hero-panel")).toHaveCount(3);
       await expect(hero.locator("video")).toHaveCount(0);
@@ -224,7 +269,7 @@ test.describe("Infinia showcase and independent Altair archive", () => {
     }
     await page.setViewportSize({width:1440,height:900});
     await page.emulateMedia({reducedMotion:"no-preference"});
-    await page.goto("/infinia");
+    await page.goto("/infinia/2024");
     await expect(page.getByRole("button",{name:"Pause hero films",exact:true})).toBeVisible();
     const car=page.locator(".infinia-hero-panel-car");
     await expect.poll(() => page.locator(".infinia-rainbow-word").evaluate(e=>getComputedStyle(e).animationPlayState)).toBe("running");
@@ -239,7 +284,7 @@ test.describe("Infinia showcase and independent Altair archive", () => {
 
   test("uses each background clip once and loads the scoped display face", async ({page,request}) => {
     await page.setViewportSize({width:1440,height:900});
-    for (const path of ["/infinia","/infinia/2024"]) {
+    for (const path of ["/infinia/2024"]) {
       await page.goto(path);
       const hero=page.locator(".infinia-hero");
       await expect(hero.locator("video")).toHaveCount(3);
@@ -257,14 +302,12 @@ test.describe("Infinia showcase and independent Altair archive", () => {
     const font=await request.get("/fonts/infinia/bricolage-grotesque-latin-display.woff2");
     expect(font.status()).toBe(200);
     expect((await font.body()).subarray(0,4).toString()).toBe("wOF2");
-    await page.goto("/infinia");
-    expect(await page.locator("h1").evaluate(e=>getComputedStyle(e).textTransform)).toBe("lowercase");
     await page.goto("/");
     await expect(page.locator('link[href="/fonts/infinia/bricolage-grotesque-latin-display.woff2"]')).toHaveCount(0);
   });
 
   test("keeps film metadata readable even over a white video frame", async ({page}) => {
-    await page.goto("/infinia");
+    await page.goto("/infinia/2024");
     const contrast=await page.locator(".infinia-hero-meta a, .infinia-hero-meta>span, .infinia-scene-top>span").evaluateAll(elements=>elements.map(element=>{
       const style=getComputedStyle(element);
       const channels=(color:string)=>(color.match(/[\d.]+/g) ?? []).map(Number);
@@ -281,7 +324,7 @@ test.describe("Infinia showcase and independent Altair archive", () => {
 
   test("keeps expo overlay content inside the footage and preserves usable controls", async ({page}) => {
     await page.setViewportSize({width:1440,height:900});
-    await page.goto("/infinia");
+    await page.goto("/infinia/2024");
     await page.getByRole("link",{name:"See it in motion",exact:true}).click();
     const chapter = page.locator("#expo-floor");
     await expect(chapter.getByRole("button",{name:"Pause expo floor film",exact:true})).toBeVisible();
@@ -384,7 +427,7 @@ test.describe("Infinia showcase and independent Altair archive", () => {
     });
   }
 
-  test("shows rainbow Infinia in shared navigation with reduced-motion support", async ({ page }) => {
+  test("shows the custom Infinia wordmark in shared navigation with reduced-motion support", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/infinia/2025");
@@ -396,7 +439,7 @@ test.describe("Infinia showcase and independent Altair archive", () => {
     await expect.poll(() => link.getByText("INFINIA", { exact: true }).evaluate(element => getComputedStyle(element).animationName)).toBe("none");
     await page.goto("/");
     const shared = page.getByRole("navigation", { name: "Primary navigation" }).getByRole("link", { name: "INFINIA", exact: true });
-    await expect.poll(() => shared.getByText("INFINIA", { exact: true }).evaluate(element => getComputedStyle(element).backgroundImage)).toContain("linear-gradient");
+    await expect.poll(() => shared.locator('span[aria-hidden="true"][style*="lettering.svg"]').evaluate(element => getComputedStyle(element).maskImage)).toContain("/media/infinia/lettering.svg");
     await expect(page.getByRole("link", { name: "FLAGSHIPS", exact: true })).toHaveCount(0);
   });
 
