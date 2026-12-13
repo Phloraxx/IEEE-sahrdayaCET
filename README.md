@@ -77,6 +77,12 @@ uses a synthetic SQLite database and does not require live credentials.
 - [Deployment](./docs/deployment.md) and [release checklist](./docs/release-checklist.md) — staging, production, and recovery
 - [Contributor contract](./AGENTS.md) — invariants and where to make changes
 
+## Credits
+
+- The home-page figure counters use the AnimatedCounter component from
+  [Rare UI](https://rareui.com) (MIT with Commons Clause), vendored at
+  `src/components/ui/animated-counter.tsx`.
+
 ## License
 
 © 2025–2026 IEEE Sahrdaya Student Branch. All rights reserved.
