@@ -18,12 +18,15 @@ export const meta = () => [
   { property: "og:url", content: `${APP_URL}${path}` },
   { property: "og:image", content: `${APP_URL}/og.png` },
   { name: "twitter:card", content: "summary_large_image" },
+  { name: "twitter:title", content: `${title} | IEEE Sahrdaya Student Branch` },
+  { name: "twitter:description", content: description },
+  { name: "twitter:image", content: `${APP_URL}/og.png` },
 ];
 
 const supportLinks = [
   { title: "Tickets & registrations", description: "Find your registered events and ticket access. Sign-in required.", href: "/my-events" },
   { title: "Verify a certificate", description: "Check a certificate using its verification code.", href: "/verify" },
-  { title: "Event pricing", description: "See published registration fees and event details.", href: "/pricing" },
+  { title: "Programme fees", description: "See published registration fees and event details.", href: "/pricing" },
   { title: "Refund & cancellation policy", description: "Read eligibility and the refund request process.", href: "/refund-and-cancellation-policy" },
 ];
 const cards = [

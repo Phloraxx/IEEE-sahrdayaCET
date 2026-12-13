@@ -17,6 +17,7 @@ import {
 import { APP_URL } from "@/lib/constants";
 import { securityHeaders } from "@/lib/security-headers";
 import { isMutationOriginAllowed } from "@/server/http/origin";
+import { BUSINESS_INFO, BRANCH_IDENTITY, COLLEGE_NAME } from "@/lib/business-info";
 import { ORGANIZATION_SAME_AS } from "@/lib/social-links";
 import { canonicalRedirectPath } from "@/lib/canonical-path.mjs";
 import "@/features/globals.css";
@@ -56,8 +57,13 @@ const organizationSchema = {
     width: 512,
     height: 512,
   },
-  description:
-    "Official IEEE Student Branch at Sahrdaya College of Engineering & Technology, Thrissur, Kerala, India.",
+  description: BRANCH_IDENTITY,
+  email: BUSINESS_INFO.email,
+  location: {
+    "@type": "CollegeOrUniversity",
+    name: COLLEGE_NAME,
+    url: "https://www.sahrdaya.ac.in",
+  },
   sameAs: ORGANIZATION_SAME_AS,
   parentOrganization: {
     "@type": "Organization",
@@ -66,7 +72,9 @@ const organizationSchema = {
   },
   address: {
     "@type": "PostalAddress",
-    addressLocality: "Thrissur",
+    streetAddress: `${COLLEGE_NAME}, P.B. No. 17`,
+    addressLocality: "Kodakara, Thrissur",
+    postalCode: "680684",
     addressRegion: "Kerala",
     addressCountry: "IN",
   },

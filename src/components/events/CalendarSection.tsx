@@ -26,7 +26,7 @@ function NextSession({ event }: { event: ExtendedEvent }) {
   const { href, external } = registerHref(event);
   const societyName = typeof event.society === "object" ? event.society.name : "IEEE Sahrdaya";
   const statusLabel = canGrab ? "Registration open" : availability.label;
-  const cta = canGrab ? "Grab a ticket" : "See the event";
+  const cta = canGrab ? "Register" : "See the event";
 
   return (
     <article className="relative mt-7 overflow-hidden rounded-[28px] bg-[var(--ev-deep)] text-[var(--ev-white)] shadow-[0_30px_60px_-40px_rgba(6,48,76,0.75)]">
@@ -224,7 +224,7 @@ function BetweenSeasons({ lastEvent, year }: { lastEvent: ExtendedEvent | null; 
             </div>
             <div className="mt-6 flex items-center justify-between gap-4 border-t border-dashed border-[var(--ev-white)]/25 pt-4">
               <span className="font-mono text-[9px] font-semibold uppercase leading-relaxed tracking-[0.12em] text-[var(--ev-white)]/72">
-                Admit one, when it&rsquo;s announced
+                Registration not yet open
               </span>
               <div aria-hidden="true" className="flex h-7 shrink-0 items-end gap-[1.5px]">
                 {BARS.map((width, index) => (

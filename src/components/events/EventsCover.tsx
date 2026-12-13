@@ -23,7 +23,7 @@ export function EventsCover({ nextEvent, societies }: EventsCoverProps) {
     : canGrab
       ? externalForm || `/register/${nextEvent.id}`
       : `/events/${nextEvent.slug}`;
-  const primaryLabel = !nextEvent ? "Open the wall" : canGrab ? "Grab a ticket" : "See the event";
+  const primaryLabel = !nextEvent ? "Open the wall" : canGrab ? "Register" : "See the event";
   const primaryIsHash = primaryHref.startsWith("#");
   const primaryIsInternal = primaryHref.startsWith("/") && !externalForm;
 

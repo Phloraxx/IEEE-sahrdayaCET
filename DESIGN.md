@@ -43,6 +43,7 @@ Do not introduce remote Google Font requests or a new display family for one iso
 The homepage is expressive/brand-first rather than dashboard-like:
 
 - large IEEE/Sahrdaya pixel hero;
+- The first programme introduction states branch identity, faculty supervision, college affiliation and site purpose in visible server-rendered text, outside the hero;
 - the hero is pinned for one viewport of scroll while the programme rises over it as a rounded, shadowed sheet (`.hero-stage` / `.hero-handoff` in `globals.css`). The stage height and the sheet's negative margin are the same number and must stay in step. The wordmark itself keeps its original staggered reveal; nothing inside the hero animates against the scroll. Reduced motion returns to plain document order;
 - restrained star/shooting-star motion;
 - bento-style `WHAT'S HAPPENING` section;
@@ -64,7 +65,7 @@ The Events page is a **cover and a wall**: a cover in the home hero's language, 
 - The cover is **photographic**, not type-first: the campus fills the first screen in natural colour, and the statement is a small centred white caption (36px desktop / 26px mobile) near the foot, with a pixel `00 / The programme` index above it. It sits in one soft elliptical pool of dark shade. Keep the shared white navigation pill. No `IEEE / SAHRDAYA` lockup, subline, tagline, white scrim, dot field or second button.
 - The campus photograph `/AGM.webp` is used once, as a **photograph**: it is the full-bleed background of the cover, in its natural colour. No blue duotone, no blend layer, no desaturating filter, no halftone on top, no white plate and no horizontal band. One soft elliptical pool of dark shade (centre ~74% of the height, never a band edge) gives the caption ground while the top 40–50% of the frame stays clean. The closing panel keeps the dotted ripple; the photo does not.
 - The cover is **one viewport**: the photograph, the caption and the society marks share the first screen. The photograph fills the section; the caption sits above the marquee at the foot. Do not turn the photograph into a strip under the copy.
-- The cover's one action carries the state: with an upcoming event it is `Grab a ticket` (external form in a new tab where the event uses one, otherwise the internal registration page); between seasons it is `Open the wall`. It is a white underlined text link with an arrow — never a filled pill — and its geometry does not change between states. No counts, no fixed figures, no invented dates.
+- The cover's one action carries the state: with an upcoming event it is `Register` (external form in a new tab where the event uses one, otherwise the internal registration page); between seasons it is `Open the wall`. It is a white underlined text link with an arrow — never a filled pill — and its geometry does not change between states. No counts, no fixed figures, no invented dates.
 - The **societies strip** is that same home-page moving marquee, laid directly on the photograph at its foot — not below the image, not on a white band, and not a static row. It keeps the `OUR SOCIETIES` label and the 40s loop; no count. On the photograph the marks are rendered white with a soft shadow (the page version keeps the original 40% grayscale, colour on hover), and a subtle *dark* gradient may sit behind the strip for legibility; never reintroduce a white ground there. The IEEE Student Branch is the parent, not a society: exclude it. It is identity navigation, never an archive filter, and it links nowhere; the label is the directory's, not event statistics. The track is masked at both edges so logos dissolve into the photograph instead of being cut off. Reduced motion stops the loop and makes the row horizontally scrollable. Do not let the strip widen the document.
 - Section 01, **On the calendar**: with sessions ahead, the next event is a full-width deep-blue session card — date numeral, registration status, society, time, venue, entry and ticket action — followed by every remaining session as a hairline row. Never cap the list.
 - When nothing is upcoming — the normal case — section 01 becomes the **Between seasons** panel: a white panel with a hairline, carrying the `01 / On the calendar` label, the statement, archive and contact actions, the branch social links, and a small next-season ticket stub (`Date TBA`, perforation, drawn barcode) beside a link to the last programme on the wall. Never a sad empty grid, and never a fabricated date or signup promise.
@@ -76,7 +77,7 @@ The Events page is a **cover and a wall**: a cover in the home hero's language, 
 - Hovering one card recedes the rest of the wall to 42%, so the wall always has a single subject. A soft light follows the pointer across posters.
 - The page closes on a deep-blue ripple panel with the society and contact actions, not on the campus photograph.
 - Every card remains a direct, crawlable link with its date and title visible underneath — nothing is hover-only. Content stays in the server-rendered baseline; no scroll-triggered reveal may hide the wall without JavaScript. Honour `prefers-reduced-motion`; the cover's h1 stays static and opaque and the cover has no entrance animation.
-- An event detail page remains a **single ticket**: society, title, date numeral, time and venue in the body, then a perforated stub carrying `Admit one`, entry and status, and a drawn barcode. Real artwork appears as a small stamp in the corner; poster-less events simply omit it. Keep the page short — no related-events block. Restyling must never change registration behaviour: open, closed, full, waitlist, external form, payment review, confirmed and completed all keep their logic.
+- An event detail page remains a **single ticket**: society, title, date numeral, time and venue in the body, then a perforated stub carrying `Registration fee`, entry and status, and a drawn barcode. Real artwork appears as a small stamp in the corner; poster-less events simply omit it. Keep the page short — no related-events block. Restyling must never change registration behaviour: open, closed, full, waitlist, external form, payment review, confirmed and completed all keep their logic.
 
 ### SustainX event story
 
@@ -180,10 +181,10 @@ Generic society profiles expose About/People/Activity shortcuts, semantic facts 
 
 ## Support and policy pages
 
-- The mobile More sheet includes a labelled Help & branch group for Contact, certificate verification, event pricing and About. Keep these routes in its active state and preserve account focus handling.
+- The mobile More sheet includes a labelled Help & branch group for Contact, certificate verification, programme fees and About. Keep these routes in its active state and preserve account focus handling.
 - Contact offers direct self-service links before official branch contact details. Any account requirement is visible before navigation; contact links never send automatically.
 - Long policy pages retain their official wording, use native section anchors and explicit ordered-list markers, and keep text within a readable column. Mobile contents use a compact visible link grid with stable height across fragment reloads; desktop contents remain alongside the text.
-- Catalog cards expose full event names and direct policy links. Display polish must not alter fees, discounts or payment behavior.
+- Programme fee cards expose full event names and direct policy links. Display polish must not alter fees, discounts or payment behavior.
 
 ## Verification and event detail usability
 

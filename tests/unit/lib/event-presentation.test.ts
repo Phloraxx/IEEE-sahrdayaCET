@@ -13,7 +13,7 @@ describe("event presentation", () => {
     expect(getEventLifecycle("cancelled")).toBe("cancelled");
     expect(getEventLifecycle("published")).toBe("scheduled");
     expect(getSchemaEventStatus("completed")).toBe(
-      "https://schema.org/EventCompleted",
+      "https://schema.org/EventScheduled",
     );
     expect(getSchemaEventStatus("cancelled")).toBe(
       "https://schema.org/EventCancelled",

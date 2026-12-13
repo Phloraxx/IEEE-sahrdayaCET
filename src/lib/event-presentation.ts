@@ -20,7 +20,7 @@ export function getEventLifecycle(status: string): EventLifecycle {
 
 export function getSchemaEventStatus(status: string): string {
   const lifecycle = getEventLifecycle(status);
-  if (lifecycle === "completed") return "https://schema.org/EventCompleted";
+  // EventScheduled also covers events that took place as scheduled.
   if (lifecycle === "cancelled") return "https://schema.org/EventCancelled";
   return "https://schema.org/EventScheduled";
 }
