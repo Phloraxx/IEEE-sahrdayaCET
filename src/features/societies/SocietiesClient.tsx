@@ -1,18 +1,24 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import { Link } from "react-router";
 import { ArrowDown, ArrowUpRight, List, X, ChevronDown } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { SocietyStrip, logoSrc } from "@/components/SocietyStrip";
 import { CoreTeam, MemberCard } from "./Team";
-import { Popover } from "radix-ui";
-import { Button } from "@/components/ui/button";
-import { motion, useReducedMotion } from "framer-motion";
 import { htmlToPlainText } from "@/lib/rich-text";
 
 import type { loader } from "@/routes/societies";
 import { ChapterOrbit } from "./ChapterOrbit";
 import "./gallery.css";
+
+const MobileIndex = lazy(() => import("./MobileIndex"));
 
 type Chapters = Awaited<ReturnType<typeof loader>>;
 const colours: Record<string, string> = {
@@ -245,7 +251,7 @@ export default function SocietiesClient({ chapters }: { chapters: Chapters }) {
       (nav.clientHeight - el.offsetHeight) / 2;
   }, [active]);
   const [open, setOpen] = useState(false);
-  const reduced = useReducedMotion();
+  const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     const wide = window.matchMedia("(min-width:768px)");
     const close = () => {
@@ -311,6 +317,29 @@ export default function SocietiesClient({ chapters }: { chapters: Chapters }) {
       })}
     </div>
   );
+  const picker = (
+    <button
+      className="sb-picker"
+      type="button"
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      onClick={
+        loaded
+          ? undefined
+          : () => {
+              setLoaded(true);
+              setOpen(true);
+            }
+      }
+    >
+      {open ? <X size={16} /> : <List size={16} />}
+      {chapters[active] ? code(chapters[active].anchor) : "Societies"}
+      <ChevronDown
+        size={16}
+        className={`motion-safe:transition-transform ${open ? "rotate-180" : ""}`}
+      />
+    </button>
+  );
   const societies = chapters.filter((c) => !c.core);
   return (
     <>
@@ -322,52 +351,15 @@ export default function SocietiesClient({ chapters }: { chapters: Chapters }) {
           </div>
           {links(false)}
         </nav>
-        <Popover.Root open={open} onOpenChange={setOpen}>
-          <Popover.Trigger asChild>
-            <Button className="sb-picker" type="button">
-              {open ? <X /> : <List />}
-              {chapters[active] ? code(chapters[active].anchor) : "Societies"}
-              <motion.span
-                animate={{ rotate: open ? 180 : 0 }}
-                transition={{ duration: reduced ? 0 : 0.2 }}
-              >
-                <ChevronDown />
-              </motion.span>
-            </Button>
-          </Popover.Trigger>
-          <Popover.Portal>
-            <Popover.Content
-              asChild
-              align="end"
-              sideOffset={14}
-              collisionPadding={12}
-              aria-label="Societies"
-              onOpenAutoFocus={(event) => {
-                event.preventDefault();
-                const selected = (
-                  event.target as HTMLElement
-                ).querySelector<HTMLElement>("[aria-current]");
-                selected?.focus({ preventScroll: true });
-                selected?.scrollIntoView({
-                  block: "center",
-                  behavior: "instant",
-                });
-              }}
-            >
-              <motion.div
-                className="sb-index"
-                initial={reduced ? false : { scale: 0.28, opacity: 0, y: -10 }}
-                animate={{ scale: 1, opacity: 1, y: 0 }}
-                transition={{ type: "spring", stiffness: 420, damping: 30 }}
-              >
-                <div className="sb-rail-title">
-                  <List size={15} /> On this page
-                </div>
-                <nav aria-label="Society index">{links(true)}</nav>
-              </motion.div>
-            </Popover.Content>
-          </Popover.Portal>
-        </Popover.Root>
+        {loaded ? (
+          <Suspense fallback={picker}>
+            <MobileIndex open={open} onOpenChange={setOpen} trigger={picker}>
+              {links(true)}
+            </MobileIndex>
+          </Suspense>
+        ) : (
+          picker
+        )}
         <header id="overview">
           <div className="sb-stage">
             <ChapterOrbit labels={societies.map((c) => code(c.slug))} />
