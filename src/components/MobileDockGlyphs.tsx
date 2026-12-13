@@ -34,7 +34,7 @@ export function DockEvents({ className }: GlyphProps) {
       <rect x="14.7" y="2.2" width="1.9" height="3.6" rx=".9" />
       {/* Date cells are punched out of the body, so they read on any dock
           surface instead of relying on a second ink. */}
-      <g fill="#fff" opacity=".9">
+      <g fill="var(--calendar-cells, #fff)" opacity=".9">
         <rect x="6.8" y="10.4" width="2.8" height="2.4" rx=".7" />
         <rect x="11" y="10.4" width="2.8" height="2.4" rx=".7" />
         <rect x="15.2" y="10.4" width="2.8" height="2.4" rx=".7" />
