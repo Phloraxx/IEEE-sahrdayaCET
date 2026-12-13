@@ -104,7 +104,7 @@ describe("SustainX event story", () => {
     // layer, ::backdrop the overlay, conditional render the unmount-on-close.
     expect(navbar).toContain("<dialog");
     expect(navbar).toContain("showModal");
-    expect(navbar).toContain("backdrop:bg-[#06111d]/35");
+    expect(navbar).toContain("backdrop:bg-slate-950/25");
     expect(navbar).toContain('id="mobile-site-navigation"');
   });
 
