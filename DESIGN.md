@@ -113,7 +113,7 @@ Use the tokens in `src/features/admin/desk.css`. White is the default canvas. Th
 - Mobile-first.
 - Avoid hover-only information on user-critical flows.
 - Keep touch targets at least 44px where practical.
-- Desktop navigation uses a shared IEEE blue liquid indicator for hover, keyboard focus and current route. Reduced motion switches tabs instantly.
+- Desktop navigation pairs the mobile dock glyphs with labels, using the mascot for Execom. It uses a shared IEEE blue liquid indicator for hover, keyboard focus and current route. Reduced motion switches tabs instantly.
 - Public navigation stays anchored while a curved, black-edged curtain lifts the next page over the outgoing one. Same-path links, reduced motion and unsupported browsers skip the effect.
 
 

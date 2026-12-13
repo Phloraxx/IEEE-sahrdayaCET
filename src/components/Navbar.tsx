@@ -16,12 +16,16 @@ import { IeeeMark } from "./IeeeMark";
 import { DockEvents, DockHome, DockSocieties } from "./MobileDockGlyphs";
 import { MobileMascot } from "./MobileMascot";
 
-const navItems: NavItem[] = [
-  { label: "HOME", href: "/" },
-  { label: "EVENTS", href: "/events" },
-  { label: "INFINIA", href: "/infinia" },
-  { label: "SOCIETIES", href: "/societies" },
-  { label: "EXECOM", href: "/full-execom" },
+function ExecomMascot() {
+  return <MobileMascot pixel={1.5} placement="sheet" />;
+}
+
+const navItems = [
+  { label: "HOME", Glyph: DockHome, href: "/" },
+  { label: "EVENTS", Glyph: DockEvents, href: "/events" },
+  { label: "INFINIA", Glyph: IeeeMark, href: "/infinia" },
+  { label: "SOCIETIES", Glyph: DockSocieties, href: "/societies" },
+  { label: "EXECOM", Glyph: ExecomMascot, href: "/full-execom" },
 ];
 
 const mobilePrimaryItems = [
@@ -443,6 +447,7 @@ export default function Navbar() {
                 </div>
               )}
               {navItems.map((item) => {
+                const { Glyph } = item;
                 const lit = item.href === highlighted;
                 const isActive = isNavItemActive(item);
                 return (
@@ -457,10 +462,16 @@ export default function Navbar() {
                       if (event.currentTarget.matches(":focus-visible")) setFocused(item.href);
                     }}
                     onBlur={() => setFocused(null)}
-                    className={`relative inline-flex min-h-11 items-center whitespace-nowrap rounded-full px-5 py-2 text-xs font-bold tracking-wide motion-safe:transition-colors ${
-                      lit ? "text-white [nav:not([style])_&]:bg-[#00629B]" : "text-gray-600"
+                    className={`relative inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-xs font-bold tracking-wide motion-safe:transition-colors lg:gap-2 lg:px-4 ${
+                      lit ? "text-white [--calendar-cells:#00629B] [nav:not([style])_&]:bg-[#00629B]" : "text-gray-600"
                     }`}
                   >
+                    <span
+                      aria-hidden="true"
+                      className={`flex size-[18px] shrink-0 items-center justify-center motion-safe:transition-transform motion-safe:duration-300 ${lit ? "scale-110" : ""}`}
+                    >
+                      <Glyph className="size-[18px]" />
+                    </span>
                     <span className={!lit && item.label === "INFINIA" ? "infinia-nav-rainbow" : undefined}>{item.label}</span>
                   </Link>
                 );
