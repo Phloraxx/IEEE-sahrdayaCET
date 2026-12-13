@@ -114,7 +114,7 @@ Use the tokens in `src/features/admin/desk.css`. White is the default canvas. Th
 - Avoid hover-only information on user-critical flows.
 - Keep touch targets at least 44px where practical.
 - Desktop navigation uses a shared IEEE blue liquid indicator for hover, keyboard focus and current route. Reduced motion switches tabs instantly.
-- Public navigation stays anchored while a curved, blue-edged curtain lifts the next page over the outgoing one. Same-path links, reduced motion and unsupported browsers skip the effect.
+- Public navigation stays anchored while a curved, black-edged curtain lifts the next page over the outgoing one. Same-path links, reduced motion and unsupported browsers skip the effect.
 
 
 - On mobile, the shared public shell uses a fixed bottom navigation dock with four cells (Home, Events, Societies, More); the `More` cell (the mascot) opens secondary navigation and account actions. There is no Blog destination — the public blog was removed. Use icons with visible labels; do not rely on icon-only navigation.
