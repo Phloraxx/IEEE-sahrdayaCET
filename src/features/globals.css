@@ -657,7 +657,4 @@ nav:has(+ .branch-account:empty) .branch-tab:last-of-type::before {
     transition: inset 300ms cubic-bezier(.2,.85,.25,1), border-radius 260ms, background-color 150ms;
   }
   .branch-tab > span { transition: translate 300ms cubic-bezier(.2,.85,.25,1); }
-  .branch-tab > .branch-glyph { transition: translate 300ms cubic-bezier(.2,.85,.25,1), transform 260ms cubic-bezier(.2,.9,.35,1.6); }
-  .branch-tab:is(:hover, :focus-visible) .branch-glyph { transform: translateY(-1px) rotate(-6deg); }
-  .branch-tab:active .branch-glyph { transform: scale(.84); transition-duration: 80ms; }
 }

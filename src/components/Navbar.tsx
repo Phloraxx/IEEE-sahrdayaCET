@@ -443,7 +443,7 @@ export default function Navbar() {
                   >
                     <span
                       aria-hidden="true"
-                      className={`branch-glyph flex shrink-0 items-center justify-center ${lit ? "motion-safe:scale-105" : ""}`}
+                      className="flex shrink-0 items-center justify-center"
                     >
                       <Glyph className="size-4" />
                     </span>
