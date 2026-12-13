@@ -4,9 +4,12 @@ import { ArrowDown, ArrowUpRight, List, X, ChevronDown } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { SocietyStrip, logoSrc } from "@/components/SocietyStrip";
-import { personInitials } from "@/lib/society-presentation";
+import { CoreTeam, MemberCard } from "./Team";
+import { Popover } from "radix-ui";
+import { Button } from "@/components/ui/button";
+import { motion, useReducedMotion } from "framer-motion";
 import { htmlToPlainText } from "@/lib/rich-text";
-import { buildSrcSet } from "@/lib/image-srcset";
+
 import type { loader } from "@/routes/societies";
 import { ChapterOrbit } from "./ChapterOrbit";
 import "./gallery.css";
@@ -29,7 +32,7 @@ const colours: Record<string, string> = {
   wie: "#6a2593",
 };
 const code = (slug: string) =>
-  slug === "ieee-student-branch" ? "SB" : slug.toUpperCase();
+  slug === "core-team" ? "Core team" : slug.replace(/^ieee-/, "").toUpperCase();
 const number = (n: number) => String(n).padStart(2, "0");
 // Each square switches from blue through a brief cyan highlight to the chapter colour.
 // The same thresholds apply in reverse when scrolling back to the cover.
@@ -115,12 +118,12 @@ function Chapter({
   const logo = logoSrc(c);
   return (
     <section
-      id={c.slug}
-      className="sb-chapter"
+      id={c.anchor}
+      className={c.core ? "sb-chapter sb-core" : "sb-chapter"}
       aria-labelledby={`title-${c.slug}`}
       style={
         {
-          "--paper": colours[c.slug] || "#103254",
+          "--paper": c.core ? "#0b2042" : colours[c.slug] || "#103254",
           "--logo-invert": ["cs", "ias", "sight"].includes(c.slug)
             ? "invert(0)"
             : "invert(1)",
@@ -130,69 +133,63 @@ function Chapter({
         } as CSSProperties
       }
     >
-      <div className="sb-info">
+      <div className="sb-info" id={c.core ? c.slug : undefined}>
         <div className="sb-id">
           <span>
-            {number(index + 1)} / IEEE {code(c.slug)}
+            {c.core
+              ? `IEEE Sahrdaya / Student Branch · ${number(c.members.length)}`
+              : `${number(index + 1)} / IEEE ${code(c.slug)}`}
           </span>
           {logo && <img src={logo} loading="lazy" alt="" />}
         </div>
-        <h2 id={`title-${c.slug}`}>{c.name}</h2>
-        {summary && <p>{summary}</p>}
-        <Link className="sb-more" to={`/societies/${c.slug}`}>
-          Full profile <ArrowUpRight size={18} />
-        </Link>
+        <h2 id={`title-${c.slug}`}>{c.core ? "Core team" : c.name}</h2>
+        {!c.core && summary && <p>{summary}</p>}
+        {!c.core && (
+          <Link className="sb-more" to={`/societies/${c.slug}`}>
+            Full profile <ArrowUpRight size={18} />
+          </Link>
+        )}
       </div>
       <div className="sb-content">
-        <h3>
-          Execom <span>{number(c.members.length)}</span>
-        </h3>
+        {!c.core && (
+          <h3>
+            Execom <span>{number(c.members.length)}</span>
+          </h3>
+        )}
         {c.members.length ? (
-          <div className="sb-roster">
-            {c.members.map((m) => (
-              <figure key={m.id}>
-                <div>
-                  <span className="sb-badge">{code(c.slug)}</span>
-                  {m.photoUrl ? (
-                    <img
-                      src={m.photoUrl}
-                      srcSet={buildSrcSet(m.photoUrl)}
-                      sizes="(max-width:767px) 44vw, 22vw"
-                      alt=""
-                      loading="lazy"
-                      decoding="async"
-                    />
-                  ) : (
-                    personInitials(m.name)
-                  )}
-                </div>
-                <figcaption>
-                  <strong>{m.name}</strong>
-                  {m.position}
-                </figcaption>
-              </figure>
-            ))}
-          </div>
+          c.core ? (
+            <CoreTeam members={c.members} />
+          ) : (
+            <div className="sb-roster">
+              {c.members.map((m) => (
+                <MemberCard key={m.id} member={m} />
+              ))}
+            </div>
+          )
         ) : (
           <p>Committee details are not published yet.</p>
         )}
-        <h3>
-          Events <span>{number(c.events.length)}</span>
-        </h3>
-        {c.events.length ? (
+        {!c.core && (
           <>
-            {renderEvents(c.events.slice(0, limit))}
-            {c.events.length > limit && (
-              <details>
-                <summary className="py-5 cursor-pointer font-semibold">
-                  {c.events.length - limit} more past events
-                </summary>
-                {renderEvents(c.events.slice(limit))}
-              </details>
+            <h3>
+              Events <span>{number(c.events.length)}</span>
+            </h3>
+            {c.events.length ? (
+              <>
+                {renderEvents(c.events.slice(0, limit))}
+                {c.events.length > limit && (
+                  <details>
+                    <summary className="py-5 cursor-pointer font-semibold">
+                      {c.events.length - limit} more past events
+                    </summary>
+                    {renderEvents(c.events.slice(limit))}
+                  </details>
+                )}
+              </>
+            ) : (
+              <p>No events published yet.</p>
             )}
           </>
-        ) : (
-          <p>No events published yet.</p>
         )}
       </div>
     </section>
@@ -241,14 +238,18 @@ export default function SocietiesClient({ chapters }: { chapters: Chapters }) {
     const nav = rail.current;
     const el = nav?.querySelector("[aria-current]") as HTMLElement | undefined;
     if (!nav || !el) return;
-    nav.scrollLeft = el.offsetLeft - (nav.clientWidth - el.offsetWidth) / 2;
-    nav.scrollTop = el.offsetTop - (nav.clientHeight - el.offsetHeight) / 2;
+
+    nav.scrollTop =
+      el.parentElement!.offsetTop +
+      el.offsetTop -
+      (nav.clientHeight - el.offsetHeight) / 2;
   }, [active]);
-  const sheet = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(false);
+  const reduced = useReducedMotion();
   useEffect(() => {
     const wide = window.matchMedia("(min-width:768px)");
     const close = () => {
-      if (wide.matches) sheet.current?.close();
+      if (wide.matches) setOpen(false);
     };
     wide.addEventListener("change", close);
     return () => wide.removeEventListener("change", close);
@@ -268,8 +269,8 @@ export default function SocietiesClient({ chapters }: { chapters: Chapters }) {
     const target = document.getElementById(slug);
     if (!target) return;
     event.preventDefault();
-    sheet.current?.close();
-    // Allow modal focus restoration and the page scroll lock to clear first.
+    setOpen(false);
+    // Let the popover hand focus back to its fixed trigger before scrolling.
     requestAnimationFrame(() => {
       if (!target.isConnected) return;
       window.history.replaceState(window.history.state, "", `#${slug}`);
@@ -281,60 +282,36 @@ export default function SocietiesClient({ chapters }: { chapters: Chapters }) {
       });
     });
   }
-  const links = (mobile: boolean) =>
-    ["overview", ...chapters.map((c) => c.slug)].map((slug, i) => {
-      const current = active + 1;
-      const indent = (n: number) => (n === 0 ? 8 : n === current ? 30 : 19);
-      const x = indent(i),
-        next = indent(i + 1);
-      const label = i ? chapters[i - 1]!.name : "Overview";
-      return (
-        <a
-          key={slug}
-          onClick={(event) => jumpToChapter(event, slug)}
-          href={`#${slug}`}
-          aria-label={label}
-          title={label}
-          aria-current={i === current ? "location" : undefined}
-          data-state={
-            i === current ? "current" : i < current ? "past" : "future"
-          }
-          style={{ "--indent": `${x}px` } as CSSProperties}
-        >
-          <svg
-            aria-hidden="true"
-            width="40"
-            height="32"
-            viewBox="0 0 40 32"
-            preserveAspectRatio="none"
+  const links = (mobile: boolean) => (
+    <div
+      className="sb-links"
+      style={{ "--current": active + 1 } as CSSProperties}
+    >
+      <i aria-hidden="true" />
+      {["overview", ...chapters.map((c) => c.anchor)].map((slug, i) => {
+        const label =
+          i === 0
+            ? "Overview"
+            : chapters[i - 1]!.core
+              ? "Core team"
+              : chapters[i - 1]!.name;
+        return (
+          <a
+            key={slug}
+            href={`#${slug}`}
+            onClick={(event) => jumpToChapter(event, slug)}
+            aria-label={label}
+            title={label}
+            aria-current={i === active + 1 ? "location" : undefined}
+            data-past={i < active + 1 || undefined}
           >
-            {i < chapters.length && (
-              <path
-                d={`M${x} 22V26L${next} 38V43`}
-                stroke="currentColor"
-                strokeWidth="1.4"
-                opacity=".6"
-                fill="none"
-                strokeDasharray={i >= current ? "2.5 3" : undefined}
-              />
-            )}
-            {i === current ? (
-              <path fill="currentColor" d={`M${x - 6} 10l6 3 6-3-6 13Z`} />
-            ) : (
-              <circle
-                cx={x}
-                cy="16"
-                r="3.5"
-                stroke="currentColor"
-                strokeWidth="1.4"
-                fill={i < current ? "currentColor" : "none"}
-              />
-            )}
-          </svg>
-          <span>{mobile ? label : i ? code(slug) : "Overview"}</span>
-        </a>
-      );
-    });
+            <span>{mobile || !i ? label : code(slug)}</span>
+          </a>
+        );
+      })}
+    </div>
+  );
+  const societies = chapters.filter((c) => !c.core);
   return (
     <>
       <Navbar />
@@ -345,53 +322,55 @@ export default function SocietiesClient({ chapters }: { chapters: Chapters }) {
           </div>
           {links(false)}
         </nav>
-        <button
-          type="button"
-          className="sb-picker"
-          aria-haspopup="dialog"
-          aria-controls="sb-index"
-          onClick={() => {
-            const panel = sheet.current!;
-            panel.showModal();
-            const nav = panel.querySelector("nav")!;
-            const selected = nav.querySelector<HTMLElement>("[aria-current]");
-            if (selected)
-              nav.scrollTop =
-                selected.offsetTop -
-                (nav.clientHeight - selected.offsetHeight) / 2;
-          }}
-        >
-          <List size={16} />
-          {chapters[active] ? (
-            <b>{code(chapters[active].slug)}</b>
-          ) : (
-            "Societies"
-          )}
-          <ChevronDown size={14} />
-        </button>
-        <dialog
-          className="sb-index"
-          id="sb-index"
-          ref={sheet}
-          aria-labelledby="sb-sheet-title"
-          closedby="any"
-        >
-          <div>
-            <div className="sb-sheet-head">
-              <h2 id="sb-sheet-title">Societies</h2>
-              <button
-                aria-label="Close society index"
-                onClick={() => sheet.current?.close()}
+        <Popover.Root open={open} onOpenChange={setOpen}>
+          <Popover.Trigger asChild>
+            <Button className="sb-picker" type="button">
+              {open ? <X /> : <List />}
+              {chapters[active] ? code(chapters[active].anchor) : "Societies"}
+              <motion.span
+                animate={{ rotate: open ? 180 : 0 }}
+                transition={{ duration: reduced ? 0 : 0.2 }}
               >
-                <X size={20} />
-              </button>
-            </div>
-            <nav aria-label="Society index">{links(true)}</nav>
-          </div>
-        </dialog>
+                <ChevronDown />
+              </motion.span>
+            </Button>
+          </Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Content
+              asChild
+              align="end"
+              sideOffset={14}
+              collisionPadding={12}
+              aria-label="Societies"
+              onOpenAutoFocus={(event) => {
+                event.preventDefault();
+                const selected = (
+                  event.target as HTMLElement
+                ).querySelector<HTMLElement>("[aria-current]");
+                selected?.focus({ preventScroll: true });
+                selected?.scrollIntoView({
+                  block: "center",
+                  behavior: "instant",
+                });
+              }}
+            >
+              <motion.div
+                className="sb-index"
+                initial={reduced ? false : { scale: 0.28, opacity: 0, y: -10 }}
+                animate={{ scale: 1, opacity: 1, y: 0 }}
+                transition={{ type: "spring", stiffness: 420, damping: 30 }}
+              >
+                <div className="sb-rail-title">
+                  <List size={15} /> On this page
+                </div>
+                <nav aria-label="Society index">{links(true)}</nav>
+              </motion.div>
+            </Popover.Content>
+          </Popover.Portal>
+        </Popover.Root>
         <header id="overview">
           <div className="sb-stage">
-            <ChapterOrbit labels={chapters.map((c) => code(c.slug))} />
+            <ChapterOrbit labels={societies.map((c) => code(c.slug))} />
             <div className="sb-heading">
               <p>IEEE Sahrdaya</p>
               <h1>
@@ -401,15 +380,19 @@ export default function SocietiesClient({ chapters }: { chapters: Chapters }) {
               {chapters[0] && (
                 <a
                   className="sb-start"
-                  onClick={(event) => jumpToChapter(event, chapters[0]!.slug)}
-                  href={`#${chapters[0].slug}`}
+                  onClick={(event) => jumpToChapter(event, chapters[0]!.anchor)}
+                  href={`#${chapters[0].anchor}`}
                 >
                   Explore communities <ArrowDown size={17} />
                 </a>
               )}
             </div>
             <div className="sb-logos">
-              <SocietyStrip societies={chapters} surface="photo" className="" />
+              <SocietyStrip
+                societies={societies}
+                surface="photo"
+                className=""
+              />
             </div>
           </div>
         </header>
@@ -418,7 +401,9 @@ export default function SocietiesClient({ chapters }: { chapters: Chapters }) {
             className="sb-break"
             style={
               {
-                "--ink": colours[chapters[0].slug] || "#103254",
+                "--ink": chapters[0].core
+                  ? "#0b2042"
+                  : colours[chapters[0].slug] || "#103254",
               } as CSSProperties
             }
           >
@@ -426,7 +411,11 @@ export default function SocietiesClient({ chapters }: { chapters: Chapters }) {
           </div>
         )}
         {chapters.map((c, i) => (
-          <Chapter key={c.id} chapter={c} index={i} />
+          <Chapter
+            key={c.id}
+            chapter={c}
+            index={chapters[0]?.core ? i - 1 : i}
+          />
         ))}
       </main>
       <Footer />

@@ -14,32 +14,19 @@ describe("execom architecture invariants", () => {
     expect(homepage).not.toContain("execomMembers");
   });
 
-  it("drives the full directory portfolio from the data layer", () => {
-    const client = read("src/features/execom/ExecomClient.tsx");
-    const reader = read("src/server/public/execom.server.ts");
-    expect(client).not.toContain("PORTFOLIO_BY_MEMBER_NAME");
-    expect(client).not.toContain("midhunpm.in");
-    expect(client).toContain("href={member.portfolio}");
-    // The card content is the accessible name: an aria-label here would not
-    // contain the visible text and would fail WCAG 2.5.3 (Label in Name).
-    expect(client).not.toContain("aria-label={`View details for");
-    expect(client).toContain("{member.name}");
-    expect(client).toContain("href={preview.portfolio}");
-    expect(client).toContain("Visit ${preview.name}'s portfolio");
-    // Phase 1: the projection is a SQL column list in the repo.
-    const repo = read("src/server/public/repo.server.ts");
-    expect(repo).toContain("photo, linkedin, instagram, portfolio, sort_order");
-    expect(reader).toContain("portfolio: row.portfolio");
-    expect(client).toContain("...Array.from(remaining).sort()");
-    expect(client).toContain('searchParams.get("group")');
-    expect(client).toContain('type ViewMode = "grid" | "roster"');
-    expect(client).toContain('data-testid="execom-grid"');
-    expect(client).toContain('data-testid="execom-roster"');
-    expect(client).toContain('placeholder="Search the roster…"');
+  it("keeps the public roster separate from society profile contacts", () => {
+    const reader = read("src/server/public/repo.server.ts");
+    const home = reader.slice(reader.indexOf("export const listExecom ="), reader.indexOf("/** Batch the visible"));
+    expect(home).toContain("photo, linkedin, instagram, portfolio, sort_order");
+    expect(home).not.toMatch(/email|phone/);
+    const directory = reader.slice(reader.indexOf("export async function listSocietyTeams"));
+    expect(directory).toContain("s.is_hidden = 0");
+    for (const field of ["email", "phone"]) {
+      expect(directory).toContain(`CASE WHEN s.id IS NOT NULL THEN e.${field} END`);
+    }
   });
-
   it("keeps member-specific structured data off the directory route", () => {
-    const route = read("src/routes/full-execom.tsx");
+    const route = read("src/routes/societies.tsx");
     expect(route).not.toContain("midhunPersonSchema");
     expect(route).not.toContain('"@type": "Person"');
   });

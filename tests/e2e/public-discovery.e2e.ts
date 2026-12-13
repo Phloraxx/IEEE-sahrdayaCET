@@ -18,46 +18,15 @@ test("desktop navigation is visible before JavaScript loads", async ({ page, bro
   } finally { await context.close(); }
 });
 
-test("directory filters survive reload and member profiles isolate the background", async ({ page }) => {
-  await page.goto("/full-execom?view=roster");
-  test.skip(await page.locator("[data-execom-roster-row]").count() === 0, "No published members in this database");
-  const search = page.getByRole("searchbox", { name: "Search Execom" });
-  await search.fill("zzzz-not-a-member");
-  await page.reload();
-  await expect(search).toHaveValue("zzzz-not-a-member");
-  await expect(page.getByRole("button", { name: "Roster", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "Reset directory" }).click();
-  const opener = page.locator("[data-execom-roster-row]").first();
-  await opener.click();
-  const dialog = page.getByRole("dialog");
-  await expect(dialog).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Primary navigation", exact: true })).toHaveCount(0);
-  for (let i = 0; i < 5; i++) {
-    await page.keyboard.press("Tab");
-    expect(await dialog.evaluate(node => node.contains(document.activeElement))).toBe(true);
-  }
-  await page.keyboard.press("Escape");
-  await expect(opener).toBeFocused();
-});
-
 for (const width of [320, 390, 768, 1024, 1440]) {
-  test(`discovery views fit ${width}px and expose usable group filters`, async ({ page }) => {
+  test(`discovery views fit ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    for (const path of ["/events", "/societies", "/full-execom?view=roster"]) {
+    for (const path of ["/events", "/societies"]) {
       await page.goto(path);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(1);
     }
-    const groups = page.getByRole("combobox", { name: "Filter Execom by group" });
-    if (width < 640 && await groups.count()) {
-      await expect(groups).toBeVisible();
-      const option = groups.locator('option:not([value="all"])').first();
-      if (await option.count()) {
-        const value = await option.getAttribute("value");
-        await groups.selectOption(value!);
-        expect(new URL(page.url()).searchParams.get("group")).toBe(value);
-        await page.reload();
-        await expect(groups).toHaveValue(value!);
-      }
-    }
+    const index = page.getByRole("navigation", {name: "Society index"});
+    if (width < 768) await page.locator(".sb-picker").click();
+    await expect(index.getByRole("link", {name:"Core team"})).toBeVisible();
   });
 }
