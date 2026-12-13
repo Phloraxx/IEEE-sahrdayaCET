@@ -39,6 +39,7 @@ const navItems = [
 const mobilePrimaryItems = [
   { label: "Home", href: "/", Glyph: DockHome },
   { label: "Events", href: "/events", Glyph: DockEvents },
+  { label: "Infinia", href: "/infinia", Glyph: InfiniaSymbol },
   { label: "Societies", href: "/societies", Glyph: DockSocieties },
 ] as const;
 
@@ -49,17 +50,8 @@ const mobileHelpItems = [
   { label: "About the branch", href: "/about" },
 ] as const;
 
-/**
- * One cell of the dock. The label sits with the same 32px icon slot in every
- * cell so the four baselines line up — the mascot is 16x32 and the glyphs are
- * 20px, and without the slot the "More" label rides higher than the rest.
- *
- * The active state is the plate + glyph pop defined by `.mobile-dock-cell` in
- * globals.css: a tinted rounded plate behind the solid glyph, keyed off
- * `aria-current`, so the shape carries the state and not the colour alone.
- */
 const mobileCellClass =
-  "mobile-dock-cell relative flex min-w-0 flex-1 select-none touch-manipulation flex-col items-center justify-center gap-1 rounded-[18px] px-0.5 py-1.5 text-[9px] font-semibold uppercase leading-none tracking-[0.03em] transition duration-150 min-[380px]:text-[10px] min-[380px]:tracking-[0.06em] [-webkit-tap-highlight-color:transparent] active:scale-[0.97] focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00629B]";
+  "mobile-dock-cell relative isolate flex min-h-16 min-w-0 flex-1 select-none touch-manipulation flex-col items-center justify-center gap-1 rounded-xl text-[9px] font-semibold uppercase leading-none min-[380px]:text-[10px] min-[380px]:tracking-[0.03em] [-webkit-tap-highlight-color:transparent] focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00629B]";
 
 /**
  * Tapping the tab you are already on scrolls back to the top, the way native
@@ -324,7 +316,6 @@ export default function Navbar() {
   const [focused, setFocused] = useState<string | null>(null);
   const highlighted = hovered ?? focused ?? navItems.find(isNavItemActive)?.href;
 
-  const onInfinia = pathname === "/infinia" || pathname.startsWith("/infinia/");
   const isMoreActive =
     pathname === "/full-execom" ||
     pathname === "/flagships" || pathname.startsWith("/flagships/") ||
@@ -332,9 +323,11 @@ export default function Navbar() {
     mobileHelpItems.some((item) => pathname === item.href) ||
     (pathname === "/" && hash === "#execom");
 
-  /** One tab of the floating dock: glyph over label, ink when current. */
-  const renderMobileTab = ({ label, href, Glyph }: (typeof mobilePrimaryItems)[number]) => {
-    const isActive = isNavItemActive({ label: label.toUpperCase(), href });
+  const mobileIndex = isMoreActive
+    ? mobilePrimaryItems.length
+    : mobilePrimaryItems.findIndex(isNavItemActive);
+  const renderMobileTab = ({ label, href, Glyph }: (typeof mobilePrimaryItems)[number], index: number) => {
+    const isActive = index === mobileIndex;
     return (
       <Link
         key={label}
@@ -343,9 +336,11 @@ export default function Navbar() {
         prefetch="viewport"
         onClick={() => returnToTop(isActive)}
         aria-current={isActive ? "page" : undefined}
-        className={`${mobileCellClass} ${isActive ? "text-[#111315]" : "text-[#646d77] hover:text-[#111315]"}`}
+        data-before={mobileIndex === index + 1 || undefined}
+        data-after={(mobileIndex >= 0 && mobileIndex === index - 1) || undefined}
+        className={mobileCellClass}
       >
-        <span aria-hidden="true" className="mobile-dock-glyph flex h-7 items-center justify-center">
+        <span aria-hidden="true" className="flex h-8 items-center justify-center">
           <Glyph className="h-5 w-5" />
         </span>
         <span className="truncate">{label}</span>
@@ -359,28 +354,8 @@ export default function Navbar() {
           aria-label="Mobile site navigation"
           className={`branch-nav fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] z-[101] transition-opacity md:hidden ${mobileMenuOpen ? "pointer-events-none opacity-0" : "opacity-100"}`}
         >
-          <div className="relative">
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 rounded-[26px] border border-black/[0.06] bg-white shadow-[0_12px_28px_rgba(6,17,29,0.14)]"
-            />
-            <div className="relative flex items-center gap-0.5 p-1.5">
-              {mobilePrimaryItems.slice(0, 2).map(renderMobileTab)}
-              {/* The flagship, sitting in the row: the desktop rainbow, masked
-                  to the IEEE diamond. Temporary placement while we judge it. */}
-              <Link
-                to="/infinia"
-                viewTransition={pathname !== "/infinia"}
-                prefetch="viewport"
-                aria-label="Infinia"
-                aria-current={onInfinia ? "page" : undefined}
-                className={`${mobileCellClass} text-[#111315]`}
-              >
-                <span aria-hidden="true" className="mobile-dock-glyph flex h-7 items-center justify-center">
-                  <IeeeMark className="h-7 w-7" />
-                </span>
-              </Link>
-              {mobilePrimaryItems.slice(2).map(renderMobileTab)}
+          <div className="flex drop-shadow-[0_5px_12px_rgba(6,17,29,0.18)]">
+              {mobilePrimaryItems.map(renderMobileTab)}
               <button
                   type="button"
                   ref={mobileMoreRef}
@@ -391,14 +366,14 @@ export default function Navbar() {
                   aria-current={isMoreActive ? "page" : undefined}
                   aria-controls="mobile-site-navigation"
                   aria-expanded={mobileMenuOpen}
-                  className={`${mobileCellClass} ${isMoreActive ? "text-[#111315]" : "text-[#646d77] hover:text-[#111315]"}`}
+                  data-after={mobileIndex === mobilePrimaryItems.length - 1 || undefined}
+                  className={mobileCellClass}
                 >
-                  <span aria-hidden="true" className="mobile-dock-glyph flex h-7 items-center justify-center">
+                  <span aria-hidden="true" className="flex h-8 items-center justify-center">
                     <MobileMascot pixel={2} placement="dock" />
                   </span>
                   <span>More</span>
                 </button>
-            </div>
           </div>
         </nav>
 
