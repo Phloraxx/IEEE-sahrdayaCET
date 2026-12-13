@@ -152,3 +152,54 @@
    resets below plus ::backdrop carry the old overlay styling. */
 dialog.infinia-viewer{margin:0;padding:0;border:0;background:transparent}
 dialog.infinia-viewer::backdrop{background:#08080bf0}
+
+/* Festival landing page — leave edition treatments independent. */
+.festival-cover {
+  position:relative; isolation:isolate; display:flex; flex-direction:column; justify-content:flex-end;
+  min-height:100svh; padding:100px 5vw max(3.5svh,24px); color:#fffdf7; background:#141211;
+}
+.festival-cover video,.festival-cover::after { position:absolute; inset:0; width:100%; height:100%; z-index:-2; object-fit:cover; object-position:50% 56% }
+.festival-cover::after {
+  content:""; z-index:-1;
+  background:linear-gradient(#09080466,transparent 24%,transparent 41%,#0d0a0770 62%,#0b0806df 100%);
+}
+.festival-cover h1 { width:min(100%, 166svh); margin:0 auto }
+.festival-cover p {
+  width:min(100%, 166svh); margin:clamp(20px,3.5svh,44px) auto 1.5svh;
+  text-align:center; font-size:clamp(14px,1.24vw,21px); line-height:1.35; letter-spacing:-.01em;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .festival-cover h1 { animation:festival-title-in .8s ease-out both }
+  @keyframes festival-title-in { from { opacity:0; transform:translateY(12px) } }
+}
+.festival-about { padding:clamp(68px,9vw,160px) max(6vw,24px); display:grid; grid-template-columns:1.5fr 1fr; gap:36px 8vw; color:#191815; background:#f7f6f2 }
+.festival-about h2 { grid-column:1/-1; font-size:15px; font-weight:500 }
+.festival-about p:first-of-type { font:600 5vw/1.02 "Infinia Display",sans-serif; letter-spacing:-.052em; text-wrap:balance }
+.festival-about p:last-child { align-self:end; font-size:clamp(17px,1.4vw,24px); line-height:1.55; color:#474641; letter-spacing:-.018em }
+.infinia-site .festival-about+.infinia-community img { border-radius:0 }
+@media(max-width:760px) {
+  .festival-cover p { text-wrap:balance }
+  .festival-about { grid-template-columns:1fr; gap:24px }
+  .festival-about p:first-of-type { font-size:10vw }
+}
+@media (width < 48rem) { .festival-cover { padding-bottom:calc(96px + env(safe-area-inset-bottom,0px)) } }
+
+/* Let the title recede as the introduction enters, without pinning the film. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .festival-cover { view-timeline-name: --festival-exit; overflow: clip }
+    .festival-cover h1 img, .festival-cover p {
+      animation: festival-recede linear both;
+      animation-timeline: --festival-exit;
+      animation-range: exit 0% exit 76%;
+    }
+    .festival-about { view-timeline-name: --festival-intro }
+    .festival-about > * {
+      animation: festival-arrive linear both;
+      animation-timeline: --festival-intro;
+      animation-range: entry 0% entry 65%;
+    }
+    @keyframes festival-recede { to { translate: 0 5svh; opacity: 0 } }
+    @keyframes festival-arrive { from { translate: 0 24px; opacity: 0 } }
+  }
+}

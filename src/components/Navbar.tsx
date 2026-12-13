@@ -20,7 +20,7 @@ import { DockEvents, DockHome, DockSocieties } from "./MobileDockGlyphs";
 import { MobileMascot } from "./MobileMascot";
 
 function InfiniaSymbol() {
-  return <span className="block h-[11px] w-5 shrink-0 bg-current" style={{ mask: "url(/infinia-symbol.svg) center / contain no-repeat" }} />;
+  return <span className="block h-[13px] w-6 shrink-0 bg-current md:h-[11px] md:w-5" style={{ mask: "url(/infinia-symbol.svg) center / contain no-repeat" }} />;
 }
 
 function ExecutiveBadge({ className }: { className?: string }) {
@@ -29,6 +29,15 @@ function ExecutiveBadge({ className }: { className?: string }) {
       <path fillRule="evenodd" d="M12 1.5 22 5v6c0 5.4-4.9 9.6-10 11.5C6.9 20.6 2 16.4 2 11V5L12 1.5Zm0 4-1.8 3.6-4 .6 2.9 2.8-.7 4 3.6-1.9 3.6 1.9-.7-4 2.9-2.8-4-.6L12 5.5Z" />
     </svg>
   );
+}
+
+function NavLabel({ label }: { label: string }) {
+  if (label !== "INFINIA") return <span>{label}</span>;
+  return <span className="inline-flex h-[1lh] items-center">
+    <span className="sr-only">{label}</span>
+    <span aria-hidden="true" className="block w-[4.85em] bg-current"
+      style={{ aspectRatio: "1050 / 156", mask: "url('/media/infinia/lettering.svg') center / contain no-repeat" }} />
+  </span>;
 }
 
 const navItems = [
@@ -344,7 +353,7 @@ export default function Navbar() {
         <span aria-hidden="true" className="branch-glyph flex h-7 items-center justify-center">
           <Glyph className="h-5 w-5" />
         </span>
-        <span className={!isActive && href === "/infinia" ? "infinia-nav-rainbow" : undefined}>{label}</span>
+        <NavLabel label={label} />
       </Link>
     );
   };
@@ -425,7 +434,7 @@ export default function Navbar() {
                     >
                       <Glyph className="size-4" />
                     </span>
-                    <span className={!lit && item.label === "INFINIA" ? "infinia-nav-rainbow" : undefined}>{item.label}</span>
+                    <NavLabel label={item.label} />
                   </Link>
                 );
               })}
