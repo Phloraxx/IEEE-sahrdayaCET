@@ -1,3 +1,4 @@
+import './campus-scene.css';
 import React from 'react';
 import { useHydratedReducedMotion } from "@/lib/use-hydrated-reduced-motion";
 
@@ -37,7 +38,7 @@ export const Hero: React.FC = () => {
   useHydratedReducedMotion();
 
   return (
-    <section className="relative min-h-dvh flex flex-col items-center justify-center z-20 px-4 py-20 sm:py-24 overflow-hidden">
+    <section className="relative min-h-dvh flex flex-col items-center justify-center z-0 px-4 py-20 sm:py-24 overflow-hidden">
       {/* Softens the brand wash under the wordmark so the centre stays white
           and the stars keep a little air. It is a lift now, not a ground: the
           paper and its blue wash are painted by .hero-stage in globals.css. */}
@@ -45,8 +46,30 @@ export const Hero: React.FC = () => {
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_44%,rgba(255,255,255,0.55)_0%,rgba(255,255,255,0.15)_40%,rgba(255,255,255,0)_72%)]"
       />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-[calc(76px+env(safe-area-inset-bottom))] campus-scene md:bottom-0 [@media(max-height:500px)]:hidden"
+      >
+        <div className="campus-forest" />
+        <div className="campus-clouds">
+          {[10, 53, 79, 25].map((phase) => (
+            <svg key={phase} viewBox="0 0 50 10" style={{ animationDelay: `${-phase}s` }}>
+              <path fill="currentColor" d="M0 8h4v2H0zM6 10V8h5V6h4V4h5V2h3V0h9v2h2v2h5v2h3v2h6v2z" />
+            </svg>
+          ))}
+        </div>
+        <div className="campus-flock"><i /><i /><i /></div>
+        {/* Window coordinates are measured from the sprite's bottom centre. */}
+        {[-67, -41, -20, 14, 35, 60].map((x, i) => (
+          <span key={x} className="campus-light" style={{
+            left: `calc(50% + ${x} * var(--pixel))`,
+            bottom: `calc(${i % 2 ? 24 : 14} * var(--pixel))`,
+            animationDelay: `${-i * 3.1}s, 0s`,
+          }} />
+        ))}
+      </div>
       <div className="w-full h-full flex flex-col items-center justify-center relative">
-        <div className="text-center transform translate-y-[-10%]" data-testid="hero-identity">
+        <div className="text-center relative [@media(min-height:600px)]:-top-8 min-[375px]:max-sm:scale-[1.2] transform translate-y-[-10%]" data-testid="hero-identity">
           {/* Main title. Mask clips, inner div rises, headings stay static and
               opaque. The mask's clip margin is the room the stepped shadow
               needs. */}

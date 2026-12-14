@@ -16,8 +16,9 @@ test('identity-first hero, directory navigation, and skip link are usable', asyn
 
 test('sign-in contains focus and restores it without starting OAuth', async ({ page }) => {
   await page.goto('/events');
-  const trigger = page.getByRole('button', { name: 'SIGN IN', exact: true });
+  const trigger = page.getByRole('button', { name: 'Open more navigation' });
   await trigger.click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'SIGN IN', exact: true });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText('Sign in to register, view tickets and manage your events.')).toBeVisible();

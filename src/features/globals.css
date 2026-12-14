@@ -132,32 +132,16 @@
 }
 
 @keyframes mobile-nav-sheet-in {
-  from { clip-path: inset(calc(100% - 52px) 0 0 round 26px); }
-  to { clip-path: inset(0 round 28px); }
+  from { opacity: 0; transform: translateY(var(--sheet-offset)) scale(.98); }
+  to { opacity: 1; transform: none; }
 }
-
-@keyframes mobile-nav-overlay-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-/* Native <dialog>: [open] replaces Radix's data-state="open"; the backdrop
-   pseudo-element replaces the old overlay div (in-animation only — a native
-   dialog unmounts on close, so there is no exit animation). */
-.mobile-nav-sheet[open] {
-  animation: mobile-nav-sheet-in 360ms cubic-bezier(.2,.85,.25,1) both;
+@keyframes mobile-nav-overlay-in { from { opacity: 0; } to { opacity: 1; } }
+.mobile-nav-sheet { --sheet-offset: 10px; transform-origin: bottom center; }
+@media (min-width: 768px) {
+  .mobile-nav-sheet { --sheet-offset: -10px; transform-origin: top center; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .mobile-nav-sheet[open] > div > * { animation: more-rise 260ms ease-out both; }
-  .mobile-nav-sheet[open] nav { animation-delay: 55ms; }
-  .mobile-nav-sheet[open] a:first-child { animation-delay: 95ms; }
-  .mobile-nav-sheet[open] button[aria-label="Close menu"] svg { animation: more-turn 350ms ease-out both; }
-}
-@keyframes more-rise {
-  from { opacity: 0; transform: translateY(10px); }
-}
-@keyframes more-turn {
-  from { transform: rotate(-90deg); }
+  .mobile-nav-sheet[open] { animation: mobile-nav-sheet-in 230ms cubic-bezier(.22,.8,.26,1) both; }
 }
 
 .mobile-nav-sheet::backdrop {
@@ -570,9 +554,11 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  /* Only one of the desktop bar and mobile dock is displayed at a time. */
+  /* Keep the live dock above the curtain without crossfading its old state. */
   .branch-nav { view-transition-name: branch-nav; }
   ::view-transition-group(branch-nav) { z-index: 1; animation: none; }
+  ::view-transition-old(branch-nav) { display: none; }
+  ::view-transition-new(branch-nav) { animation: none; mix-blend-mode: normal; }
   ::view-transition-group(root) { animation: none; background: #041e35; }
   ::view-transition-old(root), ::view-transition-new(root) {
     mix-blend-mode: normal;
@@ -591,65 +577,39 @@
   ::view-transition-old(root) { display: none; }
 }
 
-/* Split the surfaces, not the link hit areas. React Router can insert
-   prefetch links between anchors, so use the tab index for neighbours. */
+/* Keep hit areas and lettering stationary; only the plates separate. */
+.branch-nav { --ease-tab: cubic-bezier(.22,.8,.26,1); --gap-tab: clamp(2px, .6vw, 5px); }
+.branch-tab {
+  --l: 0px; --r: 0px; --lr: 0px; --rr: 0px;
+  color: #435368;
+  -webkit-tap-highlight-color: transparent;
+}
+.branch-tab:first-child, .branch-tab[data-after], .branch-tab[data-split] { --lr: 13px; }
+.branch-tab:last-child, .branch-tab[data-before], .branch-tab[data-split] { --rr: 13px; }
+/* Bleed across fractional joins, except at the outer edge or an open gap. */
+.branch-tab:first-child { --l: 1px; }
+.branch-tab[data-after], .branch-tab[data-split]:not(:first-child) { --l: calc(1px + var(--gap-tab)); }
+.branch-tab[data-before], .branch-tab[data-split]:not(:last-child) { --r: var(--gap-tab); }
 .branch-tab::before {
   content: "";
   position: absolute;
-  inset: 0;
+  inset: 0 0 0 -1px;
   z-index: -1;
   background: white;
+  clip-path: inset(0 var(--r) 0 var(--l) round var(--lr) var(--rr) var(--rr) var(--lr));
 }
-/* Overlap adjoining white plates so fractional widths cannot reveal the page. */
-.branch-tab:not(:first-child):not([data-after]):not([data-split])::before {
-  left: -1px;
-}
-.branch-tab:first-of-type::before,
-.branch-tab[data-after]::before {
-  border-radius: 12px 0 0 12px;
-}
-.branch-tab[data-after]::before { left: 7px; }
-.branch-tab[data-before]::before {
-  right: 7px;
-  border-top-right-radius: 12px;
-  border-bottom-right-radius: 12px;
-}
-.branch-tab[data-split]::before {
-  inset-inline: 7px;
-  border-radius: 12px;
-  background: #00629b;
-}
-.branch-tab[data-split]:first-of-type::before { left: 0; }
-.branch-tab[data-split]:first-of-type > span,
-.branch-tab[data-before] > span { translate: -3.5px 0; }
-.branch-tab[data-after] > span { translate: 3.5px 0; }
-nav:has(.branch-tab:last-of-type[data-split]) + .branch-account {
-  transform: translateX(7px);
-  border-radius: 12px;
-}
-nav:has(+ .branch-account:empty) .branch-tab:last-of-type::before {
-  border-top-right-radius: 12px;
-  border-bottom-right-radius: 12px;
-}
+.branch-tab[data-split] { color: white; --calendar-cells: #00629b; }
+.branch-tab[data-split]::before { background: #00629b; }
+.branch-tab:focus-visible { outline: 2px solid #00629b; outline-offset: 3px; border-radius: 13px; }
+.branch-glyph { display: grid; place-items: center; height: 24px; }
 @media (prefers-reduced-motion: no-preference) {
-  .branch-account { transition: transform 300ms cubic-bezier(.2,.85,.25,1), border-radius 260ms; }
-  .branch-tab::before {
-    transition: inset 300ms cubic-bezier(.2,.85,.25,1), border-radius 260ms, background-color 150ms;
-  }
-  .branch-tab > span { transition: translate 300ms cubic-bezier(.2,.85,.25,1); }
-  .branch-tab > .branch-glyph { transition: translate 300ms cubic-bezier(.2,.85,.25,1), transform 260ms cubic-bezier(.2,.9,.35,1.6); }
-  .branch-tab:is(:hover, :focus-visible) .branch-glyph { transform: translateY(-1px) rotate(-6deg); }
-  .branch-tab:active .branch-glyph { transform: scale(.84); transition-duration: 80ms; }
+  .branch-nav { transition: translate 240ms var(--ease-tab), opacity 180ms; }
+  .branch-tab { transition: color 160ms ease; }
+  .branch-tab::before { transition: clip-path 260ms var(--ease-tab), background-color 160ms ease; }
+  .branch-glyph { transition: transform 220ms var(--ease-tab); }
+  .branch-tab[data-split] .branch-glyph { transform: translateY(-1px); }
+  .branch-tab:active .branch-glyph { transform: scale(.93); transition-duration: 75ms; }
 }
-
-/* Compact gaps keep the split dock legible at 320px. */
-.mobile-dock-cell:last-child::before { right: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; border-top-right-radius: 12px; border-bottom-right-radius: 12px; }
-.mobile-dock-cell:last-child[data-after]::before { border-radius: 12px; }
-.mobile-dock-cell[data-split]::before { inset-inline: 2px; border-radius: 12px; }
-.mobile-dock-cell[data-split]:last-child::before { right: 0; }
-.mobile-dock-cell[data-before]::before { right: 2px; }
-.mobile-dock-cell[data-after]::before { left: 2px; }
-.mobile-dock-cell.branch-tab > span { translate: none; }
 
 @media (prefers-reduced-motion: no-preference) {
   .login-surface[open]::backdrop { animation: mobile-nav-overlay-in 240ms ease-out both; }
