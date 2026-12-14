@@ -11,7 +11,7 @@ test('identity-first hero, directory navigation, and skip link are usable', asyn
   await page.keyboard.press('Enter');
   await expect(page.locator('[data-page-content]').first()).toBeFocused();
   await page.goto('/events');
-  await expect(page.getByRole('navigation', { name: 'Primary navigation', exact: true }).getByRole('link', { name: 'EVENTS', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('navigation', { name: 'Primary navigation', exact: true }).getByRole('link', { name: 'Events', exact: true })).toHaveAttribute('aria-current', 'page');
 });
 
 test('sign-in contains focus and restores it without starting OAuth', async ({ page }) => {
