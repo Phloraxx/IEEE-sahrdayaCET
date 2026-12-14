@@ -213,7 +213,7 @@ test.describe("Infinia showcase and independent Altair archive", () => {
     await page.route("**/media/infinia/techx-2024-film-*", route => route.abort());
     await page.goto("/infinia/2024");
     const hero = page.locator(".infinia-hero");
-    await expect(page.getByRole("button", { name: "SIGN IN", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Open more navigation", exact: true })).toBeVisible();
     await expect(hero.locator("video")).toHaveCount(0);
     await expect(hero.locator("img").first()).toBeVisible();
     await expect(hero.getByRole("heading", { level: 1 })).toHaveText("TechX Infinia");
@@ -375,7 +375,7 @@ test.describe("Infinia showcase and independent Altair archive", () => {
 
   test("opens full posters and returns keyboard focus when dismissed", async ({ page }) => {
     await page.goto("/infinia/2025");
-    await expect(page.getByRole("button", { name: "SIGN IN", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Open more navigation", exact: true })).toBeVisible();
     const trigger = page.getByRole("link", { name: /^View original poster — AEGIS · Agentic AI$/ });
     await trigger.focus();
     await page.keyboard.press("Enter");

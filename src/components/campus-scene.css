@@ -1,0 +1,116 @@
+.campus-scene {
+  /* Both layers use the same pixel grid. Crop the landscape, never stretch it. */
+  --pixel: min(2px, 0.27dvh, 0.58vw);
+  height: calc(110 * var(--pixel));
+  overflow: hidden;
+  image-rendering: pixelated;
+}
+.campus-forest,
+.campus-scene::after,
+.campus-scene::before {
+  position: absolute;
+  inset: 0;
+  background: url('/sahrdaya-campus.png') center bottom / auto calc(48 * var(--pixel)) no-repeat;
+  content: '';
+}
+.campus-scene::before { display: none; }
+@media (min-width: 768px) {
+  .campus-scene { --pixel: min(3.25px, 0.34dvh, 0.26vw); }
+  .campus-scene::before {
+    display: block;
+    background-image: url('/campus-wings.png');
+    background-size: auto calc(65 * var(--pixel));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .campus-scene {
+    --west: calc(50% - 74 * var(--pixel));
+    --east: calc(50% + 77 * var(--pixel));
+  }
+  .campus-scene::before, .campus-scene::after, .campus-forest {
+    transform-origin: bottom;
+    animation: campus-pop 720ms ease-out 100ms backwards;
+  }
+  .campus-scene::after { clip-path: inset(0 calc(100% - var(--east)) 0 var(--west)); }
+  .campus-forest {
+    mask-image: linear-gradient(to right, black var(--west), transparent var(--west) var(--east), black var(--east));
+    animation-delay: 850ms;
+  }
+  .campus-scene::before { animation-delay: 1600ms; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .campus-forest { display: none; }
+  .campus-clouds svg { left: 12%; }
+  .campus-clouds svg:nth-child(2) { left: 81%; }
+  .campus-clouds svg:nth-child(3) { left: 90%; }
+  .campus-clouds svg:nth-child(4) { left: 28%; }
+}
+@keyframes campus-pop {
+  from { transform: scaleY(0); }
+  60% { transform: scaleY(1.09); }
+  82% { transform: scaleY(.97); }
+  to { transform: scaleY(1); }
+}
+@keyframes campus-lights-in { from { visibility: hidden; } }
+
+/* Let the footer sit on the landscape, with contrast at the corners. */
+.campus-scene {
+  mask-image: linear-gradient(to top, #0003, #000 54px);
+}
+@media (min-width: 768px) {
+  .campus-scene {
+    mask-image: linear-gradient(to right, transparent, black 42% 58%, transparent),
+      linear-gradient(to top, #0004 34px, black 90px);
+  }
+}
+.campus-clouds svg {
+  position: absolute;
+  width: calc(34 * var(--pixel));
+  bottom: 74%;
+  color: #cee7f89c;
+  left: 0;
+}
+.campus-clouds svg:nth-child(2) { bottom: 87%; }
+.campus-clouds svg:nth-child(n+3) { bottom: 61%; width: calc(23 * var(--pixel)); }
+.campus-clouds svg:first-child { width: calc(46 * var(--pixel)); }
+@media (max-width: 767px), (max-height: 680px) {
+  .campus-clouds svg:nth-child(n+3) { display: none; }
+}
+.campus-flock, .campus-light { opacity: 0; position: absolute; }
+.campus-light {
+  z-index: 1;
+  width: calc(4 * var(--pixel));
+  height: calc(6 * var(--pixel));
+  background: #e0faff;
+}
+.campus-flock { bottom: 67%; width: 100%; }
+.campus-flock i {
+  position: absolute;
+  width: 14px;
+  height: 8px;
+  background: #8aafca;
+  clip-path: polygon(0 0, 28% 0, 28% 25%, 43% 25%, 43% 50%, 57% 50%, 57% 25%, 72% 25%, 72% 0, 100% 0, 100% 25%, 86% 25%, 86% 50%, 71% 50%, 71% 75%, 57% 75%, 57% 100%, 43% 100%, 43% 75%, 29% 75%, 29% 50%, 14% 50%, 14% 25%, 0 25%);
+}
+.campus-flock i:first-child { left: -22px; top: 10px; animation-delay: -0.15s; }
+.campus-flock i:last-child { left: 20px; top: 7px; animation-delay: -0.3s; }
+@media (prefers-reduced-motion: no-preference) {
+  .campus-clouds svg { animation: cloud-drift 58s linear infinite; }
+  .campus-clouds svg:nth-child(2) { animation-duration: 66s; }
+  .campus-clouds svg:nth-child(n+3) { animation-duration: 86s; }
+  .campus-light { animation: window-glow 9s ease-in-out infinite, campus-lights-in 1.2s step-end backwards; }
+  .campus-flock { animation: campus-flight 26s linear 1s infinite; }
+  .campus-flock i { animation: wingbeat .55s steps(2) infinite alternate; }
+}
+@keyframes cloud-drift {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100vw); }
+}
+@keyframes window-glow { 0%, 49%, 100% { opacity: 0; } 70%, 78% { opacity: .85; } }
+@keyframes wingbeat { to { transform: scaleY(.4); } }
+@keyframes campus-flight {
+  0% { transform: translateX(20%); opacity: 0; }
+  5% { transform: translate(30%, -6px); opacity: .9; }
+  15% { transform: translate(50%, 4px); }
+  25% { transform: translate(70%, -5px); opacity: .9; }
+  30%, 100% { transform: translateX(80%); opacity: 0; }
+}

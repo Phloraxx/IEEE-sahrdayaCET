@@ -1,4 +1,4 @@
-import { index, route, type RouteConfig } from "@react-router/dev/routes";
+import { index, layout, route, type RouteConfig } from "@react-router/dev/routes";
 
 export default [
   route("healthz", "routes/healthz.ts"),
@@ -77,10 +77,13 @@ export default [
   route("_", "routes/oauth-popup-result.tsx"),
   route("robots.txt", "routes/robots.ts"),
   route("sitemap.xml", "routes/sitemap.ts"),
-  index("routes/index.tsx"),
-  route("events", "routes/events.tsx"),
-  route("infinia", "routes/infinia.tsx"),
-  route("infinia/:year", "routes/infinia.$year.tsx"),
+  layout("routes/branch-layout.tsx", [
+    index("routes/index.tsx"),
+    route("events", "routes/events.tsx"),
+    route("infinia", "routes/infinia.tsx"),
+    route("infinia/:year", "routes/infinia.$year.tsx"),
+    route("societies", "routes/societies.tsx"),
+  ]),
   route("flagships", "routes/flagships.tsx"),
   route("flagships/:slug/:year", "routes/flagships.$slug.$year.tsx"),
   route("flagships/:slug", "routes/flagships.$slug.tsx"),
@@ -90,7 +93,6 @@ export default [
   route("events/sustainx", "routes/events_.sustainx.tsx"),
   route("events/:slug", "routes/events.$slug.tsx"),
   route("my-events", "routes/my-events.tsx"),
-  route("societies", "routes/societies.tsx"),
   route("societies/wie", "routes/societies_.wie.tsx"),
   route("societies/:slug", "routes/societies_.$slug.tsx"),
   route("full-execom", "routes/full-execom.tsx"),
