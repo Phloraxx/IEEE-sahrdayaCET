@@ -4,7 +4,6 @@ import "@/styles/events.css";
 import { EventFilms, Pictures } from './EventMedia';
 import { resolveEventArtwork } from '@/lib/event-artwork';
 import './programme.css';
-import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { EventRow } from "@/components/events/AnnotatedEventCard";
 import { FilterRail, type ProgrammeView } from "@/components/events/FilterRail";
@@ -200,7 +199,6 @@ export default function EventsPageClient({ initialEvents, societies }: EventsPag
 
   return (
     <main className="events-page min-h-screen overflow-x-clip bg-[var(--ev-white)] text-[var(--ev-deep)] selection:bg-[var(--ev-blue)] selection:text-[var(--ev-white)]">
-      <Navbar />
 
       <EventsCover />
       <div className="programme-body">

@@ -2,7 +2,6 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ArrowUpRight, Maximize2, X } from "lucide-react";
 import { Link } from "react-router";
 import { trapDialogTab } from "@/lib/dialog-focus-trap";
-import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { InfiniaVideoChapters } from "@/components/InfiniaScene";
 import { InfiniaOpening } from "./InfiniaOpening";
@@ -102,7 +101,6 @@ export function InfiniaShowcase({ year = "2025", hub = false }: { year?: string;
   const gallery = latest ? INFINIA_PHOTOS : INFINIA_2024_PHOTOS;
   return <><div className="infinia-site infinia-cinema infinia-playful">
     <CanonicalLink path={path} />
-    <Navbar />
     <main>
       {hub ? <InfiniaOpening /> : <>
         <InfiniaHero key={path} hub={false} latest={latest} title={edition.title} date={edition.date} photo={edition.image!} />

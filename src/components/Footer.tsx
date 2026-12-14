@@ -220,12 +220,11 @@ const Footer: React.FC<FooterProps> = ({ mobileActionClearance = false }) => {
                 className="inline-flex min-h-11 min-w-0 items-center justify-center px-2 opacity-70 transition-opacity duration-300 hover:opacity-100 sm:px-0"
               >
                 <PartnerLogo
-                  src="/sahrdaya_footer.png"
+                  src="/sahrdaya-25.svg"
                   alt="Sahrdaya College of Engineering and Technology"
                   label="Sahrdaya College"
-                  width={1623}
-                  height={531}
-                  invert
+                  width={2965}
+                  height={1056}
                 />
               </a>
               <a
