@@ -22,7 +22,7 @@ test.describe("Home narrative", () => {
   test("keeps a useful team section when the database has no core roster", async ({ page }) => {
     await page.goto("/");
     const section = page.locator("section#execom");
-    await expect(section.getByRole("link", { name: "View full Execom" })).toBeVisible();
+    await expect(section.getByRole("link", { name: "View all teams" })).toHaveAttribute("href", "/societies#core-team");
     if (await section.getByRole("list", { name: "Executive committee members" }).count()) {
       await expect(section.getByRole("listitem").first()).toBeVisible();
     } else {
