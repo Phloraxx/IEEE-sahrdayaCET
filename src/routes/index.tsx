@@ -2,7 +2,6 @@ import { useLoaderData, useRevalidator } from 'react-router'
 import { BRANCH_IDENTITY } from "@/lib/business-info";
 import { APP_URL } from '@/lib/constants'
 import { fetchHomeData, type HomeData } from '@/server/public/home.server'
-import Navbar from '@/components/Navbar'
 import { Hero } from '@/components/Hero'
 import { StarsBackground } from '@/components/ui/stars-background'
 import { ShootingStars } from '@/components/ui/shooting-stars'
@@ -47,7 +46,6 @@ export default function Home() {
     <>
       <CanonicalLink path="/" />
     <div className="relative w-full bg-white text-gray-900 font-sans selection:bg-ieee-blue/20">
-      <Navbar />
       <main data-page-content tabIndex={-1}>
       {/* The hero stays pinned inside this stage while the programme rises over
           it; see .hero-stage / .hero-handoff in globals.css. */}

@@ -8,7 +8,6 @@ import {
 } from "react";
 import { Link } from "react-router";
 import { ArrowDown, ArrowUpRight, List, X, ChevronDown } from "lucide-react";
-import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { SocietyStrip, logoSrc } from "@/components/SocietyStrip";
 import { CoreTeam, MemberCard } from "./Team";
@@ -343,7 +342,6 @@ export default function SocietiesClient({ chapters }: { chapters: Chapters }) {
   const societies = chapters.filter((c) => !c.core);
   return (
     <>
-      <Navbar />
       <main className="sb-story" ref={main}>
         <nav className="sb-rail" aria-label="Society index" ref={rail}>
           <div className="sb-rail-title">

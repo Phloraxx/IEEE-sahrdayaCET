@@ -7,13 +7,13 @@ test.describe("mobile public navigation", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/pricing");
 
-    const dock = page.getByRole("navigation", { name: "Mobile site navigation" });
+    const dock = page.getByRole("navigation", { name: "Primary navigation" });
     await expect(dock).toBeVisible();
     for (const label of ["Home", "Events", "Societies"]) {
       await expect(dock.getByRole("link", { name: label, exact: true })).toBeVisible();
     }
     // The modal correctly hides the background dock from the accessibility tree.
-    const trigger = page.locator('nav[aria-label="Mobile site navigation"] button[aria-label="Open more navigation"]');
+    const trigger = page.locator('nav[aria-label="Primary navigation"] button[aria-label="Open more navigation"]');
     await expect(trigger).toBeVisible();
     await expect(trigger).toHaveAttribute("aria-expanded", "false");
     const mascot = dock.locator('[data-mobile-mascot="dock"]');

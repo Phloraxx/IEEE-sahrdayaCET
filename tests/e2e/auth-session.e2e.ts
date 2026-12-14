@@ -18,9 +18,10 @@ test.describe("session-aware UI", () => {
 		});
 
 		await page.goto("/pricing");
-		await expect(page.getByRole("button", { name: "SIGN IN" })).toBeVisible();
-		await expect(page.getByRole("button", { name: "Open account menu" })).toHaveCount(0);
-		await expect(page.getByRole("menuitem", { name: "My Events" })).toHaveCount(0);
+		await page.getByRole("button", { name: "Open more navigation" }).click();
+		await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Sign out" })).toHaveCount(0);
+		await expect(page.getByRole("link", { name: "My Events" })).toHaveCount(0);
 		expect(workspaceRequests).toBe(0);
 	});
 
@@ -29,11 +30,11 @@ test.describe("session-aware UI", () => {
 		await signIn(page.context());
 
 		await page.goto("/pricing");
-		await expect(page.getByRole("button", { name: "Open account menu" })).toBeVisible();
-		await page.getByRole("button", { name: "Open account menu" }).click();
-		await expect(page.getByRole("menuitem", { name: "My Events" })).toBeVisible();
-		await expect(page.getByRole("menuitem", { name: "IEEE Workspace" })).toBeVisible();
-		await expect(page.getByRole("button", { name: "SIGN IN" })).toHaveCount(0);
+		await expect(page.getByRole("button", { name: "Open more navigation" })).toBeVisible();
+		await page.getByRole("button", { name: "Open more navigation" }).click();
+		await expect(page.getByRole("link", { name: "My Events" })).toBeVisible();
+		await expect(page.getByRole("link", { name: "IEEE Workspace" })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Sign in" })).toHaveCount(0);
 	});
 
 	test("the OAuth popup lands on an app-owned page, not an admin console", async ({ page }) => {
