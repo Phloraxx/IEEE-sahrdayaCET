@@ -8,7 +8,7 @@ test("desktop navigation is visible before JavaScript loads", async ({ page, bro
     const baseline = await context.newPage();
     await baseline.goto(`${origin}/events`);
     const nav = baseline.getByRole("navigation", { name: "Primary navigation", exact: true });
-    await expect(nav.getByRole("link", { name: "HOME", exact: true })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Home", exact: true })).toBeVisible();
     expect(await nav.evaluate(element => {
       for (let current: Element | null = element; current; current = current.parentElement) {
         if (Number(getComputedStyle(current).opacity) === 0) return false;

@@ -431,14 +431,14 @@ test.describe("Infinia showcase and independent Altair archive", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/infinia/2025");
-    const link = page.getByRole("navigation", { name: "Primary navigation" }).getByRole("link", { name: "INFINIA", exact: true });
+    const link = page.getByRole("navigation", { name: "Primary navigation" }).getByRole("link", { name: "Infinia", exact: true });
     await expect(link).toHaveAttribute("href", "/infinia");
     await expect(link).toHaveAttribute("aria-current", "page");
     // Hydration may replace the SSR navbar between locator resolution and evaluation.
     // Poll the live node so a detached SSR span cannot produce an empty style.
     await expect.poll(() => link.getByText("INFINIA", { exact: true }).evaluate(element => getComputedStyle(element).animationName)).toBe("none");
     await page.goto("/");
-    const shared = page.getByRole("navigation", { name: "Primary navigation" }).getByRole("link", { name: "INFINIA", exact: true });
+    const shared = page.getByRole("navigation", { name: "Primary navigation" }).getByRole("link", { name: "Infinia", exact: true });
     await expect.poll(() => shared.locator('span[aria-hidden="true"][style*="lettering.svg"]').evaluate(element => getComputedStyle(element).maskImage)).toContain("/media/infinia/lettering.svg");
     await expect(page.getByRole("link", { name: "FLAGSHIPS", exact: true })).toHaveCount(0);
   });
