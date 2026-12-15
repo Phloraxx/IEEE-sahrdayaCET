@@ -6,41 +6,96 @@
 .programme-cover {
   position: relative;
   isolation: isolate;
-  height: clamp(430px, 65svh, 840px);
-  background: #090c11;
-  color: white;
-  display: flex;
-  align-items: end;
   overflow: hidden;
+  color: white;
+  background: radial-gradient(ellipse at 73% 57%, #2a1140, transparent 44%),
+    radial-gradient(ellipse at 0% 0%, #251733, transparent 52%), #090710;
+  height: clamp(540px, 46vw, 850px);
 }
-.programme-cover img,
-.programme-cover:after {
+.programme-sky {
   position: absolute;
   inset: 0;
   z-index: -1;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 50% 52%;
+  background: url('/media/infinia/stardust.webp') center / 760px;
+  mix-blend-mode: screen;
 }
-.programme-cover:after {
-  content: "";
-  background:
-    linear-gradient(#060910b8, transparent 38%, #05091014 54%, #060a10be),
-    linear-gradient(55deg, #080b1266, transparent 56%);
+.programme-sky > div {
+  position: absolute;
+  background-size: 100% 100%;
+  mix-blend-mode: screen;
 }
-.programme-cover h1,
-.programme-part {
-  width: min(88%, 1360px);
-  margin-inline: auto;
+.programme-galaxy {
+  width: min(84%, 1480px);
+  aspect-ratio: 698/304;
+  left: 72%; top: 52%;
+  translate: -55.16% -56%;
+  background-image: url('/media/infinia/nebula.webp');
+  animation: sky-pulse 5s ease-in-out infinite alternate;
+}
+.programme-galaxy i {
+  position: absolute;
+  left: 55.16%; top: 52.7%;
+  width: 25%; height: 11%;
+  translate: -50% -50%; rotate: -27deg;
+}
+.programme-galaxy i::after {
+  content: '';
+  position: absolute;
+  width: 20%; aspect-ratio: 1;
+  background: url('/media/infinia/spark.webp') center / contain no-repeat;
+  offset-path: ellipse(50% 50% at 50% 50%);
+  animation: sky-orbit 8s linear infinite;
+}
+.programme-moon {
+  background-image: url('/media/infinia/luna.webp');
+  width: clamp(60px, 7vw, 116px); aspect-ratio: 1;
+  left: 85%; top: 19%; animation: sky-rise 7s infinite alternate ease-in-out;
+}
+.programme-planet {
+  background-image: url('/media/infinia/saturn.webp');
+  width: clamp(68px, 8vw, 150px); aspect-ratio: 92/66;
+  left: 40%; bottom: 12%; animation: sky-rise 5s -4s infinite alternate ease-in-out;
+}
+.programme-star {
+  background-image: url('/media/infinia/spark.webp');
+  width: 58px; aspect-ratio: 1; left: 37%; top: 27%;
+  animation: sky-pulse 2s infinite alternate ease-in-out;
+}
+@keyframes sky-rise { to { transform: translateY(-15px) rotate(9deg); } }
+@keyframes sky-pulse { to { filter: brightness(1.45); } }
+@keyframes sky-orbit { to { offset-distance: 100%; } }
+.programme-intro {
+  position: absolute; left: max(6%, 50% - 680px); top: 53%; translate: 0 -50%;
 }
 .programme-cover h1 {
-  font:
-    400 clamp(114px, 13vw, 214px)/0.9 ProgrammeSerif,
-    serif;
-  letter-spacing: -0.045em;
-  padding-bottom: clamp(64px, 6vw, 100px);
+  font: 400 clamp(110px, 15vw, 260px)/.95 ProgrammeSerif, serif;
+  letter-spacing: -.055em;
+  margin: 0 0 0 -.03em;
 }
+.programme-teaser:hover { color: #e3ccff; }
+.programme-teaser {
+  position: absolute; left: 72%; top: 79%; translate: -50% 0;
+  text-align: center; letter-spacing: .18em; font-weight: 600;
+  font-size: clamp(20px, 2vw, 34px); white-space: nowrap;
+}
+.programme-teaser span {
+  display: block; color: #d8b6ff; font-size: 11px; text-transform: uppercase;
+  letter-spacing: .32em; margin-top: 4px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .programme-cover .programme-sky > div, .programme-cover i::after { animation: none; }
+}
+@media (max-width: 760px) {
+  .programme-cover { height: clamp(500px, 118vw, 660px); }
+  .programme-intro { left: 50%; top: 12%; translate: -50% 0; text-align: center; }
+  .programme-cover h1 { font-size: clamp(80px, 20vw, 108px); }
+  .programme-galaxy { left: 50%; top: 59%; width: clamp(490px, 140vw, 740px); }
+  .programme-moon { left: 81%; top: 32%; width: 52px; }
+  .programme-star { left: 5%; top: 21%; width: 38px; }
+  .programme-planet { left: 3%; bottom: 14%; width: 56px; }
+  .programme-teaser { left: 50%; top: 79%; }
+}
+.programme-part { width: min(88%, 1360px); margin-inline: auto; }
 .programme-body {
   position: relative;
   background: white;
@@ -294,18 +349,10 @@ body:has(.programme-album[open]) {
   }
 }
 @media (max-width: 760px) {
-  .programme-cover {
-    height: clamp(365px, 55svh, 600px);
-  }
-  .programme-cover h1 {
-    font-size: 25vw;
-    padding-bottom: 56px;
-  }
   .programme-body {
     margin-top: -21px;
     border-radius: 21px 21px 0 0;
   }
-  .programme-cover h1,
   .programme-part {
     width: 90%;
   }
@@ -343,11 +390,6 @@ body:has(.programme-album[open]) {
     margin-top: 40px;
   }
 }
-@keyframes programme-drift {
-  from {
-    transform: scale(1.04);
-  }
-}
 @keyframes programme-arrive {
   from {
     opacity: 0;
@@ -355,9 +397,6 @@ body:has(.programme-album[open]) {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .programme-cover img {
-    animation: programme-drift 4.8s ease-out both;
-  }
   .arrived .programme-film {
     animation: programme-arrive 0.66s backwards;
   }
