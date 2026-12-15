@@ -99,7 +99,18 @@ describe("event programme UI", () => {
 
     expect(client).not.toContain("Noted by hand");
     expect(client).not.toContain("text-[8px]");
-    expect(cover).toContain("2025-evening-photo.webp");
+    const programmeStyles = read("src/features/events/programme.css");
+    expect(cover).toContain('className="programme-sky" aria-hidden="true"');
+    expect(cover).toContain('to="/infinia"');
+    expect(cover).toContain("INFINIA 3.0");
+    expect(cover).toContain("Coming soon");
+    for (const asset of ["stardust", "nebula", "luna", "saturn", "spark"]) {
+      expect(programmeStyles).toContain(`/media/infinia/${asset}.webp`);
+      expect(fs.existsSync(path.join(process.cwd(), `public/media/infinia/${asset}.webp`))).toBe(true);
+    }
+    expect(programmeStyles).toContain("@media (prefers-reduced-motion: reduce)");
+    expect(programmeStyles).toContain("animation: none");
+    expect(programmeStyles).toContain("@media (max-width: 760px)");
     expect(cover).toContain("<h1>Events</h1>");
     expect(cover).not.toContain("<button");
     expect(cover).not.toContain("Caveat");
@@ -107,7 +118,7 @@ describe("event programme UI", () => {
     expect(client).toContain("<Pictures />");
     expect(client).not.toContain("Caveat");
 
-    // The cover is a photograph, not a tint plate, and the page is white.
+    // The decorative sky is styled in CSS; the programme body remains white.
     expect(cover).not.toContain("mix-blend");
     expect(cover).not.toContain("clip-path");
     expect(styles).not.toContain("--ev-cream");
