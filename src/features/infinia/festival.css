@@ -1,0 +1,4712 @@
+.infinia3 {
+  --space: #08070d;
+  --alternate: #100d19;
+  --surface: #211832;
+  --plum: #38264f;
+  --accent: #d6c3ff;
+  --violet: #b99afb;
+  --highlight: #eae2ff;
+  --text: #f5f2fa;
+  --muted: #a49bad;
+  --pixel: #e8a6d8;
+  color-scheme: dark;
+}
+@font-face {
+  font-family: Sneak;
+  src: local("Sneak Light"), local("Sneak-Light");
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+  font-feature-settings: "ss06" 1;
+}
+@font-face {
+  font-family: Sneak;
+  src: local("Sneak Regular"), local("Sneak-Regular"), local("Sneak");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  font-feature-settings: "ss06" 1;
+}
+@font-face {
+  font-family: Sneak;
+  src: local("Sneak Medium"), local("Sneak-Medium");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  font-feature-settings: "ss06" 1;
+}
+@font-face {
+  font-family: "Space Grotesk";
+  src: url(/media/infinia/3/space-grotesk.ttf) format("truetype");
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: swap;
+  font-feature-settings:
+    "ss04" 1,
+    "ss05" 1;
+}
+.infinia3 {
+  --sans: Sneak, "Space Grotesk", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --mono: "SFMono-Regular", ui-monospace, Menlo, Consolas, monospace;
+}
+
+.infinia3 * {
+  box-sizing: border-box;
+}
+.infinia3 {
+  margin: 0;
+  background: var(--space);
+  color: var(--text);
+  font: 16px var(--sans);
+}
+.infinia3 button,
+.infinia3 a {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  text-decoration: none;
+}
+.infinia3 a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.infinia3 button:focus-visible,
+.infinia3 a:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 6px;
+}
+.infinia3 h3 {
+  font-size: clamp(50px, 8vw, 145px);
+  font-weight: 400;
+  letter-spacing: -0.065em;
+  margin: 0.28em 0;
+}
+.infinia3 em {
+  font-family: var(--sans);
+  color: var(--accent);
+  font-weight: 400;
+}
+.infinia3 p {
+  letter-spacing: -0.01em;
+}
+.infinia3 .scroll-reveal {
+  margin: 20px 0;
+}
+.infinia3 .scroll-reveal-text {
+  display: block;
+  font-size: clamp(1.6rem, 4vw, 3rem);
+  line-height: 1.5;
+  font-weight: 500;
+}
+.infinia3 .scroll-reveal-word,
+.infinia3 .scroll-reveal-piece {
+  display: inline-block;
+}
+
+.infinia3 #ask {
+  position: relative;
+  isolation: isolate;
+  text-align: center;
+  overflow: hidden;
+}
+.infinia3 #ask {
+  padding: 31vh 5vw 18vh;
+  background: radial-gradient(ellipse at 50% 68%, var(--plum), transparent 63%);
+}
+.infinia3 .thread {
+  position: absolute;
+  width: 1px;
+  height: 25vh;
+  background: linear-gradient(transparent, var(--accent));
+  left: 50%;
+  top: 0;
+  transform-origin: top;
+}
+.infinia3 .thread:after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: -2px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 13px 4px var(--plum);
+}
+.infinia3 #question {
+  font-size: clamp(40px, 6.6vw, 120px);
+  margin: 0 auto;
+  max-width: 12em;
+  letter-spacing: -0.062em;
+}
+.infinia3 #question h2,
+.infinia3 #question .scroll-reveal-text {
+  font-size: inherit;
+  line-height: 1.07;
+  font-weight: 400;
+  margin: 0;
+}
+.infinia3 #paths {
+  margin: 7vh auto 9vh;
+  width: min(81vw, 740px);
+  color: var(--violet);
+}
+.infinia3 #paths svg {
+  width: 100%;
+  height: clamp(135px, 28vh, 340px);
+}
+.infinia3 #digits {
+  display: flex;
+  justify-content: space-around;
+  margin-top: 10px;
+}
+.infinia3 #digits b,
+.infinia3 #choice span {
+  font: 12px var(--mono);
+  letter-spacing: 0.14em;
+  color: var(--highlight);
+  position: static;
+  transform: none;
+  display: block;
+}
+.infinia3 h3 {
+  font-size: clamp(58px, 9vw, 180px);
+  line-height: 0.98;
+  letter-spacing: -0.075em;
+  font-weight: 400;
+  margin: 0.26em auto;
+}
+.infinia3 em {
+  font-family: var(--sans);
+  font-weight: 400;
+  color: var(--accent);
+}
+.infinia3 #choice a {
+  font-size: 17px;
+  letter-spacing: -0.02em;
+}
+.infinia3 #workshop {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--space);
+  color: var(--text);
+  padding: 14vh 8vw;
+  gap: 8vw;
+  align-items: center;
+}
+.infinia3 dl {
+  margin: 32px 0 0;
+}
+.infinia3 dl div {
+  display: flex;
+  justify-content: space-between;
+  padding: 17px 0;
+}
+.infinia3 dt {
+  color: var(--muted);
+}
+.infinia3 dd {
+  font-weight: 500;
+}
+
+.infinia3 dialog {
+  max-height: 98svh;
+  max-width: 98vw;
+  padding: 0;
+  border: 0;
+  background: color-mix(in srgb, var(--space) 92%, transparent);
+  color: var(--text);
+}
+.infinia3 dialog::backdrop {
+  background: color-mix(in srgb, var(--space) 92%, transparent);
+}
+.infinia3 dialog img {
+  display: block;
+  max-height: 88svh;
+  max-width: 96vw;
+}
+.infinia3 dialog button {
+  margin-left: auto;
+}
+@media (max-width: 720px) {
+  .infinia3 #workshop {
+    grid-template-columns: 1fr;
+    padding: 10vh 7vw;
+  }
+  .infinia3 #ask {
+    padding-top: 27vh;
+  }
+  .infinia3 .thread {
+    height: 21vh;
+  }
+  .infinia3 #question {
+    font-size: 10.3vw;
+  }
+  .infinia3 #choice span {
+    font-size: 12px;
+  }
+}
+@media (max-height: 520px) {
+  .infinia3 #ask {
+    padding-top: 38vh;
+  }
+  .infinia3 .thread {
+    height: 24vh;
+  }
+}
+
+.infinia3 #sheet,
+.infinia3 #voice {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+}
+.infinia3 #sheet {
+  background: var(--space);
+  z-index: 4;
+}
+.infinia3 #voice {
+  display: grid;
+  place-items: center;
+  z-index: 5;
+  color: var(--text);
+  --size: clamp(44px, 6.6vw, 116px);
+}
+.infinia3 #anchor {
+  width: var(--size);
+  position: relative;
+  aspect-ratio: 1520/805;
+}
+.infinia3 #emblem {
+  width: 100%;
+  height: 100%;
+  display: block;
+  filter: brightness(0);
+}
+.infinia3 #anchor b {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  font: 400 clamp(14px, 2.06vw, 38px)/1.35 var(--sans);
+  letter-spacing: -0.047em;
+  white-space: nowrap;
+  padding: 0 0.05em;
+  overflow: hidden;
+  right: 120%;
+}
+.infinia3 #anchor #into {
+  right: auto;
+  left: 120%;
+  color: var(--text);
+}
+.infinia3 #into span {
+  display: block;
+}
+.infinia3.boot main {
+  visibility: visible;
+}
+.infinia3.boot #sheet,
+.infinia3.boot #voice {
+  opacity: 1;
+}
+.infinia3.boot #anchor > *:not(#beyond) {
+  visibility: hidden;
+}
+@media (max-width: 360px) {
+  .infinia3 #anchor b {
+    font-size: 3.75vw;
+  }
+}
+
+.infinia3 #start {
+  background: var(--space);
+  color: var(--text);
+  position: relative;
+  isolation: isolate;
+  height: 100svh;
+  min-height: 540px;
+  overflow: hidden;
+  --margin: clamp(20px, 4.2vw, 88px);
+}
+.infinia3 header {
+  position: absolute;
+  top: 0;
+  inset-inline: 0;
+  height: clamp(66px, 9vh, 90px);
+  padding-inline: var(--margin);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.infinia3 header img {
+  width: clamp(156px, 16vw, 240px);
+  filter: brightness(0.09);
+}
+.infinia3 header span {
+  font-size: clamp(13px, 1.08vw, 17px);
+  letter-spacing: -0.035em;
+  font-weight: 500;
+}
+.infinia3 .lead {
+  z-index: 1;
+  position: absolute;
+  top: 45%;
+  left: 0;
+  width: 100%;
+  text-align: center;
+  transform: translateY(-50%);
+}
+.infinia3 h1 {
+  font: 400 min(7.55vw, 13.2svh)/0.99 var(--sans);
+  letter-spacing: -0.047em;
+  margin: 0 auto;
+  padding-right: 0.065em;
+}
+.infinia3 h1 span {
+  display: block;
+}
+.infinia3 h1 b {
+  color: var(--violet);
+  font-weight: inherit;
+}
+.infinia3 .go {
+  margin-top: clamp(28px, 6svh, 72px);
+  gap: 20px;
+  padding: 0 2px;
+  font-size: clamp(15px, 1.24vw, 20px);
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  transition: color 0.2s;
+}
+.infinia3 .go:hover {
+  color: var(--highlight);
+}
+.infinia3 .go svg {
+  transition: transform 0.25s;
+}
+.infinia3 .go:hover svg {
+  transform: translateY(3px);
+}
+.infinia3 #land {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 44%;
+  z-index: 0;
+  pointer-events: none;
+}
+.infinia3 #start canvas {
+  image-rendering: pixelated;
+}
+.infinia3 #workshop {
+  background: var(--space);
+}
+.infinia3 #ask {
+  background: radial-gradient(ellipse at 50% 66%, var(--plum), transparent 64%), var(--alternate);
+}
+.infinia3 #ask #question h2 {
+  letter-spacing: inherit;
+}
+@media (max-width: 700px) {
+  .infinia3 h1 {
+    font-size: 9.85vw;
+    line-height: 1.075;
+    letter-spacing: -0.046em;
+  }
+  .infinia3 .lead {
+    top: 43%;
+  }
+  .infinia3 header img {
+    width: 140px;
+  }
+  .infinia3 #land {
+    height: 36%;
+  }
+  .infinia3 .go {
+    margin-top: 4vh;
+  }
+  .infinia3 header span {
+    font-size: 12px;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .infinia3 #start {
+    min-height: 440px;
+  }
+  .infinia3 h1 {
+    font-size: clamp(40px, 10vh, 66px);
+  }
+  .infinia3 #land {
+    height: 37%;
+  }
+}
+
+.infinia3 header .ieee {
+  width: clamp(73px, 7.8vw, 110px);
+  filter: none;
+}
+.infinia3 #gate {
+  position: fixed;
+  inset: 0;
+  display: none;
+  background: var(--space);
+  z-index: 15;
+  place-items: center;
+  color: var(--text);
+  pointer-events: none;
+}
+.infinia3.intro #gate {
+  display: grid;
+}
+.infinia3 #center {
+  position: relative;
+  width: clamp(44px, 6.6vw, 116px);
+  aspect-ratio: 1520/805;
+}
+.infinia3 #mark {
+  width: 100%;
+  display: block;
+  filter: brightness(0);
+}
+.infinia3 #center b {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  font: 400 clamp(13px, 2.06vw, 38px)/1.35 var(--sans);
+  letter-spacing: -0.045em;
+  white-space: nowrap;
+  overflow: hidden;
+  right: 120%;
+}
+.infinia3 #center #three {
+  left: 120%;
+  right: auto;
+  color: var(--accent);
+}
+.infinia3 #three span {
+  display: block;
+}
+.infinia3 #two,
+.infinia3 #three,
+.infinia3 #mark {
+  opacity: 0;
+}
+.infinia3 #fly {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  pointer-events: none;
+  image-rendering: pixelated;
+  display: none;
+}
+.infinia3 #stars,
+.infinia3 #night {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: -1;
+}
+.infinia3 #ask {
+  background: color-mix(in srgb, var(--space) 92%, transparent);
+  padding: 26svh 5vw 16svh;
+}
+.infinia3 #ask .thread {
+  height: 18svh;
+}
+.infinia3 #ask .thread:after {
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--accent);
+}
+.infinia3 #paths {
+  color: var(--violet);
+  margin-top: 5vh;
+}
+.infinia3 #paths path {
+  stroke-width: 1.6;
+  vector-effect: non-scaling-stroke;
+}
+.infinia3 #digits b {
+  color: var(--accent);
+}
+.infinia3 #digits b:before {
+  content: "";
+  display: block;
+  width: 7px;
+  height: 7px;
+  background: var(--accent);
+  margin: 0 auto 14px;
+}
+.infinia3 #choice h3,
+.infinia3 #post h3,
+.infinia3 #end h3 {
+  font-weight: 400;
+  letter-spacing: -0.06em;
+}
+.infinia3 #choice h3 {
+  font-size: clamp(48px, 7.7vw, 120px);
+}
+.infinia3 #choice a {
+  font-size: 16px;
+}
+.infinia3 #workshop {
+  padding: 11vh 8vw;
+}
+.infinia3 #enlarge {
+  padding: 0;
+}
+.infinia3 #post {
+  background: var(--alternate);
+  color: var(--text);
+  padding: 13vh 8vw;
+  display: grid;
+  grid-template-columns: 0.8fr 1.2fr;
+  gap: 6vw;
+  align-items: center;
+}
+.infinia3 #post small {
+  font: 12px var(--mono);
+  letter-spacing: 0.09em;
+  color: var(--accent);
+}
+.infinia3 #post h3 {
+  font-size: clamp(42px, 5.1vw, 98px);
+  margin: 0.5em 0 0.38em;
+}
+.infinia3 #post p {
+  color: var(--highlight);
+  font-size: clamp(15px, 1.2vw, 21px);
+}
+.infinia3 #card {
+  width: 100%;
+  background: var(--space);
+  transform: rotate(3deg);
+  box-shadow: 0 19px 35px var(--plum);
+}
+.infinia3 #sign {
+  display: block;
+  background: none;
+  border: none;
+  padding: 8px 0;
+  font: inherit;
+  width: 100%;
+  font-size: 19px;
+  border-radius: 0;
+  color: inherit;
+}
+.infinia3 #sign:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+.infinia3 #post label {
+  display: block;
+  font-size: 13px;
+  margin: 32px 0 4px;
+}
+.infinia3 .buttons {
+  display: flex;
+  gap: 18px;
+  padding-block: 12px;
+}
+.infinia3 #post button,
+.infinia3 footer button {
+  min-height: 44px;
+  padding-inline: 0;
+}
+.infinia3 #post .buttons button[aria-pressed="true"] {
+  color: var(--accent);
+}
+.infinia3 #download {
+  display: flex;
+  gap: 30px;
+  align-items: center;
+  background: var(--accent);
+  color: var(--space);
+  padding: 0 17px !important;
+}
+.infinia3 #download:hover {
+  background: var(--highlight);
+}
+.infinia3 #end {
+  position: relative;
+  isolation: isolate;
+  background: color-mix(in srgb, var(--space) 92%, transparent);
+  text-align: center;
+  padding: 19vh 6vw 32vh;
+  overflow: hidden;
+}
+.infinia3 #end h3 {
+  font-size: clamp(38px, 7vw, 118px);
+}
+.infinia3 #end span {
+  color: var(--violet);
+}
+.infinia3 #end p {
+  color: var(--highlight);
+  line-height: 1.6;
+}
+.infinia3 footer {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  padding: 22px 5vw;
+  color: var(--text);
+  background: var(--space);
+  font-size: 14px;
+}
+.infinia3 .org {
+  gap: 20px;
+  margin-right: auto;
+}
+.infinia3 footer img {
+  width: 81px;
+}
+.infinia3 footer :is(button, a):hover {
+  color: var(--highlight);
+}
+.infinia3 dialog button {
+  height: 44px;
+  padding: 0 16px;
+}
+.infinia3 #workshop button:focus-visible {
+  outline-offset: 4px;
+}
+@media (max-width: 760px) {
+  .infinia3 #post {
+    grid-template-columns: 1fr;
+    padding: 10vh 7vw;
+    gap: 56px;
+  }
+  .infinia3 #card {
+    grid-row: 1;
+  }
+  .infinia3 #ask {
+    padding-top: 24vh;
+  }
+  .infinia3 footer {
+    flex-wrap: wrap;
+    gap: 2px 18px;
+    justify-content: space-between;
+    font-size: 12px;
+  }
+  .infinia3 .org {
+    width: 100%;
+    font-size: 14px;
+  }
+  .infinia3 #end {
+    padding-block: 16vh 26vh;
+  }
+  .infinia3 #choice a {
+    font-size: 14px;
+  }
+  .infinia3 #end p {
+    max-width: 30ch;
+    margin: 18px auto;
+  }
+}
+@media (max-width: 355px) {
+  .infinia3 #center b {
+    font-size: 3.7vw;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .infinia3 #motion {
+    display: none;
+  }
+}
+
+.infinia3 #paths {
+  margin-top: max(95px, 12svh);
+}
+.infinia3 #ask {
+  padding-top: 22svh;
+}
+.infinia3 #ask .thread {
+  height: 14svh;
+}
+.infinia3 #question {
+  font-size: clamp(36px, 5.75vw, 108px);
+  letter-spacing: -0.055em;
+}
+.infinia3 #question h2 {
+  margin: 0;
+}
+.infinia3 #choice h3 {
+  margin: 0.16em 0;
+}
+.infinia3 #enlarge span {
+  color: var(--text);
+}
+.infinia3 #post #sign::placeholder {
+  color: var(--muted);
+}
+.infinia3 #ask .thread {
+  opacity: 0.7;
+}
+.infinia3 #center #mark {
+  transition: none;
+}
+.infinia3 #workshop {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  overflow: hidden;
+  text-align: center;
+  padding: clamp(68px, 10svh, 120px) 0 clamp(54px, 8svh, 110px);
+  background: var(--space);
+  color: var(--text);
+}
+.infinia3 #workshop .when {
+  font: 500 clamp(14px, 1.22vw, 19px) var(--sans);
+  letter-spacing: -0.02em;
+  display: flex;
+  gap: 1em;
+  align-items: center;
+  color: var(--accent);
+}
+.infinia3 #workshop .when i {
+  height: 5px;
+  width: 5px;
+  background: var(--accent);
+}
+.infinia3 #workshop #decode {
+  font-size: clamp(30px, 7.15vw, 126px);
+  font-weight: 400;
+  letter-spacing: -0.059em;
+  margin: 0.22em 0 0;
+  line-height: 1.13;
+  min-height: 1.18em;
+  white-space: nowrap;
+}
+.infinia3 #workshop #decode .scrambled {
+  color: var(--violet);
+}
+.infinia3 #lab {
+  position: relative;
+  width: 100%;
+  height: clamp(270px, 28vw, 490px);
+  display: grid;
+  place-items: center;
+}
+.infinia3 #hands {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.infinia3 #enlarge {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 14px;
+  position: relative;
+  margin-top: 8px;
+  color: var(--accent);
+  background: transparent;
+  font-size: 14px;
+  padding: 0;
+}
+.infinia3 #machine {
+  width: clamp(145px, 16vw, 285px);
+  image-rendering: pixelated;
+  aspect-ratio: 84/74;
+  transform: translateY(var(--rise, 0));
+  transition: transform 0.35s cubic-bezier(0.23, 0.86, 0.35, 1);
+}
+.infinia3 #enlarge:is(:hover, :focus-visible) #machine {
+  transform: translateY(-7px) rotate(-2deg);
+}
+.infinia3 #enlarge .swap {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  height: 1.4em;
+  line-height: 1.4em;
+}
+.infinia3 #enlarge .swap b {
+  font-weight: 500;
+  display: block;
+  transition: transform 0.36s cubic-bezier(0.25, 1, 0.32, 1);
+}
+.infinia3 #enlarge:is(:hover, :focus-visible) b {
+  transform: translateY(-100%);
+}
+
+.infinia3 dialog {
+  border: none;
+  border-radius: 0;
+  background: color-mix(in srgb, var(--space) 92%, transparent);
+  color: var(--text);
+}
+.infinia3 dialog::backdrop {
+  background: color-mix(in srgb, var(--space) 92%, transparent);
+}
+.infinia3 #gate {
+  background: var(--space);
+}
+.infinia3 #choice {
+  padding-bottom: 0;
+}
+.infinia3 #ask {
+  padding-bottom: 12svh;
+}
+@media (max-width: 700px) {
+  .infinia3 #workshop #decode {
+    font-size: 9.3vw;
+    max-width: 96vw;
+    letter-spacing: -0.061em;
+  }
+  .infinia3 #workshop .when {
+    font-size: 13px;
+    gap: 12px;
+  }
+
+  .infinia3 #machine {
+    width: clamp(105px, 31vw, 150px);
+  }
+  .infinia3 #lab {
+    height: clamp(240px, 55vw, 320px);
+  }
+  .infinia3 #enlarge {
+    font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .infinia3 #machine,
+  .infinia3 #enlarge .swap b {
+    transition: none !important;
+  }
+}
+
+.infinia3 #start .quick {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  color: var(--alternate);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  padding: 12px;
+}
+.infinia3 #start .quick:hover,
+.infinia3 .plain:hover {
+  color: var(--highlight);
+}
+.infinia3 #start .quick:after {
+  content: "";
+}
+.infinia3 #start header {
+  pointer-events: auto;
+  z-index: 4;
+}
+.infinia3 #os {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(95vw, 635px);
+  max-width: 95vw;
+  max-height: 91svh;
+  overflow: auto;
+  padding: 0;
+  background: var(--alternate);
+  color: var(--text);
+  border: 3px solid var(--plum);
+  box-shadow: 7px 7px var(--plum);
+  letter-spacing: -0.02em;
+}
+.infinia3 #os[open] {
+  display: block;
+}
+.infinia3 #os .bar,
+.infinia3 .osfoot,
+.infinia3 .scorebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.infinia3 #os .bar,
+.infinia3 .osfoot span,
+.infinia3 .scorebar,
+.infinia3 .eyebrow,
+.infinia3 #hint {
+  font: 500 12px/1.45 var(--mono);
+  letter-spacing: 0.06em;
+}
+.infinia3 #os .bar {
+  background: var(--plum);
+  color: var(--text);
+  padding: 0 0 0 16px;
+}
+.infinia3 #os .bar span {
+  margin-left: auto;
+  color: var(--accent);
+}
+.infinia3 #os #quit {
+  position: static;
+  display: grid;
+  place-items: center;
+  height: 44px;
+  width: 48px;
+  margin-left: 14px;
+  color: var(--text);
+  font-size: 24px;
+  background: transparent;
+  border: 0;
+}
+.infinia3 #os section {
+  padding: clamp(12px, 3vw, 25px);
+}
+.infinia3 .files {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+.infinia3 .files button {
+  display: grid;
+  justify-items: center;
+  gap: 9px;
+  padding: 14px 0;
+  font-size: 14px;
+  color: var(--text);
+  background: none;
+}
+.infinia3 .files button:is(:hover, [aria-pressed="true"]) {
+  background: var(--accent);
+}
+.infinia3 .files canvas {
+  width: 56px;
+  image-rendering: pixelated;
+}
+.infinia3 .term {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 16px;
+  padding: 18px;
+  color: var(--text);
+  margin: 18px 0 8px;
+  background: var(--space);
+  min-height: 140px;
+}
+.infinia3 .term h3 {
+  font: 500 22px/1.1 var(--sans);
+  margin: 0 0 7px;
+  letter-spacing: -0.04em;
+}
+.infinia3 .term p {
+  font: 400 14px/1.45 var(--sans);
+  margin: 0;
+  color: var(--highlight);
+}
+.infinia3 .term canvas {
+  flex-shrink: 0;
+  image-rendering: pixelated;
+}
+.infinia3 .osfoot button {
+  font-size: 14px;
+  color: var(--accent);
+  font-weight: 500;
+}
+.infinia3 .osfoot span {
+  font-size: 12px;
+}
+.infinia3 #os button:hover {
+  color: var(--highlight);
+}
+.infinia3 .chapter {
+  position: relative;
+  background: var(--space);
+  color: var(--text);
+  overflow: hidden;
+  text-align: left;
+}
+.infinia3 .gridpage {
+  width: min(88%, 1210px);
+  margin: auto;
+  display: grid;
+  grid-template-columns: 0.94fr 1.06fr;
+  align-items: center;
+  gap: 8%;
+  padding: clamp(75px, 10vw, 155px) 0;
+}
+.infinia3 .chapter h2 {
+  font: 400 clamp(52px, 6.25vw, 106px)/0.99 var(--sans);
+  letter-spacing: -0.068em;
+  margin: 0.33em 0;
+}
+.infinia3 .eyebrow {
+  text-transform: uppercase;
+  color: var(--accent);
+  margin: 0;
+}
+.infinia3 .subhead,
+.infinia3 .how,
+.infinia3 #announce {
+  max-width: 33ch;
+  font-size: clamp(16px, 1.45vw, 22px);
+  line-height: 1.45;
+  letter-spacing: -0.025em;
+  margin: 0 0 1.45em;
+}
+.infinia3 .how {
+  font-size: 15px;
+  color: var(--muted);
+  max-width: 34ch;
+}
+.infinia3 .plain {
+  color: var(--accent);
+  display: inline-block;
+  padding: 10px 0;
+  font-size: 15px;
+}
+.infinia3 .switch {
+  display: flex;
+  gap: 0;
+  align-items: center;
+  width: fit-content;
+  border: 1px solid var(--muted);
+}
+.infinia3 .switch button,
+.infinia3 .controls button {
+  font-size: 15px;
+  letter-spacing: -0.015em;
+  justify-content: center;
+  min-width: 110px;
+  background: transparent;
+  color: inherit;
+  padding: 12px 22px;
+  display: flex;
+}
+.infinia3 .switch [aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--space);
+}
+.infinia3 #days {
+  background: var(--alternate);
+}
+
+.infinia3 #live {
+  background: var(--alternate);
+  color: var(--text);
+  text-align: center;
+  padding: clamp(68px, 8vw, 114px) 0 0;
+}
+.infinia3 #live .eyebrow {
+  color: var(--violet);
+}
+.infinia3 .billed {
+  position: relative;
+  z-index: 1;
+  padding: 0 5vw;
+}
+.infinia3 #live .switch {
+  margin: auto;
+  border-color: var(--muted);
+}
+.infinia3 #live .switch [aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--space);
+}
+.infinia3 #announce {
+  margin: 1.3em auto 0;
+  max-width: 48ch;
+  font-size: 16px;
+  color: var(--highlight);
+}
+.infinia3 #show {
+  display: block;
+  image-rendering: pixelated;
+  width: 100%;
+  height: clamp(285px, 33vw, 590px);
+  margin: -2vw 0 0;
+}
+.infinia3 #lights {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 4%;
+  font-size: 14px;
+  color: var(--text);
+  background: color-mix(in srgb, var(--space) 92%, transparent);
+  padding: 10px 19px;
+  border: 1px solid var(--muted);
+}
+.infinia3 #lights:hover {
+  background: var(--plum);
+}
+.infinia3 #arcade .gridpage {
+  gap: 6%;
+  grid-template-columns: 0.8fr 1.2fr;
+}
+.infinia3 .cab {
+  background: var(--surface);
+  padding: 14px;
+  box-shadow: 6px 6px 0 var(--plum);
+  color: var(--text);
+  min-width: 0;
+}
+.infinia3 .scorebar {
+  padding: 3px 7px 13px;
+}
+.infinia3 .scorebar output {
+  font-size: 15px;
+  color: var(--accent);
+}
+.infinia3 .lanes,
+.infinia3 #game {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.infinia3 #playfield {
+  position: relative;
+  aspect-ratio: 1.6;
+  touch-action: manipulation;
+}
+.infinia3 .lanes {
+  display: flex;
+}
+.infinia3 .lanes button {
+  width: 20%;
+  height: 100%;
+  border: 0;
+  touch-action: manipulation;
+}
+.infinia3 .lanes button:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: -3px;
+}
+.infinia3 .controls {
+  display: grid;
+  grid-template-columns: 1fr 2.4fr 1fr;
+  gap: 6px;
+  margin: 10px 0;
+}
+.infinia3 .controls button {
+  font-size: 19px;
+  min-width: 0;
+  background: var(--plum);
+  padding: 10px 2px;
+}
+.infinia3 .controls #startgame {
+  background: var(--accent);
+  color: var(--space);
+  font-size: 15px;
+  font-weight: 500;
+}
+.infinia3 .controls button:active {
+  transform: translateY(2px);
+}
+.infinia3 #hint {
+  color: var(--highlight);
+  font-weight: 400;
+  text-align: center;
+  padding: 4px;
+  letter-spacing: 0;
+  min-height: 2.3em;
+}
+.infinia3 .chapter button:focus-visible,
+.infinia3 #os button:focus-visible {
+  outline: 3px solid var(--accent);
+}
+.infinia3 #post .buttons {
+  flex-wrap: wrap;
+}
+.infinia3 .buttons [hidden] {
+  display: none !important;
+}
+.infinia3 #post button#nova {
+  font-weight: 500;
+}
+.infinia3 .chapter .switch button:hover {
+  box-shadow: inset 0 -3px var(--plum);
+}
+
+@media (max-width: 760px) {
+  .infinia3 #start .quick {
+    font-size: 12px;
+    top: calc(100% + 24px);
+    padding: 10px;
+  }
+  .infinia3 #start header {
+    overflow: visible;
+  }
+
+  .infinia3 .chapter h2 {
+    font-size: clamp(42px, 10.5vw, 67px);
+  }
+
+  .infinia3 #live h2 {
+    font-size: 9.8vw;
+  }
+  .infinia3 .eyebrow {
+    font-size: 12px;
+  }
+
+  .infinia3 #live #show {
+    height: 270px;
+    width: 730px;
+    margin-left: calc(50% - 365px);
+    margin-top: 5px;
+  }
+  .infinia3 #announce {
+    font-size: 14px;
+    max-width: 32ch;
+  }
+  .infinia3 .gridpage .subhead br {
+    display: none;
+  }
+  .infinia3 .term {
+    padding: 14px;
+    gap: 6px;
+  }
+  .infinia3 .term canvas {
+    display: none;
+  }
+  .infinia3 .files button {
+    font-size: 12px;
+  }
+  .infinia3 .osfoot span {
+    font-size: 12px;
+  }
+  .infinia3 .osfoot button {
+    font-size: 12px;
+  }
+  .infinia3 .cab {
+    padding: 8px;
+  }
+  .infinia3 #hint {
+    font-size: 12px;
+  }
+  .infinia3 .switch button {
+    font-size: 14px;
+  }
+  .infinia3 .chapter #lights {
+    white-space: nowrap;
+  }
+}
+
+.infinia3 #os .files button {
+  position: relative;
+  inset: auto;
+  display: grid;
+  height: auto;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  line-height: 1.3;
+  align-content: center;
+  font-weight: 500;
+}
+.infinia3 #os .files button canvas {
+  max-width: 80%;
+}
+.infinia3 #os .osfoot button {
+  margin-left: 0;
+}
+.infinia3 #os .files button[aria-pressed="true"] {
+  color: var(--text);
+}
+.infinia3 .term {
+  margin: 12px 0 3px;
+}
+.infinia3 .quick {
+  gap: 6px;
+}
+
+.infinia3 #os .files button:after {
+  content: "";
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  right: 8px;
+  top: 8px;
+  background: transparent;
+}
+.infinia3 #os .files button[aria-pressed="true"]:after {
+  background: var(--accent);
+}
+.infinia3 #labpreview {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 0 0 4px;
+}
+
+.infinia3 #zones {
+  margin: 0 auto;
+  width: min(88%, 1210px);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 26px;
+  padding: 34px 0 54px;
+}
+.infinia3 #zones p {
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--highlight);
+  margin: 6px 0;
+  max-width: 59ch;
+}
+.infinia3 #zones h3 {
+  font-size: clamp(22px, 2.1vw, 35px);
+  letter-spacing: -0.04em;
+  font-weight: 500;
+}
+.infinia3 #zones button {
+  white-space: nowrap;
+  color: var(--accent);
+  font-size: 16px;
+  gap: 16px;
+}
+.infinia3 #room {
+  width: min(94vw, 495px);
+  box-shadow: 6px 6px var(--plum);
+  margin: auto;
+  padding: 26px;
+  box-sizing: border-box;
+  border: 1px solid var(--plum);
+}
+.infinia3 #room h3 {
+  font-size: 42px;
+  letter-spacing: -0.055em;
+}
+.infinia3 #room .eyebrow {
+  color: var(--accent);
+}
+.infinia3 #room p {
+  color: var(--highlight);
+  font-size: 15px;
+  line-height: 1.46;
+}
+.infinia3 #board {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 24px auto 8px;
+  width: min(90%, 280px);
+}
+.infinia3 #room #board button {
+  position: relative;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+  color: var(--accent);
+  height: auto;
+  font-size: 28px;
+  aspect-ratio: 1;
+  padding: 0;
+}
+.infinia3 #room #board [aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--space);
+  box-shadow: 0 0 18px var(--plum);
+}
+.infinia3 #room .osfoot button {
+  position: static;
+  margin: 0;
+  height: auto;
+  padding: 7px 0;
+  color: var(--text);
+  min-height: 42px;
+}
+.infinia3 #room #moved {
+  font: 13px var(--mono);
+  text-align: center;
+  color: var(--accent);
+}
+.infinia3 #room #board button:focus-visible {
+  outline: 2px dashed currentColor;
+  outline-offset: -5px;
+}
+
+@media (max-width: 760px) {
+  .infinia3 #zones {
+    flex-direction: column;
+    align-items: start;
+    gap: 5px;
+    padding-top: 23px;
+    margin-top: 26px;
+  }
+  .infinia3 #os .files button {
+    padding: 11px 0;
+  }
+  .infinia3 #os .osfoot button {
+    padding: 0 4px;
+  }
+
+  .infinia3 #start header .quick {
+    top: 50%;
+    font-size: 12px;
+    width: max-content;
+    gap: 3px;
+  }
+  .infinia3 #start .quick:after {
+    display: none;
+  }
+  .infinia3 #start header img:not(.ieee) {
+    width: min(28vw, 120px);
+  }
+  .infinia3 #start header .ieee {
+    width: min(21vw, 86px);
+  }
+  .infinia3 #room {
+    padding: 17px;
+  }
+  .infinia3 #room h3 {
+    font-size: 32px;
+  }
+}
+@media (max-height: 580px) {
+  .infinia3 #os .term {
+    min-height: 88px;
+    padding: 12px;
+  }
+  .infinia3 #os .files button {
+    padding: 5px 0;
+  }
+  .infinia3 #board {
+    max-width: 155px;
+  }
+  .infinia3 #room {
+    padding: 14px;
+  }
+  .infinia3 #room h3 {
+    font-size: 28px;
+  }
+  .infinia3 #room p {
+    margin: 6px 0;
+  }
+}
+
+@media (max-width: 760px) {
+  .infinia3 #os .term canvas {
+    display: block;
+    width: 46px;
+  }
+  .infinia3 #os .term h3 {
+    font-size: 17px;
+  }
+  .infinia3 #os .term p {
+    font-size: 12px;
+  }
+  .infinia3 #os .term {
+    min-height: 105px;
+  }
+  .infinia3 #labpreview {
+    font-size: 12px;
+  }
+}
+
+.infinia3 #start header nav {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  white-space: nowrap;
+}
+.infinia3 #start header nav .quick {
+  position: static;
+  transform: none;
+  padding: 0;
+  font-size: 14px;
+}
+.infinia3 #myroute {
+  display: none;
+  background: none;
+  padding: 0;
+  color: var(--accent);
+  letter-spacing: -0.02em;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.infinia3 #myroute.ready {
+  display: flex;
+}
+
+.infinia3 #days #routeBtn {
+  margin-top: 0;
+  display: flex;
+  gap: 15px;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 15px;
+  color: var(--space);
+  background: var(--accent);
+  letter-spacing: -0.025em;
+  padding: 12px 18px;
+  min-width: 0;
+}
+.infinia3 #routeBtn:hover,
+.infinia3 #exportPlan:hover {
+  background: var(--highlight) !important;
+}
+.infinia3 #routeBtn b {
+  font-weight: 500;
+  color: var(--accent);
+  font-size: 14px;
+}
+
+.infinia3 #itinerary {
+  max-width: 96vw;
+  width: min(910px, 96vw);
+  max-height: 94svh;
+  overflow: auto;
+  padding: 0;
+  margin: auto;
+  border: 0;
+  background: var(--space);
+  color: var(--text);
+  overscroll-behavior: contain;
+  text-align: left;
+}
+.infinia3 #itinerary::backdrop {
+  background: color-mix(in srgb, var(--space) 92%, transparent);
+}
+html:has(.infinia3 #itinerary[open]) {
+  overflow: hidden;
+}
+.infinia3 .planFrame {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  min-width: 0;
+}
+.infinia3 .routeControl {
+  padding: 22px 32px 24px;
+  min-width: 0;
+  align-self: center;
+}
+.infinia3 .routeTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.infinia3 .routeControl .eyebrow {
+  font-size: 12px;
+}
+.infinia3 .routeTop #closeRoute {
+  font-size: 28px;
+  margin: 0;
+  padding: 0;
+  width: 44px;
+  justify-content: center;
+}
+.infinia3 .routeControl h2 {
+  letter-spacing: -0.055em;
+  line-height: 1;
+  font-size: clamp(37px, 4vw, 56px);
+  font-weight: 500;
+  margin: 12px 0;
+}
+.infinia3 .routeControl .routeNote {
+  margin: 0 0 20px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.45;
+}
+.infinia3 .routeControl label {
+  display: block;
+  font-size: 14px;
+  margin-bottom: 7px;
+}
+.infinia3 .routeControl label span {
+  color: var(--muted);
+  margin-left: 4px;
+  font-size: 13px;
+}
+.infinia3 .routeControl input {
+  box-sizing: border-box;
+  border: 1px solid var(--muted);
+  border-radius: 0;
+  padding: 12px 14px;
+  font: 400 16px var(--sans);
+  color: var(--text);
+  background: var(--space);
+  width: 100%;
+}
+.infinia3 .routeControl button {
+  font: 500 14px var(--sans);
+  color: var(--accent);
+}
+.infinia3 #savedPicks {
+  margin: 19px 0;
+  max-height: min(255px, 29vh);
+  overflow: auto;
+}
+.infinia3 #savedPicks h3 {
+  margin: 11px 0 4px;
+  font: 500 12px/1.4 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.infinia3 #savedPicks p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--highlight);
+}
+.infinia3 #savedPicks .picked {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 15px;
+  letter-spacing: -0.02em;
+}
+.infinia3 #savedPicks .picked button {
+  margin: 0;
+  flex-shrink: 0;
+  padding: 0;
+  width: 44px;
+  justify-content: center;
+  font-size: 20px;
+}
+.infinia3 .routeBottom {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.infinia3 .routeBottom button {
+  margin: 0;
+}
+.infinia3 .routeBottom #exportPlan {
+  color: var(--space);
+  background: var(--accent);
+  padding: 12px 18px;
+  font-size: 15px;
+}
+.infinia3 .routeBottom #exportPlan:disabled {
+  background: var(--surface) !important;
+  color: var(--muted);
+  cursor: not-allowed;
+}
+.infinia3 #editPlan {
+  padding: 0 8px;
+}
+.infinia3 #planFeedback {
+  font: 400 12px/1.4 var(--sans);
+  color: var(--muted);
+  min-height: 17px;
+  margin: 9px 0 0;
+}
+.infinia3 .routeArt {
+  display: grid;
+  place-items: center;
+  background-color: var(--surface);
+  background-image: radial-gradient(var(--plum) 1px, transparent 1px);
+  background-size: 16px 16px;
+  padding: 30px 0;
+}
+.infinia3 .routeArt canvas {
+  display: block;
+  box-shadow: 0 8px 22px var(--plum);
+  transform: rotate(2deg);
+  width: min(74%, 37svh);
+  height: auto;
+}
+.infinia3 #itinerary :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+@media (max-width: 760px) {
+  .infinia3 #start header nav {
+    gap: 0;
+  }
+  .infinia3 #start header nav .quick,
+  .infinia3 #start header nav #myroute {
+    font-size: 12px;
+  }
+  .infinia3 #start header nav:has(.ready) .quick {
+    display: none;
+  }
+
+  .infinia3 .planFrame {
+    grid-template-columns: 1fr;
+  }
+  .infinia3 #itinerary {
+    max-width: min(94vw, 510px);
+  }
+  .infinia3 .routeControl {
+    padding: 9px 20px 15px;
+  }
+  .infinia3 .routeControl h2 {
+    margin: 6px 0;
+  }
+  .infinia3 .routeControl .routeNote {
+    margin-bottom: 10px;
+    font-size: 14px;
+  }
+  .infinia3 #savedPicks {
+    max-height: 186px;
+    margin: 12px 0;
+  }
+  .infinia3 .routeBottom #exportPlan {
+    padding: 9px 12px;
+    font-size: 14px;
+  }
+  .infinia3 #planFeedback {
+    margin: 6px 0 0;
+  }
+  .infinia3 .routeArt {
+    padding: 24px 0;
+  }
+  .infinia3 .routeArt canvas {
+    width: min(74%, 275px);
+  }
+  .infinia3 .routeControl .eyebrow {
+    font-size: 12px;
+  }
+}
+@media (max-width: 360px) {
+  .infinia3 .routeControl {
+    padding: 8px 13px 12px;
+  }
+  .infinia3 .routeBottom {
+    gap: 2px;
+  }
+  .infinia3 #editPlan {
+    padding: 0 5px;
+  }
+}
+.infinia3 {
+  background: var(--space);
+  scroll-padding-top: 10px;
+}
+.infinia3 ::selection {
+  background: var(--accent);
+  color: var(--space);
+}
+.infinia3 button,
+.infinia3 a {
+  touch-action: manipulation;
+}
+.infinia3 button,
+.infinia3 a {
+  transition:
+    color 0.2s,
+    background-color 0.2s,
+    translate 0.22s;
+}
+.infinia3 button {
+  min-height: 44px;
+}
+.infinia3 input {
+  caret-color: var(--accent);
+}
+.infinia3 input::placeholder {
+  opacity: 1;
+  color: var(--muted);
+}
+.infinia3 :is(button, a, input):focus-visible {
+  outline: 2px solid var(--highlight);
+  outline-offset: 3px;
+}
+html:has(.infinia3 dialog[open]) {
+  overflow: hidden;
+}
+.infinia3 dialog {
+  overscroll-behavior: contain;
+}
+.infinia3 dialog::backdrop {
+  background: color-mix(in srgb, var(--space) 88%, transparent);
+}
+
+.infinia3 #mark {
+  aspect-ratio: 1520/805;
+  background: var(--accent);
+  filter: none;
+}
+.infinia3 header img {
+  filter: none;
+}
+.infinia3 header .ieee,
+.infinia3 footer img {
+  filter: invert(1);
+}
+.infinia3 #start header nav {
+  gap: clamp(21px, 2.7vw, 50px);
+  font-size: 14px;
+}
+.infinia3 #start header nav .quick,
+.infinia3 #start .navExtra {
+  color: var(--highlight);
+}
+.infinia3 #start .quick:after {
+  display: none;
+}
+.infinia3 #start header nav :is(a, button):hover,
+.infinia3 footer :is(button, a):hover {
+  color: var(--violet);
+}
+.infinia3 #start header nav button {
+  align-items: center;
+}
+.infinia3 #start {
+  background: radial-gradient(ellipse 82% 43% at 50% 97%, var(--plum), var(--alternate) 56%, var(--space));
+}
+.infinia3 #cosmos,
+.infinia3 #dust {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  width: 100%;
+  height: 100%;
+}
+.infinia3 .lead {
+  top: 44.5%;
+  pointer-events: none;
+}
+.infinia3 .lead > * {
+  pointer-events: auto;
+}
+.infinia3 .coordinates {
+  font: 500 13px/1.4 var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
+  margin: 0 0 clamp(19px, 3.2svh, 44px);
+}
+.infinia3 .coordinates i {
+  width: 5px;
+  height: 5px;
+  background: var(--violet);
+}
+.infinia3 h1 {
+  font-size: min(7.65vw, 12.5svh);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.063em;
+}
+.infinia3 h1 span + span {
+  color: var(--accent);
+}
+.infinia3 h1 b {
+  color: inherit;
+}
+.infinia3 .go,
+.infinia3 #download,
+.infinia3 #days #routeBtn,
+.infinia3 .routeBottom #exportPlan {
+  background: var(--accent);
+  color: var(--space);
+  font-weight: 500;
+  --n: 5px;
+  clip-path: polygon(
+    0 var(--n),
+    var(--n) var(--n),
+    var(--n) 0,
+    calc(100% - var(--n)) 0,
+    calc(100% - var(--n)) var(--n),
+    100% var(--n),
+    100% calc(100% - var(--n)),
+    calc(100% - var(--n)) calc(100% - var(--n)),
+    calc(100% - var(--n)) 100%,
+    var(--n) 100%,
+    var(--n) calc(100% - var(--n)),
+    0 calc(100% - var(--n))
+  );
+}
+.infinia3 .go {
+  padding: 0 23px;
+  gap: 20px;
+  min-height: 52px;
+  border: none;
+  margin-top: clamp(28px, 5.3svh, 58px);
+  font-size: 16px;
+  letter-spacing: -0.02em;
+  transition:
+    translate 0.25s ease-out,
+    background 0.2s;
+}
+.infinia3 .go:is(:hover, :focus-visible),
+.infinia3 #download:hover,
+.infinia3 .controls #startgame:hover {
+  background: var(--highlight);
+  color: var(--space);
+}
+.infinia3 :is(.go, #download, #routeBtn, #exportPlan):focus-visible {
+  clip-path: none;
+  outline-offset: 4px !important;
+  outline: 2px solid var(--highlight) !important;
+}
+.infinia3 #routeBtn b {
+  color: var(--surface);
+}
+.infinia3 #ask {
+  background: var(--space);
+}
+.infinia3 #question {
+  color: var(--highlight);
+}
+.infinia3 #choice a:hover,
+.infinia3 .plain:hover {
+  color: var(--text);
+}
+.infinia3 #workshop {
+  background: var(--alternate);
+}
+.infinia3 #workshop .when,
+.infinia3 .eyebrow,
+.infinia3 #post small,
+.infinia3 .routeControl .eyebrow {
+  font-size: clamp(0.8125rem, 1vw, 1rem);
+}
+
+.infinia3 #enlarge .swap {
+  color: var(--accent);
+}
+.infinia3 #os .bar {
+  background: var(--surface);
+}
+.infinia3 #os .files button:is(:hover, [aria-pressed="true"]) {
+  color: var(--space);
+}
+.infinia3 #os .files button[aria-pressed="true"]:after {
+  background: var(--space);
+}
+.infinia3 #os .files button,
+.infinia3 #os .term p,
+.infinia3 #labpreview,
+.infinia3 .osfoot span,
+.infinia3 .osfoot button {
+  font-size: 14px;
+}
+.infinia3 #labpreview {
+  line-height: 1.5;
+}
+.infinia3 #os {
+  border: 2px solid var(--plum);
+  box-shadow: 5px 5px var(--plum);
+}
+.infinia3 #os .files {
+  gap: 10px;
+  margin-top: 14px;
+}
+.infinia3 #os .files button:focus-visible {
+  outline-offset: 2px;
+}
+.infinia3 #days {
+  background: var(--space);
+}
+
+.infinia3 #zones p,
+.infinia3 .routeControl .routeNote,
+.infinia3 #savedPicks p,
+.infinia3 #room p,
+.infinia3 .how {
+  font-size: 1rem;
+}
+
+.infinia3 #itinerary {
+  background: var(--alternate);
+  border: 1px solid var(--plum);
+}
+.infinia3 #itinerary input {
+  color: var(--text);
+}
+.infinia3 #routeCanvas {
+  outline: 2px solid var(--plum);
+}
+.infinia3 .routeArt {
+  background-color: var(--surface);
+  background-image: radial-gradient(var(--plum) 1px, transparent 1px);
+}
+.infinia3 #live {
+  color: var(--text);
+  background: var(--alternate);
+}
+.infinia3 #board [aria-pressed="false"] {
+  box-shadow: inset 0 0 0 1px var(--muted);
+}
+.infinia3 #room #board button:focus-visible {
+  outline-color: currentColor;
+}
+.infinia3 #arcade .controls button:not(#startgame):hover {
+  background: var(--accent);
+  color: var(--space);
+}
+.infinia3 #post {
+  background: var(--alternate);
+}
+.infinia3 #post button[aria-pressed="true"] {
+  font-weight: 500;
+}
+.infinia3 #post #card {
+  outline: 1px solid var(--plum);
+}
+.infinia3 #post p {
+  font-size: clamp(1rem, 1.25vw, 1.33rem);
+}
+.infinia3 #planFeedback,
+.infinia3 #hint {
+  font-size: 14px;
+}
+.infinia3 #post label,
+.infinia3 .switch button {
+  font-size: 14px;
+}
+.infinia3 #end {
+  background: var(--space);
+  padding: 14svh 6vw 31svh;
+}
+.infinia3 #end p {
+  font-size: clamp(1rem, 1.4vw, 1.3rem);
+  margin: 1.2em auto 0.1em;
+}
+.infinia3 #end a {
+  color: var(--accent);
+  font-size: clamp(1rem, 1.4vw, 1.3rem);
+}
+.infinia3 footer {
+  display: block;
+  padding: 3rem 6vw 1.5rem;
+  background: var(--space);
+  color: var(--text);
+  font-size: 1rem;
+}
+.infinia3 footer .links {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 1fr;
+  gap: 3vw;
+}
+.infinia3 footer nav {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+}
+.infinia3 footer h3 {
+  font: 500 13px/1.45 var(--mono);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 0 0 0.9rem;
+}
+.infinia3 footer .org {
+  flex-direction: column;
+  align-items: start;
+  gap: 16px;
+  font-size: 1.2rem;
+  color: var(--highlight);
+}
+.infinia3 footer img {
+  width: 126px;
+}
+.infinia3 footer p {
+  line-height: 1.55;
+  color: var(--muted);
+  font-size: 1rem;
+  margin: 0.65rem 0;
+}
+.infinia3 footer nav :is(a, button):hover {
+  translate: 4px 0;
+}
+.infinia3 .footMark {
+  margin: clamp(40px, 6vw, 105px) 0 34px;
+  background: var(--accent);
+  aspect-ratio: 1755/207;
+}
+.infinia3 .utilities {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  padding-top: 12px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.infinia3 .utilities a {
+  margin-left: auto;
+}
+@media (max-width: 900px) {
+  .infinia3 .navExtra {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .infinia3 #start header nav .quick,
+  .infinia3 #start header nav #myroute {
+    font-size: 14px;
+  }
+  .infinia3 .lead {
+    top: 46%;
+  }
+  .infinia3 h1 {
+    font-size: 10.2vw;
+    letter-spacing: -0.055em;
+    line-height: 1.07;
+  }
+  .infinia3 .coordinates {
+    font-size: 12px;
+    gap: 10px;
+    letter-spacing: 0.085em;
+    margin-bottom: 18px;
+  }
+  .infinia3 .go {
+    font-size: 15px;
+    min-height: 48px;
+    margin-top: 30px;
+  }
+  .infinia3 #land {
+    height: 36%;
+  }
+  .infinia3 #workshop .when {
+    font-size: 13px;
+    gap: 10px;
+  }
+  .infinia3 #workshop #decode {
+    font-size: 8.8vw;
+  }
+  .infinia3 #os .files button,
+  .infinia3 #labpreview,
+  .infinia3 #os .term p,
+  .infinia3 .osfoot button {
+    font-size: 13px;
+  }
+  .infinia3 #os .osfoot span {
+    font-size: 12px;
+    letter-spacing: 0;
+  }
+  .infinia3 #os .files {
+    gap: 6px;
+  }
+  .infinia3 #os .term {
+    padding: 12px 9px;
+  }
+
+  .infinia3 #post {
+    padding: 74px 7vw;
+    gap: 32px;
+  }
+  .infinia3 #post #card {
+    grid-row: auto;
+    transform: rotate(1deg);
+  }
+  .infinia3 #post .buttons {
+    gap: 14px;
+  }
+  .infinia3 #end {
+    padding: 94px 4vw 185px;
+  }
+  .infinia3 #end h3 {
+    font-size: 11vw;
+  }
+  .infinia3 footer {
+    padding-top: 30px;
+  }
+  .infinia3 footer .links {
+    grid-template-columns: 1fr 1fr;
+    gap: 32px 6vw;
+  }
+  .infinia3 footer .org {
+    font-size: 1rem;
+  }
+  .infinia3 footer img {
+    width: 100px;
+  }
+  .infinia3 footer p {
+    font-size: 14px;
+  }
+  .infinia3 footer h3 {
+    margin: 0.1rem 0 0.7rem;
+  }
+  .infinia3 .utilities {
+    gap: 12px;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    font-size: 13px;
+  }
+  .infinia3 .utilities a {
+    margin: 0;
+  }
+  .infinia3 .footMark {
+    margin-bottom: 22px;
+  }
+}
+@media (max-width: 360px) {
+  .infinia3 .utilities {
+    gap: 7px;
+    font-size: 12px;
+  }
+  .infinia3 #workshop .when {
+    font-size: 12px;
+  }
+  .infinia3 .routeBottom button {
+    font-size: 13px;
+  }
+  .infinia3 .switch button {
+    min-width: 96px;
+  }
+  .infinia3 .coordinates {
+    font-size: 12px;
+    letter-spacing: 0.045em;
+  }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .infinia3 .coordinates {
+    display: none;
+  }
+  .infinia3 .lead {
+    top: 45%;
+  }
+  .infinia3 h1 {
+    font-size: 10svh;
+  }
+  .infinia3 .go {
+    margin-top: 20px;
+    min-height: 44px;
+  }
+}
+.infinia3.quiet * {
+  transition: none !important;
+  animation: none !important;
+}
+.infinia3.quiet #question * {
+  opacity: 1 !important;
+  filter: none !important;
+  transform: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .infinia3 * {
+    transition: none !important;
+    animation: none !important;
+  }
+  .infinia3 #replay,
+  .infinia3 #motion {
+    display: none;
+  }
+  .infinia3 #question * {
+    opacity: 1 !important;
+    filter: none !important;
+    transform: none !important;
+  }
+}
+.infinia3 .starMessage {
+  position: absolute;
+  clip-path: inset(100%);
+  height: 1px;
+  width: 1px;
+  overflow: hidden;
+}
+.infinia3 .secret {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  z-index: 3;
+  translate: -50% -50%;
+}
+.infinia3 .secret span {
+  display: block;
+  width: 21px;
+  aspect-ratio: 1;
+  background: var(--accent);
+  clip-path: polygon(
+    44% 0,
+    56% 0,
+    56% 28%,
+    72% 28%,
+    72% 44%,
+    100% 44%,
+    100% 56%,
+    72% 56%,
+    72% 72%,
+    56% 72%,
+    56% 100%,
+    44% 100%,
+    44% 72%,
+    28% 72%,
+    28% 56%,
+    0 56%,
+    0 44%,
+    28% 44%,
+    28% 28%,
+    44% 28%
+  );
+  transition: rotate 0.25s;
+}
+.infinia3 .secret:is(:hover, :focus-visible, [aria-pressed="true"]) span {
+  background: var(--pixel);
+  rotate: 45deg;
+}
+.infinia3 #start .secret {
+  left: 81.7%;
+  top: 67.2%;
+}
+.infinia3 #end .secret {
+  left: 64%;
+  top: 80%;
+}
+.infinia3 .secret[data-note]:after {
+  content: attr(data-note);
+  position: absolute;
+  bottom: 43px;
+  right: 0;
+  font: 12px var(--mono);
+  white-space: nowrap;
+  color: var(--highlight);
+  background: var(--surface);
+  padding: 8px 12px;
+}
+@media (max-width: 760px) {
+  .infinia3 #start .secret {
+    top: 73%;
+  }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .infinia3 #start .secret {
+    top: 70%;
+  }
+}
+.infinia3 #end .secret {
+  top: 70%;
+  left: 64%;
+}
+.infinia3 #end .secret span,
+.infinia3 #start .secret span {
+  filter: none;
+}
+.infinia3 #end .secret,
+.infinia3 #start .secret {
+  filter: drop-shadow(0 2px 2px var(--space));
+}
+.infinia3 #workshop .when {
+  max-width: 99%;
+}
+.infinia3 #live {
+  background: var(--space);
+}
+.infinia3 #arcade {
+  background: var(--alternate);
+}
+.infinia3 #post {
+  background: var(--space);
+}
+.infinia3 #post #card {
+  box-shadow: 0 14px 0 var(--surface);
+}
+.infinia3 #end {
+  background: linear-gradient(var(--space), var(--alternate) 85%);
+}
+.infinia3 footer nav button {
+  text-align: left;
+}
+.infinia3 #motion,
+.infinia3 #replay {
+  color: var(--highlight);
+}
+.infinia3 #replay[disabled] {
+  color: var(--muted);
+  cursor: default;
+}
+.infinia3 #ask .thread {
+  opacity: 1;
+}
+.infinia3 #cardFeedback {
+  font-size: 14px;
+  color: var(--muted);
+  margin: 12px 0 0;
+  min-height: 1.5em;
+}
+.infinia3.quiet #decode > span {
+  display: none;
+}
+.infinia3.quiet #decode:before {
+  content: "Hands-on workshops.";
+}
+@media (prefers-reduced-motion: reduce) {
+  .infinia3 #decode > span {
+    display: none;
+  }
+  .infinia3 #decode:has(> span):before {
+    content: "Hands-on workshops.";
+  }
+}
+@media (max-width: 760px) {
+  .infinia3 #start header nav:has(.ready) .quick {
+    display: none;
+  }
+
+  .infinia3 .buttons button {
+    min-width: 44px;
+  }
+}
+@media (max-width: 360px) {
+  .infinia3 #workshop .when {
+    gap: 8px;
+  }
+  .infinia3 .coordinates {
+    gap: 7px;
+  }
+}
+@media (max-width: 400px) {
+  .infinia3 .utilities {
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .infinia3 .go:hover svg,
+  .infinia3 #enlarge:is(:hover, :focus-visible) #machine,
+  .infinia3 footer nav :is(a, button):hover {
+    transform: none;
+    translate: none;
+  }
+}
+
+.infinia3 .footMark {
+  mask: url(/media/infinia/3/wordmark.svg) center/contain no-repeat;
+}
+.infinia3 #mark {
+  mask: url(/media/infinia/3/emblem.svg) center/contain no-repeat;
+}
+.infinia3 #start header,
+.infinia3 .utilities,
+.infinia3 #zones,
+.infinia3 #agenda,
+.infinia3 #savedPicks .picked,
+.infinia3 #choice a,
+.infinia3 #end a {
+  border: none;
+}
+.infinia3 #choice a,
+.infinia3 #end a {
+  color: var(--accent);
+  font-weight: 500;
+}
+.infinia3 #sign {
+  background: var(--surface);
+  padding: 12px 14px;
+}
+.infinia3 #post #sign::placeholder {
+  color: var(--muted);
+}
+.infinia3 #workshop {
+  padding-block: clamp(64px, 7vw, 112px) clamp(60px, 6vw, 90px);
+}
+.infinia3 #workshop .when {
+  flex-wrap: wrap;
+  justify-content: center;
+  row-gap: 7px;
+}
+.infinia3 #enlarge {
+  gap: 10px;
+}
+.infinia3 #enlarge .swap {
+  height: 44px;
+  background: var(--accent);
+  padding-inline: 22px;
+  color: var(--space);
+  clip-path: polygon(
+    0 5px,
+    5px 5px,
+    5px 0,
+    calc(100% - 5px) 0,
+    calc(100% - 5px) 5px,
+    100% 5px,
+    100% calc(100% - 5px),
+    calc(100% - 5px) calc(100% - 5px),
+    calc(100% - 5px) 100%,
+    5px 100%,
+    5px calc(100% - 5px),
+    0 calc(100% - 5px)
+  );
+}
+.infinia3 #enlarge .swap b {
+  line-height: 44px;
+  font-size: 15px;
+  font-weight: 500;
+}
+.infinia3 #lab {
+  height: clamp(300px, 25vw, 460px);
+}
+.infinia3 .labNote {
+  color: var(--highlight);
+  font-size: clamp(16px, 1.25vw, 20px);
+  line-height: 1.45;
+  max-width: min(45ch, 88vw);
+  margin: 0 auto;
+}
+.infinia3 #os #saveLab {
+  margin-left: auto;
+  padding: 0 14px;
+  background: var(--accent);
+  color: var(--space);
+  font-weight: 500;
+}
+.infinia3 #os .osfoot {
+  margin-top: 10px;
+  gap: 10px;
+}
+.infinia3 #os #saveLab[aria-pressed="true"] {
+  background: var(--plum);
+  color: var(--text);
+}
+.infinia3 #os .term {
+  min-height: 146px;
+}
+.infinia3 #os .term p {
+  max-width: 42ch;
+}
+.infinia3 #os #desk {
+  width: 74px;
+}
+.infinia3 #arcade .controls #minus,
+.infinia3 #arcade .controls #plus {
+  font-size: 15px;
+}
+.infinia3 #days .gridpage {
+  display: block;
+  width: min(89%, 1360px);
+  padding: clamp(70px, 7.5vw, 122px) 0 0;
+}
+.infinia3 #daysTitle {
+  margin: 0.28em 0 0.45em;
+  font-size: clamp(58px, 6.3vw, 102px);
+}
+.infinia3 #daysTitle span {
+  color: var(--accent);
+}
+.infinia3 .tools {
+  display: flex;
+  gap: 15px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 32px;
+}
+.infinia3 #days .switch {
+  border: none;
+  background: var(--surface);
+}
+.infinia3 #days .switch button {
+  min-width: auto;
+  padding: 12px 22px;
+  font-size: 16px;
+}
+.infinia3 #days #routeBtn {
+  background: var(--surface);
+  color: var(--text);
+  clip-path: none;
+  gap: 10px;
+  min-height: 46px;
+}
+.infinia3 #days #routeBtn:hover {
+  background: var(--plum) !important;
+}
+.infinia3 #days #routeBtn b {
+  color: var(--accent);
+  font-family: var(--mono);
+}
+.infinia3 #routeBtn b:empty {
+  display: none;
+}
+.infinia3 #pick {
+  display: flex;
+  align-items: center;
+  justify-content: start;
+  gap: 1px;
+  padding: 0;
+  color: var(--accent);
+  font: 500 1rem var(--sans);
+}
+.infinia3 #pick:hover {
+  color: var(--text);
+}
+.infinia3 #pip {
+  width: 72px;
+  image-rendering: pixelated;
+}
+.infinia3 #advice {
+  font: 15px/1.4 var(--sans);
+  color: var(--muted);
+  min-width: 0;
+  flex: 1 1 170px;
+  text-wrap: pretty;
+}
+.infinia3 #agenda {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+  margin: 0;
+}
+.infinia3 .session {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(20px, 1.85vw, 32px);
+  background: var(--alternate);
+  color: var(--text);
+  isolation: isolate;
+  transition:
+    color 0.18s,
+    background-color 0.18s;
+}
+.infinia3 .session:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background: repeating-linear-gradient(transparent 0 4px, var(--accent) 4px 5px);
+  opacity: 0.04;
+}
+.infinia3 .session:after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  background:
+    linear-gradient(var(--highlight) 0 0) left top/7px 7px,
+    linear-gradient(var(--highlight) 0 0) right top/7px 7px,
+    linear-gradient(var(--highlight) 0 0) left bottom/7px 7px,
+    linear-gradient(var(--highlight) 0 0) right bottom/7px 7px;
+  background-repeat: no-repeat;
+  opacity: 0;
+  transition: opacity 0.18s;
+  pointer-events: none;
+}
+.infinia3 .sessionHead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(52px, 4.5vw, 74px);
+  gap: 8px;
+  align-items: start;
+}
+.infinia3 .sessionHead canvas {
+  width: 100%;
+  aspect-ratio: 48/44;
+  image-rendering: pixelated;
+  background: var(--surface);
+  padding: 5px;
+}
+.infinia3 .session small,
+.infinia3 .pickLabel {
+  display: block;
+  text-transform: uppercase;
+  font: 500 13px/1.45 var(--mono);
+  letter-spacing: 0.055em;
+  color: var(--accent);
+}
+.infinia3 .session h3 {
+  font: 500 clamp(26px, 2.32vw, 39px)/1.04 var(--sans);
+  letter-spacing: -0.053em;
+  margin: 0.48em 0 0;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.infinia3 .session p {
+  font-size: 1rem;
+  line-height: 1.48;
+  color: var(--highlight);
+  margin: 22px 0 20px;
+  letter-spacing: -0.015em;
+}
+.infinia3 .session .plain {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  padding: 4px 0 0;
+  min-height: 44px;
+  line-height: 1.4;
+  font-size: 15px;
+  color: inherit;
+}
+.infinia3 .action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.infinia3 .pickLabel {
+  visibility: hidden;
+  text-align: right;
+  font-size: 12px;
+}
+.infinia3 .recommend .pickLabel {
+  visibility: visible;
+}
+.infinia3 .session .keep {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 14px;
+  gap: 9px;
+  background: var(--surface);
+  color: var(--accent);
+  font: 500 15px var(--sans);
+  clip-path: polygon(
+    0 5px,
+    5px 5px,
+    5px 0,
+    calc(100% - 5px) 0,
+    calc(100% - 5px) 5px,
+    100% 5px,
+    100% calc(100% - 5px),
+    calc(100% - 5px) calc(100% - 5px),
+    calc(100% - 5px) 100%,
+    5px 100%,
+    5px calc(100% - 5px),
+    0 calc(100% - 5px)
+  );
+}
+.infinia3 .session .keep[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--space);
+}
+.infinia3 .keep[aria-pressed="true"] path {
+  fill: currentColor;
+}
+.infinia3 .session:is(.recommend, :focus-within) {
+  background: var(--accent);
+  color: var(--space);
+}
+.infinia3 .session:is(.recommend, :focus-within) :is(small, p, .pickLabel) {
+  color: var(--surface);
+}
+.infinia3 .session:is(.recommend, :focus-within):after {
+  opacity: 1;
+}
+.infinia3 .session:is(.recommend, :focus-within) .keep {
+  background: var(--space);
+  color: var(--text);
+}
+.infinia3 .session:is(.recommend, :focus-within) .keep[aria-pressed="true"] {
+  color: var(--accent);
+}
+.infinia3 .session :is(a, button):focus-visible {
+  outline: 2px solid var(--space);
+  outline-offset: 3px;
+  clip-path: none;
+}
+.infinia3 #zones {
+  width: min(89%, 1360px);
+  margin: 0 auto;
+  padding: 60px 0 90px;
+  gap: 20px;
+}
+.infinia3 #zones h3 {
+  font-size: clamp(26px, 2.4vw, 38px);
+}
+.infinia3 #zones button {
+  background: var(--surface);
+  min-height: 48px;
+  padding: 12px 20px;
+}
+.infinia3 #zones button:hover {
+  background: var(--accent);
+  color: var(--space);
+}
+@media (hover: hover) and (pointer: fine) {
+  .infinia3 .session:hover {
+    background: var(--accent);
+    color: var(--space);
+  }
+  .infinia3 .session:hover :is(small, p, .pickLabel) {
+    color: var(--surface);
+  }
+  .infinia3 .session:hover:after {
+    opacity: 1;
+  }
+  .infinia3 .session:hover .keep {
+    background: var(--space);
+    color: var(--text);
+  }
+  .infinia3 .session:hover .keep[aria-pressed="true"] {
+    color: var(--accent);
+  }
+  .infinia3 .session:hover .keep:hover {
+    background: var(--plum);
+  }
+}
+@media (max-width: 1179px) {
+  .infinia3 #agenda {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+  }
+  .infinia3 .session {
+    padding: 26px;
+  }
+  .infinia3 .session h3 {
+    font-size: clamp(28px, 3.1vw, 34px);
+  }
+  .infinia3 .sessionHead {
+    grid-template-columns: minmax(0, 1fr) 70px;
+  }
+  .infinia3 .action {
+    margin-top: auto;
+  }
+}
+@media (max-width: 760px) {
+  .infinia3 #arcade .gridpage {
+    grid-template-columns: 1fr;
+    gap: 42px;
+    width: 88%;
+    padding: 60px 0 84px;
+  }
+  .infinia3 #daysTitle {
+    font-size: clamp(46px, 9vw, 66px);
+    margin-bottom: 30px;
+  }
+  .infinia3 #daysTitle span {
+    display: block;
+  }
+  .infinia3 #agenda {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .infinia3 #days .gridpage,
+  .infinia3 #zones {
+    width: min(88%, 560px);
+  }
+  .infinia3 .session {
+    padding: 23px;
+  }
+  .infinia3 .sessionHead {
+    grid-template-columns: minmax(0, 1fr) 64px;
+  }
+  .infinia3 .session h3 {
+    font-size: 29px;
+  }
+  .infinia3 .session p {
+    margin: 16px 0;
+  }
+  .infinia3 .tools {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 13px 10px;
+    margin-bottom: 20px;
+  }
+  .infinia3 #days #routeBtn {
+    padding: 0 12px;
+    gap: 4px;
+    justify-content: center;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .infinia3 #days .switch button {
+    font-size: 14px;
+    padding: 12px 13px;
+    min-height: 46px;
+  }
+  .infinia3 #advice {
+    font-size: 14px;
+  }
+  .infinia3 #pick {
+    font-size: 15px;
+  }
+  .infinia3 #pip {
+    width: 54px;
+  }
+  .infinia3 #zones {
+    padding: 36px 0 60px;
+  }
+  .infinia3 #workshop .when {
+    font-size: 13px;
+    gap: 8px;
+  }
+  .infinia3 #lab {
+    height: clamp(220px, 56vw, 300px);
+  }
+  .infinia3 #os .term {
+    flex-direction: row;
+    gap: 8px;
+  }
+  .infinia3 #os #desk {
+    width: 50px;
+  }
+  .infinia3 #os .osfoot span {
+    max-width: 12ch;
+  }
+}
+@media (max-width: 370px) {
+  .infinia3 #days .switch button {
+    font-size: 13px;
+    padding: 12px 9px;
+  }
+  .infinia3 #days #routeBtn {
+    font-size: 13px;
+    padding: 0 8px;
+  }
+  .infinia3 .session {
+    padding: 18px;
+  }
+  .infinia3 .sessionHead {
+    grid-template-columns: minmax(0, 1fr) 54px;
+  }
+  .infinia3 .session h3 {
+    font-size: 26px;
+  }
+  .infinia3 #workshop .when {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .infinia3 #os #saveLab {
+    font-size: 12px;
+    padding: 0 10px;
+  }
+}
+.infinia3 .sessionHead {
+  display: flow-root;
+}
+.infinia3 .sessionHead canvas {
+  float: right;
+  width: clamp(54px, 4.5vw, 72px);
+  margin: 0 0 0 10px;
+}
+.infinia3 .session h3 {
+  overflow-wrap: normal;
+  text-wrap: pretty;
+}
+.infinia3 .session p {
+  margin-top: 18px;
+}
+.infinia3 .session .plain {
+  font-weight: 500;
+}
+.infinia3 .session .keep {
+  min-width: 96px;
+}
+.infinia3 #agenda .session {
+  scroll-margin-block: 20px;
+}
+.infinia3 #days .tools {
+  gap: 14px;
+}
+.infinia3 #days #routeBtn b:not(:empty) {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  background: var(--accent);
+  color: var(--space);
+}
+.infinia3 #days .switch button {
+  font-weight: 500;
+}
+.infinia3 #days .switch button:hover {
+  box-shadow: none;
+}
+.infinia3 #days .switch [aria-pressed="false"]:hover {
+  background: var(--plum);
+}
+@media (max-width: 1179px) {
+  .infinia3 .sessionHead canvas {
+    width: 64px;
+  }
+}
+@media (max-width: 760px) {
+  .infinia3 #days .tools {
+    gap: 13px 9px;
+  }
+}
+@media (max-width: 370px) {
+  .infinia3 .sessionHead canvas {
+    width: 51px;
+  }
+}
+.infinia3 {
+  font-weight: 400;
+  line-height: 1.5;
+  font-feature-settings: "ss06" 1;
+  -webkit-font-smoothing: antialiased;
+}
+.infinia3 button,
+.infinia3 input,
+.infinia3 a {
+  font-feature-settings: inherit;
+}
+.infinia3 p,
+.infinia3 .session p,
+.infinia3 .subhead,
+.infinia3 #announce,
+.infinia3 .how,
+.infinia3 .routeControl .routeNote {
+  letter-spacing: -0.01em;
+}
+.infinia3 button,
+.infinia3 a {
+  line-height: 1.22;
+}
+.infinia3 #start header nav :is(a, button),
+.infinia3 .go,
+.infinia3 .routeControl button,
+.infinia3 .session .keep {
+  letter-spacing: -0.01em;
+}
+.infinia3 #center b {
+  letter-spacing: -0.02em;
+}
+.infinia3 h1 {
+  font-weight: 400;
+  line-height: 0.99;
+  letter-spacing: -0.035em;
+  font-size: min(7.45vw, 12.4svh);
+}
+.infinia3 #question,
+.infinia3 #question h2,
+.infinia3 #question .scroll-reveal-text {
+  font-weight: 300;
+  letter-spacing: -0.03em;
+  line-height: 1.04;
+}
+.infinia3 #workshop #decode,
+.infinia3 .chapter h2,
+.infinia3 #choice h3,
+.infinia3 #post h3,
+.infinia3 #end h3,
+.infinia3 .routeControl h2,
+.infinia3 #room h3 {
+  font-weight: 400;
+  letter-spacing: -0.03em;
+  line-height: 1.04;
+}
+.infinia3 #workshop #decode {
+  line-height: 1.14;
+  min-height: 1.2em;
+}
+.infinia3 .session h3,
+.infinia3 #zones h3,
+.infinia3 #os .term h3 {
+  letter-spacing: -0.02em;
+  line-height: 1.06;
+}
+.infinia3 .session h3,
+.infinia3 #zones h3,
+.infinia3 #os .term h3 {
+  font-weight: 500;
+}
+.infinia3 .session small,
+.infinia3 .eyebrow,
+.infinia3 .scorebar,
+.infinia3 .coordinates,
+.infinia3 .pickLabel,
+.infinia3 footer h3 {
+  font-weight: 400;
+  letter-spacing: 0.1em;
+}
+.infinia3 #start .coordinates {
+  letter-spacing: 0.15em;
+}
+.infinia3 #daysTitle {
+  letter-spacing: -0.035em;
+}
+.infinia3 #workshop .when {
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+.infinia3 .session h3 {
+  font-size: clamp(26px, 2.15vw, 34px);
+}
+.infinia3 #pick,
+.infinia3 #advice,
+.infinia3 .session button,
+.infinia3 #os .term p,
+.infinia3 .routeControl label,
+.infinia3 #post label {
+  letter-spacing: -0.01em;
+}
+.infinia3 #os .term h3 {
+  font-size: 21px;
+}
+.infinia3 #os .files button,
+.infinia3 #agenda .keep {
+  line-height: 1.25;
+}
+.infinia3 #lab #enlarge .swap b {
+  line-height: 44px;
+}
+.infinia3 #post .buttons {
+  column-gap: 16px;
+}
+.infinia3 #arcade .controls button {
+  font-weight: 500;
+}
+.infinia3 #post h3 {
+  font-size: clamp(36px, 4.65vw, 84px);
+}
+.infinia3 #days .tools {
+  align-items: center;
+}
+@media (max-width: 1179px) {
+  .infinia3 .session h3 {
+    font-size: clamp(27px, 2.9vw, 32px);
+  }
+}
+@media (max-width: 900px) {
+  .infinia3 #post h3 {
+    font-size: 4.7vw;
+  }
+}
+@media (max-width: 760px) {
+  .infinia3 h1 {
+    font-size: 9.1vw;
+    line-height: 1.05;
+  }
+  .infinia3 #start .coordinates {
+    letter-spacing: 0.08em;
+  }
+  .infinia3 #workshop #decode {
+    font-size: 8.45vw;
+  }
+  .infinia3 #daysTitle {
+    font-size: clamp(40px, 10.2vw, 64px);
+  }
+  .infinia3 #end h3 {
+    font-size: 10vw;
+  }
+  .infinia3 #post h3 {
+    font-size: clamp(39px, 9.6vw, 68px);
+  }
+  .infinia3 #os .term h3 {
+    font-size: 18px;
+  }
+  .infinia3 #live h2 {
+    font-size: 9.25vw;
+  }
+  .infinia3 #days #routeBtn {
+    font-size: 14px;
+  }
+  .infinia3 #days .switch button {
+    padding-inline: 11px;
+  }
+  .infinia3 #days .eyebrow {
+    letter-spacing: 0.045em;
+  }
+  .infinia3 #start header nav #myroute,
+  .infinia3 #start header nav .quick {
+    font-size: 13px;
+  }
+}
+@media (max-width: 370px) {
+  .infinia3 #days .switch button {
+    padding-inline: 8px;
+  }
+  .infinia3 #days #routeBtn,
+  .infinia3 .session .pickLabel {
+    font-size: 12px;
+  }
+  .infinia3 .session h3 {
+    font-size: 25px;
+  }
+  .infinia3 #workshop .when {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .infinia3 #start header nav #myroute,
+  .infinia3 #start header nav .quick {
+    font-size: 12px;
+  }
+  .infinia3 #os .osfoot button {
+    font-size: 12px;
+  }
+  .infinia3 #center b {
+    font-size: 3.35vw;
+  }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .infinia3 h1 {
+    font-size: min(7.5vw, 10svh);
+  }
+}
+.infinia3 {
+  --reading: clamp(1rem, 0.88rem + 0.25vw, 1.125rem);
+  --label: clamp(0.8125rem, 0.76rem + 0.14vw, 0.9375rem);
+  --action: clamp(0.9375rem, 0.8rem + 0.28vw, 1.0625rem);
+  --title: clamp(2.35rem, 1.6rem + 3.45vw, 5.25rem);
+  --h3: clamp(1.5rem, 1.18rem + 0.61vw, 2rem);
+  --gutter: clamp(1.25rem, 6vw, 7.5rem);
+  --breath: clamp(3.25rem, 6.4vw, 7rem);
+  --bridge: clamp(6rem, 10.25vw, 10rem);
+}
+.infinia3 {
+  scroll-padding-top: 0;
+}
+.infinia3 {
+  font-size: var(--reading);
+  line-height: 1.56;
+}
+.infinia3 .skip {
+  position: fixed;
+  z-index: 126;
+  top: 1rem;
+  left: 1rem;
+  background: var(--surface);
+  padding: 0 18px;
+  font-size: 1rem;
+  color: var(--highlight);
+}
+.infinia3 .skip:not(:focus) {
+  transform: translateY(-180%);
+}
+.infinia3.intro #gate {
+  pointer-events: auto;
+}
+.infinia3 #start header nav #myroute,
+.infinia3 #start header nav .quick,
+.infinia3 #start header nav .navExtra {
+  font-size: var(--action);
+  font-weight: 500;
+}
+.infinia3 #start header nav #myroute,
+.infinia3 #start header nav:has(.ready) .quick {
+  display: inline-flex;
+}
+.infinia3 #start header nav {
+  gap: clamp(1.15rem, 2vw, 2.35rem);
+}
+.infinia3 #start header nav #myroute {
+  color: var(--accent);
+}
+.infinia3 #start header nav :is(button, a):hover {
+  color: var(--text);
+}
+.infinia3 #start .coordinates,
+.infinia3 .eyebrow,
+.infinia3 #days .eyebrow,
+.infinia3 #post small,
+.infinia3 .session small,
+.infinia3 .scorebar,
+.infinia3 .pickLabel,
+.infinia3 #choice span,
+.infinia3 footer h3,
+.infinia3 #digits b,
+.infinia3 #savedPicks h3,
+.infinia3 .routeControl .eyebrow {
+  font-size: var(--label);
+  line-height: 1.45;
+  letter-spacing: 0.07em;
+}
+.infinia3 h1 {
+  font-size: clamp(2.75rem, min(7.08vw, 11.25svh), 8.5rem);
+  line-height: 1.02;
+}
+.infinia3 .go {
+  font-size: clamp(1rem, 0.89rem + 0.25vw, 1.2rem);
+  min-height: 52px;
+}
+.infinia3 #ask {
+  padding: clamp(80px, 14svh, 165px) 5vw var(--breath);
+}
+.infinia3 #ask .thread {
+  height: clamp(48px, 9svh, 110px);
+}
+.infinia3 #question {
+  font-size: clamp(2rem, 1.15rem + 3.35vw, 4.75rem);
+  max-width: 12em;
+}
+.infinia3 #question h2,
+.infinia3 #question .scroll-reveal-text {
+  line-height: 1.1;
+  text-wrap: balance;
+}
+.infinia3 #paths {
+  margin: clamp(76px, 10svh, 110px) auto clamp(28px, 4svh, 62px);
+  width: min(87vw, 650px);
+}
+.infinia3 #paths svg {
+  height: clamp(96px, 17svh, 205px);
+}
+.infinia3 #choice h3 {
+  font-size: var(--title);
+  margin: 0.23em 0 0.2em;
+}
+.infinia3 #choice a,
+.infinia3 #end a,
+.infinia3 .session .plain,
+.infinia3 .plain {
+  font-size: var(--reading);
+}
+.infinia3 #workshop {
+  padding-block: var(--breath) 1.75rem;
+}
+.infinia3 #workshop #decode,
+.infinia3 #days #daysTitle,
+.infinia3 #live h2,
+.infinia3 #arcade h2,
+.infinia3 #post h3 {
+  font-size: var(--title);
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+.infinia3 #workshop #decode {
+  font-size: min(var(--title), 8.35vw);
+  line-height: 1.18;
+}
+.infinia3 #workshop .when {
+  font-size: var(--action);
+  gap: 0.75rem;
+}
+.infinia3 #lab {
+  height: clamp(280px, 24vw, 430px);
+}
+.infinia3 #lab #enlarge .swap {
+  height: 48px;
+}
+.infinia3 #lab #enlarge .swap b {
+  line-height: 48px;
+  font-size: 1rem;
+}
+.infinia3 #lab #enlarge:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 6px;
+}
+.infinia3 #enlarge:is(:hover, :focus-visible) b {
+  transform: none;
+}
+.infinia3 #lab #enlarge:is(:hover, :focus-visible) .swap {
+  background: var(--highlight);
+}
+.infinia3 .labNote,
+.infinia3 .session p,
+.infinia3 #zones p,
+.infinia3 .subhead,
+.infinia3 #announce,
+.infinia3 .how,
+.infinia3 #post .write > p,
+.infinia3 #end p,
+.infinia3 footer p,
+.infinia3 .routeControl .routeNote,
+.infinia3 #savedPicks p,
+.infinia3 #room p,
+.infinia3 #os .term p,
+.infinia3 #labpreview {
+  font-size: var(--reading);
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+.infinia3 .labNote,
+.infinia3 .subhead,
+.infinia3 #announce,
+.infinia3 #post .write > p,
+.infinia3 #end p {
+  font-size: clamp(1.0625rem, 0.89rem + 0.4vw, 1.375rem);
+}
+.infinia3 #days .gridpage,
+.infinia3 #arcade .gridpage,
+.infinia3 #zones {
+  width: min(88%, 1320px);
+}
+.infinia3 #days .gridpage {
+  padding-top: 2.1rem;
+}
+.infinia3 #daysTitle {
+  margin: 0.27em 0 0.5em;
+}
+.infinia3 #days .tools {
+  gap: 1rem;
+  margin-bottom: 1.65rem;
+}
+.infinia3 #days .switch button,
+.infinia3 #days #routeBtn,
+.infinia3 .session .keep,
+.infinia3 #pick,
+.infinia3 #live .switch button,
+.infinia3 #lights,
+.infinia3 #os .files button,
+.infinia3 .osfoot button,
+.infinia3 #os #saveLab,
+.infinia3 #arcade .controls button,
+.infinia3 #download,
+.infinia3 #post .buttons button,
+.infinia3 #post label,
+.infinia3 .routeControl label,
+.infinia3 .routeControl .routeBottom button,
+.infinia3 #os .osfoot span,
+.infinia3 #savedPicks .picked {
+  font-size: var(--action);
+}
+.infinia3 #days .switch button,
+.infinia3 #days #routeBtn,
+.infinia3 .session .keep,
+.infinia3 #live .switch button,
+.infinia3 .controls button,
+.infinia3 #download {
+  min-height: 48px;
+  align-items: center;
+}
+.infinia3 #days .switch button,
+.infinia3 #live .switch button {
+  padding-block: 10px;
+}
+.infinia3 #days #routeBtn {
+  padding-block: 0;
+}
+.infinia3 #days #pick {
+  margin-left: auto;
+}
+.infinia3 #days #advice {
+  flex: 0 1 26ch;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+.infinia3 #agenda {
+  align-items: stretch;
+}
+.infinia3 #agenda .session {
+  padding: clamp(1.25rem, 1.75vw, 2rem);
+}
+.infinia3 #agenda .session h3,
+.infinia3 #zones h3 {
+  font-size: var(--h3);
+  line-height: 1.14;
+  text-wrap: pretty;
+  overflow-wrap: break-word;
+}
+.infinia3 #agenda .session p {
+  margin: 1.05rem 0 1.35rem;
+}
+.infinia3 #agenda .session .plain {
+  margin-top: 0.3rem;
+}
+.infinia3 .session .action {
+  margin-top: auto;
+}
+.infinia3 .session:not(.recommend) .pickLabel {
+  display: none;
+}
+.infinia3 #zones {
+  padding: clamp(2rem, 3vw, 3.5rem) 0 2rem;
+  margin: 0 auto;
+}
+.infinia3 #zones h3 {
+  margin: 0 0 0.35rem;
+}
+.infinia3 #zones button {
+  margin-block: 0.65rem;
+}
+.infinia3 #live,
+.infinia3 #post {
+  padding-top: var(--breath);
+}
+.infinia3 #live {
+  padding-top: clamp(2.8rem, 5vw, 5.5rem);
+}
+.infinia3 #arcade .gridpage {
+  padding: var(--breath) 0 2rem;
+}
+.infinia3 #post {
+  padding: 2rem max(var(--gutter), calc((100vw - 1320px) / 2)) var(--breath);
+}
+.infinia3 #post #cardFeedback,
+.infinia3 #planFeedback,
+.infinia3 #hint {
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+.infinia3 #post button,
+.infinia3 #post input,
+.infinia3 #traveler {
+  font-size: 1rem;
+}
+.infinia3 #post .buttons {
+  gap: 0.3rem 1.1rem;
+}
+.infinia3 #post .buttons button,
+.infinia3 #editPlan {
+  min-width: 44px;
+}
+.infinia3 #post .buttons button {
+  min-height: 48px;
+}
+.infinia3 #end {
+  padding-top: clamp(3rem, 6vw, 7rem);
+}
+.infinia3 #end h3 {
+  font-size: clamp(2.1rem, 1rem + 4.6vw, 6rem);
+}
+.infinia3 #end a {
+  font-size: clamp(1.05rem, 0.92rem + 0.42vw, 1.4rem);
+}
+.infinia3 footer {
+  font-size: var(--reading);
+}
+.infinia3 .utilities {
+  font-size: 0.9375rem;
+}
+.infinia3 #room h3,
+.infinia3 .routeControl h2 {
+  font-size: clamp(2rem, 1.8rem + 0.9vw, 3rem);
+}
+.infinia3 #os .osfoot span {
+  font-size: 0.875rem;
+}
+.infinia3 #os .osfoot {
+  align-items: center;
+}
+.infinia3 #os .osfoot button {
+  line-height: 1.3;
+  min-height: 46px;
+}
+.infinia3 #savedPicks .picked {
+  padding-block: 0.15rem;
+}
+.infinia3 .routeBottom {
+  flex-wrap: wrap;
+}
+.infinia3 .routeControl .routeBottom #editPlan:only-child,
+.infinia3 .routeControl .routeBottom #exportPlan[hidden] + #editPlan {
+  background: var(--accent);
+  color: var(--space);
+  padding: 0 1.15rem;
+  text-decoration: none;
+  font-weight: 500;
+}
+.infinia3 .routeControl .routeBottom #exportPlan[hidden] {
+  display: none;
+}
+.infinia3 .routeControl #editPlan:focus-visible,
+.infinia3 .routeControl #exportPlan:focus-visible {
+  outline-offset: 3px;
+}
+.infinia3 #savedPicks button:focus-visible,
+.infinia3 #os #quit:focus-visible,
+.infinia3 .routeTop button:focus-visible {
+  outline-offset: -3px;
+}
+.infinia3 .crossing {
+  display: block;
+  width: 100%;
+  height: var(--bridge);
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+.infinia3 .crossing[data-scene="dusk"] {
+  height: clamp(2.5rem, 5vw, 5rem);
+}
+.infinia3 .crossing[data-scene="sky"] {
+  height: clamp(1.75rem, 3vw, 3rem);
+}
+@media (max-width: 1050px) {
+  .infinia3 #days #pick {
+    margin-left: 0;
+  }
+  .infinia3 #days #advice {
+    flex: 1 1 160px;
+  }
+  .infinia3 #days .tools {
+    gap: 0.8rem;
+  }
+  .infinia3 #post h3,
+  .infinia3 #arcade h2 {
+    font-size: clamp(2.25rem, 5.1vw, 3.4rem);
+  }
+  .infinia3 #start header nav {
+    gap: 1rem;
+  }
+}
+@media (max-width: 900px) {
+  .infinia3 #days #advice {
+    flex: 1;
+  }
+  .infinia3 #days .tools {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    max-width: 36rem;
+    gap: 0.6rem 1rem;
+  }
+  .infinia3 #days #routeBtn {
+    justify-self: start;
+    gap: 0.6rem;
+  }
+  .infinia3 #pick {
+    justify-self: start;
+  }
+}
+@media (max-width: 760px) {
+  .infinia3 #start header {
+    top: 0.4rem;
+    height: 52px;
+  }
+  .infinia3 #start header nav {
+    top: 100%;
+    transform: translateX(-50%);
+    width: min(90%, 26rem);
+    justify-content: space-between;
+    gap: 0;
+  }
+  .infinia3 #start header nav .navExtra[href="#workshop"] {
+    display: inline-flex;
+  }
+  .infinia3 #start header nav :is(.quick, .navExtra, #myroute) {
+    min-height: 46px;
+  }
+  .infinia3 #start header nav #myroute,
+  .infinia3 #start header nav .quick,
+  .infinia3 #start header nav .navExtra {
+    font-size: clamp(0.875rem, 3.9vw, 1rem);
+  }
+  .infinia3 #start .coordinates {
+    font-size: clamp(0.8125rem, 3.4vw, 0.9375rem);
+    letter-spacing: 0.045em;
+    gap: 0.6rem;
+  }
+  .infinia3 h1 {
+    font-size: min(9.4vw, 4rem);
+    line-height: 1.07;
+  }
+  .infinia3 .lead {
+    top: 47.5%;
+  }
+  .infinia3 .go {
+    min-height: 48px;
+  }
+  .infinia3 #workshop .when {
+    font-size: 0.9375rem;
+    gap: 0.5em;
+    max-width: 94vw;
+  }
+  .infinia3 #lab {
+    height: clamp(230px, 56vw, 300px);
+  }
+  .infinia3 #lab #enlarge .swap {
+    padding-inline: 1rem;
+  }
+  .infinia3 #days .tools {
+    gap: 0.875rem 0.7rem;
+    grid-template-columns: auto 1fr;
+    margin-bottom: 1.25rem;
+  }
+  .infinia3 #days #routeBtn {
+    justify-self: stretch;
+    gap: 0.4em;
+    padding-inline: 0.5rem;
+  }
+  .infinia3 #days .switch button,
+  .infinia3 #days #routeBtn {
+    font-size: clamp(0.875rem, 3.9vw, 1rem);
+  }
+  .infinia3 #days .switch button {
+    padding-inline: clamp(0.5rem, 3vw, 1rem);
+  }
+  .infinia3 #days #pick {
+    font-size: 1rem;
+  }
+  .infinia3 #days #advice {
+    font-size: 0.9375rem;
+  }
+  .infinia3 #days .gridpage,
+  .infinia3 #zones {
+    width: min(88%, 560px);
+  }
+  .infinia3 #days .gridpage,
+  .infinia3 #post {
+    padding-top: 1.4rem;
+  }
+  .infinia3 #arcade h2,
+  .infinia3 #post h3,
+  .infinia3 #days #daysTitle,
+  .infinia3 #live h2 {
+    font-size: clamp(2.125rem, 10vw, 3.5rem);
+  }
+  .infinia3 #days #daysTitle {
+    margin-bottom: 1.55rem;
+  }
+  .infinia3 #days #daysTitle span {
+    display: block;
+  }
+  .infinia3 #ask {
+    padding-bottom: 2.5rem;
+  }
+  .infinia3 #ask .thread {
+    opacity: 0.74;
+  }
+  .infinia3 #zones {
+    padding-bottom: 1.2rem;
+    gap: 0.35rem;
+  }
+  .infinia3 #workshop,
+  .infinia3 #arcade .gridpage {
+    padding-bottom: 1.3rem;
+  }
+  .infinia3 #arcade .gridpage {
+    gap: 2rem;
+  }
+  .infinia3 #days .eyebrow {
+    letter-spacing: 0.04em;
+    text-wrap: balance;
+  }
+  .infinia3 #post {
+    gap: 2rem;
+  }
+  .infinia3 #end h3 {
+    font-size: min(10vw, 4rem);
+  }
+  .infinia3 #os .osfoot span {
+    max-width: 9ch;
+    font: 500 0.88rem/1.4 var(--sans);
+  }
+  .infinia3 #os .files button {
+    font-size: 0.9375rem;
+  }
+  .infinia3 #os .term p,
+  .infinia3 #labpreview {
+    font-size: 1rem;
+  }
+  .infinia3 #os .term {
+    align-items: flex-start;
+  }
+  .infinia3 #os .term #desk {
+    width: 42px;
+  }
+  .infinia3 #os .osfoot button {
+    padding-inline: 10px;
+  }
+  .infinia3 #os #saveLab {
+    padding-inline: 0.625rem;
+  }
+  .infinia3 .utilities {
+    gap: 0 1rem;
+    flex-wrap: wrap;
+  }
+  .infinia3 #start .secret {
+    top: 72%;
+    left: 87%;
+  }
+}
+@media (max-width: 385px) {
+  .infinia3 #workshop .when {
+    font-size: 0.875rem;
+    gap: 0.4rem;
+  }
+  .infinia3 #workshop .when i {
+    flex-shrink: 0;
+    width: 4px;
+    height: 4px;
+  }
+  .infinia3 #days #routeBtn {
+    padding-inline: 0.4rem;
+  }
+  .infinia3 #days .switch button {
+    padding-inline: 0.5rem;
+  }
+  .infinia3 #agenda .session {
+    padding: 1.1rem;
+  }
+  .infinia3 #start .coordinates {
+    letter-spacing: 0.02em;
+    gap: 0.48rem;
+  }
+  .infinia3 #days #pick {
+    font-size: 0.9375rem;
+  }
+  .infinia3 #pip {
+    width: 42px;
+  }
+  .infinia3 #post .buttons {
+    gap: 0.1rem 0.75rem;
+  }
+  .infinia3 .routeControl .eyebrow {
+    letter-spacing: 0.035em;
+  }
+}
+@media (max-width: 350px) {
+  .infinia3 #workshop .when {
+    display: grid;
+    grid-template-columns: auto auto auto;
+  }
+  .infinia3 #workshop .when i:last-of-type {
+    display: none;
+  }
+  .infinia3 #workshop .when .hours {
+    grid-column: 1/-1;
+  }
+  .infinia3 #days .tools {
+    column-gap: 0.5rem;
+  }
+  .infinia3 #start header nav {
+    width: 93%;
+  }
+  .infinia3 #days .switch button {
+    padding-inline: 0.43rem;
+  }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .infinia3 #start header nav {
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: auto;
+  }
+  .infinia3 #start header nav .navExtra[href="#workshop"] {
+    display: none;
+  }
+  .infinia3 #start header nav .quick {
+    margin-right: 14px;
+  }
+  .infinia3 #start header img:not(.ieee) {
+    width: 21vw;
+  }
+  .infinia3 #start header .ieee {
+    width: 16vw;
+  }
+  .infinia3 .lead {
+    top: 46%;
+  }
+  .infinia3 h1 {
+    font-size: min(8vw, 10.8svh);
+  }
+}
+.infinia3 #itinerary.empty {
+  max-width: min(94vw, 29rem);
+}
+.infinia3 #itinerary.empty .planFrame {
+  display: block;
+}
+.infinia3 #itinerary.empty [hidden],
+.infinia3 #itinerary.empty #planFeedback {
+  display: none;
+}
+.infinia3 #itinerary.empty #savedPicks {
+  margin: 0 0 1.35rem;
+}
+.infinia3 #itinerary.empty .routeNote {
+  margin-bottom: 0.25rem;
+  color: var(--highlight);
+}
+.infinia3 #itinerary.empty .routeControl {
+  padding-bottom: 1.5rem;
+}
+.infinia3 #choice span {
+  text-transform: uppercase;
+}
+.infinia3 main > article:focus,
+.infinia3 main > section:focus {
+  outline: none;
+}
+.infinia3 #os .osfoot span {
+  max-width: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.infinia3 #lights {
+  min-height: 48px;
+}
+.infinia3 #days .tools {
+  min-height: 3.2rem;
+}
+.infinia3 #agenda .keep {
+  min-width: 6.35rem;
+}
+.infinia3 #agenda .session .keep:focus-visible {
+  outline: 2px solid var(--space);
+  outline-offset: 3px;
+  clip-path: none;
+}
+.infinia3 #enlarge .swap b {
+  white-space: nowrap;
+}
+.infinia3 #os .files button:is(:hover, [aria-pressed="true"]) {
+  color: var(--space);
+}
+.infinia3 #days #advice {
+  min-height: 2.8em;
+  display: flex;
+  align-items: center;
+}
+.infinia3 #workshop .when {
+  row-gap: 0.1rem;
+}
+.infinia3 #workshop .when span {
+  white-space: nowrap;
+}
+.infinia3 #start header nav:has(.ready) .quick {
+  position: static;
+}
+.infinia3 #post .write > p#cardFeedback {
+  font-size: 0.9375rem;
+}
+.infinia3 #post .buttons button {
+  padding-block: 6px;
+}
+.infinia3 #os .bar {
+  font-size: var(--label);
+}
+.infinia3 #sign {
+  min-height: 48px;
+}
+@media (max-width: 410px) {
+  .infinia3 #workshop .when {
+    display: grid;
+    grid-template-columns: auto auto auto;
+    font-size: 0.9375rem;
+  }
+  .infinia3 #workshop .when i:last-of-type {
+    display: none;
+  }
+  .infinia3 #workshop .when .hours {
+    grid-column: 1/-1;
+  }
+  .infinia3 #days .eyebrow {
+    font-size: 0.8125rem;
+    letter-spacing: 0.02em;
+  }
+  .infinia3 .routeControl .eyebrow {
+    letter-spacing: 0.03em;
+  }
+  .infinia3 #days #advice {
+    min-height: 4.2em;
+  }
+  .infinia3 #days .tools {
+    row-gap: 0.35rem;
+  }
+  .infinia3 #start header nav {
+    column-gap: 8px;
+  }
+}
+@media (max-width: 360px) {
+  .infinia3 #days #pick {
+    font-size: 0.875rem;
+  }
+  .infinia3 #days .tools .pickLabel {
+    letter-spacing: 0.02em;
+  }
+  .infinia3 #os .osfoot button {
+    font-size: 0.875rem;
+  }
+  .infinia3 #agenda .pickLabel {
+    letter-spacing: 0.03em;
+  }
+}
+@media (max-height: 530px) and (orientation: landscape) {
+  .infinia3 #start header nav #myroute,
+  .infinia3 #start header nav .quick {
+    font-size: 0.875rem;
+  }
+  .infinia3 #start header nav {
+    gap: 0.2rem;
+  }
+}
+.infinia3 .pixelated-image-card {
+  position: relative;
+  width: 300px;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 16px;
+  isolation: isolate;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.infinia3 .pixelated-image-card:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+.infinia3 .pixelated-image-card__default,
+.infinia3 .pixelated-image-card__active {
+  position: absolute;
+  inset: 0;
+}
+
+.infinia3 .pixelated-image-card__pixels {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.infinia3 .scroll-float {
+  margin: 20px 0;
+  overflow: hidden;
+}
+
+.infinia3 .scroll-float--open {
+  overflow: visible;
+  overflow-x: clip;
+}
+
+.infinia3 .scroll-float-text {
+  display: inline-block;
+  font-size: clamp(1.6rem, 8vw, 10rem);
+  font-weight: 900;
+  text-align: center;
+  line-height: 1.5;
+}
+
+.infinia3 .scroll-float-word {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.infinia3 .scroll-float-char {
+  display: inline-block;
+}
+
+.infinia3 .scroll-float-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+/* Midnight on campus. */
+.infinia3 #start .lead {
+  top: 43%;
+}
+
+.infinia3 #start .coordinates {
+  margin-bottom: clamp(12px, 2.7svh, 30px);
+  letter-spacing: 0.12em;
+}
+.infinia3 #start .go {
+  margin-top: clamp(14px, 2.8svh, 35px);
+  gap: 0.8em;
+}
+.infinia3 #start .go svg {
+  width: 1em;
+  height: 1em;
+}
+.infinia3 #start .go:hover svg {
+  transform: translateY(2px);
+}
+.infinia3 #start header nav a {
+  display: inline-flex;
+  align-items: center;
+}
+.infinia3 #start header nav a,
+.infinia3 footer nav a {
+  line-height: 1.45;
+}
+.infinia3 #start header nav a:hover,
+.infinia3 footer nav a:hover {
+  color: var(--accent);
+}
+.infinia3 .roll {
+  display: inline-flex;
+  position: relative;
+  justify-content: center;
+  align-items: center;
+  overflow: hidden;
+  vertical-align: middle;
+}
+.infinia3 .roll .whitespace-pre {
+  white-space: pre;
+  position: relative;
+  display: flex;
+}
+.infinia3 .roll .letter {
+  position: relative;
+}
+.infinia3 .roll .letter-secondary {
+  position: absolute;
+  left: 0;
+  color: var(--pixel);
+}
+.infinia3 .roll .sr-only,
+.infinia3 .cut .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.infinia3 .cut {
+  display: flex;
+  flex-wrap: wrap;
+  white-space: pre-wrap;
+  line-height: 1.15;
+}
+.infinia3 .cut > .inline-flex {
+  display: inline-flex;
+  overflow: hidden;
+}
+.infinia3 .cut .inline-block {
+  display: inline-block;
+}
+.infinia3 #choice a,
+.infinia3 .session .plain,
+.infinia3 #end a,
+.infinia3 .plain {
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6em;
+  min-height: 44px;
+}
+.infinia3 #choice a:after,
+.infinia3 .session .plain:after,
+.infinia3 #end a:after,
+.infinia3 .plain:after {
+  content: "↗";
+  display: inline-block;
+  transition: transform 0.22s ease;
+}
+.infinia3 #choice a:after,
+.infinia3 .plain:after {
+  content: "↓";
+}
+.infinia3 #choice a:hover:after,
+.infinia3 .session .plain:hover:after,
+.infinia3 #end a:hover:after,
+.infinia3 .plain:hover:after {
+  transform: translate(2px, -2px);
+}
+.infinia3 #post .buttons button[aria-pressed="true"] {
+  color: var(--highlight);
+  background: var(--plum);
+  padding-inline: 0.7em;
+}
+.infinia3 .routeArt canvas {
+  transition: transform 0.25s ease-out;
+}
+.infinia3 #arrival {
+  width: 100%;
+  position: relative;
+  line-height: 0;
+  margin: 0;
+  overflow: hidden;
+  background: var(--space);
+}
+.infinia3 #arrival #scene .pixelated-image-card {
+  height: clamp(250px, 29.55vw, 620px);
+  width: 100%;
+  border-radius: 0;
+  pointer-events: none;
+}
+.infinia3 #arrival .vista {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+  display: block;
+  max-width: none;
+}
+.infinia3 #arrival .secret {
+  left: 65%;
+  top: 13%;
+  line-height: 1.2;
+}
+.infinia3 #days {
+  padding-top: 0;
+  overflow: clip;
+}
+.infinia3 #days .gridpage {
+  padding-top: 0;
+}
+.infinia3 #days #daysTitle {
+  margin: 0.22em 0 0.57em;
+}
+.infinia3 #days #daysTitle h2 {
+  font: inherit;
+  letter-spacing: inherit;
+  margin: 0;
+  line-height: 1.16;
+}
+.infinia3 #daysTitle .scroll-float-text {
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  color: var(--text);
+}
+.infinia3 #daysTitle .scroll-float-word:nth-of-type(n + 3) {
+  color: var(--accent);
+}
+.infinia3 #daysTitle .scroll-float-word .scroll-float-char {
+  color: inherit;
+}
+.infinia3 #days .eyebrow {
+  color: var(--accent);
+}
+.infinia3 #days .eyebrow span {
+  color: var(--muted);
+}
+.infinia3 #live {
+  overflow: clip;
+}
+
+.infinia3 #post .write h3 {
+  max-width: 10em;
+}
+@media (max-width: 760px) {
+  .infinia3 #start header nav a.navExtra {
+    display: none;
+  }
+  .infinia3 #start header nav a.navExtra[href="#workshop"] {
+    display: inline-flex;
+  }
+
+  .infinia3 #start .lead {
+    top: 46%;
+  }
+  .infinia3 #start .coordinates {
+    font-size: clamp(11px, 3.2vw, 15px);
+    letter-spacing: 0.07em;
+  }
+  .infinia3 #start .go {
+    margin-top: 3.7svh;
+  }
+  .infinia3 #arrival #scene .pixelated-image-card {
+    height: clamp(177px, 52vw, 295px);
+  }
+  .infinia3 #arrival .secret {
+    left: 70%;
+    top: 7%;
+  }
+  .infinia3 #daysTitle .scroll-float-text {
+    max-width: 7em;
+  }
+  .infinia3 #days .eyebrow span {
+    display: block;
+    margin-top: 0.2em;
+  }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .infinia3 #start .go {
+    margin-top: 10px;
+    min-height: 40px;
+  }
+}
+@media (max-height: 640px) and (orientation: portrait) {
+  .infinia3 #start .lead {
+    top: 46%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .infinia3 .routeArt canvas,
+  .infinia3 #start .go svg,
+  .infinia3 .plain:after {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+.infinia3 #days #daysTitle .scroll-float-text,
+.infinia3 #days #daysTitle .scroll-float-word,
+.infinia3 #days #daysTitle .scroll-float-char {
+  display: inline-block;
+  vertical-align: baseline;
+}
+.infinia3 #days #daysTitle .scroll-float-word:nth-of-type(-n + 2) {
+  color: var(--text);
+}
+.infinia3 #days #daysTitle .scroll-float-word .scroll-float-char {
+  color: inherit;
+}
+.infinia3 #start header nav .roll,
+.infinia3 #start header nav .roll span {
+  font-size: inherit;
+  font-weight: inherit;
+  letter-spacing: inherit;
+}
+.infinia3 #start .lead .go {
+  background: var(--accent);
+}
+.infinia3 #start .lead .go:hover {
+  background: var(--text);
+}
+@media (max-width: 760px) and (max-height: 560px) and (orientation: landscape) {
+  .infinia3 #start header nav a.navExtra[href="#workshop"] {
+    display: none;
+  }
+}
+.infinia3 #agenda .session .plain {
+  display: flex;
+  color: inherit;
+}
+.infinia3 #agenda .session .plain:hover {
+  color: inherit;
+}
+.infinia3.quiet #decode:before {
+  content: none;
+}
+@media (min-width: 761px) and (max-width: 1000px) {
+  .infinia3 #start header nav {
+    gap: 0.8rem;
+  }
+  .infinia3 #start header nav a.navExtra[href="#arcade"] {
+    display: none;
+  }
+}
+
+/* Give the shared branch dock room above the festival links on desktop. */
+.infinia3 #start h1 span {
+  display: block;
+  white-space: nowrap;
+}
+.infinia3 #start h1 b {
+  color: var(--pixel);
+}
+.infinia3 #campus {
+  text-align: center;
+  background: var(--space);
+  padding-top: clamp(3.75rem, 9vw, 9rem);
+}
+.infinia3 #campusTitle {
+  font: 400 clamp(2.5rem, 5.5vw, 6.5rem)/1 var(--sans);
+  letter-spacing: -0.055em;
+  margin: 0;
+}
+.infinia3 #campusTitle svg {
+  width: min(65vw, 9em);
+  display: block;
+  margin: 0.19em auto 0;
+  overflow: visible;
+  shape-rendering: crispEdges;
+}
+.infinia3 #campus p {
+  font-size: var(--reading);
+  color: var(--muted);
+  margin: 0.8em var(--gutter) 2em;
+  line-height: 1.4;
+}
+.infinia3 #campusTitle svg path {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.infinia3 #days .gridpage {
+  padding-top: 2rem;
+}
+.infinia3 #days {
+  scroll-margin-top: min(23vw, 28svh);
+}
+.infinia3 .dayFallback h3 {
+  font-size: var(--h3);
+}
+.infinia3 #start header .ieee {
+  height: auto;
+}
+.infinia3 dialog {
+  margin: auto;
+}
+.infinia3 #gate {
+  z-index: 125;
+}
+.infinia3 #start .go,
+.infinia3 main a,
+.infinia3 main button {
+  min-height: 44px;
+}
+.infinia3 #start header img {
+  max-height: 50px;
+}
+.infinia3 #start .lead {
+  top: 44%;
+}
+@media (min-width: 768px) {
+  /* Match the branch dock's top-6 and 44px tab row. Keep the centre clear at tablet widths. */
+  .infinia3 #start header {
+    --edge: clamp(1rem, 12vw - 5rem, var(--margin));
+    --space-beside-dock: calc(50vw - 18rem - var(--edge));
+    top: 1.5rem;
+    height: 2.75rem;
+    padding-inline: var(--edge);
+  }
+  .infinia3 #start header img:not(.ieee) {
+    width: min(16vw, 240px, var(--space-beside-dock));
+  }
+  .infinia3 #start header .ieee {
+    width: min(8.5vw, 110px, var(--space-beside-dock));
+  }
+  .infinia3 #start .lead {
+    top: 48%;
+  }
+  .infinia3 #start h1 {
+    font-size: min(7.1vw, 10.7svh);
+    letter-spacing: -0.051em;
+  }
+  .infinia3 #start {
+    min-height: 635px;
+  }
+  .infinia3 #start header nav {
+    top: calc(100% + 0.75rem);
+    transform: translateX(-50%);
+    gap: clamp(0.9rem, 1.7vw, 2.1rem);
+  }
+  .infinia3 #start header nav .navExtra[href="#campus"] {
+    display: inline-flex;
+  }
+  .infinia3 #workshop,
+  .infinia3 #live,
+  .infinia3 #arcade,
+  .infinia3 #post,
+  .infinia3 #ask {
+    scroll-margin-top: 76px;
+  }
+}
+@media (max-width: 1150px) {
+  .infinia3 #start header nav .navExtra[href="#campus"] {
+    display: none;
+  }
+}
+@media (max-width: 767px) {
+  .infinia3 #start {
+    min-height: 580px;
+  }
+  .infinia3 #start .lead {
+    top: 45%;
+  }
+  .infinia3 #start h1 {
+    font-size: 9.4vw;
+    line-height: 1.08;
+    letter-spacing: -0.05em;
+  }
+  .infinia3 footer {
+    padding-bottom: calc(7rem + env(safe-area-inset-bottom));
+  }
+  .infinia3 #campusTitle svg {
+    width: 78vw;
+  }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .infinia3 #start {
+    min-height: 540px;
+  }
+  .infinia3 #start .lead {
+    top: 50%;
+  }
+}
+
+/* Keep the programme legible and the in-page links usable before enhancement. */
+.infinia3:not(.enhanced)
+  :is(
+    #enlarge,
+    .tools,
+    #myroute,
+    #lights,
+    #live .switch,
+    #footPlan,
+    #motion,
+    #replay,
+    .cab,
+    #post .buttons,
+    #download,
+    #sign,
+    label[for="sign"],
+    #zones button
+  ) {
+  visibility: hidden;
+}
+.infinia3 #scene {
+  height: clamp(250px, 29.55vw, 620px);
+}
+.infinia3:not(.enhanced) .dayFallback {
+  grid-column: 1/-1;
+}
+@media (max-width: 760px) {
+  .infinia3 #scene {
+    height: clamp(177px, 52vw, 295px);
+  }
+}
+@media (scripting: none) {
+  .infinia3:not(.enhanced)
+    :is(
+      #lab,
+      .tools,
+      #myroute,
+      #scene,
+      #lights,
+      #live .switch,
+      #motion,
+      #replay,
+      #footPlan,
+      #arcade,
+      #zones button,
+      #post,
+      #show,
+      .crossing,
+      canvas,
+      a[href="#arcade"],
+      a[href="#post"]
+    ) {
+    display: none !important;
+  }
+  .infinia3 #start,
+  .infinia3 #ask,
+  .infinia3 #workshop {
+    min-height: 0;
+    height: auto;
+    padding: 10rem 0 4rem;
+  }
+  .infinia3 #start .lead {
+    position: static;
+    transform: none;
+  }
+}
+
+/* Workshop photo strip, kept separate from the proposed 3.0 sessions. */
+.infinia3 .film {
+  width: min(90vw, 1140px);
+  margin-top: clamp(36px, 4.6vw, 70px);
+}
+.infinia3 .shots {
+  display: grid;
+  grid-template-columns: 1fr 1.35fr 1fr;
+  gap: clamp(8px, 1.3vw, 22px);
+  align-items: center;
+}
+.infinia3 .shot {
+  display: block;
+  position: relative;
+  isolation: isolate;
+  padding: 0;
+  aspect-ratio: 1.37;
+  width: 100%;
+  background: var(--accent);
+  cursor: zoom-in;
+}
+.infinia3 .shot img,
+.infinia3 .shot canvas,
+.infinia3 .shot:before {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.infinia3 .shot img {
+  mix-blend-mode: multiply;
+  filter: grayscale(1) contrast(1.12);
+  transition: filter 0.35s;
+}
+.infinia3 .shot canvas {
+  pointer-events: none;
+}
+.infinia3 .shot:before {
+  content: "";
+  z-index: 1;
+  background: repeating-linear-gradient(transparent 0 3px, var(--space) 3px 4px);
+  opacity: 0.18;
+  pointer-events: none;
+}
+.infinia3 .shot span {
+  position: absolute;
+  bottom: 10%;
+  left: 8%;
+  padding: 6px 11px;
+  background: var(--space);
+  color: var(--text);
+  font: 500 13px var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.infinia3 .shot:nth-child(2) {
+  aspect-ratio: 1.52;
+}
+.infinia3 .shot:first-child {
+  transform: rotate(-3deg);
+}
+.infinia3 .shot:last-child {
+  transform: rotate(3deg);
+}
+.infinia3 .shot:is(:focus-visible, :hover) img {
+  filter: grayscale(0.15) contrast(1.04);
+}
+.infinia3 .film > p {
+  font: 13px/1.5 var(--mono);
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  margin: 25px 0 0;
+  text-transform: uppercase;
+}
+.infinia3 #workshop-photo {
+  width: min(94vw, 1000px);
+  background: var(--alternate);
+}
+.infinia3 #workshop-photo img {
+  width: 100%;
+  object-fit: contain;
+  max-height: 75svh;
+}
+.infinia3 #workshop-photo div {
+  display: flex;
+  align-items: center;
+  padding: 8px 15px;
+  color: var(--highlight);
+  gap: 8px;
+}
+.infinia3 #workshop-photo span {
+  font: 14px/1.4 var(--mono);
+}
+
+.infinia3 #workshop-archive {
+  scroll-margin-top: 6rem;
+  max-width: 100%;
+}
+.infinia3 #workshop-archive .shot {
+  overflow: hidden;
+  color: var(--text);
+  cursor: zoom-in;
+}
+.infinia3 #workshop-archive .shot span {
+  z-index: 2;
+}
+.infinia3 #workshop-archive .shot:focus-visible {
+  outline: 3px solid var(--pixel);
+  outline-offset: 5px;
+}
+.infinia3 #workshop-archive .shot:after {
+  content: none;
+}
+.infinia3 #archive-label {
+  text-align: center;
+  text-wrap: balance;
+}
+.infinia3 #workshop-photo button {
+  margin-left: auto;
+  padding: 0 14px;
+  background: var(--accent);
+  color: var(--space);
+  font-weight: 500;
+}
+.infinia3 #workshop-photo {
+  max-height: 95svh;
+  position: fixed;
+  inset: 0;
+}
+.infinia3 #workshop-photo img {
+  max-height: calc(95svh - 5rem);
+}
+@media (max-width: 720px) {
+  .infinia3 .shots {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .infinia3 .shot:first-child {
+    grid-column: span 2;
+    transform: none;
+    aspect-ratio: 2;
+  }
+  .infinia3 .shot:nth-child(2),
+  .infinia3 .shot:last-child {
+    aspect-ratio: 1.32;
+    transform: none;
+  }
+  .infinia3 .shot span {
+    font-size: 12px;
+    padding: 5px 7px;
+  }
+  .infinia3 .film > p {
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    margin-top: 14px;
+  }
+}

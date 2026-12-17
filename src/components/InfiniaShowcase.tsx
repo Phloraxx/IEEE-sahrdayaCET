@@ -4,10 +4,9 @@ import { Link } from "react-router";
 import { trapDialogTab } from "@/lib/dialog-focus-trap";
 import Footer from "@/components/Footer";
 import { InfiniaVideoChapters } from "@/components/InfiniaScene";
-import { InfiniaOpening } from "./InfiniaOpening";
 import { InfiniaHero } from "@/components/InfiniaHero";
 import { CanonicalLink } from "@/components/CanonicalLink";
-import { FLAGSHIP_TIMELINE, type FlagshipImage } from "@/lib/flagships";
+import { type FlagshipImage } from "@/lib/flagships";
 import { INFINIA, INFINIA_2024_PHOTOS, INFINIA_EVENING, INFINIA_PANEL, INFINIA_PHOTOS, INFINIA_POSTERS, INFINIA_STATS, INFINIA_WORKSHOPS, infiniaPoster } from "@/lib/infinia";
 import "./infinia.css";
 
@@ -70,47 +69,21 @@ function Editions({ year }: { year: string }) {
   </nav>;
 }
 
-function FlagshipTimeline() {
-  return <section id="timeline" className="infinia-section infinia-timeline" aria-labelledby="timeline-heading">
-    <header className="infinia-timeline-heading">
-      <p className="infinia-eyebrow">IEEE Sahrdaya SB / Our flagship events</p>
-      <h2 id="timeline-heading">Flagship timeline</h2>
-      <p>Infinia and Altair, from 2025 back to 2022. Each edition has its own programme and photographs.</p>
-    </header>
-    <ol className="infinia-timeline-list">
-      {FLAGSHIP_TIMELINE.map(({ flagship, edition, href }) => <li key={`${flagship.slug}-${edition.year}`}>
-        <Link to={href} className="infinia-timeline-entry">
-          <span className="infinia-timeline-year">{edition.year}</span>
-          <div className="infinia-timeline-copy">
-            <p className="infinia-eyebrow">{flagship.name} / {edition.date}</p>
-            <h3>{edition.title}<ArrowUpRight size={24} aria-hidden="true" /></h3>
-            <p className="infinia-timeline-summary">{edition.summary}</p>
-            <span className="infinia-timeline-status">{edition.recordType === "programme" ? "Programme archive" : "Event recap"}</span>
-          </div>
-          {edition.image && <figure><Photo photo={edition.image} /><figcaption>{edition.image.caption}</figcaption></figure>}
-        </Link>
-      </li>)}
-    </ol>
-  </section>;
-}
-
-export function InfiniaShowcase({ year = "2025", hub = false }: { year?: string; hub?: boolean }) {
+export function InfiniaShowcase({ year }: { year: string }) {
   const edition = INFINIA.editions.find(edition => edition.year === year)!;
   const latest = year === "2025";
-  const path = hub ? "/infinia" : `/infinia/${year}`;
+  const path = `/infinia/${year}`;
   const gallery = latest ? INFINIA_PHOTOS : INFINIA_2024_PHOTOS;
   return <><div className="infinia-site infinia-cinema infinia-playful">
     <CanonicalLink path={path} />
     <main>
-      {hub ? <InfiniaOpening /> : <>
-        <InfiniaHero key={path} hub={false} latest={latest} title={edition.title} date={edition.date} photo={edition.image!} />
+      <InfiniaHero key={path} latest={latest} title={edition.title} date={edition.date} photo={edition.image!} />
       {!latest && <InfiniaVideoChapters />}
       <Editions year={year} />
       <section id="experience" className="infinia-section infinia-intro" aria-labelledby="experience-heading">
         <div><p className="infinia-eyebrow">The event / Sahrdaya, Kerala</p><h2 id="experience-heading">{edition.title}.<br /><em>{latest ? "26–28 September" : "27–29 September"}</em><br />{year}.</h2></div>
         <div className="infinia-intro-copy"><p>{edition.summary}</p><p>{latest ? "UIXOR teams designed a college companion app in Figma. QBIT participants worked with Verilog and a Basys 3 board. At IONIX, Hyundai brought an electric car for a live demonstration." : "The programme included a team hackathon, four expos and Bridge-the-Gap STEM outreach for pre-university students. Musical and cultural evenings followed the daytime sessions."}</p></div>
       </section>
-      </>}
       <figure className="infinia-community"><Photo photo={edition.image!} /><figcaption>{edition.image!.caption}</figcaption></figure>
       {latest && <section className="infinia-section infinia-numbers" aria-labelledby="numbers-heading">
         <div className="infinia-numbers-top"><h2 id="numbers-heading">Infinia 2.0<br />in numbers.</h2><p>26–28 September 2025<br />Figures from the completed event report.</p></div>
@@ -167,7 +140,6 @@ export function InfiniaShowcase({ year = "2025", hub = false }: { year?: string;
         <div><p className="infinia-eyebrow">{latest ? "The first edition" : "The next edition"}</p><h2 id="next-edition-heading">{latest ? "2024" : "2025"}</h2><Link to={latest ? "/infinia/2024" : "/infinia/2025"} className="infinia-next-link">{latest ? "TechX Infinia" : "Infinia 2.0"} <ArrowUpRight aria-hidden="true" /></Link><p>{latest ? "Nine workshop tracks, four expos, a hackathon and the beginning of the Infinia story." : "Six workshop tracks and a new meeting between campus learning and industry practice."}</p>{latest && <Link className="infinia-link" to="/infinia/2024#film">Watch the 2024 highlights <ArrowUpRight size={18} aria-hidden="true" /></Link>}</div>
         <Link to={latest ? "/infinia/2024" : "/infinia/2025"} aria-label={latest ? "Explore TechX Infinia 2024" : "Explore Infinia 2.0 2025"}><Photo photo={INFINIA.editions[latest ? 1 : 0]!.image!} /></Link>
       </section>
-      {hub && <FlagshipTimeline />}
     </main>
   </div><Footer /></>;
 }
