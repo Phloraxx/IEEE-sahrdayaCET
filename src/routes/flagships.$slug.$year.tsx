@@ -1,6 +1,6 @@
+import { publicMeta } from "@/lib/public-meta";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Link, redirect, useLoaderData, type LoaderFunctionArgs } from "react-router";
-import { APP_URL } from "@/lib/constants";
 import { FLAGSHIP_TIMELINE } from "@/lib/flagships";
 import { EditionContent } from "@/components/flagships/EditionContent";
 import { FlagshipLayout, FlagshipPhoto, flagshipLabelClass, flagshipLinkClass } from "@/components/flagships/FlagshipLayout";
@@ -15,15 +15,15 @@ export function loader({ params }: LoaderFunctionArgs) {
 export const meta = ({ data }: { data?: ReturnType<typeof loader> }) => {
   if (!data) return [{ title: "Edition not found | IEEE Sahrdaya" }, { name: "robots", content: "noindex" }];
   const { edition, href } = data;
-  return [
-    { title: `${edition.title} (${edition.year}) | IEEE Sahrdaya` },
-    { name: "description", content: edition.summary },
-    { property: "og:title", content: `${edition.title} · ${edition.year}` },
-    { property: "og:description", content: edition.summary },
-    { property: "og:url", content: `${APP_URL}${href}` },
-    { property: "og:image", content: `${APP_URL}${edition.image?.src || "/og.png"}` },
-    { name: "twitter:card", content: "summary_large_image" },
-  ];
+  return publicMeta({
+    path: href,
+    title: `${edition.title} (${edition.year}) | IEEE Sahrdaya`,
+    socialTitle: `${edition.title} · ${edition.year}`,
+    description: edition.summary,
+    image: edition.image?.src,
+    imageAlt: edition.image?.alt,
+    parent: { name: data.flagship.name, path: `/flagships/${data.flagship.slug}` },
+  });
 };
 
 export default function FlagshipEditionPage() {

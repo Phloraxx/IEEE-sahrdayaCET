@@ -1,27 +1,20 @@
+import { publicMeta } from "@/lib/public-meta";
 import { ArrowLeft, ArrowUpRight, Mail, MapPin, Phone } from "lucide-react";
 import { Link } from "react-router";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { CanonicalLink } from "@/components/CanonicalLink";
-import { APP_URL } from "@/lib/constants";
 import { BUSINESS_INFO } from "@/lib/business-info";
 
 const title = "Contact Us";
 const path = "/contact";
 const description = "Contact IEEE Sahrdaya Student Branch for event registration, payment and website support.";
 
-export const meta = () => [
-  { title: `${title} | IEEE Sahrdaya Student Branch` },
-  { name: "description", content: description },
-  { property: "og:title", content: `${title} | IEEE Sahrdaya Student Branch` },
-  { property: "og:description", content: description },
-  { property: "og:url", content: `${APP_URL}${path}` },
-  { property: "og:image", content: `${APP_URL}/og.png` },
-  { name: "twitter:card", content: "summary_large_image" },
-  { name: "twitter:title", content: `${title} | IEEE Sahrdaya Student Branch` },
-  { name: "twitter:description", content: description },
-  { name: "twitter:image", content: `${APP_URL}/og.png` },
-];
+export const meta = () => publicMeta({
+  path,
+  title: `${title} | IEEE Sahrdaya Student Branch`,
+  description,
+});
 
 const supportLinks = [
   { title: "Tickets & registrations", description: "Find your registered events and ticket access. Sign-in required.", href: "/my-events" },

@@ -1,7 +1,7 @@
+import { publicMeta } from "@/lib/public-meta";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Link, redirect, useLoaderData, type LoaderFunctionArgs } from "react-router";
 import { EditionContent } from "@/components/flagships/EditionContent";
-import { APP_URL } from "@/lib/constants";
 import { FLAGSHIPS, getFlagship, type Flagship } from "@/lib/flagships";
 import { FlagshipLayout, FlagshipPhoto, flagshipLabelClass, flagshipLinkClass } from "@/components/flagships/FlagshipLayout";
 
@@ -14,15 +14,14 @@ export function loader({ params }: LoaderFunctionArgs): { flagship: Flagship } {
 export const meta = ({ data }: { data?: ReturnType<typeof loader> }) => {
   const flagship = data?.flagship;
   if (!flagship) return [{ title: "Flagship not found | IEEE Sahrdaya" }, { name: "robots", content: "noindex" }];
-  return [
-    { title: `${flagship.name} | Flagship Events | IEEE Sahrdaya` },
-    { name: "description", content: flagship.introduction },
-    { property: "og:title", content: `${flagship.name} — ${flagship.tagline}` },
-    { property: "og:description", content: flagship.introduction },
-    { property: "og:url", content: `${APP_URL}/flagships/${flagship.slug}` },
-    { property: "og:image", content: `${APP_URL}${flagship.cover.src}` },
-    { name: "twitter:card", content: "summary_large_image" },
-  ];
+  return publicMeta({
+    path: `/flagships/${flagship.slug}`,
+    title: `${flagship.name} | Flagship Events | IEEE Sahrdaya`,
+    description: flagship.introduction,
+    socialTitle: `${flagship.name} — ${flagship.tagline}`,
+    image: flagship.cover.src,
+    imageAlt: flagship.cover.alt,
+  });
 };
 
 export default function FlagshipStoryPage() {

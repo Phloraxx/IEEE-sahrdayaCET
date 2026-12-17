@@ -1,3 +1,4 @@
+import { publicMeta } from "@/lib/public-meta";
 import { useLoaderData } from "react-router";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { APP_URL } from "@/lib/constants";
@@ -9,18 +10,11 @@ import type { SocietyStripItem } from "@/components/SocietyStrip";
 
 const description = "Explore workshops, hackathons, seminars and conferences organized by IEEE Sahrdaya Student Branch and its IEEE societies at Sahrdaya College.";
 
-export const meta = () => [
-  { title: "Events | IEEE Sahrdaya Student Branch" },
-  { name: "description", content: description },
-  { property: "og:title", content: "Events | IEEE Sahrdaya Student Branch" },
-  { property: "og:description", content: description },
-  { property: "og:image", content: `${APP_URL}/og.png` },
-  { property: "og:url", content: `${APP_URL}/events` },
-  { name: "twitter:card", content: "summary_large_image" },
-  { name: "twitter:title", content: "Events | IEEE Sahrdaya Student Branch" },
-  { name: "twitter:description", content: description },
-  { name: "twitter:image", content: `${APP_URL}/og.png` },
-];
+export const meta = () => publicMeta({
+  path: "/events",
+  title: "Events | IEEE Sahrdaya Student Branch",
+  description,
+});
 
 export interface EventsLoaderData {
   events: SerializableEventListItem[];
