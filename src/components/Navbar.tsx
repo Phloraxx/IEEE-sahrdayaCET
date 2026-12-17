@@ -214,7 +214,18 @@ export default function Navbar() {
         {navItems.map(({ label, href, Glyph }, index) => (
           <Link key={href} {...tabProps(index)} to={href} viewTransition={pathname !== href} prefetch="viewport"
             aria-label={label[0] + label.slice(1).toLowerCase()}
-            onClick={() => returnToTop(active === index)}>
+            onClick={(event) => {
+              if (event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return;
+              if (href === "/infinia" && pathname === href) {
+                // Avoid a second router reset cutting off the active-tab scroll.
+                event.preventDefault();
+                history.replaceState(history.state, "", pathname + window.location.search);
+                const instant = document.querySelector(".infinia3.quiet") || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+                window.scrollTo({ top: 0, behavior: instant ? "instant" : "smooth" });
+                return;
+              }
+              returnToTop(active === index);
+            }}>
             <span aria-hidden="true" className="branch-glyph"><Glyph className="size-5 md:size-4" /></span>
             <NavLabel label={label} />
           </Link>
