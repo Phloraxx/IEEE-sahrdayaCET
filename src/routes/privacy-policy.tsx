@@ -1,23 +1,16 @@
+import { publicMeta } from "@/lib/public-meta";
 import { PolicyPage } from "@/components/legal/PolicyPage";
-import { APP_URL } from "@/lib/constants";
 import { BUSINESS_INFO } from "@/lib/business-info";
 
 const title = "Privacy Policy";
 const path = "/privacy-policy";
 const description = "How IEEE Sahrdaya Student Branch collects, uses, protects and retains data for its website and events.";
 
-export const meta = () => [
-  { title: `${title} | IEEE Sahrdaya Student Branch` },
-  { name: "description", content: description },
-  { property: "og:title", content: `${title} | IEEE Sahrdaya Student Branch` },
-  { property: "og:description", content: description },
-  { property: "og:url", content: `${APP_URL}${path}` },
-  { property: "og:image", content: `${APP_URL}/og.png` },
-  { name: "twitter:card", content: "summary_large_image" },
-  { name: "twitter:title", content: `${title} | IEEE Sahrdaya Student Branch` },
-  { name: "twitter:description", content: description },
-  { name: "twitter:image", content: `${APP_URL}/og.png` },
-];
+export const meta = () => publicMeta({
+  path,
+  title: `${title} | IEEE Sahrdaya Student Branch`,
+  description,
+});
 
 const intro = [
   `${BUSINESS_INFO.name} uses personal information only as needed to operate this website, manage branch and society programmes and registrations, provide participant support, maintain event records and comply with applicable obligations.`,

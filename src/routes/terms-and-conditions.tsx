@@ -1,23 +1,16 @@
+import { publicMeta } from "@/lib/public-meta";
 import { PolicyPage } from "@/components/legal/PolicyPage";
-import { APP_URL } from "@/lib/constants";
 import { BUSINESS_INFO, EVENT_SERVICE_DESCRIPTION } from "@/lib/business-info";
 
 const title = "Terms & Conditions";
 const path = "/terms-and-conditions";
 const description = "Terms governing use of the IEEE Sahrdaya website and event-registration services.";
 
-export const meta = () => [
-  { title: `${title} | IEEE Sahrdaya Student Branch` },
-  { name: "description", content: description },
-  { property: "og:title", content: `${title} | IEEE Sahrdaya Student Branch` },
-  { property: "og:description", content: description },
-  { property: "og:url", content: `${APP_URL}${path}` },
-  { property: "og:image", content: `${APP_URL}/og.png` },
-  { name: "twitter:card", content: "summary_large_image" },
-  { name: "twitter:title", content: `${title} | IEEE Sahrdaya Student Branch` },
-  { name: "twitter:description", content: description },
-  { name: "twitter:image", content: `${APP_URL}/og.png` },
-];
+export const meta = () => publicMeta({
+  path,
+  title: `${title} | IEEE Sahrdaya Student Branch`,
+  description,
+});
 
 const intro = [
   `${BUSINESS_INFO.name} operates this official website for its faculty-supervised programmes at Sahrdaya College of Engineering and Technology. By using the website or registering for an event, you agree to these terms and the policies linked from the website footer.`,

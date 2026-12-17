@@ -10,7 +10,20 @@ import ScrollReveal from "./reveal";
 import Decrypted from "./DecryptedText";
 gsap.registerPlugin(ScrollTrigger);
 
-export function effects({ host, signal, schedule, listen, reduced, paused, getDay, MC, panorama, art, route, $ }) {
+export function effects({
+  host,
+  signal,
+  schedule,
+  listen,
+  reduced,
+  paused,
+  getDay,
+  MC,
+  panorama,
+  art,
+  route,
+  $,
+}) {
   function quiet() {
     return reduced.matches || paused();
   }
@@ -195,7 +208,28 @@ export function effects({ host, signal, schedule, listen, reduced, paused, getDa
           ease: "power1.out",
           scrollTrigger: { trigger: "#campusTitle", start: "top 95%", end: "center 69%", scrub: 0.2 },
         });
-        scrub("#cosmos,#dust", { yPercent: 15 }, "#start", "top top", "bottom top");
+        // Let the valley pass under Pip, then open the campus like a viewfinder.
+        // Both moments follow native scroll and reverse without a pin or snap.
+        scrub("#cosmos", { yPercent: 22 }, "#start", "top top", "bottom top");
+        scrub("#dust", { yPercent: 9 }, "#start", "top top", "bottom top");
+        gsap
+          .timeline({
+            scrollTrigger: {
+              trigger: "#arrival",
+              start: "top 99%",
+              end: "center 71%",
+              scrub: 0.26,
+              invalidateOnRefresh: true,
+            },
+            defaults: { duration: 1, ease: "power2.out" },
+          })
+          .fromTo("#scene", { clipPath: "inset(0% 32% 0% 32%)" }, { clipPath: "inset(0% 0% 0% 0%)" }, 0)
+          .fromTo("#scene > div", { scale: 1.17, transformOrigin: "50% 70%" }, { scale: 1 }, 0);
+        gsap.from("#campus p", {
+          y: 18,
+          ease: "power1.out",
+          scrollTrigger: { trigger: "#campusTitle", start: "top 82%", end: "center 51%", scrub: 0.18 },
+        });
         scrub("#lab", { scale: 0.86, opacity: 0.62 }, "#workshop", "center 26%", "bottom top");
         scrub("#show", { yPercent: 10 }, "#live", "center center", "bottom top");
       }, host);

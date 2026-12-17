@@ -1,3 +1,4 @@
+import { publicMeta } from "@/lib/public-meta";
 import { isPastEvent } from "@/lib/event-lifecycle";
 import { useEffect, useState } from "react";
 import { Link, redirect, useFetcher, useLoaderData, useRevalidator, type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
@@ -121,27 +122,23 @@ export const meta = ({ data }: { data?: EventDetailData }) => {
       { name: "robots", content: "noindex" },
     ];
 
-  const description =
-    event.slug === "sustainx"
-      ? "SustainX: From Street to Smart City — 14 teams, three phases and practical SDG 11 ideas at IEEE Sahrdaya on 20 August 2026."
-      : htmlToPlainText(event.description).slice(0, 160) ||
-        `${event.title} at IEEE Sahrdaya Student Branch.`;
-  const url = `${APP_URL}/events/${event.slug}`;
-  const image = resolveEventImage(event);
-
-  return [
-    { title: `${event.title} | IEEE Sahrdaya` },
-    { name: "description", content: description },
-    { property: "og:type", content: "website" },
-    { property: "og:title", content: event.title },
-    { property: "og:description", content: description },
-    { property: "og:url", content: url },
-    { property: "og:image", content: image },
-    { name: "twitter:card", content: "summary_large_image" },
-    { name: "twitter:title", content: event.title },
-    { name: "twitter:description", content: description },
-    { name: "twitter:image", content: image },
-  ];
+  // The archive preserves the announcement and the post-event report at
+  // separate stable URLs for this workshop. Distinguish them in search and shares.
+  const title = event.slug === "machine-learning-workshop-z7ojkh"
+    ? `${event.title} Recap (2024)`
+    : event.slug === "machine-learning-workshop" ? `${event.title} (2024) · Announcement` : event.title;
+  const description = event.slug === "sustainx"
+    ? "SustainX: From Street to Smart City — 14 teams, three phases and practical SDG 11 ideas at IEEE Sahrdaya on 20 August 2026."
+    : htmlToPlainText(event.description) || `${event.title} at IEEE Sahrdaya Student Branch.`;
+  return publicMeta({
+    path: `/events/${event.slug}`,
+    title: `${title} | IEEE Sahrdaya`,
+    description,
+    socialTitle: title,
+    image: resolveEventImage(event),
+    imageAlt: resolveEventArtwork(event) ? `Programme artwork for ${event.title}` : "IEEE Women in Engineering",
+    parent: { name: "Events", path: "/events" },
+  });
 };
 
 function safeJson(value: unknown): string {

@@ -496,6 +496,16 @@
 .infinia3 #mark {
   opacity: 0;
 }
+.infinia3 .flight-pixel {
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: 2;
+  pointer-events: none;
+  width: 4px;
+  height: 4px;
+  opacity: 0;
+  background: var(--accent);
+}
 .infinia3 #fly {
   position: absolute;
   left: 0;
