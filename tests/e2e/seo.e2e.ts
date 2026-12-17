@@ -2,6 +2,33 @@ import { createHash } from 'node:crypto'
 import { test, expect } from '@playwright/test'
 
 test.describe('SSR and SEO', () => {
+  test('public pages serve matching metadata and breadcrumbs without JavaScript', async ({ browser }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false, baseURL: test.info().project.use.baseURL })
+    const page = await context.newPage()
+    try {
+      const summaries = new Set<string>()
+      for (const path of ['/', '/about', '/events', '/societies', '/infinia', '/infinia/2025', '/flagships/altair/2022']) {
+        await page.goto(path, { waitUntil: 'domcontentloaded' })
+        const url = `https://ieeesahrdaya.com${path}`
+        await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', url)
+        await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', url)
+        const description = await page.locator('meta[name="description"]').getAttribute('content')
+        expect(description).toBeTruthy()
+        summaries.add(description!)
+        for (const field of ['title', 'description', 'image', 'image:alt']) {
+          const content = await page.locator(`meta[property="og:${field}"]`).getAttribute('content')
+          expect(content).toBeTruthy()
+          await expect(page.locator(`meta[name="twitter:${field}"]`)).toHaveAttribute('content', content!)
+        }
+        const schemas = await page.locator('script[type="application/ld+json"]').allTextContents()
+        const trails = schemas.map(text => JSON.parse(text)).filter(schema => schema['@type'] === 'BreadcrumbList')
+        expect(trails).toHaveLength(path === '/' ? 0 : 1)
+        if (path !== '/') expect(trails[0].itemListElement.at(-1).item).toBe(url)
+      }
+      expect(summaries.size).toBe(7)
+    } finally { await context.close() }
+  })
+
   test('events list exposes crawlable event detail links', async ({ page }) => {
     await page.goto('/events')
     const eventLink = page.locator('a[href^="/events/"]:not([href="/events/"])').first()

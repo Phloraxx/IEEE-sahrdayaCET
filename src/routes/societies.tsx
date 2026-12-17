@@ -1,5 +1,5 @@
+import { publicMeta } from "@/lib/public-meta";
 import { useLoaderData } from "react-router";
-import { APP_URL } from "@/lib/constants";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import SocietiesClient from "@/features/societies/SocietiesClient";
 import { publicDataUnavailable } from "@/server/public/errors.server";
@@ -15,24 +15,11 @@ export { shouldRevalidatePublicListing as shouldRevalidate } from "@/lib/public-
 const description =
   "Explore technical societies and affinity groups of IEEE Sahrdaya Student Branch — Computer Society, RAS, WIE, IAS, PES and more.";
 
-export const meta = () => [
-  { title: "Societies & Affinity Groups | IEEE Sahrdaya Student Branch" },
-  { name: "description", content: description },
-  {
-    property: "og:title",
-    content: "Societies & Affinity Groups | IEEE Sahrdaya Student Branch",
-  },
-  { property: "og:description", content: description },
-  { property: "og:image", content: `${APP_URL}/og.png` },
-  { property: "og:url", content: `${APP_URL}/societies` },
-  { name: "twitter:card", content: "summary_large_image" },
-  {
-    name: "twitter:title",
-    content: "Societies & Affinity Groups | IEEE Sahrdaya Student Branch",
-  },
-  { name: "twitter:description", content: description },
-  { name: "twitter:image", content: `${APP_URL}/og.png` },
-];
+export const meta = () => publicMeta({
+  path: "/societies",
+  title: "Societies & Affinity Groups | IEEE Sahrdaya Student Branch",
+  description,
+});
 
 export async function loader() {
   const [societies, events, roster] = await Promise.all([

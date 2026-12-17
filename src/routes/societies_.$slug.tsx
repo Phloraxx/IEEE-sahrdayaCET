@@ -1,10 +1,11 @@
+import { APP_URL } from "@/lib/constants";
+import { publicMeta } from "@/lib/public-meta";
 import { redirect, type LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
 import { CanonicalLink } from "@/components/CanonicalLink";
 import { SocietyDetailView } from "@/components/societies/SocietyDetailView";
 import { AppProviders } from "@/components/app-providers";
 import { htmlToPlainText } from "@/lib/rich-text";
-import { APP_URL } from "@/lib/constants";
 import { fetchSocieties } from "@/server/public/societies.server";
 import { fetchSocietyData, type SocietyPageData } from "@/server/public/society-detail.server";
 import type { Society } from "@/types";
@@ -21,19 +22,17 @@ function absoluteImage(value: string) {
 
 export const meta = ({ data }: { data?: SocietyDetailLoaderData }) => {
   const society = data?.page.society;
-  const name = society?.name || "Society";
-  const bio = htmlToPlainText(society?.bio || "");
-  const description = `${name} at IEEE Sahrdaya Student Branch. ${bio || "Explore student leadership and technical activities in Kodakara."}`.slice(0, 160);
-  const url = society?.slug ? `${APP_URL}/societies/${society.slug}` : `${APP_URL}/societies`;
-  return [
-    { title: `${name} | IEEE Sahrdaya` },
-    { name: "description", content: description },
-    { property: "og:title", content: `${name} | IEEE Sahrdaya` },
-    { property: "og:description", content: description },
-    { property: "og:url", content: url },
-    { property: "og:image", content: absoluteImage(society?.bannerUrl || society?.logoUrl || "") },
-    { name: "twitter:card", content: "summary_large_image" },
-  ];
+  if (!society) return [{ title: "Society not found | IEEE Sahrdaya" }, { name: "robots", content: "noindex" }];
+  const { name, slug, bannerUrl, logoUrl } = society;
+  const bio = htmlToPlainText(society.bio || "");
+  return publicMeta({
+    path: `/societies/${slug}`,
+    title: `${name} | IEEE Sahrdaya`,
+    description: `${name} at IEEE Sahrdaya Student Branch. ${bio || "Explore student leadership and technical activities in Kodakara."}`,
+    image: absoluteImage(bannerUrl || logoUrl || ""),
+    imageAlt: `${name} ${bannerUrl ? "banner" : "logo"}`,
+    parent: { name: "Societies & Affinity Groups", path: "/societies" },
+  });
 };
 
 export async function loader({ params }: LoaderFunctionArgs): Promise<SocietyDetailLoaderData> {

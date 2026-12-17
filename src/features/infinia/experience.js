@@ -1,3 +1,4 @@
+import { campus } from "./campus";
 import { workshopArchive } from "./workshopArchive";
 import { lifetime } from "./lifetime";
 import { festivalNavigation } from "./navigation";
@@ -11,121 +12,6 @@ export function mountFestival(host, signal) {
     if (showOpening) sessionStorage.setItem("infinia-intro", "seen");
   } catch {}
   if (showOpening) host.classList.add("intro");
-  // Sahrdaya, Kodakara — a 212-pixel elevation. Shared between the valley, the two skies and the postcard.
-  function facade(c, x, y, scale, night, lit = 1, ground = false) {
-    c.save();
-    c.translate(x, y);
-    c.scale(scale, scale);
-    const r = (x, y, w, h, f) => {
-      c.fillStyle = f;
-      c.fillRect(x, y, w, h);
-    };
-    const [wall, rim, side, tile, slope, roof, shadow, glass, gold, ink] = night
-      ? ["#9d82cd", "#dac1ef", "#654d94", "#725aab", "#574383", "#372561", "#47346c", "#1e183d", "#ffce9f", "#130f29"]
-      : [
-          "#f4c4ce",
-          "#ffe2cf",
-          "#cb8ea5",
-          "#cd587c",
-          "#a83c6c",
-          "#802e60",
-          "#965787",
-          "#42295f",
-          "#ffd989",
-          "#221638",
-        ];
-    const ran = (i) => Math.abs(Math.sin(i * 42.37) * 423) % 1;
-    r(-100, 29, 200, 34, ink);
-    r(-99, 30, 198, 24, wall);
-    for (let s of [-1, 1]) {
-      c.save();
-      c.scale(s, 1);
-      // Hipped roof and the two set-back returns at the ends of the building.
-      for (let j = 0; j < 23; j++) {
-        const w = 74 + Math.round(j * 1.35);
-        r(0, 6 + j, w, 1, j === 0 ? rim : tile);
-        if (j > 0) r(74 - Math.floor(j / 3), 6 + j, w - 74 + Math.floor(j / 3), 1, slope);
-        if (j % 3 === 2) r(1, 6 + j, w - 10, 1, slope);
-      }
-      r(0, 28, 105, 2, roof);
-      r(0, 30, 104, 1, rim);
-      r(0, 31, 104, 2, side);
-      r(72, 33, 2, 22, shadow);
-      r(75, 33, 24, 21, side);
-      r(77, 33, 21, 21, wall);
-      for (const a of [15, 24, 33, 55, 64, 79, 86, 93]) {
-        for (let f = 0; f < 2; f++) {
-          let b = 35 + f * 10,
-            w = a > 70 ? 4 : 5;
-          r(a - 1, b - 1, w + 2, 8, rim);
-          r(a, b, w, 6, glass);
-          const u = ran((a + f * 128) * s + 72);
-          if (u < lit * (night ? 0.69 : 0.2)) r(a, b + 1, w, 4, gold);
-          else r(a, b + 1, w, 2, shadow);
-          r(a + 2, b, 1, 6, shadow);
-          r(a - 1, b + 6, w + 2, 1, side);
-        }
-      }
-      // Three gables, twin tall glazing strips, open arcade at ground level.
-      r(40, 26, 14, 28, side);
-      r(40, 26, 13, 28, wall);
-      for (let j = 0; j < 10; j++) r(46 - j, 16 + j, 1 + j * 2, 1, j === 9 ? rim : slope);
-      r(41, 26, 11, 3, side);
-      r(41, 31, 11, 23, glass);
-      r(43, 30, 7, 1, glass);
-      for (let k = 0; k < 3; k++) r(43 + 3 * k, 31, 1, 23, shadow);
-      r(0, 53, 101, 2, side);
-      r(0, 53, 101, 1, rim);
-      r(0, 55, 101, 2, shadow);
-      for (let x = 12; x < 101; x += 14) {
-        r(x, 57, 2, 7, wall);
-        r(x, 57, 1, 7, rim);
-        r(x - 1, 57, 4, 1, side);
-      }
-      c.restore();
-    }
-    r(-12, 22, 24, 32, side);
-    r(-11, 21, 22, 32, wall);
-    for (let j = 0; j < 12; j++) r(-j - 1, 10 + j, j * 2 + 2, 1, j == 11 ? rim : slope);
-    r(-2, 17, 4, 4, rim);
-    r(-6, 19, 12, 2, rim);
-    for (let a of [-9, 1]) {
-      r(a, 36, 8, 17, glass);
-      r(a + 1, 35, 6, 1, glass);
-      r(a + 3, 36, 1, 17, shadow);
-      r(a, 26, 8, 6, glass);
-      r(a + 1, 26, 6, 3, gold);
-    }
-    r(-13, 32, 26, 2, rim);
-    r(-12, 34, 24, 1, shadow);
-    r(-11, 53, 22, 1, rim);
-    for (let k = 0; k < 4; k++) {
-      r(-98 - k * 2, 63 + k * 2, 196 + 4 * k, 2, shadow);
-      r(-98 - k * 2, 63 + k * 2, 196 + 4 * k, 1, side);
-    }
-    if (ground) {
-      for (let i = -146; i < 146; i += 2) {
-        let a = Math.abs(i),
-          top =
-            69 +
-            Math.round(1.8 * Math.sin(i / 9) + Math.cos(i / 6) + ran(i) * 3) -
-            Math.floor(Math.max(0, a - 103) / 2);
-        r(i, top, 3, Math.round((146 - a) * 0.52) + 3, ink);
-        r(i, top, 3, 3, shadow);
-        if (a < 15) {
-          r(i, 70, 2, 1, side);
-          r(i, 73, 2, 1, shadow);
-        }
-        if (a > 21 && a < 122 && i % 8 === 0) {
-          let h = 6 + Math.floor(ran(i + 71) * 14);
-          r(i, top - h, 2, h + 1, ink);
-          for (let j = 2; j < h - 2; j += 2) r(i - Math.floor(j / 4), top - h + j, 2 + 2 * Math.floor(j / 4), 2, ink);
-          if (i % 24 === 0) r(i + 4, top - 3, 2, 2, gold);
-        }
-      }
-    }
-    c.restore();
-  }
   function panorama(c, night, t) {
     let seed = 1781;
     const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -139,8 +25,19 @@ export function mountFestival(host, signal) {
         r(x - a, y + b, a * 2 + 1, 1, col);
       }
     };
-    const [air, haze, glow, cloud, hill, leaf, mid, low, floor, sun] = night
-      ? ["#100d19", "#45326d", "#9f74cc", "#7963b1", "#4c397d", "#483672", "#2d2150", "#17112d", "#08070d", "#ffe5c5"]
+    const [air, , glow, cloud, hill, leaf, mid, low, floor, sun] = night
+      ? [
+          "#100d19",
+          "#45326d",
+          "#9f74cc",
+          "#7963b1",
+          "#4c397d",
+          "#483672",
+          "#2d2150",
+          "#17112d",
+          "#08070d",
+          "#ffe5c5",
+        ]
       : [
           "#100d19",
           "#885baf",
@@ -189,11 +86,15 @@ export function mountFestival(host, signal) {
       }
     };
     for (let k = 0; k < 60; k++) crown(rand() * 440, 74 + rand() * 14, 12);
-    facade(c, 220, 24 + Math.round((1 - t) * 14), 1, night, 0.18 + 0.82 * t);
-    r(0, 103, 440, 40, floor);
-    for (let j = 0; j < 13; j++) {
-      r(0, 95 + j, 440, 1, blend(mid, floor, j / 12));
-      r(207 - j * 3, 95 + j, 26 + 6 * j, 1, blend(leaf, floor, j / 12));
+    // The front door stays anchored; parallax is in the clouds and foreground.
+    campus(c, 220, 22, 1, night, 0.16 + 0.84 * t);
+    for (let i = 0; i < 3; i++) {
+      const x = Math.round(94 + t * 78 - i * 9),
+        y = Math.round(19 - 10 * t + (i === 1 ? 4 : 0));
+      const flap = Math.round(Math.sin(22 * t + i));
+      r(x, y, 3, 1, low);
+      r(x - 2, y + flap, 2, 1, low);
+      r(x + 3, y + flap, 2, 1, low);
     }
     function palm(x, y, h, s) {
       for (let j = 0; j < h; j++) r(x + s * Math.floor((j * j) / (h * 9)), y - j, 2, 1, low);
@@ -210,34 +111,22 @@ export function mountFestival(host, signal) {
       }
     }
     for (let d of [-1, 1]) {
-      for (let i = 0; i < 6; i++) {
-        let x = 220 + d * (23 + i * 14);
-        r(x, 84, 1, 13, low);
-        crown(x, 83, 8);
-        crown(x, 78, 5);
-      }
       for (let i = 0; i < 9; i++) {
         let x = 220 + d * (102 + i * 18);
         crown(x, 85, 16);
         palm(x, 98, Math.round(28 + rand() * 46), d);
       }
-      for (let i = 0; i < 5; i++) {
-        let x = 220 + d * (60 + 27 * i);
-        r(x, 79, 1, 20, floor);
-        r(x - 2, 79, 5, 1, floor);
-        r(x - 1, 80, 3, 3, sun);
-        r(x - 1, 83, 3, 1, floor);
-      }
       for (let i = 0; i < 30; i++) crown(220 + d * (77 + rand() * 147 + (1 - t) * 40), 103, 11);
     }
-    let pos = Math.round(139 + 81 * t);
-    r(pos - 8, 101, 16, 1, low);
-    spaceman(c, pos, 101 - (t > 0.99 ? 0 : Math.floor(Math.abs(Math.sin(5 * Math.PI * t)) * 3)), 1);
-    for (let j = 0; j < 65; j++) {
-      let x = rand() * 440,
-        y = rand() * 10 + 94;
-      if (Math.abs(x - 220) > 27) r(x, y, 2, 1, rand() > 0.95 ? sun : mid);
+    const pos = Math.round(152 + 68 * t);
+    r(pos - 8, 103, 16, 1, low);
+    spaceman(c, pos, 103 - Math.round(Math.abs(Math.sin(6 * Math.PI * t)) * 2), 1);
+    for (let j = 0; j < 24; j++) {
+      c.fillStyle = floor;
+      c.globalAlpha = (j / 23) ** 1.45;
+      c.fillRect(0, 106 + j, 440, 1);
     }
+    c.globalAlpha = 1;
   }
 
   const theme = getComputedStyle(host);
@@ -407,13 +296,6 @@ export function mountFestival(host, signal) {
     far.width = near.width = W;
     far.height = near.height = H;
     for (let [i, [color, pts]] of layers.entries()) {
-      if (i === 3) {
-        const k = Math.min(H * 0.0047, W * 0.00167);
-        for (const p of [ctx, far.getContext("2d")]) {
-          p.imageSmoothingEnabled = false;
-          facade(p, Math.round(W * 0.5), Math.round(H * 0.485), k, true, 0.64, true);
-        }
-      }
       let plane = (i < 3 ? far : near).getContext("2d");
       plane.fillStyle = color;
       ctx.fillStyle = color;
@@ -540,20 +422,35 @@ export function mountFestival(host, signal) {
     const h = innerHeight,
       top = $("#ask").getBoundingClientRect().top,
       clamp = (n) => Math.min(1, Math.max(0, n));
-    const v = stopped || reduced.matches ? 1 : clamp((h - $("#paths").getBoundingClientRect().top) / (0.53 * h));
+    const v =
+      stopped || reduced.matches ? 1 : clamp((h - $("#paths").getBoundingClientRect().top) / (0.53 * h));
     lines.forEach((l, i) => {
       let z = clamp(v * 1.3 - Math.abs(2.5 - i) * 0.1);
       l.style.strokeDashoffset = 1 - z;
       digits[i].style.opacity = 0.66 + 0.34 * clamp((z - 0.75) * 4);
     });
-    $("#ask .thread").style.transform = `scaleY(${stopped || reduced.matches ? 1 : clamp((h - top) / (0.55 * h))})`;
+    $("#ask .thread").style.transform =
+      `scaleY(${stopped || reduced.matches ? 1 : clamp((h - top) / (0.55 * h))})`;
     travel();
     $("#choice").style.opacity =
       stopped || reduced.matches
         ? 1
         : 0.75 + 0.25 * clamp((h - $("#choice").getBoundingClientRect().top) / (0.12 * h));
   }
-  listen(window, "scroll", story, { passive: true });
+  let storyPending = false;
+  listen(
+    window,
+    "scroll",
+    () => {
+      if (storyPending) return;
+      storyPending = true;
+      schedule(() => {
+        storyPending = false;
+        story();
+      });
+    },
+    { passive: true },
+  );
   listen(window, "resize", story);
   listen(reduced, "change", story);
   const gate = $("#gate"),
@@ -595,7 +492,13 @@ export function mountFestival(host, signal) {
     );
     a("#mark", [{ backgroundColor: MC.text }, { backgroundColor: MC.accent }], 2020, 310);
     a("#center", [{ opacity: 1 }, { opacity: 0 }], 3070, 365, "cubic-bezier(.45,0,.3,1)");
-    a("#gate", [{ backgroundColor: MC.space }, { backgroundColor: MC.space + "00" }], 3220, 340, "ease-in-out");
+    a(
+      "#gate",
+      [{ backgroundColor: MC.space }, { backgroundColor: MC.space + "00" }],
+      3220,
+      340,
+      "ease-in-out",
+    );
     for (const [sel, d, dy, time] of [
       ["#land", 3230, 20, 730],
       [".lead h1", 3300, 10, 610],
@@ -649,6 +552,16 @@ export function mountFestival(host, signal) {
     c.restore();
   }
   spaceman(fly.getContext("2d"), 24, 68, 4);
+  // A short, reversible pixel wake. Positions are sampled on the same path
+  // as Pip, not accumulated on a timer, so a fast reverse leaves no ghosts.
+  const wake = Array.from({ length: 9 }, () => {
+    const pixel = document.createElement("i");
+    pixel.className = "flight-pixel";
+    pixel.setAttribute("aria-hidden", "true");
+    fly.before(pixel);
+    return pixel;
+  });
+  signal.addEventListener("abort", () => wake.forEach((pixel) => pixel.remove()), { once: true });
   function travel() {
     let r = canvas.getBoundingClientRect(),
       s = $("#paths").getBoundingClientRect(),
@@ -661,13 +574,32 @@ export function mountFestival(host, signal) {
       paint(performance.now());
     }
     fly.style.display = moving ? "block" : "none";
-    if (moving) {
-      let x = px + (W * 0.5 - px) * t - Math.sin(t * Math.PI) * W * 0.06,
-        y = (r.top + scrollY + py) * (1 - t) + (s.top + scrollY - 10) * t - 75 * Math.sin(t * Math.PI);
-      fly.style.width = u * 13 + "px";
-      fly.style.height = u * 17 + "px";
-      fly.style.transform = `translate(${x - u * 6}px,${y - u * 17}px) rotate(${Math.sin(t * Math.PI) * 14}deg)`;
-    }
+    if (!moving || d === 1) wake.forEach((pixel) => (pixel.style.opacity = "0"));
+    if (!moving) return;
+    const startY = r.top + scrollY + py,
+      endY = s.top + scrollY - 10;
+    const question = $("#question").getBoundingClientRect();
+    const clearY = question.bottom + scrollY + u * 16;
+    const lane = Math.max(u * 7, Math.min(px, question.left * 0.53));
+    const point = (v) => {
+      const turn = Math.min(1, v * 2.4);
+      const y = startY + (endY - startY) * v - Math.sin(Math.PI * v) * 77;
+      const approach = Math.min(1, Math.max(0, (y - clearY) / Math.max(endY - clearY, 1)));
+      const x =
+        px + (lane - px) * turn * (2 - turn) + (W / 2 - lane) * approach * approach * (3 - 2 * approach);
+      return [x, y];
+    };
+    const [x, y] = point(t);
+    fly.style.width = u * 13 + "px";
+    fly.style.height = u * 17 + "px";
+    fly.style.transform = `translate3d(${x - u * 6}px,${y - u * 17}px,0) rotate(${Math.sin(t * Math.PI) * 14}deg)`;
+    if (d < 1)
+      wake.forEach((pixel, i) => {
+        const v = t - (i + 1) * 0.018;
+        const [a, b] = point(Math.max(0, v));
+        pixel.style.opacity = v > 0 ? String((Math.min(1, (1 - t) * 13) * (9 - i)) / 12) : "0";
+        pixel.style.transform = `translate3d(${Math.round(a + Math.sin(i * 2.2) * u)}px,${Math.round(b - u * 14)}px,0) scale(${(11 - i) / 10})`;
+      });
   }
   function random(i) {
     const a = Math.sin(i * 368.7) * 5558;
@@ -730,7 +662,8 @@ export function mountFestival(host, signal) {
         spaceman(
           c,
           Math.round(w * 0.72),
-          Math.round((0.72 * (h - start)) / Math.max(4, Math.round(w / 140))) * Math.max(4, Math.round(w / 140)),
+          Math.round((0.72 * (h - start)) / Math.max(4, Math.round(w / 140))) *
+            Math.max(4, Math.round(w / 140)),
           w > 700 ? 3 : 2,
           -1,
         );
@@ -746,7 +679,15 @@ export function mountFestival(host, signal) {
     );
     const c = card.getContext("2d"),
       colors = [
-        [MC.highlight, MC.space, MC.accent, MC.violet, blend(MC.violet, MC.plum, 0.48), MC.plum, MC.alternate],
+        [
+          MC.highlight,
+          MC.space,
+          MC.accent,
+          MC.violet,
+          blend(MC.violet, MC.plum, 0.48),
+          MC.plum,
+          MC.alternate,
+        ],
         [MC.violet, MC.space, MC.accent, MC.highlight, MC.plum, MC.surface, MC.space],
         [MC.space, MC.text, MC.plum, blend(MC.plum, MC.violet, 0.4), MC.violet, MC.accent, MC.highlight],
         [MC.alternate, MC.highlight, MC.accent, MC.violet, MC.highlight, MC.plum, MC.surface],
@@ -772,8 +713,10 @@ export function mountFestival(host, signal) {
     c.save();
     c.translate(0, 378);
     hills(c, 1080, 432, colors.slice(2));
-    facade(c, 380, 69, 3, true, 1, true);
-    spaceman(c, 787, 312, 8, -1);
+    campus(c, 441, 63, 3, sky > 1);
+    c.fillStyle = MC.alternate;
+    c.fillRect(763, 356, 118, 6);
+    spaceman(c, 822, 356, 8, -1);
     c.restore();
     if (sky === 4) {
       c.strokeStyle = MC.accent;
@@ -929,7 +872,10 @@ export function mountFestival(host, signal) {
       c.save();
       c.clearRect(0, 0, cols, rows);
       c.scale(1 / pitch, 1 / line);
-      c.translate(w * 0.5 + dir * Math.max(w * 0.137, $("#machine").clientWidth * 0.72), h * 0.44 - dir * h * 0.04);
+      c.translate(
+        w * 0.5 + dir * Math.max(w * 0.137, $("#machine").clientWidth * 0.72),
+        h * 0.44 - dir * h * 0.04,
+      );
       c.scale(w * 0.0008, Math.min(w * 0.001, h / 410));
       c.rotate(j ? 0.79 : 0.69);
       c.drawImage(im, j ? -475 : -350, j ? -430 : -634, 880, 1086);
@@ -1378,10 +1324,9 @@ export function mountFestival(host, signal) {
         block(x, k, 1, 50 - k, mountain[j]);
       }
     }
-    facade(c, 703, start + 167, 3, true, 1, true);
-    spaceman(c, 350, start + 350, 12);
-    for (let i = 0; i < 5; i++) block(75 + i * 2, 39 - i, 3, 1, MC.accent);
-    block(84, 34, 1, 2, MC.text);
+    campus(c, 678, start + 109, 3, true);
+    block(18, 42, 16, 1, MC.space);
+    spaceman(c, 260, start + 420, 11);
     rect(0, 941, 1080, 94, MC.plum);
     write("PROGRAMME PREVIEW", 68, 1000, 31, MC.accent, 500, "left", 560, true);
     write(
@@ -1534,7 +1479,17 @@ export function mountFestival(host, signal) {
     // Eight original pixel miniatures drawn from the festival palette.
     function vignette(canvas, id) {
       const c = canvas.getContext("2d"),
-        { space: S, alternate: N, surface: B, plum: P, accent: A, violet: V, highlight: H, text: T, pixel: F } = MC;
+        {
+          space: S,
+          alternate: N,
+          surface: B,
+          plum: P,
+          accent: A,
+          violet: V,
+          highlight: H,
+          text: T,
+          pixel: F,
+        } = MC;
       const r = (x, y, w, h, col) => {
         c.fillStyle = col;
         c.fillRect(x, y, w, h);
@@ -1854,7 +1809,9 @@ export function mountFestival(host, signal) {
       rect(x - 37, 30, 74, 37, MC.alternate);
       if (!mode) {
         for (let i = 0; i < 23; i++) {
-          let h = Math.round(3 + Math.abs(Math.sin(i / 3 + pulse)) * Math.abs(12 * Math.sin(pulse * 1.5 + i)));
+          let h = Math.round(
+            3 + Math.abs(Math.sin(i / 3 + pulse)) * Math.abs(12 * Math.sin(pulse * 1.5 + i)),
+          );
           rect(146 + 3 * i, 49 - h, 2, h * 2, i % 3 ? v : w);
         }
       } else {
@@ -2116,7 +2073,8 @@ export function mountFestival(host, signal) {
               let z = Math.sqrt(1 - R * R),
                 light = -x * 0.63 - y * 0.56 + z * 0.31;
               let band = yy + 0.16 * z + 0.03 * Math.sin(8 * xx + yy * 4);
-              let density = 0.38 * Math.cos(band * 14) + 0.21 * Math.sin(band * 48) + 0.15 * Math.cos(band * 24);
+              let density =
+                0.38 * Math.cos(band * 14) + 0.21 * Math.sin(band * 48) + 0.15 * Math.cos(band * 24);
               level = Math.floor(2.85 + 3 * light + density + (noise - 0.5) * 1.2);
               if (R > 0.94) level = light > 0.24 ? 7 : Math.max(2, level);
               if (yy > 0.04 && yy < 0.18 && xx > -0.6) level -= 1;
@@ -2130,7 +2088,8 @@ export function mountFestival(host, signal) {
               let color = pal[Math.min(7, level)],
                 X = Math.round(cx) + i * step,
                 Y = Math.round(cy) + j * step;
-              if (R > 1.12 && noise > 0.73 && !small) parts.push({ x: X, y: Y, color, size: step, dx: 0, dy: 0 });
+              if (R > 1.12 && noise > 0.73 && !small)
+                parts.push({ x: X, y: Y, color, size: step, dx: 0, dy: 0 });
               else {
                 ctx.fillStyle = color;
                 ctx.fillRect(X, Y, step, step);
@@ -2163,7 +2122,10 @@ export function mountFestival(host, signal) {
             ) * 4;
           if (Math.abs(X - w / 2) < w * 0.2 && Y < h * 0.73) continue;
           let size = n % 4 ? 2 : 4,
-            color = alpha(n % 193 ? MC.violet : MC.pixel, (0.15 + 0.65 * random(n * 11 + 4)) * (1 - x * 0.86));
+            color = alpha(
+              n % 193 ? MC.violet : MC.pixel,
+              (0.15 + 0.65 * random(n * 11 + 4)) * (1 - x * 0.86),
+            );
           if (!small && n % 3 === 1) parts.push({ x: X, y: Y, color, size, dx: 0, dy: 0 });
           else {
             ctx.fillStyle = color;
@@ -2252,7 +2214,9 @@ export function mountFestival(host, signal) {
     // Each hidden star is a regular keyboard and touch control.
     let finds = new Set();
     try {
-      finds = new Set(JSON.parse(localStorage.getItem("infinia-sky-3") || "[]").filter((n) => [0, 1, 2].includes(n)));
+      finds = new Set(
+        JSON.parse(localStorage.getItem("infinia-sky-3") || "[]").filter((n) => [0, 1, 2].includes(n)),
+      );
     } catch {}
     const tips = ["near the astronaut", "above the campus", "in the closing sky"];
     const status = document.createElement("span");
@@ -2277,7 +2241,11 @@ export function mountFestival(host, signal) {
       const update = () => {
         button.setAttribute(
           "aria-label",
-          (finds.has(i) ? "Star collected " : "Collect hidden star ") + tips[i] + ". " + finds.size + " of 3 found.",
+          (finds.has(i) ? "Star collected " : "Collect hidden star ") +
+            tips[i] +
+            ". " +
+            finds.size +
+            " of 3 found.",
         );
         button.setAttribute("aria-pressed", finds.has(i));
         button.title = button.getAttribute("aria-label");
@@ -2348,7 +2316,17 @@ export function mountFestival(host, signal) {
   /* Low-resolution pixel scenes. Only repaint visible skies as the visitor scrolls. */
   (() => {
     const scenes = [...host.querySelectorAll(".crossing")];
-    const { space: N, alternate: B, surface: S, plum: P, violet: V, accent: L, highlight: H, pixel: R, text: W } = MC;
+    const {
+      space: N,
+      alternate: B,
+      surface: S,
+      plum: P,
+      violet: V,
+      accent: L,
+      highlight: H,
+      pixel: R,
+      text: W,
+    } = MC;
     const skies = new Map(),
       visible = new Set();
     const tint = (a, b, x) => blend(a, b, Math.max(0, Math.min(x, 1)));
@@ -2408,7 +2386,8 @@ export function mountFestival(host, signal) {
               const strength = (1 - d) * Math.sqrt(band);
               if (strength <= 0) continue;
               const p = strength + (0.5 - rand()) * 0.32;
-              if (p > 0.28) dot(x, y, p > 0.9 ? tint(P, V, 0.19) : p > 0.7 ? P : p > 0.5 ? S : tint(B, S, 0.5));
+              if (p > 0.28)
+                dot(x, y, p > 0.9 ? tint(P, V, 0.19) : p > 0.7 ? P : p > 0.5 ? S : tint(B, S, 0.5));
               else if (rand() < strength * 0.3) dot(x, y, P);
             }
           }

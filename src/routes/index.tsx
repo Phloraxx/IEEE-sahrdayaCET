@@ -1,6 +1,5 @@
+import { publicMeta } from "@/lib/public-meta";
 import { useLoaderData, useRevalidator } from 'react-router'
-import { BRANCH_IDENTITY } from "@/lib/business-info";
-import { APP_URL } from '@/lib/constants'
 import { fetchHomeData, type HomeData } from '@/server/public/home.server'
 import { Hero } from '@/components/Hero'
 import { StarsBackground } from '@/components/ui/stars-background'
@@ -14,20 +13,13 @@ import { FloatingAction } from '@/components/FloatingAction'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { CanonicalLink } from "@/components/CanonicalLink";
 
-const description = BRANCH_IDENTITY;
+const description = "Explore IEEE Sahrdaya Student Branch at Sahrdaya College of Engineering and Technology, Kodakara, Kerala. Find events, workshops and student societies.";
 
-export const meta = () => [
-  { title: "IEEE Sahrdaya Student Branch | Technical Education in Kodakara" },
-  { name: "description", content: description },
-  { property: "og:title", content: "IEEE Sahrdaya Student Branch | Technical Education in Kodakara" },
-  { property: "og:description", content: description },
-  { property: "og:image", content: `${APP_URL}/og.png` },
-  { property: "og:url", content: `${APP_URL}/` },
-  { name: "twitter:card", content: "summary_large_image" },
-  { name: "twitter:title", content: "IEEE Sahrdaya Student Branch | Technical Education in Kodakara" },
-  { name: "twitter:description", content: description },
-  { name: "twitter:image", content: `${APP_URL}/og.png` },
-];
+export const meta = () => publicMeta({
+  path: "/",
+  title: "IEEE Sahrdaya Student Branch | Technical Education in Kodakara",
+  description,
+});
 
 export async function loader(): Promise<HomeData> {
   return fetchHomeData();
