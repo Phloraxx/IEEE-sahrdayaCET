@@ -6,22 +6,26 @@ test.describe("Infinia showcase and independent Altair archive", () => {
     const page = await context.newPage();
     try {
       await page.goto("/infinia");
-      await expect(page.getByRole("heading", { level: 1, name: "INFINIA", exact: true })).toBeVisible();
-      await expect(page.locator(".festival-cover img")).toHaveAttribute("src", "/media/infinia/lettering.svg");
-      await expect(page.locator(".infinia-scene-media video")).toHaveCount(0);
-      await expect(page.locator(".infinia-video-chapter")).toHaveCount(0);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Beyond boundaries. Into possibilities.");
+      await expect(page.getByRole("heading", { name: "Meet me at Sahrdaya." })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Hands-on workshops." })).toBeVisible();
+      await expect(page.locator(".dayFallback h3")).toHaveText(["Day 01", "Day 02"]);
+      await expect(page.locator("video, #timeline, .infinia-stat-grid")).toHaveCount(0);
+      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://ieeesahrdaya.com/infinia");
+      await page.getByRole("navigation", { name: "Festival" }).getByRole("link", {name: "Programme"}).click();
+      await expect(page.locator("#daysTitle")).toBeInViewport();
+      await page.goto("/infinia/2025");
       const footer = page.getByRole("contentinfo");
       await expect(footer.getByRole("navigation", { name: "Branch and attendee links" })).toBeVisible();
       await expect(footer.getByRole("link", { name: "Verify a certificate", exact: true })).toHaveAttribute("href", "/verify");
       await expect(footer.getByRole("img", { name: "IEEE Kerala Section", exact: true })).toHaveCount(1);
-      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://ieeesahrdaya.com/infinia");
       await expect(page.locator(".infinia-stat-grid dd")).toHaveText(["400+", "70", "15", "10+"]);
       await expect(page.locator(".infinia-vitals-stats dd")).toHaveText(["724", "270+", "150+", "12"]);
       await expect(page.getByText(/Registrations are separate from Infinia 2.0 attendance/)).toBeVisible();
       const workshop = page.locator(".infinia-workshop-grid article").first();
       await workshop.locator("summary").click();
       await expect(workshop.getByText(/63 attendees reported for this workshop/)).toBeVisible();
-      await page.getByRole("link", { name: "TechX Infinia", exact: true }).click();
+      await page.getByRole("navigation", { name: "Infinia editions" }).getByRole("link", { name: /TechX Infinia/ }).click();
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("TechX Infinia");
       await expect(page.locator(".infinia-video-chapter h2")).toHaveText(["Robot football."]);
       const editions = page.getByRole("navigation", { name: "Infinia editions" });
@@ -38,81 +42,80 @@ test.describe("Infinia showcase and independent Altair archive", () => {
     } finally { await context.close(); }
   });
 
-  test("includes every flagship edition in a newest-first timeline without JavaScript", async ({ browser }) => {
-    const context = await browser.newContext({ javaScriptEnabled: false, baseURL: test.info().project.use.baseURL });
-    try {
-      const page = await context.newPage();
-      await page.goto("/infinia");
-      await expect(page.getByRole("heading", { name: "About Infinia", exact: true })).toBeVisible();
-      await page.goto("/infinia#timeline");
-      const timeline = page.getByRole("region", { name: "Flagship timeline", exact: true });
-      await expect(timeline.getByRole("heading", { name: "Flagship timeline", exact: true })).toBeInViewport();
-      await expect(timeline.getByRole("link")).toHaveCount(4);
-      expect(await page.locator("main > :last-child").getAttribute("id")).toBe("timeline");
-      await expect(timeline.getByRole("heading", { level: 3 })).toHaveText(["Infinia 2.0", "TechX Infinia", "Altair 2.0", "Altair"]);
-      await expect(timeline.locator(".infinia-timeline-year")).toHaveText(["2025", "2024", "2023", "2022"]);
-      await expect(timeline.getByText("Programme archive", { exact: true })).toHaveCount(1);
-      // The timeline entry's accessible name is its own content (year, title,
-      // summary), not an aria-label override, so match on the visible title.
-      for (const [name, href, title] of [
-        [/2025/, "/infinia/2025", "Infinia 2.0"],
-        [/2024/, "/infinia/2024", "TechX Infinia"],
-        [/2023/, "/flagships/altair/2023", "Altair 2.0"],
-        [/2022/, "/flagships/altair/2022", "Altair"],
-      ]) {
-        await page.goto("/infinia#timeline");
-        const link = timeline.getByRole("link", { name: name! }).first();
-        await expect(link).toHaveAttribute("href", href!);
-        await link.click();
-        await expect(page).toHaveURL(new RegExp(`${href  }$`));
-        await expect(page.getByRole("heading", { level: 1 })).toHaveText(title!);
-        await expect(page.getByRole("region", { name: "Flagship timeline", exact: true })).toHaveCount(0);
-      }
-    } finally { await context.close(); }
+  test("festival links ease, focus the destination and yield to the visitor", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto("/infinia#start");
+    await expect(page.locator(".infinia3.enhanced")).toBeAttached();
+    const nav = page.getByRole("navigation", {name:"Festival"});
+    await nav.getByRole("link", {name:"Programme"}).click();
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+    await page.mouse.wheel(0, -100);
+    await expect(page.locator("#days")).not.toBeInViewport();
+    await nav.getByRole("link", {name:"Campus"}).click();
+    await expect(page.locator("#campus")).toBeFocused();
+    await expect(page.locator("#campusTitle")).toBeInViewport();
+    await expect(page).toHaveURL(/\/infinia#campus$/);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.locator('footer a[href="#start"]').click();
+    await expect(page.locator('#start')).toBeFocused();
+    expect(await page.evaluate(() => scrollY)).toEqual(0);
+    await nav.getByRole('link', {name:'Programme'}).click();
+    await page.locator('#days .switch button').last().click();
+    await expect(page.locator('#agenda .session')).toHaveCount(4);
+    await page.locator('#agenda a[href="#workshop"]').click();
+    await expect(page.locator('#workshop')).toBeFocused();
+    await page.locator('#enlarge').click();
+    await expect(page.locator('#os')).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator('#enlarge')).toBeFocused();
   });
 
-  test("festival reel respects visibility, manual pause, reduced motion and data saving", async ({ page }) => {
+  test("a programme link stays aligned as the campus and session cards load", async ({ page }) => {
+    await page.goto("/infinia#days");
+    await expect(page.locator(".infinia3.enhanced")).toBeAttached();
+    await expect(page.locator("#scene canvas.vista")).toHaveCount(2);
+    await expect.poll(() => page.locator("#days").evaluate(el =>
+      Math.abs(el.getBoundingClientRect().top - parseFloat(getComputedStyle(el).scrollMarginTop))
+    )).toBeLessThan(2);
+    await expect(page.locator("#gate")).not.toBeVisible();
+  });
+
+  test("aligns the festival logos with the branch dock and opens the labelled workshop archive", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.goto("/infinia");
-    const cover = page.locator(".festival-cover");
-    const video = cover.locator("video");
-    await expect(cover.getByRole("heading", { name: "INFINIA", exact: true })).toBeVisible();
-    await expect(video).toHaveCount(1);
-    await expect(video).toHaveAttribute("src", /\/media\/infinia\/infinia-reel\.(webm|mp4)$/);
-    await expect.poll(() => video.evaluate(v => !(v as HTMLVideoElement).paused)).toBe(true);
-    await cover.getByRole("button", { name: "Pause festival film" }).click();
-    await expect.poll(() => video.evaluate(v => (v as HTMLVideoElement).paused)).toBe(true);
-    await cover.getByRole("button", { name: "Play festival film" }).click();
-    await expect.poll(() => video.evaluate(v => !(v as HTMLVideoElement).paused)).toBe(true);
-    await page.evaluate(() => { Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" }); document.dispatchEvent(new Event("visibilitychange")); });
-    await expect.poll(() => video.evaluate(v => (v as HTMLVideoElement).paused)).toBe(true);
-    await page.evaluate(() => { Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" }); document.dispatchEvent(new Event("visibilitychange")); });
-    await expect.poll(() => video.evaluate(v => !(v as HTMLVideoElement).paused)).toBe(true);
-    await page.locator("#timeline").scrollIntoViewIfNeeded();
-    await expect.poll(() => video.evaluate(v => (v as HTMLVideoElement).paused)).toBe(true);
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto("/infinia");
-    await expect(video).not.toHaveAttribute("src", /infinia-reel/);
-    await expect(cover.getByRole("button", { name: "Play festival film" })).toBeVisible();
-    await page.emulateMedia({ reducedMotion: "no-preference" });
-    await page.addInitScript(() => Object.defineProperty(navigator, "connection", { configurable: true, value: Object.assign(new EventTarget(), { saveData: true }) }));
-    const requests: string[] = [];
-    page.on("request", request => { if (/infinia-reel\.(webm|mp4)/.test(request.url())) requests.push(request.url()); });
-    await page.reload();
-    await expect(cover.getByRole("button", { name: "Play festival film" })).toBeVisible();
-    await expect(video).not.toHaveAttribute("src", /infinia-reel/);
-    expect(requests).toEqual([]);
+    await expect(page.locator(".infinia3.intro.enhanced")).toBeAttached();
+    await expect(page.getByRole("button", { name: "Skip intro" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#gate")).toBeHidden();
+    for (const width of [768, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const centres = await page.locator(".branch-nav, #start header img").evaluateAll(nodes => nodes.map(node => {
+        const box = node.getBoundingClientRect();
+        return box.top + box.height / 2;
+      }));
+      expect(centres).toHaveLength(3);
+      expect(Math.max(...centres) - Math.min(...centres)).toBeLessThan(1);
+    }
+    const archive = page.getByRole("group", { name: /Workshop archive.*INFINIA 2.0, 2025/ });
+    await expect(archive.getByRole("link")).toHaveCount(3);
+    const photo = archive.getByRole("link", { name: /UIXOR/ });
+    await photo.click();
+    const dialog = page.getByRole("dialog", { name: /UIXOR.*2025/ });
+    await expect(dialog.getByRole("img")).toHaveAttribute("src", /2025-uixor-workshop.webp$/);
+    await page.keyboard.press("Escape");
+    await expect(photo).toBeFocused();
   });
 
-  test("festival cover retains its title and poster if playback fails", async ({ page }) => {
-    await page.route(/\/media\/infinia\/infinia-reel\.(webm|mp4)$/, route => route.abort());
+  test("the hub opens without the old festival reel", async ({ page }) => {
+    const requests: string[] = [];
+    page.on("request", request => { if (/infinia-reel\.(webm|mp4)/.test(request.url())) requests.push(request.url()); });
     await page.goto("/infinia");
-    const cover = page.locator(".festival-cover");
-    await expect(cover.getByRole("heading", { name: "INFINIA" })).toBeVisible();
-    await expect(cover.getByRole("button", { name: "Play festival film" })).toBeVisible();
-    await expect.poll(() => cover.evaluate(e => getComputedStyle(e).backgroundImage)).toContain("techx-2024-film-1.webp");
-    await expect(page.getByRole("heading", { name: "About Infinia" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Beyond boundaries. Into possibilities.");
+    await expect(page.locator(".festival-cover, .festival-film-control")).toHaveCount(0);
+    await expect(page.locator("#campusTitle")).toBeAttached();
+    expect(requests).toEqual([]);
   });
 
   test("plays sequential scenes, follows scroll and suspends inactive footage", async ({ page }) => {
@@ -421,7 +424,7 @@ test.describe("Infinia showcase and independent Altair archive", () => {
           await image.scrollIntoViewIfNeeded();
           await expect.poll(() => image.evaluate(element => (element as HTMLImageElement).complete && (element as HTMLImageElement).naturalWidth > 0)).toBe(true);
         }
-        const heights = await page.locator("main a, main button, main summary").evaluateAll(elements => elements.map(element => element.getBoundingClientRect().height));
+        const heights = await page.locator("main a:visible, main button:visible, main summary:visible").evaluateAll(elements => elements.map(element => element.getBoundingClientRect().height));
         expect(heights.every(height => height >= 44)).toBe(true);
       }
     });
