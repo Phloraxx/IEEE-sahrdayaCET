@@ -1,23 +1,16 @@
+import { publicMeta } from "@/lib/public-meta";
 import { PolicyPage } from "@/components/legal/PolicyPage";
-import { APP_URL } from "@/lib/constants";
 import { BRANCH_IDENTITY, BUSINESS_INFO, EVENT_SERVICE_DESCRIPTION } from "@/lib/business-info";
 
 const title = "About Us";
 const path = "/about";
-const description = BRANCH_IDENTITY;
+const description = "Meet the IEEE Sahrdaya Student Branch in Kodakara. Learn how students and faculty run technical programmes, support participation and lead IEEE societies.";
 
-export const meta = () => [
-  { title: `${title} | IEEE Sahrdaya Student Branch` },
-  { name: "description", content: description },
-  { property: "og:title", content: `${title} | IEEE Sahrdaya Student Branch` },
-  { property: "og:description", content: description },
-  { property: "og:url", content: `${APP_URL}${path}` },
-  { property: "og:image", content: `${APP_URL}/og.png` },
-  { name: "twitter:card", content: "summary_large_image" },
-  { name: "twitter:title", content: `${title} | IEEE Sahrdaya Student Branch` },
-  { name: "twitter:description", content: description },
-  { name: "twitter:image", content: `${APP_URL}/og.png` },
-];
+export const meta = () => publicMeta({
+  path,
+  title: `${title} | IEEE Sahrdaya Student Branch`,
+  description,
+});
 
 const intro = [BRANCH_IDENTITY];
 const sections = [

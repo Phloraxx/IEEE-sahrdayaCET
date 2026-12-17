@@ -1,10 +1,10 @@
+import { publicMeta } from "@/lib/public-meta";
 import { ArrowLeft, ArrowUpRight, CalendarDays } from "lucide-react";
 import { Link, useLoaderData } from "react-router";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { CanonicalLink } from "@/components/CanonicalLink";
 import { EVENT_SERVICE_DESCRIPTION } from "@/lib/business-info";
-import { APP_URL } from "@/lib/constants";
 import { isPastEvent } from "@/lib/event-lifecycle";
 import { formatDate } from "@/lib/dates";
 import { fetchEvents } from "@/server/public/events.server";
@@ -13,18 +13,11 @@ const title = "Programme Fees & Registration";
 const path = "/pricing";
 const description = "Find free and paid IEEE Sahrdaya programmes, registration fees in INR, discount rules and payment information.";
 
-export const meta = () => [
-  { title: `${title} | IEEE Sahrdaya Student Branch` },
-  { name: "description", content: description },
-  { property: "og:title", content: `${title} | IEEE Sahrdaya Student Branch` },
-  { property: "og:description", content: description },
-  { property: "og:url", content: `${APP_URL}${path}` },
-  { property: "og:image", content: `${APP_URL}/og.png` },
-  { name: "twitter:card", content: "summary_large_image" },
-  { name: "twitter:title", content: `${title} | IEEE Sahrdaya Student Branch` },
-  { name: "twitter:description", content: description },
-  { name: "twitter:image", content: `${APP_URL}/og.png` },
-];
+export const meta = () => publicMeta({
+  path,
+  title: `${title} | IEEE Sahrdaya Student Branch`,
+  description,
+});
 
 export async function loader() {
   const events = await fetchEvents();

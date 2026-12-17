@@ -1,23 +1,16 @@
+import { publicMeta } from "@/lib/public-meta";
 import { PolicyPage } from "@/components/legal/PolicyPage";
-import { APP_URL } from "@/lib/constants";
 import { BUSINESS_INFO } from "@/lib/business-info";
 
 const title = "Refund & Cancellation Policy";
 const path = "/refund-and-cancellation-policy";
 const description = "Cancellation and refund terms for IEEE Sahrdaya event registrations.";
 
-export const meta = () => [
-  { title: `${title} | IEEE Sahrdaya Student Branch` },
-  { name: "description", content: description },
-  { property: "og:title", content: `${title} | IEEE Sahrdaya Student Branch` },
-  { property: "og:description", content: description },
-  { property: "og:url", content: `${APP_URL}${path}` },
-  { property: "og:image", content: `${APP_URL}/og.png` },
-  { name: "twitter:card", content: "summary_large_image" },
-  { name: "twitter:title", content: `${title} | IEEE Sahrdaya Student Branch` },
-  { name: "twitter:description", content: description },
-  { name: "twitter:image", content: `${APP_URL}/og.png` },
-];
+export const meta = () => publicMeta({
+  path,
+  title: `${title} | IEEE Sahrdaya Student Branch`,
+  description,
+});
 
 const intro = [
   "This policy applies to registration fees paid through ieeesahrdaya.com for programmes organized by IEEE Sahrdaya Student Branch and its authorized societies. Event-specific terms displayed on an event page take precedence where they expressly differ from this general policy.",
