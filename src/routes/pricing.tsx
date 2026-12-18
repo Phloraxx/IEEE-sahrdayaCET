@@ -5,13 +5,13 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { CanonicalLink } from "@/components/CanonicalLink";
 import { EVENT_SERVICE_DESCRIPTION } from "@/lib/business-info";
-import { isPastEvent } from "@/lib/event-lifecycle";
+import { getEventLifecycleSnapshot } from "@/lib/event-lifecycle-snapshot";
 import { formatDate } from "@/lib/dates";
-import { fetchEvents } from "@/server/public/events.server";
+import { fetchEventsForListing } from "@/server/public/events.server";
 
 const title = "Programme Fees & Registration";
 const path = "/pricing";
-const description = "Find free and paid IEEE Sahrdaya programmes, registration fees in INR, discount rules and payment information.";
+const description = "Check registration fees in INR, discounts and payment information for IEEE Sahrdaya workshops and seminars open for registration.";
 
 export const meta = () => publicMeta({
   path,
@@ -20,13 +20,16 @@ export const meta = () => publicMeta({
 });
 
 export async function loader() {
-  const events = await fetchEvents();
+  const events = await fetchEventsForListing();
   return {
-    current: events.filter((event) => !isPastEvent(event)).sort((a, b) => Date.parse(a.date) - Date.parse(b.date)),
-    past: events.filter((event) => isPastEvent(event)).sort((a, b) => Date.parse(b.date) - Date.parse(a.date)).slice(0, 12),
+    current: events.filter((event) =>
+      /\b(workshops?|seminars?)\b/i.test(event.title) &&
+      !/\bhackathons?\b/i.test(event.title) &&
+      getEventLifecycleSnapshot(event).registration.available,
+    ).sort((a, b) => Date.parse(a.date) - Date.parse(b.date)),
   };
 }
-function EventPriceCard({ event }: { event: Awaited<ReturnType<typeof fetchEvents>>[number] }) {
+function EventPriceCard({ event }: { event: Awaited<ReturnType<typeof fetchEventsForListing>>[number] }) {
   const price = event.price > 0 ? `₹${event.price.toLocaleString("en-IN")} INR` : "Free";
   return (
     <Link to={`/events/${event.slug}`} className="group min-w-0 w-full rounded-2xl border border-gray-200 bg-white p-5 transition hover:border-ieee-blue/40 hover:shadow-sm">
@@ -46,7 +49,7 @@ function EventPriceCard({ event }: { event: Awaited<ReturnType<typeof fetchEvent
   );
 }
 export default function PricingPage() {
-  const { current, past } = useLoaderData<typeof loader>();
+  const { current } = useLoaderData<typeof loader>();
   return (
     <>
       <CanonicalLink path={path} />
@@ -65,7 +68,7 @@ export default function PricingPage() {
           </header>
           <section className="mt-10">
             <div className="flex flex-wrap items-end justify-between gap-3">
-              <div><p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-ieee-blue">Registration Fees</p><h2 className="mt-2 text-2xl font-semibold text-gray-950">Upcoming Programmes</h2></div>
+              <div><p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-ieee-blue">Registration Fees</p><h2 className="mt-2 text-2xl font-semibold text-gray-950">Workshops &amp; Seminars</h2></div>
               <Link to="/events" className="inline-flex min-h-11 items-center text-sm font-semibold text-ieee-blue hover:underline">Browse all events</Link>
             </div>
             {current.length ? (
@@ -74,19 +77,10 @@ export default function PricingPage() {
               </div>
             ) : (
               <div className="mt-5 rounded-2xl border border-dashed border-gray-300 bg-white px-5 py-10 text-center text-sm text-gray-600">
-                No upcoming programmes have been announced.
+                No workshops or seminars are currently open for registration.
               </div>
             )}
           </section>
-          {past.length > 0 && (
-            <section className="mt-12 border-t border-gray-200 pt-10">
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-gray-500">Recent programme archive</p>
-              <h2 className="mt-2 text-2xl font-semibold text-gray-950">Previous Programmes</h2>
-              <div className="mt-5 grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-3">
-                {past.map((event) => <EventPriceCard key={event.id} event={event} />)}
-              </div>
-            </section>
-          )}
           <section className="mt-12 rounded-2xl border border-gray-200 bg-white p-6 text-sm leading-7 text-gray-600">
             <h2 className="text-lg font-semibold text-gray-950">Payment Information</h2>
             <p className="mt-2">Fees are in Indian rupees (INR). “Free” means no registration fee. For registrations here, eligible IEEE member discounts and coupons do not combine. The better applicable discount determines the final amount shown before payment.</p>

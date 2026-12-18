@@ -24,7 +24,7 @@ function derivative(src: string, width: number) {
   const base = src.split('?')[0] ?? src;
   return base.replace(/\.[a-z0-9]+$/i, `-${width}w.webp`);
 }
-const formats = ['CONFERENCES', 'LECTURES', 'WORKSHOPS', 'HACKATHONS', 'SEMINARS', 'WEBINARS', 'TECH TALKS', 'BOOTCAMPS'];
+const formats = ['CONFERENCES', 'LECTURES', 'WORKSHOPS', 'SEMINARS', 'WEBINARS', 'TECH TALKS', 'BOOTCAMPS'];
 function useMarquee(paused: boolean, speed: number, reduceMotion: boolean) {
   const ref = useRef<HTMLDivElement>(null);
   const offsetRef = useRef(0);

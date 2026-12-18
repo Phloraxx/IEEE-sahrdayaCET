@@ -76,7 +76,7 @@ export const FLAGSHIPS: Flagship[] = [
     name: "Infinia",
     tagline: "Where imagination meets technology.",
     introduction: "A campus-wide meeting of ideas, hands-on technology and the people building what comes next.",
-    overview: "Infinia brings several technical disciplines into one shared experience. In 2024, nine workshop tracks met a hackathon, expos and STEM outreach. In 2025, six focused workshops connected software, hardware, design and healthcare. Across both editions, the story moves between making things, asking questions and meeting the people behind the technology.",
+    overview: "Infinia brings several technical disciplines into one shared experience. In 2024, nine workshop tracks ran alongside expos and STEM outreach. In 2025, six focused workshops connected software, hardware, design and healthcare. Across both editions, the story moves between making things, asking questions and meeting the people behind the technology.",
     theme: "Technology • Making • Community",
     cover: infinia2025Image,
     gallery: [...infinia2025Gallery, infinia2024Image, ...infinia2024Gallery],
