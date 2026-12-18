@@ -17,7 +17,7 @@ const sections = [
   {
     heading: "Engineering education in practice",
     paragraphs: [
-      "Students build practical skills through workshops, technical competitions and hackathons. Seminars and conferences bring students into conversation with engineers and researchers about innovation and professional development.",
+      "Students build practical skills through hands-on workshops and faculty-guided projects. Seminars and conferences bring students into conversation with engineers and researchers about innovation and professional development.",
       "At INFINIA 2.0, students designed a campus app in Figma, worked with Verilog on an FPGA board and explored electric vehicles through a live industry demonstration.",
     ],
   },

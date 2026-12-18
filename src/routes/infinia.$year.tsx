@@ -14,7 +14,9 @@ export const meta = ({ data }: { data?: ReturnType<typeof loader> }) => {
     path: `/infinia/${edition.year}`,
     title: `${edition.title} (${edition.year}) | IEEE Sahrdaya`,
     socialTitle: `${edition.title} · ${edition.year}`,
-    description: edition.summary,
+    description: edition.year === "2024"
+      ? "TechX Infinia 2024 archive: revisit nine workshop tracks, four expos and STEM outreach at Sahrdaya in September 2024."
+      : edition.summary,
     image: edition.image?.src,
     imageAlt: edition.image?.alt,
     parent: { name: "INFINIA", path: "/infinia" },

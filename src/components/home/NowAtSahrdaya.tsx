@@ -1,4 +1,3 @@
-import { BRANCH_IDENTITY } from "@/lib/business-info";
 import { ArrowRight, ArrowUpRight, CalendarDays, MapPin } from "lucide-react";
 import { Link } from "react-router";
 import { HomeSectionHeading } from "@/components/home/HomeSectionHeading";
@@ -57,11 +56,10 @@ export function NowAtSahrdaya({ events, societies, upcomingCount, pastCount, soc
     <section id="events" className="relative bg-white pt-20 pb-12 sm:pt-24 sm:pb-14 lg:pt-28 lg:pb-16">
       <div className="mx-auto max-w-[1320px] px-5 sm:px-6 lg:px-10">
         <HomeSectionHeading
-          
           label="Now at Sahrdaya"
           title={<>What&apos;s happening <span className="text-ieee-blue">right now.</span></>}
-          description={<p className="text-gray-700">{BRANCH_IDENTITY} Explore our engineering workshops, seminars and hackathons, register for programmes and verify certificates here.</p>}
-          action={<Link to="/events" className="group inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-gray-700 transition hover:text-ieee-blue">View programme <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" /></Link>}
+          description={<p className="text-pretty text-gray-700">Faculty-guided technical learning at Sahrdaya College of Engineering and Technology, Kodakara. Explore workshops, seminars and hands-on learning opportunities.</p>}
+          action={<Link to="/events" className="group inline-flex min-h-11 items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-gray-700 transition hover:text-ieee-blue">View programme <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" /></Link>}
         />
 
         {lead ? (

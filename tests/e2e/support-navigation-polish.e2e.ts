@@ -97,7 +97,9 @@ test.describe("public programme information without JavaScript", () => {
   test("the branch, not the college, operates the site", async ({ page }) => {
     for (const path of ["/", "/about"]) {
       await page.goto(path);
-      const identity = page.getByRole("main").getByText(/faculty-supervised technical and educational student organization/);
+      const identity = page.getByRole("main").getByText(path === "/"
+        ? "Faculty-guided technical learning at Sahrdaya College of Engineering and Technology, Kodakara. Explore workshops, seminars and hands-on learning opportunities."
+        : /faculty-supervised technical and educational student organization/);
       await expect(identity).toBeVisible();
       await expect(identity).toContainText("Sahrdaya College of Engineering and Technology");
       const documents = await page.locator('script[type="application/ld+json"]').allTextContents();
