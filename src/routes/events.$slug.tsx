@@ -129,7 +129,7 @@ export const meta = ({ data }: { data?: EventDetailData }) => {
     : event.slug === "machine-learning-workshop" ? `${event.title} (2024) · Announcement` : event.title;
   const description = event.slug === "sustainx"
     ? "SustainX: From Street to Smart City — 14 teams, three phases and practical SDG 11 ideas at IEEE Sahrdaya on 20 August 2026."
-    : htmlToPlainText(event.description) || `${event.title} at IEEE Sahrdaya Student Branch.`;
+    : eventPreview(event) || `${event.title} at IEEE Sahrdaya Student Branch.`;
   return publicMeta({
     path: `/events/${event.slug}`,
     title: `${title} | IEEE Sahrdaya`,
@@ -182,6 +182,14 @@ function physicalLocation(event: SerializableEvent) {
   };
 }
 
+function eventPreview(event: SerializableEvent) {
+  const text = htmlToPlainText(event.description);
+  if (isPastEvent(event) && /\bhackathons?\b/i.test(text)) {
+    return `Event archive · ${formatDate(event.date)}. This IEEE Sahrdaya programme has ended. Registration is closed.`;
+  }
+  return text;
+}
+
 /**
  * The Event JSON-LD document, shared by the generic detail page and the
  * SustainX story route (which renders the same record through its own
@@ -192,7 +200,7 @@ export function buildEventSchemaJson(event: SerializableEvent): string {
   const description =
     event.slug === "sustainx"
       ? "SustainX brought 14 teams together to identify local sustainability challenges, develop practical solutions and present ideas aligned with UN SDG 11."
-      : htmlToPlainText(event.description);
+      : eventPreview(event);
   const eventImageUrl = resolveEventImage(event);
   const virtualLocation = {
     "@type": "VirtualLocation",
@@ -383,7 +391,7 @@ function EventDetailPage() {
             <Link to={backHref} className="group inline-flex min-h-11 items-center gap-2 text-[11px] font-bold uppercase tracking-[0.18em] text-black/58 transition hover:text-[#00629B]">
               <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" /> {backLabel}
             </Link>
-            <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-black/58">Programme / {formatYear(event.date)}</span>
+            <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-black/58">{eventEnded ? "Archive" : "Programme"} / {formatYear(event.date)}</span>
           </div>
 
           <div className="mt-7 overflow-hidden rounded-[28px] bg-[#fffaf0] shadow-[0_34px_70px_-38px_rgba(6,17,29,0.5)] ring-1 ring-black/[0.06]">
@@ -432,7 +440,7 @@ function EventDetailPage() {
             <div className="relative flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-t border-dashed border-black/20 px-6 py-4 sm:px-9">
               <span aria-hidden="true" className="absolute -left-3 -top-3 h-6 w-6 rounded-full bg-[#f4f2ed] shadow-[inset_0_2px_6px_rgba(6,17,29,0.3)]" />
               <span aria-hidden="true" className="absolute -right-3 -top-3 h-6 w-6 rounded-full bg-[#f4f2ed] shadow-[inset_0_2px_6px_rgba(6,17,29,0.3)]" />
-              <span className="font-mono text-[9px] font-bold uppercase tracking-[0.3em] text-black/58">Registration fee</span>
+              <span className="font-mono text-[9px] font-bold uppercase tracking-[0.3em] text-black/58">{eventEnded ? "Historical fee" : "Registration fee"}</span>
               <span className="font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-black/58">
                 {event.price > 0 ? `₹${event.price}` : "Free"} · {eventEnded ? "Event completed" : availability.label}
               </span>
@@ -455,8 +463,8 @@ function EventDetailPage() {
               {hasPublishedEnd(event) && <p><strong>Ends:</strong> {formatDate(event.endDate)} · {formatEventTime(event.endDate, event.timeTbc)}</p>}
               {event.attendanceMode === "hybrid" && <p>Hybrid programme: on site and online.</p>}
               {event.attendanceMode !== "online" && event.venue && event.locationAddress && <p>{event.locationAddress}</p>}
-              {event.price > 0 && <p>The ₹{event.price.toLocaleString("en-IN")} INR registration fee covers participation and the services listed for this programme.</p>}
-              {event.externalFormUrl && <p>Registration is through an external form. Follow the organizer’s instructions for confirmation and admission.</p>}
+              {event.price > 0 && <p>The ₹{event.price.toLocaleString("en-IN")} INR registration fee {eventEnded ? "covered" : "covers"} participation and the services listed for this programme.</p>}
+              {!eventEnded && event.externalFormUrl && <p>Registration is through an external form. Follow the organizer’s instructions for confirmation and admission.</p>}
               {event.refundPolicy && <p className="whitespace-pre-wrap"><strong>Programme refund policy:</strong> {event.refundPolicy}</p>}
             </div>
             {event.description ? (

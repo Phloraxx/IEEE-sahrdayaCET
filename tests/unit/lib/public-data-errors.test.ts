@@ -153,21 +153,22 @@ describe('public data failure semantics', () => {
     await expect(registerLoader(args)).rejects.toMatchObject({ status: 503 });
   });
 
-  it('classifies past published events as history and sorts it chronologically', async () => {
+  it('lists only available workshops and seminars on pricing', async () => {
+    const open = { date: '2099-01-01T00:00:00.000Z', registration_open: 1, title: 'PCB Workshop' };
     listPublicEvents.mockResolvedValue([
-      eventRow({ id: 'older', title: 'Older published', date: '2020-01-01T00:00:00.000Z' }),
-      eventRow({ id: 'next', title: 'Upcoming', price: 250, date: '2099-01-01T00:00:00.000Z' }),
-      eventRow({
-        id: 'recent',
-        title: 'Recent completed',
-        status: 'completed',
-        date: '2025-01-01T00:00:00.000Z',
-      }),
+      eventRow({ ...open, id: 'later', title: 'Seminar on AI', date: '2099-02-01T00:00:00.000Z' }),
+      eventRow({ ...open, id: 'next', price: 250 }),
+      eventRow({ ...open, title: 'Conference' }),
+      eventRow({ ...open, title: 'Hackathon and workshop' }),
+      eventRow({ ...open, date: '2020-01-01T00:00:00.000Z' }),
+      eventRow({ ...open, status: 'completed' }),
+      eventRow({ ...open, registration_open: 0 }),
+      eventRow({ ...open, max_capacity: 10, registered_count: 10 }),
     ]);
 
     const result = await pricingLoader();
-    expect(result.current).toMatchObject([{ id: 'next', price: 250 }]);
+    expect(result.current).toMatchObject([{ id: 'next', price: 250 }, { id: 'later', price: 0 }]);
     expect(result.current[0]).not.toHaveProperty('attendeeNote');
-    expect(result.past.map((e) => e.id)).toEqual(['recent', 'older']);
+    expect(result).not.toHaveProperty('past');
   });
 });
