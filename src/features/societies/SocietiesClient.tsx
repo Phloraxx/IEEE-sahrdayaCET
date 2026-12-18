@@ -113,7 +113,7 @@ function Chapter({
     events.map((e) => (
       <Link className="sb-event" key={e.slug} to={`/events/${e.slug}`}>
         <span>
-          {e.past ? "" : "Upcoming · "}
+          {e.past ? "Archive · " : "Upcoming · "}
           {e.date.slice(0, 10)}
         </span>
         <b>{e.title}</b>

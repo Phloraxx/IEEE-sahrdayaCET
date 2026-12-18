@@ -21,8 +21,8 @@ export function HomeSectionHeading({
   const rule = inverse ? "border-white/15" : "border-gray-200";
 
   return (
-    <div className={`grid gap-7 border-t ${rule} pt-5 md:grid-cols-12 md:items-start md:gap-8`}>
-      <div className="md:col-span-8">
+    <div className={`grid gap-4 border-t ${rule} pt-5 md:grid-cols-12 md:items-start md:gap-8`}>
+      <div className="md:col-span-7 xl:col-span-8">
         <div className="flex items-center gap-3">
           {index ? <span className={`font-pixel text-[10px] ${inverse ? "text-[#58c6ff]" : "text-ieee-blue"}`}>{index}</span> : null}
           <span className={`font-mono text-[9px] font-semibold uppercase tracking-[0.2em] ${muted}`}>{label}</span>
@@ -32,8 +32,8 @@ export function HomeSectionHeading({
         </h2>
       </div>
       {(description || action) && (
-        <div className="flex flex-col items-start gap-5 md:col-span-4 md:items-start md:pt-11">
-          {description ? <div className={`max-w-sm text-sm leading-6 sm:text-base ${muted}`}>{description}</div> : null}
+        <div className="flex flex-col items-start gap-2 md:col-span-5 md:pt-7 xl:col-span-4">
+          {description ? <div className={`max-w-[46ch] text-[0.9375rem] leading-6 lg:text-base lg:leading-7 ${muted}`}>{description}</div> : null}
           {action}
         </div>
       )}

@@ -52,7 +52,7 @@ const focusAreas = [
     number: "01",
     title: "Technical confidence",
     description:
-      "Hands-on workshops, hackathons and practical exposure that help students explore emerging technologies by building with them.",
+      "Students explore emerging technologies through hands-on workshops and guided projects.",
     icon: Cpu,
   },
   {
@@ -412,7 +412,7 @@ export function WIEPage({ data }: { data: SocietyPageData }) {
               </p>
               <p className="mt-5 leading-relaxed text-white/55">
                 At Sahrdaya, that purpose becomes practical through workshops,
-                hackathons, career conversations, leadership initiatives and
+                seminars, career conversations, leadership initiatives and
                 collaborative programmes led by students and supported by
                 faculty.
               </p>

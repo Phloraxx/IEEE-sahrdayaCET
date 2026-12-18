@@ -98,7 +98,7 @@ describe("Event detail redesign invariants", () => {
   it("presents the programme fee and always has an artwork surface", () => {
     const detail = read("src/routes/events.$slug.tsx");
     expect(detail).toContain('data-testid="event-programme-hero"');
-    expect(detail).toContain("Programme / {formatYear(event.date)}");
+    expect(detail).toContain('{eventEnded ? "Archive" : "Programme"} / {formatYear(event.date)}');
     expect(detail).toContain("<EventArtworkPreview");
     expect(detail).toContain("stampInitials");
     expect(detail).toContain("Registration fee");
