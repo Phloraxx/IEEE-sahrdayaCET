@@ -8,6 +8,7 @@
  */
 import { Link, useLoaderData, useSearchParams } from "react-router";
 import type { LoaderFunctionArgs } from "react-router";
+import { useDelayedSearch } from "@/features/admin/use-delayed-search";
 import { useState } from "react";
 import { Award, Download, ExternalLink } from "lucide-react";
 
@@ -85,6 +86,13 @@ export default function AdminCertificates() {
     setSearchParams(params, { replace: true });
   };
 
+  const searchLater = useDelayedSearch((q) => update({ q, page: 1 }));
+  const [lastQuery, syncQuery] = useState(filters.q);
+  if (lastQuery !== filters.q) {
+    syncQuery(filters.q);
+    setQuery(filters.q);
+  }
+
   const exportParams = new URLSearchParams();
   for (const key of ["q", "event", "status", "type", "delivery"] as const) {
     const value = filters[key];
@@ -101,6 +109,11 @@ export default function AdminCertificates() {
             accepted
           </small>
         </div>
+        {filters.event && result.events.some(item => item.id === filters.event) && (
+          <Link className="lead" to={`/admin/events/${filters.event}?tab=certificates`}>
+            Event certificates <ExternalLink size={15} />
+          </Link>
+        )}
         <a href={`/admin/events/certificates.csv?${exportParams.toString()}`} className="lead" download>
           <Download />
           Export CSV
@@ -132,7 +145,7 @@ export default function AdminCertificates() {
           value={query}
           onChange={(value) => {
             setQuery(value);
-            update({ q: value, page: 1 });
+            searchLater(value);
           }}
           placeholder="Name, email, Credential ID or event"
         />

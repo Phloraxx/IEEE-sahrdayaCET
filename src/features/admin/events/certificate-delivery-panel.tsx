@@ -62,6 +62,7 @@ function BatchButton({ batch, active, onClick }: { batch: CertificateDeliveryBat
 }
 
 export function CertificateDeliveryPanel({
+  batchId,
   eventId,
   canView,
   canSend,
@@ -69,13 +70,14 @@ export function CertificateDeliveryPanel({
   templates,
 }: {
   eventId: string;
+  batchId: string;
   canView: boolean;
   canSend: boolean;
   canRevoke: boolean;
   templates: CertificateTemplate[];
 }) {
   const queryClient = useQueryClient();
-  const [selectedId, setSelectedId] = useState("");
+  const [selectedId, setSelectedId] = useState(batchId);
   const [lifecycle, setLifecycle] = useState<{ mode: "revoke" | "replace"; row: CertificateDeliveryRow } | null>(null);
   const batchesQuery = useQuery({
     queryKey: ["certificate-batches", eventId],
@@ -89,7 +91,7 @@ export function CertificateDeliveryPanel({
   });
   const batches = useMemo(() => batchesQuery.data?.batches ?? [], [batchesQuery.data?.batches]);
   useEffect(() => {
-    if ((!selectedId || !batches.some((batch) => batch.id === selectedId)) && batches[0]) setSelectedId(batches[0].id);
+    if (!selectedId && batches[0]) setSelectedId(batches[0].id);
   }, [batches, selectedId]);
 
   const deliveryQuery = useQuery({

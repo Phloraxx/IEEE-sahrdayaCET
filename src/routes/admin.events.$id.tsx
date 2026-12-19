@@ -1,3 +1,4 @@
+import { Disclosure } from "@/components/admin/disclosure";
 /**
  * `/admin/events/:id` — one event, all of its operations.
  *
@@ -182,26 +183,36 @@ export const loader = ({ request, params }: LoaderFunctionArgs) =>
     const permissions = operations.permissions;
     const closeout = operations.closeout;
     const allowed = allowedTabs(permissions, Boolean(closeout?.applicable));
-    const tabs = (
+    let tabs = (
       [
         "overview",
-        "settings",
-        "team",
-        "coupons",
         "attendees",
         "attendance",
         "payments",
         "certificates",
         "closeout",
+        "team",
         "activity",
+        "coupons",
+        "settings",
       ] as Tab[]
     ).filter((tab) => allowed.includes(tab));
     const requested = url.searchParams.get("tab");
+    const showFinance = Boolean(
+      operations.event.price ||
+      operations.summary.paidCount ||
+      operations.attention?.length ||
+      operations.cancellationRequests?.length ||
+      operations.coupons?.length,
+    );
+    if (!operations.event.price && !operations.coupons?.length) tabs = tabs.filter(t=>t!=="coupons");
     const registration = url.searchParams.get("registration");
     // `?registration=` now opens the shared inline detail over the Attendees
     // tab below (it previously redirected to the standalone page, losing the
     // operator's place). The standalone URL still works for deep links.
-    const tab: Tab = tabs.includes(requested as Tab) ? (requested as Tab) : "overview";
+    const tab: Tab = tabs.includes(requested as Tab)
+      ? (requested as Tab)
+      : "overview";
     // A tab the caller may not open is not a tab. Rewriting the URL keeps a
     // shared link honest about what it actually shows.
     if (requested && requested !== tab) {
@@ -240,7 +251,12 @@ export const loader = ({ request, params }: LoaderFunctionArgs) =>
         payment: url.searchParams.get("payment") ?? "",
         page,
       };
-      if (registration) extra.detail = await loadRegistrationDetail(actor, workspace, registration);
+      if (registration)
+        extra.detail = await loadRegistrationDetail(
+          actor,
+          workspace,
+          registration,
+        );
     }
 
     if (tab === "settings") {
@@ -252,27 +268,25 @@ export const loader = ({ request, params }: LoaderFunctionArgs) =>
       ]);
       extra.editor = {
         event: editor,
-        coupons: (operations.coupons ?? []).map((coupon) => ({ ...coupon, event: eventId })),
+        coupons: (operations.coupons ?? []).map((coupon) => ({
+          ...coupon,
+          event: eventId,
+        })),
         privateDetails,
         societies: societies.filter(
           (s) =>
             s.id === editor.societyId ||
             workspace.branchCapabilities.includes("events.edit") ||
             workspace.assignments.some(
-              (a) => a.scopeType === "society" && a.societyId === s.id && a.capabilities.includes("events.edit"),
+              (a) =>
+                a.scopeType === "society" &&
+                a.societyId === s.id &&
+                a.capabilities.includes("events.edit"),
             ),
         ),
       };
     }
 
-    const higherScopeManager =
-      workspace.branchCapabilities.includes("assignments.manage") ||
-      workspace.assignments.some(
-        (a) =>
-          a.scopeType === "society" &&
-          a.societyId === operations.event.society &&
-          a.capabilities.includes("assignments.manage"),
-      );
     // The overview needs counts. Only the working tab gets the underlying records.
     const flagged = operations.attention?.length ?? 0;
     const requests = operations.cancellationRequests?.length ?? 0;
@@ -289,7 +303,23 @@ export const loader = ({ request, params }: LoaderFunctionArgs) =>
       waitlistWaiting: operations.waitlist?.waiting ?? 0,
       now: Date.now(),
     });
-    return { higherScopeManager, event: operations, flagged, requests, tabs, tab, now: Date.now(), stageInfo, ...extra };
+    return {
+      showFinance,
+      mail: actor.role === "admin",
+      event: operations,
+      flagged,
+      requests,
+      tabs: tabs.filter(
+        (t) =>
+          showFinance ||
+          t === requested ||
+          !["payments", "coupons"].includes(t),
+      ),
+      tab,
+      now: Date.now(),
+      stageInfo,
+      ...extra,
+    };
   });
 
 export async function action({ request, params }: ActionFunctionArgs) {
@@ -375,11 +405,19 @@ export default function EventWorkspace() {
   const permissions = operations.permissions;
   const event = operations.event;
   const summary = operations.summary;
-  const canViewFinance = Boolean(permissions["finance.view"] || permissions["finance.manage"]);
+  const canViewFinance = Boolean(
+    permissions["finance.view"] || permissions["finance.manage"],
+  );
   const closeout = operations.closeout;
-  const waitlist = operations.waitlist ?? { waiting: 0, offered: 0, reserved: 0 };
+  const waitlist = operations.waitlist ?? {
+    waiting: 0,
+    offered: 0,
+    reserved: 0,
+  };
   const attendance = operations.attendance;
-  const attention: AdminRegistrationOperationRow[] = canViewFinance ? (operations.attention ?? []) : [];
+  const attention: AdminRegistrationOperationRow[] = canViewFinance
+    ? (operations.attention ?? [])
+    : [];
   const cancellationRequests: AdminCancellationRequest[] = canViewFinance
     ? (operations.cancellationRequests ?? [])
     : [];
@@ -387,15 +425,21 @@ export default function EventWorkspace() {
   const audit = operations.audit ?? [];
   const sessionAttendanceActive = attendance?.mode === "sessions";
   const eventStatus = String(event.status ?? "");
-  const eventCheckInActive = eventStatus === "published" && Boolean(event.checkInEnabled);
-  const eventRegistrationActive = eventStatus !== "cancelled" && !event.isArchived;
+  const eventCheckInActive =
+    eventStatus === "published" && Boolean(event.checkInEnabled);
+  const eventRegistrationActive =
+    eventStatus !== "cancelled" && !event.isArchived;
   const maxCapacity = Number(event.maxCapacity ?? 0);
   const activeSeats = Number(summary.active ?? 0);
-  const capacityPct = maxCapacity > 0 ? Math.min(100, Math.round((activeSeats / maxCapacity) * 100)) : 0;
+  const capacityPct =
+    maxCapacity > 0
+      ? Math.min(100, Math.round((activeSeats / maxCapacity) * 100))
+      : 0;
   const eventFull = maxCapacity > 0 && activeSeats >= maxCapacity;
 
   const past = isPastEvent(event, data.now) || event.status === "completed";
-  const live = event.status === "published" && !past && Date.parse(event.date) <= data.now;
+  const live =
+    event.status === "published" && !past && Date.parse(event.date) <= data.now;
   const issued = closeout?.certificateProgress.issuedCertificateCount;
   const stage = event.isArchived
     ? "Archived"
@@ -429,32 +473,51 @@ export default function EventWorkspace() {
               <Link className="text-sm text-primary" to="/admin/events">
                 Events
               </Link>
-              {data.tab !== "overview" && <span className="text-muted-foreground"> / {stage}</span>}
+              {data.tab !== "overview" && (
+                <span className="text-muted-foreground"> / {stage}</span>
+              )}
               <h1 className="my-1">{event.title}</h1>
               <small>
                 {formatDateTime(event.date)} · {event.venue || "Venue pending"}
               </small>
             </div>
             {event.status === "published" && (
-              <Link className="flex gap-2 items-center" to={`/events/${event.slug}`}>
+              <Link
+                className="flex gap-2 items-center"
+                to={`/events/${event.slug}`}
+              >
                 Public page <ArrowUpRight size={16} />
               </Link>
             )}
           </div>
           <nav className="tabs" aria-label="Event tools">
             {data.tabs.map((tab) => (
-              <button key={tab} onClick={() => setTab(tab)} aria-current={data.tab === tab ? "page" : undefined}>
+              <button
+                key={tab}
+                onClick={() => setTab(tab)}
+                aria-current={data.tab === tab ? "page" : undefined}
+              >
                 {TABS.find((t) => t.id === tab)?.label}
-                {tab === "closeout" && closeout?.blockers.length ? ` (${closeout.blockers.length})` : ""}
+                {tab === "closeout" && closeout?.blockers.length
+                  ? ` (${closeout.blockers.length})`
+                  : ""}
               </button>
             ))}
+            {data.mail && (
+              <Link className="event-mail" to={`/admin/mail?event=${id}`}>
+                Mail <ArrowUpRight size={14} />
+              </Link>
+            )}
           </nav>
         </>
       )}
       {data.tab === "overview" && (
         <section className="ev-overview" aria-label="Event stage and counts">
           {stage !== "Cancelled" && (
-            <ol className="ev-stepper" aria-label="Event stage, derived from event data">
+            <ol
+              className="ev-stepper"
+              aria-label="Event stage, derived from event data"
+            >
               {data.stageInfo.stages.map((s) => (
                 <li
                   key={s.label}
@@ -464,7 +527,11 @@ export default function EventWorkspace() {
                 >
                   <b>
                     <span className="ev-step-mark" aria-hidden="true">
-                      {s.state === "done" ? <CheckCircle2 size={14} /> : s.state === "now" ? <span className="ev-step-dot" /> : null}
+                      {s.state === "done" ? (
+                        <CheckCircle2 size={14} />
+                      ) : s.state === "now" ? (
+                        <span className="ev-step-dot" />
+                      ) : null}
                     </span>
                     <span className="ev-step-label">{s.label}</span>
                   </b>
@@ -486,7 +553,13 @@ export default function EventWorkspace() {
                 </div>
                 <div>
                   <dt>Not yet arrived</dt>
-                  <dd>{Math.max(0, Number(summary.confirmed ?? 0) - Number(summary.checkedIn ?? 0))}</dd>
+                  <dd>
+                    {Math.max(
+                      0,
+                      Number(summary.confirmed ?? 0) -
+                        Number(summary.checkedIn ?? 0),
+                    )}
+                  </dd>
                 </div>
                 {maxCapacity > 0 && (
                   <div>
@@ -498,7 +571,7 @@ export default function EventWorkspace() {
                   <dt>Waitlist</dt>
                   <dd>{waitlist.waiting}</dd>
                 </div>
-                {canViewFinance && (
+                {canViewFinance && data.showFinance && (
                   <div>
                     <dt>Collected</dt>
                     <dd>{money(summary.paidAmount || 0)}</dd>
@@ -510,28 +583,52 @@ export default function EventWorkspace() {
             )}
             {/* The single next valid action for this stage and permission set. */}
             {live && eventCheckInActive && permissions["checkin.manage"] ? (
-              <Link className="lead ev-next-action" to={`/admin/check-in?event=${id}`}>
+              <Link
+                className="lead ev-next-action"
+                to={`/admin/check-in?event=${id}`}
+              >
                 <ScanLine size={17} /> Open scan desk
               </Link>
-            ) : canViewFinance && (data.flagged || data.requests || !permissions["registrations.view"]) ? (
-              <button className="lead ev-next-action" onClick={() => setTab("payments")}>
+            ) : canViewFinance &&
+              data.tabs.includes("payments") &&
+              (data.flagged ||
+                data.requests ||
+                !permissions["registrations.view"]) ? (
+              <button
+                className="lead ev-next-action"
+                onClick={() => setTab("payments")}
+              >
                 Review payments
               </button>
             ) : data.tabs.includes("closeout") &&
-              (issued || event.status === "cancelled" || closeout?.blockers.length) ? (
-              <button className="lead ev-next-action" onClick={() => setTab("closeout")}>
+              (issued ||
+                event.status === "cancelled" ||
+                closeout?.blockers.length) ? (
+              <button
+                className="lead ev-next-action"
+                onClick={() => setTab("closeout")}
+              >
                 Review closeout
               </button>
             ) : past && permissions["certificates.view"] ? (
-              <button className="lead ev-next-action" onClick={() => setTab("certificates")}>
+              <button
+                className="lead ev-next-action"
+                onClick={() => setTab("certificates")}
+              >
                 Prepare certificates
               </button>
             ) : event.status === "draft" && permissions["events.edit"] ? (
-              <Link className="lead ev-next-action" to="?tab=settings&section=preview">
+              <Link
+                className="lead ev-next-action"
+                to="?tab=settings&section=preview"
+              >
                 Review before publishing
               </Link>
             ) : permissions["registrations.view"] ? (
-              <button className="lead ev-next-action" onClick={() => setTab("attendees")}>
+              <button
+                className="lead ev-next-action"
+                onClick={() => setTab("attendees")}
+              >
                 View registrations
               </button>
             ) : null}
@@ -539,11 +636,17 @@ export default function EventWorkspace() {
           {permissions["registrations.view"] && maxCapacity > 0 && (
             <div className="ev-capacity">
               <div className="h-1.5 bg-muted rounded-full" aria-hidden="true">
-                <div className="h-full bg-primary rounded-full" style={{ width: `${capacityPct}%` }} />
+                <div
+                  className="h-full bg-primary rounded-full"
+                  style={{ width: `${capacityPct}%` }}
+                />
               </div>
               <small>
-                {activeSeats} of {maxCapacity} seats active · {summary.pending} pending · {data.flagged}{" "}
-                flagged{canViewFinance ? ` · ${data.requests} refund requests` : ""}
+                {activeSeats} of {maxCapacity} seats active · {summary.pending}{" "}
+                pending · {data.flagged} flagged
+                {canViewFinance && data.showFinance
+                  ? ` · ${data.requests} refund requests`
+                  : ""}
               </small>
             </div>
           )}
@@ -564,24 +667,32 @@ export default function EventWorkspace() {
             <WorkflowPanel
               eventId={id}
               event={event}
-              permissions={{ ...permissions, "events.complete": past && !!permissions["events.complete"] }}
+              permissions={{
+                ...permissions,
+                "events.complete": past && !!permissions["events.complete"],
+              }}
             />
             {permissions["events.edit"] && (
-              <details className="border-t border-border py-5">
-                <summary className="cursor-pointer">Reconcile or cancel event</summary>
+              <Disclosure className="border-t border-border py-5" label={<> Reconcile or cancel event </>}>
                 <div className="mt-4 space-y-6">
                   <RecomputeButton />
                   <CancelEvent
                     title={event.title}
-                    canCancel={Boolean(permissions["events.cancel"]) && event.status !== "cancelled"}
+                    canCancel={
+                      Boolean(permissions["events.cancel"]) &&
+                      event.status !== "cancelled"
+                    }
                   />
                 </div>
-              </details>
+              </Disclosure>
             )}
           </>
         )}
         {data.tab === "closeout" && closeout && (
-          <CloseoutTab closeout={closeout} canArchive={Boolean(permissions["events.archive"])} />
+          <CloseoutTab
+            closeout={closeout}
+            canArchive={Boolean(permissions["events.archive"])}
+          />
         )}
         {data.tab === "attendees" && data.attendees && (
           <AttendeesTab
@@ -621,7 +732,11 @@ export default function EventWorkspace() {
           />
         )}
         {data.tab === "coupons" && (
-          <CouponsTab eventId={id} coupons={coupons} canManage={Boolean(permissions["events.edit"])} />
+          <CouponsTab
+            eventId={id}
+            coupons={coupons}
+            canManage={Boolean(permissions["events.edit"])}
+          />
         )}
         {data.tab === "certificates" && (
           <Suspense fallback={tabPanelFallback}>
@@ -638,7 +753,6 @@ export default function EventWorkspace() {
         {data.tab === "team" && (
           <EventTeamPanel
             eventId={id}
-            higherScopeManager={data.higherScopeManager}
             canManage={Boolean(permissions["assignments.manage"])}
           />
         )}
@@ -648,7 +762,11 @@ export default function EventWorkspace() {
             mode="edit"
             eventId={id}
             initial={data.editor.event}
-            bannerUrl={data.editor.event.banner ? `/files/events/${id}/${data.editor.event.banner}` : undefined}
+            bannerUrl={
+              data.editor.event.banner
+                ? `/files/events/${id}/${data.editor.event.banner}`
+                : undefined
+            }
             societies={data.editor.societies}
             coupons={data.editor.coupons}
             privateDetails={data.editor.privateDetails}

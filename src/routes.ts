@@ -136,7 +136,12 @@ export default [
     route("events/certificates.csv", "routes/admin.events.certificates-export.ts"),
     route("events/:id", "routes/admin.events.$id.tsx"),
     // The scan desk is an imperative tool (camera, keyboard wedge), not a report.
+    route("database", "routes/admin.database.tsx"),
+    route("mail/compose", "routes/admin.mail.compose.tsx"),
+    route("mail", "routes/admin.mail.tsx"),
+    route("schedule", "routes/admin.schedule.tsx"),
     route("check-in", "routes/admin.check-in.tsx"),
+    route("check-in/roster", "routes/admin.check-in.roster.ts"),
     // Legacy addresses, kept as redirects.
     route("payments", "routes/admin.legacy-redirect.ts", { id: "admin-legacy-payments" }),
     route("data-health", "routes/admin.legacy-redirect.ts", { id: "admin-legacy-data-health" }),

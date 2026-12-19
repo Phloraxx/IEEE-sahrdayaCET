@@ -1,3 +1,4 @@
+import { Checkbox } from "@/components/ui/checkbox";
 import { useState } from "react";
 import { Link } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -142,18 +143,18 @@ function SessionDialog({
           </div>
           <div className="space-y-2">
             <Label>Controls</Label>
-            <label className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5 text-sm">
+            <Label className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5 text-sm">
               <span>Track attendance</span>
-              <input type="checkbox" checked={form.attendanceEnabled} onChange={(e) => set("attendanceEnabled", e.target.checked)} />
-            </label>
-            <label className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5 text-sm">
+              <Checkbox checked={form.attendanceEnabled} onCheckedChange={(ticked) => set("attendanceEnabled", ticked === true)} />
+            </Label>
+            <Label className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5 text-sm">
               <span>Allow scanner check-in</span>
-              <input type="checkbox" checked={form.checkInEnabled} onChange={(e) => set("checkInEnabled", e.target.checked)} />
-            </label>
-            <label className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5 text-sm">
+              <Checkbox checked={form.checkInEnabled} onCheckedChange={(ticked) => set("checkInEnabled", ticked === true)} />
+            </Label>
+            <Label className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5 text-sm">
               <span>Required for certificate</span>
-              <input type="checkbox" checked={form.requiredForCertificate} onChange={(e) => set("requiredForCertificate", e.target.checked)} />
-            </label>
+              <Checkbox checked={form.requiredForCertificate} onCheckedChange={(ticked) => set("requiredForCertificate", ticked === true)} />
+            </Label>
           </div>
         </div>
         <DialogFooter>

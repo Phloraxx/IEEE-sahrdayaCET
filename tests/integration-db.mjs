@@ -156,7 +156,7 @@ try {
 			.prepare("SELECT count(*) AS n FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")
 			.get().n;
 		// The fixture starts short of this: the upgrade has to add the rest.
-		check(tables === 26, "the upgraded database has 26 tables", tables);
+		check(tables === 27, "the upgraded database has 27 tables", tables);
 
 		const integrity = raw.pragma("integrity_check", { simple: true });
 		check(integrity === "ok", "integrity_check", integrity);
@@ -1561,7 +1561,7 @@ try {
 		try {
 			derived = await workspace.createAssignment(chairS1, {
 				userId: "authz-grantee",
-				roleCode: "event_finance",
+				roleCode: "event_checkin",
 				scopeType: "event",
 				eventId: E1,
 				// Deliberately the *wrong* society: an event scope grant ignores it.
@@ -1671,7 +1671,7 @@ try {
 		try {
 			adminGrant = await workspace.createAssignment(admin, {
 				userId: "authz-grantee",
-				roleCode: "event_lead",
+				roleCode: "event_checkin",
 				scopeType: "event",
 				eventId: E2,
 			});
@@ -1692,6 +1692,14 @@ try {
 			"a valid admin grant is stored without a society and audited with the derived target",
 			adminGrantError ? adminGrantError.code : { adminRow, auditAfter },
 		);
+
+		// Completed grants are revoked so the subsequent concurrency tests start clean.
+		if (adminGrant) await workspace.deactivateAssignment(admin, adminGrant.assignment.id);
+		if (derived) await workspace.deactivateAssignment(admin, derived.assignment.id);
+		for (const roleCode of ["event_lead", "event_finance", "event_content"]) {
+			const code = await workspace.createAssignment(admin, {userId:"authz-grantee",roleCode,scopeType:"event",eventId:E2}).then(() => "created", err => err.code);
+			check(code === "RETIRED_ASSIGNMENT", `new ${roleCode} grants are retired even for admins`,code);
+		}
 
 		// --- an archived event takes no grant but stays revocable -------------
 		await query("UPDATE events SET is_deleted = 1 WHERE id = ?", [E1]);
@@ -1746,12 +1754,12 @@ try {
 
 		// --- concurrency: a grant never uses authority a queued revoke removed
 		const [raceGrant, raceRevoke] = await Promise.allSettled([
-			workspace.createAssignment(raceActor, { userId: "authz-grantee", roleCode: "event_content", scopeType: "event", eventId: E1 }),
+			workspace.createAssignment(raceActor, { userId: "authz-grantee", roleCode: "event_checkin", scopeType: "event", eventId: E1 }),
 			workspace.deactivateAssignment(admin, "authz-asg-race"),
 		]);
 		const raceRow = await assignmentRow("authz-asg-race");
 		const raceGranted = await countRows(
-			"SELECT COUNT(*) AS n FROM organization_assignments WHERE user_id = 'authz-grantee' AND role_code = 'event_content' AND event_id = ? AND active = 1",
+			"SELECT COUNT(*) AS n FROM organization_assignments WHERE user_id = 'authz-grantee' AND role_code = 'event_checkin' AND event_id = ? AND active = 1",
 			[E1],
 		);
 		const raceOutcome = raceGrant.status === "fulfilled" ? "created" : raceGrant.reason?.code;
@@ -1920,6 +1928,10 @@ try {
 			"a cancelled registration cannot be checked in", notConfirmed?.code);
 
 		// --- corrections: append-only, reason required ------------------------
+		const volunteerDecision = await attendance.correctAttendance({id:"u-plain",role:"execom"},{
+			registrationId:"reg-att-1", sessionId, action:"manual_remove", note:"mistake"
+		}).then(()=>"allowed",err=>err.code);
+		check(volunteerDecision === "FORBIDDEN", "Execom cannot reverse a recorded scan",volunteerDecision);
 		let noNote = null;
 		try {
 			await attendance.correctAttendance(adminActor, {

@@ -23,8 +23,10 @@
     "test:e2e:browser": "node tests/ci/browser-lane.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/dm-sans": "^5.3.1",
     "@fontsource-variable/geist": "^5.2.9",
     "@fontsource/caveat": "^5.2.8",
+    "@fontsource/instrument-serif": "^5.3.1",
     "@fontsource/press-start-2p": "^5.2.7",
     "@react-router/express": "7.18.7",
     "@react-router/node": "7.18.7",

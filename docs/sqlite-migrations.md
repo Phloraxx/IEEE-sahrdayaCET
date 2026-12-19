@@ -55,16 +55,18 @@ and `sqlite_master` alone — no writes until the plan is decided:
 | --- | --- |
 | No tables (or only unrelated ones) | **create**: apply `schema.sql`, stamp the version |
 | `user_version = 1`, `2` or `3` (any shape) | refuse `DB_TOO_OLD`: restore a backup from a supported build |
-| `user_version = 4`, exactly the v4 shape | **upgrade**: `v4 → v5 → v6` in one transaction |
+| `user_version = 4`, exactly the v4 shape | **upgrade**: `v4 → v5 → v6 → v7` in one transaction |
 | `user_version = 4`, not the v4 shape | refuse `DB_SHAPE_INVALID` |
-| `user_version = 5`, exactly the v5 shape | **upgrade**: `v5 → v6` (adds `rate_buckets`) in one transaction |
+| `user_version = 5`, exactly the v5 shape | **upgrade**: `v5 → v6 → v7` (adds `rate_buckets`) in one transaction |
 | `user_version = 5`, shape mismatch (incl. blog tables retained) | refuse `DB_SHAPE_INVALID` |
-| `user_version = 6`, current v6 shape | **none**: already current |
+| `user_version = 6`, shipped v6 shape | **upgrade**: `v6 → v7` in one transaction |
+| `user_version = 7`, current v7 shape | **none**: already current |
 | `user_version = 0`, already a v4 shape | **review**: upgrade, then stamp |
-| `user_version = 0`, already the v5 shape | **review**: `v5 → v6`, then stamp |
-| `user_version = 0`, already the v6 shape | **review**: stamp only (rows untouched) |
+| `user_version = 0`, already the v5 shape | **review**: `v5 → v6 → v7`, then stamp |
+| `user_version = 0`, already the v6 shape | **review**: `v6 → v7`, then stamp |
+| `user_version = 0`, already the v7 shape | **review**: stamp only (rows untouched) |
 | `user_version = 0`, this app's tables but no named shape | refuse `DB_UNRECOGNISED` |
-| `user_version > 6` | refuse `DB_NEWER_THAN_BUILD` |
+| `user_version > 7` | refuse `DB_NEWER_THAN_BUILD` |
 | Any other file with tables of its own | refuse `DB_UNRECOGNISED` |
 
 Each step runs as `BEGIN IMMEDIATE … COMMIT` with `PRAGMA foreign_keys = OFF`
@@ -251,3 +253,12 @@ not upgraded.
 `integration-migrate.mjs`, `integration-migrate-schema.mjs` and
 `integration-storage-guard.mjs`. The CI `integration` job runs the same script,
 so a suite added here is covered without a second workflow edit.
+
+## Branch Desk: v6 → v7
+
+This step widens the `users.role` and `notification_outbox.kind` checks and adds
+`announcements` and a nullable `notification_outbox.announcement_id`. The two
+constrained tables are copied transactionally by column name. Unknown columns,
+indexes and triggers on these tables require review before the step can complete.
+A rollback to v6 requires a verified pre-upgrade backup, not a version edit.
+See [Branch Desk operations](branch-desk.md) for cutover checks.

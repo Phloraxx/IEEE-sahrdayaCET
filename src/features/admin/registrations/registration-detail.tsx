@@ -1,8 +1,12 @@
-import { Fragment } from "react";
+import { Disclosure } from "@/components/admin/disclosure";
+import { Fragment, useState } from "react";
 import { Link } from "react-router";
 import type { AdminRegistrationRow } from "@/server/admin/service";
 import type { RegistrationAdminAction } from "@/server/admin/operations-types";
 import {
+  ArrowUpRight,
+  Check,
+  Copy,
   BadgeCheck,
   CreditCard,
   Mail,
@@ -15,7 +19,8 @@ import {
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { RecordSheet } from "@/components/admin/record-sheet";
+import { Avatar } from "radix-ui";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { ConfirmButton } from "@/components/admin/confirm-button";
 import { formatDateTimeCell } from "@/lib/dates";
@@ -33,19 +38,28 @@ interface PayGateRecordData {
   reviewReason: string;
 }
 
-function paymentDataValue(data: Record<string, unknown> | null | undefined, key: string): unknown {
+function paymentDataValue(
+  data: Record<string, unknown> | null | undefined,
+  key: string,
+): unknown {
   return data && typeof data === "object" ? data[key] : undefined;
 }
 
-function getPayGateRecordData(data: Record<string, unknown> | null | undefined): PayGateRecordData | null {
+function getPayGateRecordData(
+  data: Record<string, unknown> | null | undefined,
+): PayGateRecordData | null {
   const provider = String(paymentDataValue(data, "provider") || "");
   if (provider !== "paygate" && provider !== "legacy_paygate") return null;
   return {
     provider,
-    providerStatus: String(paymentDataValue(data, "providerStatus") || "not_initialized"),
+    providerStatus: String(
+      paymentDataValue(data, "providerStatus") || "not_initialized",
+    ),
     paymentId: String(paymentDataValue(data, "paymentId") || ""),
-    requestedAmountPaise: Number(paymentDataValue(data, "requestedAmountPaise")) || 0,
-    payableAmountPaise: Number(paymentDataValue(data, "payableAmountPaise")) || 0,
+    requestedAmountPaise:
+      Number(paymentDataValue(data, "requestedAmountPaise")) || 0,
+    payableAmountPaise:
+      Number(paymentDataValue(data, "payableAmountPaise")) || 0,
     payableAmount: String(paymentDataValue(data, "payableAmount") || ""),
     expiresAt: String(paymentDataValue(data, "expiresAt") || ""),
     paidAt: String(paymentDataValue(data, "paidAt") || ""),
@@ -55,22 +69,41 @@ function getPayGateRecordData(data: Record<string, unknown> | null | undefined):
 }
 
 function formatPaise(value: number): string {
-  return Number.isFinite(value) && value > 0 ? `₹${(value / 100).toFixed(2)}` : "—";
+  return Number.isFinite(value) && value > 0
+    ? `₹${(value / 100).toFixed(2)}`
+    : "—";
 }
 
 export interface RegistrationNotificationState {
   ticketAvailable: boolean;
   receiptAvailable: boolean;
   notifications: {
-    ticket: { status: string; attempts: number; sentAt: string; lastError: string } | null;
-    receipt: { status: string; attempts: number; sentAt: string; lastError: string } | null;
+    ticket: {
+      status: string;
+      attempts: number;
+      sentAt: string;
+      lastError: string;
+    } | null;
+    receipt: {
+      status: string;
+      attempts: number;
+      sentAt: string;
+      lastError: string;
+    } | null;
   };
 }
 
 interface RegistrationDetailProps {
   registration: AdminRegistrationRow;
   notifications: RegistrationNotificationState | null;
-  permissions: { viewProfile: boolean; viewFinance: boolean; finance: boolean; checkIn: boolean; manage: boolean };
+  permissions: {
+    viewProfile: boolean;
+    viewFinance: boolean;
+    finance: boolean;
+    checkIn: boolean;
+    sessionCheckIn: boolean;
+    manage: boolean;
+  };
   pending: boolean;
   onCommand: (action: RegistrationAdminAction) => void;
   onResend: (kind: "ticket" | "receipt") => void;
@@ -107,40 +140,41 @@ export function RegistrationDetailDialog({
   error?: string;
 }) {
   return (
-    <Dialog open={Boolean(detail)} onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-3xl" aria-describedby={undefined}>
-        {detail && (
-          <>
-            <DialogHeader>
-              <DialogTitle className="sr-only">
-                Registration for {detail.registration.userName || detail.registration.userEmail}
-              </DialogTitle>
-              <DialogDescription className="sr-only">
-                Ticket, payment, notification history and permitted actions for this registration.
-              </DialogDescription>
-            </DialogHeader>
-            {message && (
-              <p role="status" className="rounded-md border border-success/30 bg-success/5 px-3 py-2 text-sm text-success">
-                {message}
-              </p>
-            )}
-            {error && (
-              <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
-                {error}
-              </p>
-            )}
-            <RegistrationDetail
-              registration={detail.registration}
-              notifications={detail.notifications}
-              permissions={detail.permissions}
-              pending={pending}
-              onCommand={onCommand}
-              onResend={onResend}
-            />
-          </>
-        )}
-      </DialogContent>
-    </Dialog>
+    <RecordSheet
+      title="Registration details"
+      icon={<Ticket size={19} />}
+      onClose={onClose}
+      registrationId={detail?.registration.id}
+    >
+      {detail && (
+        <div key={detail.registration.id}>
+          {message && (
+            <p
+              role="status"
+              className="rounded-md border border-success/30 bg-success/5 px-3 py-2 text-sm text-success"
+            >
+              {message}
+            </p>
+          )}
+          {error && (
+            <p
+              role="alert"
+              className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+            >
+              {error}
+            </p>
+          )}
+          <RegistrationDetail
+            registration={detail.registration}
+            notifications={detail.notifications}
+            permissions={detail.permissions}
+            pending={pending}
+            onCommand={onCommand}
+            onResend={onResend}
+          />
+        </div>
+      )}
+    </RecordSheet>
   );
 }
 
@@ -160,15 +194,31 @@ export function RegistrationDetail({
   onCommand,
   onResend,
 }: RegistrationDetailProps) {
-  const canViewFinance = permissions.viewFinance;
+  const canViewFinance =
+    permissions.viewFinance &&
+    Boolean(
+      reg.manualReview ||
+      reg.internalNotes ||
+      reg.manualConfirmation ||
+      getPayGateRecordData(reg.paymentData) ||
+      reg.amount ||
+      reg.discountAmount ||
+      (reg.paymentStatus &&
+        !["not_required", "free"].includes(reg.paymentStatus)),
+    );
   const canFinance = permissions.finance;
   const canCheckIn = permissions.checkIn;
   const canManage = permissions.manage;
 
-  const payGateRecord = canViewFinance ? getPayGateRecordData(reg.paymentData) : null;
+  const payGateRecord = canViewFinance
+    ? getPayGateRecordData(reg.paymentData)
+    : null;
   const needsResolution =
     canViewFinance &&
-    Boolean(reg.manualReview || (reg.registrationStatus === "cancelled" && reg.paymentStatus === "paid"));
+    Boolean(
+      reg.manualReview ||
+      (reg.registrationStatus === "cancelled" && reg.paymentStatus === "paid"),
+    );
 
   return (
     <div className="registration-story grid gap-4">
@@ -177,61 +227,78 @@ export function RegistrationDetail({
           <CardContent className="flex gap-3 p-5">
             <TriangleAlert className="mt-0.5 h-5 w-5 shrink-0 text-warning" />
             <div className="min-w-0 flex-1">
-              <p className="font-semibold">This registration needs an organizer decision</p>
+              <p className="font-semibold">
+                This registration needs an organizer decision
+              </p>
               <p className="mt-1 text-sm leading-6 text-muted-foreground">
                 {reg.reviewReason ||
                   payGateRecord?.reviewReason ||
                   "The registration is cancelled but the payment is recorded as paid."}
               </p>
               <Button variant="outline" size="sm" className="mt-3" asChild>
-                <Link to={`/admin/events/${reg.eventId}?tab=payments`}>Review event payments</Link>
+                <Link to={`/admin/events/${reg.eventId}?tab=payments`}>
+                  Review event payments
+                </Link>
               </Button>
             </div>
           </CardContent>
         </Card>
       )}
 
-      {/* Identity + actions */}
-      <Card>
-        <CardContent className="grid gap-5 p-0 md:flex md:items-start md:justify-between">
-          <div className="min-w-0">
-            <p className="text-xs font-medium uppercase tracking-[0.18em] text-primary">Attendee</p>
-            <h1 className="mt-1">{reg.userName || reg.userEmail}</h1>
-            <small>Registration {reg.id}</small>
-            <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
-              <span className="inline-flex items-center gap-1.5">
-                <Mail className="h-3.5 w-3.5" /> {reg.userEmail || "—"}
-              </span>
-              {reg.userPhone && (
-                <span className="inline-flex items-center gap-1.5">
-                  <Phone className="h-3.5 w-3.5" /> {reg.userPhone}
-                </span>
-              )}
-              <span className="inline-flex items-center gap-1.5 font-mono">
-                <Ticket className="h-3.5 w-3.5" /> {reg.ticketId || "—"}
-              </span>
-            </div>
+      <section className="pass-card">
+        <div className="pass-person">
+          <Avatar.Root className="pass-avatar" aria-hidden="true">
+            <Avatar.Fallback>
+              {(reg.userName || reg.userEmail || "?")
+                .trim()
+                .split(/\s+/)
+                .slice(0, 2)
+                .map((part) => part[0])
+                .join("")
+                .toUpperCase()}
+            </Avatar.Fallback>
+          </Avatar.Root>
+          <div>
+            <h1>{reg.userName || reg.userEmail}</h1>
+            <p>{reg.eventTitle}</p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {canFinance &&
-              reg.registrationStatus === "pending" &&
-              reg.paymentStatus === "pending" &&
-              (reg.amount ?? 0) > 0 && (
-                <ConfirmButton
-                  label="Confirm payment"
-                  confirmMessage={`Confirm ₹${reg.amount ?? 0} received? This will issue the ticket and queue the confirmation and receipt emails.`}
-                  icon={<BadgeCheck className="h-3.5 w-3.5" />}
-                  className="border-success/30 text-success hover:bg-success/8"
-                  onConfirm={() => {
-                    onCommand("confirm-payment");
-                    return true;
-                  }}
-                  disabled={pending}
-                />
-              )}
-            {canCheckIn && !reg.checkedIn && reg.registrationStatus === "confirmed" && (
+        </div>
+        <div className="pass-contact">
+          <span>
+            <Mail size={15} />
+            {reg.userEmail || "—"}
+          </span>
+          {reg.userPhone && (
+            <span>
+              <Phone size={15} />
+              {reg.userPhone}
+            </span>
+          )}
+        </div>
+        {reg.ticketId && <TicketCode value={reg.ticketId} />}
+        <div className="pass-actions">
+          {canFinance &&
+            reg.registrationStatus === "pending" &&
+            reg.paymentStatus === "pending" &&
+            (reg.amount ?? 0) > 0 && (
+              <ConfirmButton
+                label="Confirm payment"
+                confirmMessage={`Confirm ₹${reg.amount ?? 0} received? This will issue the ticket and queue the confirmation and receipt emails.`}
+                icon={<BadgeCheck className="h-3.5 w-3.5" />}
+                className="border-success/30 text-success hover:bg-success/8"
+                onConfirm={() => {
+                  onCommand("confirm-payment");
+                  return true;
+                }}
+                disabled={pending}
+              />
+            )}
+          {canCheckIn &&
+            !reg.checkedIn &&
+            reg.registrationStatus === "confirmed" && (
               <ConfirmButton
                 label="Check in"
+                className="pass-admit"
                 confirmMessage={`Record attendance for ${reg.userName} at ${reg.eventTitle}?`}
                 icon={<UserCheck className="h-3.5 w-3.5" />}
                 onConfirm={() => {
@@ -241,14 +308,25 @@ export function RegistrationDetail({
                 disabled={pending}
               />
             )}
-            <Button variant="outline" asChild>
-              <Link to={`/admin/events/${reg.eventId}`}>Event workspace</Link>
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-
-      <dl className="grid grid-cols-2 gap-5 border-y border-border py-3 sm:flex sm:gap-14">
+          {permissions.sessionCheckIn &&
+            reg.registrationStatus === "confirmed" && (
+              <Button asChild>
+                <Link
+                  to={`/admin/check-in?event=${encodeURIComponent(reg.eventId)}`}
+                >
+                  <UserCheck size={15} />
+                  Open check-in
+                </Link>
+              </Button>
+            )}
+          <Button variant="outline" asChild>
+            <Link to={`/admin/events/${reg.eventId}`}>
+              Event workspace <ArrowUpRight size={15} />
+            </Link>
+          </Button>
+        </div>
+      </section>
+      <dl className="pass-facts">
         <div>
           <dt>Status</dt>
           <dd className="mt-2">
@@ -265,11 +343,15 @@ export function RegistrationDetail({
         )}
         <div>
           <dt>Checked in</dt>
-          <dd className="mt-2 font-semibold">{reg.checkedIn ? "Yes" : "No"}</dd>
+          <dd className="mt-2 font-semibold">
+            {reg.checkedIn ? <span className="text-success">Yes</span> : "No"}
+          </dd>
         </div>
         <div>
           <dt>Source</dt>
-          <dd className="mt-2 font-semibold">{reg.registrationSource === "admin" ? "Manual" : "Self-service"}</dd>
+          <dd className="mt-2 font-semibold">
+            {reg.registrationSource === "admin" ? "Manual" : "Self-service"}
+          </dd>
         </div>
       </dl>
       {notifications && (
@@ -281,7 +363,7 @@ export function RegistrationDetail({
                 Email delivery
               </p>
             </div>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <div className="mt-3 grid gap-3">
               {(
                 [
                   [
@@ -299,77 +381,86 @@ export function RegistrationDetail({
                     ReceiptText,
                   ],
                 ] as const
-              ).map(([kind, label, state, available, Icon]) => (
-                <div key={kind} className="rounded-xl border border-border p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <Icon className="h-4 w-4 text-primary" />
-                        <p className="text-sm font-semibold">{label}</p>
+              )
+                .filter(
+                  ([kind, , state, available]) =>
+                    kind === "ticket" || available || state,
+                )
+                .map(([kind, label, state, available, Icon]) => (
+                  <div key={kind} className="rounded-xl bg-muted p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <Icon className="h-4 w-4 text-primary" />
+                          <p className="text-sm font-semibold">{label}</p>
+                        </div>
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          {state?.status === "sent"
+                            ? `Sent${state.sentAt ? ` · ${formatDateTimeCell(state.sentAt)}` : ""}`
+                            : state?.status === "failed"
+                              ? `Failed after ${state.attempts} attempt${state.attempts === 1 ? "" : "s"}`
+                              : state?.status
+                                ? state.status.charAt(0).toUpperCase() +
+                                  state.status.slice(1)
+                                : available
+                                  ? "Not queued yet"
+                                  : "Not available"}
+                        </p>
                       </div>
-                      <p className="mt-2 text-xs text-muted-foreground">
-                        {state?.status === "sent"
-                          ? `Sent${state.sentAt ? ` · ${formatDateTimeCell(state.sentAt)}` : ""}`
-                          : state?.status === "failed"
-                            ? `Failed after ${state.attempts} attempt${state.attempts === 1 ? "" : "s"}`
-                            : state?.status
-                              ? state.status.charAt(0).toUpperCase() + state.status.slice(1)
-                              : available
-                                ? "Not queued yet"
-                                : "Not available"}
-                      </p>
+                      {available && (
+                        <Button
+                          variant="outline"
+                          type="button"
+                          onClick={() => onResend(kind as "ticket" | "receipt")}
+                          disabled={pending}
+                          className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold hover:bg-muted disabled:opacity-50"
+                        >
+                          Resend
+                        </Button>
+                      )}
                     </div>
-                    {available && (
-                      <button
-                        type="button"
-                        onClick={() => onResend(kind as "ticket" | "receipt")}
-                        disabled={pending}
-                        className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold hover:bg-muted disabled:opacity-50"
-                      >
-                        Resend
-                      </button>
+                    {state?.lastError && (
+                      <p className="mt-3 break-words rounded-lg bg-destructive/5 px-3 py-2 text-xs text-destructive">
+                        {state.lastError}
+                      </p>
                     )}
                   </div>
-                  {state?.lastError && (
-                    <p className="mt-3 break-words rounded-lg bg-destructive/5 px-3 py-2 text-xs text-destructive">
-                      {state.lastError}
-                    </p>
-                  )}
-                </div>
-              ))}
+                ))}
             </div>
           </CardContent>
         </Card>
       )}
 
       {permissions.viewProfile && (
-        <Card>
-          <CardContent className="p-0">
-            <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
-              Academic & membership
-            </p>
-            <dl className="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[max-content_1fr]">
-              <dt className="text-muted-foreground">Programme</dt>
-              <dd className="font-medium">
-                {reg.programme || "—"}
-                {reg.programmeCode && (
-                  <span className="ml-2 font-mono text-xs text-muted-foreground">{reg.programmeCode}</span>
-                )}
-              </dd>
-              <dt className="text-muted-foreground">Semester</dt>
-              <dd className="font-medium">
-                {reg.semester || "—"}
-                {reg.studyYear ? (
-                  <span className="ml-2 text-xs text-muted-foreground">Year {reg.studyYear}</span>
-                ) : null}
-              </dd>
-              <dt className="text-muted-foreground">IEEE member</dt>
-              <dd>{reg.ieeeMember ? "Yes" : "No"}</dd>
-              <dt className="text-muted-foreground">Membership ID</dt>
-              <dd className="font-mono text-xs">{reg.ieeeMemberId || "—"}</dd>
-            </dl>
-          </CardContent>
-        </Card>
+        <Disclosure
+          label="Academic & membership"
+          defaultOpen={Boolean(reg.programme || reg.semester || reg.ieeeMember)}
+        >
+          <dl className="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[max-content_1fr]">
+            <dt className="text-muted-foreground">Programme</dt>
+            <dd className="font-medium">
+              {reg.programme || "—"}
+              {reg.programmeCode && (
+                <span className="ml-2 font-mono text-xs text-muted-foreground">
+                  {reg.programmeCode}
+                </span>
+              )}
+            </dd>
+            <dt className="text-muted-foreground">Semester</dt>
+            <dd className="font-medium">
+              {reg.semester || "—"}
+              {reg.studyYear ? (
+                <span className="ml-2 text-xs text-muted-foreground">
+                  Year {reg.studyYear}
+                </span>
+              ) : null}
+            </dd>
+            <dt className="text-muted-foreground">IEEE member</dt>
+            <dd>{reg.ieeeMember ? "Yes" : "No"}</dd>
+            <dt className="text-muted-foreground">Membership ID</dt>
+            <dd className="font-mono text-xs">{reg.ieeeMemberId || "—"}</dd>
+          </dl>
+        </Disclosure>
       )}
 
       {canViewFinance && (
@@ -387,7 +478,11 @@ export function RegistrationDetail({
               <dt className="text-muted-foreground">Provider status</dt>
               <dd className="font-medium">{reg.providerStatus || "—"}</dd>
               <dt className="text-muted-foreground">Confirmation</dt>
-              <dd>{reg.manualConfirmation ? "Admin confirmed" : "Provider / automatic"}</dd>
+              <dd>
+                {reg.manualConfirmation
+                  ? "Admin confirmed"
+                  : "Provider / automatic"}
+              </dd>
               <dt className="text-muted-foreground">Internal note</dt>
               <dd className="break-words">{reg.internalNotes || "—"}</dd>
             </dl>
@@ -401,14 +496,20 @@ export function RegistrationDetail({
             <div className="flex items-center gap-2">
               <CreditCard className="h-4 w-4 text-primary" />
               <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
-                {payGateRecord.provider === "legacy_paygate" ? "Legacy PayGate record" : "PayGate payment record"}
+                {payGateRecord.provider === "legacy_paygate"
+                  ? "Legacy PayGate record"
+                  : "PayGate payment record"}
               </p>
             </div>
             <dl className="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[max-content_1fr]">
               <dt className="text-muted-foreground">Provider status</dt>
-              <dd className="font-medium text-foreground">{payGateRecord.providerStatus}</dd>
+              <dd className="font-medium text-foreground">
+                {payGateRecord.providerStatus}
+              </dd>
               <dt className="text-muted-foreground">Payment ID</dt>
-              <dd className="break-all font-mono text-xs text-foreground">{payGateRecord.paymentId || "—"}</dd>
+              <dd className="break-all font-mono text-xs text-foreground">
+                {payGateRecord.paymentId || "—"}
+              </dd>
               <dt className="text-muted-foreground">Registration amount</dt>
               <dd className="font-mono tabular-nums text-foreground">
                 {formatPaise(payGateRecord.requestedAmountPaise)}
@@ -434,7 +535,9 @@ export function RegistrationDetail({
 
       {/* Money block */}
       {canViewFinance &&
-        ((reg.amount ?? 0) > 0 || (reg.discountAmount ?? 0) > 0 || (reg.discountSource ?? "none") !== "none") && (
+        ((reg.amount ?? 0) > 0 ||
+          (reg.discountAmount ?? 0) > 0 ||
+          (reg.discountSource ?? "none") !== "none") && (
           <div className="grid gap-4 sm:grid-cols-2">
             <Card>
               <CardContent className="p-5">
@@ -448,7 +551,9 @@ export function RegistrationDetail({
             </Card>
             <Card>
               <CardContent className="p-5">
-                <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Discount</p>
+                <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  Discount
+                </p>
                 <p className="mt-1.5 text-sm font-medium text-foreground">
                   {reg.discountSource === "ieee_member"
                     ? "IEEE member"
@@ -457,7 +562,9 @@ export function RegistrationDetail({
                       : "None"}
                 </p>
                 {(reg.discountAmount ?? 0) > 0 && (
-                  <p className="mt-1 text-xs text-muted-foreground">₹{reg.discountAmount ?? 0} off</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    ₹{reg.discountAmount ?? 0} off
+                  </p>
                 )}
               </CardContent>
             </Card>
@@ -467,39 +574,48 @@ export function RegistrationDetail({
       {/* Event + timeline */}
       <Card>
         <CardContent className="p-0">
-          <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">Event</p>
-          <h3 className="mt-1 text-lg font-semibold tracking-tight">
-            <Link to={`/admin/events/${reg.eventId}`} className="hover:underline">
-              {reg.eventTitle || "—"}
-            </Link>
-          </h3>
-          <dl className="mt-4 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-2 text-sm border-t border-border pt-4">
+          <p className="text-sm font-semibold">Registration history</p>
+          <dl className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
+            <dt className="text-muted-foreground">Record ID</dt>
+            <dd>{reg.id}</dd>
             <dt className="text-muted-foreground">Registered</dt>
-            <dd className="font-mono tabular-nums text-foreground">{formatDateTimeCell(reg.createdAt)}</dd>
+            <dd className="font-mono tabular-nums text-foreground">
+              {formatDateTimeCell(reg.createdAt)}
+            </dd>
             <dt className="text-muted-foreground">Checked in</dt>
-            <dd className="font-mono tabular-nums text-foreground">{formatDateTimeCell(reg.checkedInAt)}</dd>
+            <dd className="font-mono tabular-nums text-foreground">
+              {formatDateTimeCell(reg.checkedInAt)}
+            </dd>
           </dl>
         </CardContent>
       </Card>
 
       {/* Form responses */}
-      {reg.formResponses && typeof reg.formResponses === "object" && Object.keys(reg.formResponses).length > 0 && (
-        <Card>
-          <CardContent className="p-0">
-            <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">Form responses</p>
-            <dl className="mt-3 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-2 text-sm">
-              {Object.entries(reg.formResponses as Record<string, unknown>).map(([k, v]) => (
-                <Fragment key={k}>
-                  <dt className="text-muted-foreground capitalize">{k}</dt>
-                  <dd className="text-foreground break-words">
-                    {typeof v === "string" || typeof v === "number" ? String(v) : JSON.stringify(v)}
-                  </dd>
-                </Fragment>
-              ))}
-            </dl>
-          </CardContent>
-        </Card>
-      )}
+      {reg.formResponses &&
+        typeof reg.formResponses === "object" &&
+        Object.keys(reg.formResponses).length > 0 && (
+          <Card>
+            <CardContent className="p-0">
+              <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
+                Form responses
+              </p>
+              <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                {Object.entries(
+                  reg.formResponses as Record<string, unknown>,
+                ).map(([k, v]) => (
+                  <Fragment key={k}>
+                    <dt className="text-muted-foreground capitalize">{k}</dt>
+                    <dd className="text-foreground break-words">
+                      {typeof v === "string" || typeof v === "number"
+                        ? String(v)
+                        : JSON.stringify(v)}
+                    </dd>
+                  </Fragment>
+                ))}
+              </dl>
+            </CardContent>
+          </Card>
+        )}
       {canManage &&
         reg.registrationStatus !== "cancelled" &&
         reg.paymentStatus !== "paid" &&
@@ -516,6 +632,32 @@ export function RegistrationDetail({
             disabled={pending}
           />
         )}
+    </div>
+  );
+}
+
+function TicketCode({ value }: { value: string }) {
+  const [result, setResult] = useState("");
+  return (
+    <div className="pass-ticket">
+      <Ticket size={17} />
+      <code>{value}</code>
+      <Button
+        variant="ghost"
+        type="button"
+        aria-label="Copy ticket code"
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(value);
+            setResult("Copied");
+          } catch {
+            setResult("Select the code to copy");
+          }
+        }}
+      >
+        {result === "Copied" ? <Check /> : <Copy />}
+        <span aria-live="polite">{result || "Copy"}</span>
+      </Button>
     </div>
   );
 }

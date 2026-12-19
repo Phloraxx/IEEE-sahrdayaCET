@@ -185,6 +185,17 @@ async function renderEventCancellation(eventId: string | null | undefined): Prom
 }
 
 export async function renderOutboxRow(row: OutboxRow): Promise<RenderedMail> {
+	if (row.kind === "announcement") {
+		// A cancellation or changed address between approval and dispatch must win.
+		const message = (await query<{subject:string;body:string}>(`SELECT a.subject,a.body FROM announcements a
+			WHERE a.id=? AND ((a.audience='members' AND EXISTS(SELECT 1 FROM users WHERE lower(trim(email))=? AND email_verified=1 AND google_sub IS NOT NULL))
+			OR EXISTS(SELECT 1 FROM registrations r JOIN events e ON e.id=r.event_id WHERE r.id=? AND r.event_id=a.event_id AND lower(trim(r.user_email))=?
+			AND e.is_deleted=0 AND e.status IN ('published','completed') AND r.registration_status='confirmed'
+			AND (a.audience='confirmed' OR (a.audience='present' AND r.checked_in=1) OR (a.audience='expected' AND r.checked_in=0))))`,
+			[row.announcement_id ?? null,row.recipient,row.registration_id,row.recipient])).rows[0];
+		if (!message) throw new PermanentMailError("AUDIENCE_CHANGED", "Recipient is no longer eligible for this announcement.");
+		return {template:{subject:message.subject,text:message.body,html:`<p>${htmlEscape(message.body).replaceAll("\n","<br>")}</p>`},attachments:[]};
+	}
 	if (row.kind === "event_cancelled") return renderEventCancellation(row.event_id);
 	if (row.kind === "certificate") return renderCertificate(row.certificate_id);
 	const registration = await loadRegistration(row.registration_id);

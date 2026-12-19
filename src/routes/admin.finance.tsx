@@ -1,3 +1,4 @@
+import { Disclosure } from "@/components/admin/disclosure";
 /**
  * `/admin/finance` — the branch money desk.
  *
@@ -6,7 +7,6 @@
  * that money is only known from recorded evidence: nothing here moves it.
  */
 import { Link, useFetcher, useLoaderData, useSearchParams } from "react-router";
-import { useEffect, useRef } from "react";
 import type { LoaderFunctionArgs } from "react-router";
 import { AlertTriangle, ChevronLeft, ChevronRight } from "lucide-react";
 
@@ -66,19 +66,17 @@ type LedgerRow = Awaited<ReturnType<typeof listPayments>>["payments"][number];
 export default function AdminFinance() {
   const { summary, disclaimer, ledger, attention, detail, filters } = useLoaderData<typeof loader>();
   const [searchParams, setSearchParams] = useSearchParams();
-  const detailFetcher = useFetcher<{ ok: boolean; message?: string; error?: string }>();
+  const detailFetcher = useFetcher<{ ok: boolean; message?: string; error?: string }>({key:`detail:${detail?.registration.id ?? "none"}`});
 
   const openDetail = (registrationId: string) => {
     const params = new URLSearchParams(searchParams);
     params.set("detail", registrationId);
-    setSearchParams(params, { replace: true });
+    setSearchParams(params, { replace: true, preventScrollReset:true });
   };
   const closeDetail = () => {
-    const id = detail?.registration.id;
     const params = new URLSearchParams(searchParams);
     params.delete("detail");
-    setSearchParams(params, { replace: true });
-    void id; // focus restored by the effect below
+    setSearchParams(params, { replace: true, preventScrollReset:true });
   };
   // Money moves only through registration commands. The dialog on this
   // read-only page posts to the standalone registration action, which
@@ -99,15 +97,7 @@ export default function AdminFinance() {
   };
 
 
-  const wasDetailRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (detail) wasDetailRef.current = detail.registration.id;
-    else if (wasDetailRef.current) {
-      const id = wasDetailRef.current;
-      wasDetailRef.current = null;
-      document.querySelector<HTMLElement>(`[data-registration-row="${CSS.escape(id)}"]`)?.focus();
-    }
-  }, [detail]);
+
   const setFilters = (next: { q?: string; page?: number }) => {
     const params = new URLSearchParams(searchParams);
     const q = next.q ?? filters.search;
@@ -159,11 +149,8 @@ export default function AdminFinance() {
           </div>
         )}
       </section>
-      <details className="py-2 border-y border-border">
-        <summary className="cursor-pointer">
-          Gross {money(summary.grossCollectedAmount)} · Refunded {money(summary.refundedAmount)} · Awaiting refund{" "}
-          {money(summary.outstandingRefundAmount)}
-        </summary>
+      <Disclosure className="py-2 border-y border-border" label={<> Gross {money(summary.grossCollectedAmount)} · Refunded {money(summary.refundedAmount)} · Awaiting refund{" "}
+          {money(summary.outstandingRefundAmount)} </>}>
         <div className="mt-4 flex flex-wrap gap-6 text-muted-foreground">
           <span>
             PayGate {money(summary.paygateCollectedAmount)} ({summary.paygateCount})
@@ -175,7 +162,7 @@ export default function AdminFinance() {
             Historical {money(summary.historicalCollectedAmount)} ({summary.historicalCount})
           </span>
         </div>
-      </details>
+      </Disclosure>
       <section className="overflow-hidden rounded-lg border border-border bg-card">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
           <h2 className="text-sm font-semibold">Ledger</h2>

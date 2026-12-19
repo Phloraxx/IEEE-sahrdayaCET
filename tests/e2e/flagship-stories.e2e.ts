@@ -129,7 +129,7 @@ test.describe("Infinia showcase and independent Altair archive", () => {
     await expect.poll(() => hero.locator("video").evaluateAll(elements => elements.every(element => !(element as HTMLVideoElement).paused))).toBe(true);
     await expect(page.locator(".infinia-video-chapter video")).toHaveCount(0);
     await expect.poll(() => car.evaluate(element => !(element as HTMLVideoElement).paused)).toBe(true);
-    expect(await car.evaluate(element => [(element as HTMLVideoElement).videoWidth, (element as HTMLVideoElement).videoHeight])).toEqual([1080, 1920]);
+    await expect.poll(() => car.evaluate(element => [(element as HTMLVideoElement).videoWidth, (element as HTMLVideoElement).videoHeight])).toEqual([1080, 1920]);
     await expect(hero.getByText("Lanterns · RC cars · Flight / TechX Infinia, 2024", { exact: true })).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, 180));
     await expect.poll(() => hero.locator(".infinia-scene-progress span").evaluate(element => new DOMMatrixReadOnly(getComputedStyle(element).transform).a)).toBeGreaterThan(.2);
@@ -140,7 +140,7 @@ test.describe("Infinia showcase and independent Altair archive", () => {
     await expect(page).toHaveURL(/#expo-floor$/);
     const robot = page.locator("#expo-floor video");
     await expect.poll(() => robot.evaluate(element => !(element as HTMLVideoElement).paused)).toBe(true);
-    expect(await robot.evaluate(element => [(element as HTMLVideoElement).videoWidth, (element as HTMLVideoElement).videoHeight])).toEqual([1920,1080]);
+    await expect.poll(() => robot.evaluate(element => [(element as HTMLVideoElement).videoWidth, (element as HTMLVideoElement).videoHeight])).toEqual([1920,1080]);
     await expect.poll(() => car.evaluate(element => (element as HTMLVideoElement).paused)).toBe(true);
     await expect(page.locator("#flight-demo, #lantern-fest")).toHaveCount(0);
     await expect.poll(() => page.locator(".infinia-scene-media video").evaluateAll(elements => elements.filter(element => !(element as HTMLVideoElement).paused).length)).toBe(1);
