@@ -1,4 +1,4 @@
-import EmblaCarousel from "embla-carousel";
+import type EmblaCarousel from "embla-carousel";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Play, Pause, X } from "lucide-react";
 
@@ -124,6 +124,7 @@ export function Pictures() {
 export function EventFilms() {
   const rail = useRef<HTMLDivElement>(null);
   const slider = useRef<ReturnType<typeof EmblaCarousel> | null>(null);
+  const target = useRef(2);
   const [center, setCenter] = useState(2);
   const [active, setActive] = useState<{
     index: number;
@@ -138,18 +139,34 @@ export function EventFilms() {
   }
   useEffect(() => {
     const element = rail.current!;
-    const api = EmblaCarousel(element, {
-      loop: true,
-      startIndex: 2,
-      duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 26,
-    });
-    slider.current = api;
-    api.on("select", () => {
-      const index = api.selectedScrollSnap();
-      setCenter(index);
-      setActive((old) => (old?.index === index ? old : null));
-    });
-    api.on("pointerDown", () => window.clearTimeout(timer.current));
+    // The programme and posters render without the below-fold drag engine.
+    // Warm it shortly before the rail appears, not on every listing visit.
+    let disposed = false;
+    const warmup = new IntersectionObserver(([entry]) => {
+      if (!entry?.isIntersecting) return;
+      warmup.disconnect();
+      void import("embla-carousel").then(({ default: createCarousel }) => {
+        if (disposed) return;
+        element.scrollLeft = 0;
+        const api = createCarousel(element, {
+          loop: true,
+          startIndex: target.current,
+          duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 26,
+        });
+        slider.current = api;
+        api.on("select", () => {
+          const index = api.selectedScrollSnap();
+          target.current = index;
+          setCenter(index);
+          setActive((old) => (old?.index === index ? old : null));
+        });
+        api.on("pointerDown", () => window.clearTimeout(timer.current));
+      }, () => {
+        // A stale chunk or lost connection must not disable the film controls.
+        if (!disposed) element.classList.add("native-rail");
+      });
+    }, { rootMargin: "600px 0px" });
+    warmup.observe(element);
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry?.isIntersecting) element.classList.add("arrived");
@@ -165,15 +182,28 @@ export function EventFilms() {
     return () => {
       document.removeEventListener("visibilitychange", hide);
       window.clearTimeout(timer.current);
+      disposed = true;
+      warmup.disconnect();
       observer.disconnect();
-      api.destroy();
+      slider.current?.destroy();
       slider.current = null;
     };
   }, []);
+  function selectFilm(index: number) {
+    if (slider.current) return slider.current.scrollTo(index);
+    // Honour clicks and keyboard navigation even while the chunk is in flight.
+    target.current = index;
+    setCenter(index);
+    const element = rail.current;
+    const button = element?.querySelectorAll("button")[index];
+    if (element && button) {
+      element.scrollLeft += button.getBoundingClientRect().left - element.getBoundingClientRect().left
+        + (button.clientWidth - element.clientWidth) / 2;
+    }
+  }
   function move(dir: number) {
     stop();
-    if (dir > 0) slider.current?.scrollNext();
-    else slider.current?.scrollPrev();
+    selectFilm((target.current + dir + films.length) % films.length);
   }
   return (
     <section className="programme-part" id="films">
@@ -228,7 +258,7 @@ export function EventFilms() {
                       else video.pause();
                       return;
                     }
-                    slider.current?.scrollTo(i);
+                    selectFilm(i);
                     setActive({ index: i, preview: false });
                   }}
                   onKeyDown={(e) => {
@@ -239,7 +269,7 @@ export function EventFilms() {
                         (i + (e.key === "ArrowRight" ? 1 : -1) + films.length) %
                         films.length;
                       stop();
-                      slider.current?.scrollTo(j);
+                      selectFilm(j);
                       rail.current
                         ?.querySelectorAll("button")
                         [j]?.focus({ preventScroll: true });
