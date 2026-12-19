@@ -171,6 +171,12 @@
   touch-action: pan-y pinch-zoom;
   margin-left: -14px;
 }
+.programme-reels.native-rail {
+  overflow-x: auto;
+}
+.programme-reels.native-rail > div {
+  touch-action: auto;
+}
 .programme-reels > div > div {
   flex: 0 0 23%;
   min-width: 0;
