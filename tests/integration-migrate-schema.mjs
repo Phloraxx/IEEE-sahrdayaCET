@@ -16,7 +16,7 @@
  *
  * What each test proves
  * ---------------------
- * - fresh        an empty file becomes v6 with all 26 tables and no data
+ * - fresh        an empty file becomes v6 with all 27 tables and no data
  * - upgrade      a v4 file with real rows becomes v6 without losing a row
  * - refused      a pre-v4 file (marked or unmarked) is refused with no write:
  *                the v1->v2->v3->v4 upgrade steps were removed once every
@@ -287,7 +287,7 @@ try {
 			columns(baseline, "certificates").includes("volunteer_id"),
 			"baseline certificates has volunteer_id",
 		);
-		check(tableNames(baseline).length === 26, "baseline creates 26 tables", tableNames(baseline).length);
+		check(tableNames(baseline).length === 27, "baseline creates 27 tables", tableNames(baseline).length);
 		check(
 			tableNames(baseline).includes("event_volunteers"),
 			"baseline creates event_volunteers",
@@ -303,7 +303,7 @@ try {
 		check(result.action === "create", "fresh file takes the create path", result);
 		check(result.to === SCHEMA_VERSION, "fresh file lands on this build's version", result.to);
 		check(db.pragma("user_version", { simple: true }) === SCHEMA_VERSION, "user_version is written");
-		check(tableNames(db).length === 26, "fresh file has 26 tables", tableNames(db).length);
+		check(tableNames(db).length === 27, "fresh file has 27 tables", tableNames(db).length);
 		verifyBaseline(db, { expectVersion: SCHEMA_VERSION });
 		db.close();
 
@@ -508,7 +508,7 @@ try {
 			// What a newer build leaves behind: a schema this build cannot know,
 			// stamped above it. A marker-only test would let a re-apply run here.
 			db.exec("ALTER TABLE users ADD COLUMN future_only TEXT");
-			db.pragma("user_version = 7");
+			db.pragma("user_version = 8");
 			db.close();
 		}
 		const before = snapshot(newerPath);
@@ -922,8 +922,8 @@ try {
 		check(plan.action === "upgrade" && plan.from === 5, "v5 is planned as an upgrade", plan);
 		const result = migrateSchema(db, { schemaSql: SCHEMA_SQL });
 		check(result.action === "upgrade" && result.from === 5, "v5 takes the upgrade path", result);
-		check(result.to === SCHEMA_VERSION && SCHEMA_VERSION === 6, "v5 lands on v6", result);
-		check(db.pragma("user_version", { simple: true }) === 6, "user_version is 6");
+		check(result.to === SCHEMA_VERSION && SCHEMA_VERSION === 7, "v5 lands on v7", result);
+		check(db.pragma("user_version", { simple: true }) === 7, "user_version is 7");
 		check(
 			db.prepare("SELECT count(*) AS n FROM rate_buckets").get().n === 0,
 			"rate_buckets starts empty on a migrated v5 database",
@@ -934,7 +934,7 @@ try {
 				.get() !== undefined,
 			"the reset_at_ms prune index exists",
 		);
-		verifyBaseline(db, { expectVersion: 6, schemaSql: SCHEMA_SQL });
+		verifyBaseline(db, { expectVersion: 7, schemaSql: SCHEMA_SQL });
 		db.close();
 
 		const after = snapshot(path);
@@ -944,7 +944,7 @@ try {
 		check(after.counts.rate_buckets === 0, "the new table is the only addition");
 
 		// A v5-shaped file whose marker was lost reviews as v5 (not v4: the
-		// blog tables are gone) and still lands on v6 with rows intact.
+		// blog tables are gone) and still lands on v7 with rows intact.
 		const markerlessPath = pathFor("v5-markerless");
 		{
 			const seed = open(markerlessPath);
@@ -962,7 +962,7 @@ try {
 			markerlessPlan,
 		);
 		const markerlessResult = migrateSchema(markerlessDb, { schemaSql: SCHEMA_SQL });
-		check(markerlessResult.to === 6, "the unmarked v5 file lands on v6", markerlessResult);
+		check(markerlessResult.to === 7, "the unmarked v5 file lands on v7", markerlessResult);
 		check(
 			markerlessDb.prepare("SELECT count(*) AS n FROM certificates").get().n === 2,
 			"certificates survived the v5 review",
@@ -972,7 +972,7 @@ try {
 		// Refusal cases for the new rung: a database newer than this build,
 		// and a v6-stamped file whose shape is really v5 (missing the table),
 		// are both refused without a write.
-		const futurePath = buildCurrentFile("future-v7", { version: 7 });
+		const futurePath = buildCurrentFile("future-v8", { version: 8 });
 		const futureDb = open(futurePath);
 		let futureError = null;
 		try {
@@ -980,9 +980,9 @@ try {
 		} catch (err) {
 			futureError = err;
 		}
-		check(futureError?.code === "DB_NEWER_THAN_BUILD", "a v7 database is refused by the v6 build", futureError?.code);
+		check(futureError?.code === "DB_NEWER_THAN_BUILD", "a v8 database is refused by the v7 build", futureError?.code);
 		futureDb.close();
-		check(snapshot(futurePath).userVersion === 7, "the refused future database is untouched");
+		check(snapshot(futurePath).userVersion === 8, "the refused future database is untouched");
 
 		const lyingPath = pathFor("v5-stamped-v6");
 		{

@@ -13,6 +13,10 @@ import { action as eventWorkspaceAction } from "@/routes/admin.events.$id";
 import { action as websiteAction } from "@/routes/admin.website";
 import { action as registerAction } from "@/routes/register.$eventId";
 import { getSessionUser, startSession } from "@/server/auth/session.server";
+import { updateCatalogRecord } from "@/server/admin/catalog";
+import { announce } from "@/server/admin/announcements";
+import { renderOutboxRow } from "@/server/mail/render";
+import type { OutboxRow } from "@/server/mail/types";
 import { changeUserRole, listRegistrations } from "@/server/admin/service";
 import { createHmac } from "node:crypto";
 
@@ -355,6 +359,32 @@ describe("real-DB authorization, registration filters, coupon throttling, and se
 		expect(throttled).toMatchObject({ ok: false, status: 429 });
 	});
 
+	it("refuses price changes on a free event without changing legacy payment amounts", async () => {
+		await expect(updateCatalogRecord({id:adminId,role:"admin"},"events",eventB,{price:100,baseFeePaise:10000})).rejects.toMatchObject({code:"FREE_EVENTS_ONLY"});
+		expect((await query("SELECT base_fee_paise FROM events WHERE id IN (?,?) ORDER BY id", [eventA,eventB])).rows).toEqual([{base_fee_paise:10000},{base_fee_paise:0}]);
+	});
+
+	it("rechecks the reviewed audience and records an announcement only once, without dispatch", async () => {
+		const message = {audience:"confirmed", event:eventB,subject:"Meeting reminder", body:"Room <B>"};
+		const submit = (data:Record<string,string>) => announce(new Request("https://example.test/admin/mail/compose",{method:"POST",headers:{Cookie:adminCookie},body:new URLSearchParams({...message,...data})}));
+		const preview = await submit({intent:"preview"});
+		if (preview.step !== "preview") throw new Error("Missing review");
+		const approval = {intent:"queue",fingerprint:preview.fingerprint,id:preview.id};
+		await expect(submit({...approval, body:"Room A"})).rejects.toMatchObject({code:"REVIEW_AGAIN"});
+		await query("UPDATE registrations SET user_email='changed@example.test' WHERE id='reg-b1'");
+		await expect(submit(approval)).rejects.toMatchObject({code:"REVIEW_AGAIN"});
+		await query("UPDATE registrations SET user_email='bob@example.test' WHERE id='reg-b1'");
+		await expect(submit(approval)).resolves.toMatchObject({step:"done",count:1,simulated:true});
+		await expect(submit(approval)).rejects.toMatchObject({code:"ALREADY_QUEUED"});
+		const rows = (await query<OutboxRow>("SELECT * FROM notification_outbox WHERE announcement_id=?", [preview.id])).rows;
+		expect(rows).toHaveLength(1);
+		expect(rows[0]?.status).toBe("stubbed");
+		expect((await renderOutboxRow(rows[0]!)).template.html).toContain("&lt;B&gt;");
+		await query("UPDATE registrations SET user_email='changed@example.test' WHERE id='reg-b1'");
+		await expect(renderOutboxRow(rows[0]!)).rejects.toThrow(/no longer eligible/);
+		await query("UPDATE registrations SET user_email='bob@example.test' WHERE id='reg-b1'");
+	});
+
 	it("revokes user sessions on role change and enforces absolute session age", async () => {
 		const temp = await users.upsertFromGoogle({
 			googleSub: "sub-temp-p1",
@@ -366,7 +396,8 @@ describe("real-DB authorization, registration filters, coupon throttling, and se
 		const cookie = sess.cookie.split(";")[0] ?? "";
 		expect(await getSessionUser(new Request("https://example.test/", { headers: { Cookie: cookie } }))).not.toBeNull();
 
-		await changeUserRole({ id: adminId, role: "admin" }, temp.id, "content");
+		await expect(changeUserRole({ id: adminId, role: "admin" }, temp.id, "content")).rejects.toMatchObject({code:"INVALID_ROLE"});
+		await changeUserRole({ id: adminId, role: "admin" }, temp.id, "execom");
 		expect(await getSessionUser(new Request("https://example.test/", { headers: { Cookie: cookie } }))).toBeNull();
 
 		const sess2 = await startSession(temp.id, new Request("https://example.test/"));

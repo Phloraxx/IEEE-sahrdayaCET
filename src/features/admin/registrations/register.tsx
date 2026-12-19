@@ -1,3 +1,6 @@
+import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
+import { ChevronRight } from "lucide-react";
 import { Link, useFetcher } from "react-router";
 import { useState } from "react";
 import type { AdminRegistrationRow } from "@/server/admin/service";
@@ -26,7 +29,13 @@ export function Register({
   const mail = useFetcher<{ ok: boolean; message?: string; error?: string }>();
   const [selected, setSelected] = useState<string[]>([]);
   const [confirmingBulk, setConfirmingBulk] = useState(false);
-  const eligible = rows.filter((r) => manage && r.ticketId && r.registrationStatus === "confirmed" && r.userEmail);
+  const eligible = rows.filter(
+    (r) =>
+      manage &&
+      r.ticketId &&
+      r.registrationStatus === "confirmed" &&
+      r.userEmail,
+  );
   const chosen = eligible.filter((r) => selected.includes(r.id));
 
   const open = (row: AdminRegistrationRow) => {
@@ -37,24 +46,40 @@ export function Register({
     <div>
       {eligible.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center gap-4 text-sm">
-          <label>
-            <input
-              type="checkbox"
-              checked={chosen.length === eligible.length && eligible.length > 0}
-              onChange={(e) => setSelected(e.target.checked ? eligible.map((r) => r.id) : [])}
+          <Label className="flex items-center gap-3">
+            <Checkbox
+              checked={
+                chosen.length === eligible.length
+                  ? true
+                  : chosen.length
+                    ? "indeterminate"
+                    : false
+              }
+              onCheckedChange={(ticked) =>
+                setSelected(ticked === true ? eligible.map((r) => r.id) : [])
+              }
             />{" "}
             Select eligible tickets on this page
-          </label>
+          </Label>
           {chosen.length > 0 && !confirmingBulk && (
-            <Button variant="outline" disabled={mail.state !== "idle"} onClick={() => setConfirmingBulk(true)}>
+            <Button
+              variant="outline"
+              disabled={mail.state !== "idle"}
+              onClick={() => setConfirmingBulk(true)}
+            >
               Resend tickets ({chosen.length})
             </Button>
           )}
           {confirmingBulk && chosen.length > 0 && (
-            <span className="flex flex-wrap items-center gap-2" role="group" aria-label="Confirm bulk ticket resend">
+            <span
+              className="flex flex-wrap items-center gap-2"
+              role="group"
+              aria-label="Confirm bulk ticket resend"
+            >
               <span role="alert">
-                Queue ticket emails again for {chosen.length} attendee{chosen.length === 1 ? "" : "s"} — scope:{" "}
-                {bulkScopeLabel}. Nothing else is sent.
+                Queue ticket emails again for {chosen.length} attendee
+                {chosen.length === 1 ? "" : "s"} — scope: {bulkScopeLabel}.
+                Nothing else is sent.
               </span>
               <Button
                 variant="outline"
@@ -63,22 +88,34 @@ export function Register({
                 onClick={() => {
                   const form = new FormData();
                   form.set("command", "tickets");
-                  chosen.forEach((row) => form.append("registrationId", row.id));
-                  void mail.submit(form, { method: "post", action: "/admin/events/registrations" });
+                  chosen.forEach((row) =>
+                    form.append("registrationId", row.id),
+                  );
+                  void mail.submit(form, {
+                    method: "post",
+                    action: "/admin/events/registrations",
+                  });
                   setSelected([]);
                   setConfirmingBulk(false);
                 }}
               >
-                {mail.state !== "idle" ? "Queuing…" : `Yes, queue ${chosen.length} ticket${chosen.length === 1 ? "" : "s"}`}
+                {mail.state !== "idle"
+                  ? "Queuing…"
+                  : `Yes, queue ${chosen.length} ticket${chosen.length === 1 ? "" : "s"}`}
               </Button>
-              <Button variant="ghost" size="sm" disabled={mail.state !== "idle"} onClick={() => setConfirmingBulk(false)}>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={mail.state !== "idle"}
+                onClick={() => setConfirmingBulk(false)}
+              >
                 Cancel
               </Button>
             </span>
           )}
           {chosen.length === 0 && (
             <span className="text-xs text-muted-foreground">
-              Bulk scope: {eligible.length} eligible on this page (confirmed, with ticket + email). Select to resend.
+              {eligible.length} eligible for ticket resend
             </span>
           )}
         </div>
@@ -86,10 +123,15 @@ export function Register({
       {mail.state !== "idle" ? (
         <p role="status">Queuing tickets…</p>
       ) : (
-        mail.data && <p role={mail.data.ok ? "status" : "alert"}>{mail.data.message || mail.data.error}</p>
+        mail.data && (
+          <p role={mail.data.ok ? "status" : "alert"}>
+            {mail.data.message || mail.data.error}
+          </p>
+        )
       )}
       {rows.map((r) => {
-        const conflict = r.registrationStatus === "cancelled" && r.paymentStatus === "paid";
+        const conflict =
+          r.registrationStatus === "cancelled" && r.paymentStatus === "paid";
         const trigger = onOpen ? (
           <button
             type="button"
@@ -99,24 +141,38 @@ export function Register({
             onClick={() => open(r)}
           >
             <span>{r.userName || r.userEmail}</span>
-            <small className="block font-normal text-muted-foreground">{r.ticketId || r.userEmail}</small>
+            <small className="block font-normal text-muted-foreground">
+              {r.ticketId || r.userEmail}
+            </small>
           </button>
         ) : (
-          <Link className="font-semibold hover:underline" to={`/admin/registrations/${r.id}`}>
+          <Link
+            className="font-semibold hover:underline"
+            to={`/admin/registrations/${r.id}`}
+          >
             <span>{r.userName || r.userEmail}</span>
-            <small className="block font-normal text-muted-foreground">{r.ticketId || r.userEmail}</small>
+            <small className="block font-normal text-muted-foreground">
+              {r.ticketId || r.userEmail}
+            </small>
           </Link>
         );
         return (
-          <div key={r.id} className="register-row record">
+          <div
+            key={r.id}
+            className="register-row record"
+            data-selected={selected.includes(r.id)}
+          >
             <div className="flex items-center gap-3">
               {eligible.includes(r) && (
-                <input
-                  type="checkbox"
+                <Checkbox
                   aria-label={`Select ticket for ${r.userName}`}
                   checked={selected.includes(r.id)}
-                  onChange={(e) =>
-                    setSelected(e.target.checked ? [...selected, r.id] : selected.filter((id) => id !== r.id))
+                  onCheckedChange={(ticked) =>
+                    setSelected(
+                      ticked === true
+                        ? [...selected, r.id]
+                        : selected.filter((id) => id !== r.id),
+                    )
                   }
                 />
               )}
@@ -129,15 +185,30 @@ export function Register({
             <div className="flex flex-wrap gap-2">
               <StatusBadge status={r.registrationStatus} kind="registration" />
               {r.checkedIn && <span>Present</span>}
-              {r.paymentStatus && <StatusBadge kind="payment" status={r.paymentStatus} />}
-              {r.amount !== undefined && <span className="tabular-nums">₹{r.amount.toLocaleString("en-IN")}</span>}
+              {r.paymentStatus && r.paymentStatus !== "not_required" && (
+                <StatusBadge kind="payment" status={r.paymentStatus} />
+              )}
+              {r.amount !== undefined && r.amount > 0 && (
+                <span className="tabular-nums">
+                  ₹{r.amount.toLocaleString("en-IN")}
+                </span>
+              )}
             </div>
             {onOpen ? (
-              <button type="button" className="text-primary hover:underline" aria-haspopup="dialog" onClick={() => open(r)}>
-                Details
-              </button>
+              <Button
+                type="button"
+                variant="ghost"
+                className="row-detail"
+                aria-haspopup="dialog"
+                onClick={() => open(r)}
+              >
+                Details <ChevronRight />
+              </Button>
             ) : (
-              <Link className="text-primary" to={`/admin/registrations/${r.id}`}>
+              <Link
+                className="text-primary"
+                to={`/admin/registrations/${r.id}`}
+              >
                 Details
               </Link>
             )}

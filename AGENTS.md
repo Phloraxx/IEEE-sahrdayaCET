@@ -107,7 +107,7 @@ against a reference built from the schema file — every table, column, index
 (including partial/unique predicates), trigger, foreign key and `CHECK`
 expression — and refuses a mismatch as `DB_SHAPE_INVALID`. Extra objects and
 columns are tolerated, not fatal. `LEGACY_SHAPE_MARKERS` only classifies shipped v4/v5 shapes so the
-forward ladder (v4 → v5 → v6) can run; pre-v4 files are refused
+forward ladder (v4 → v5 → v6 → v7) can run; pre-v4 files are refused
 (`DB_TOO_OLD`/`DB_UNRECOGNISED`). Do not extend it to describe the current shape.
 
 Current transactional/privileged command areas include event registration, coupon sync, user role changes, payment confirmation, ticket/check-in operations, attendance, certificates, and payment reconciliation.
@@ -116,25 +116,14 @@ When adding or changing a command, test the failure path as carefully as the suc
 
 ## Authentication and roles
 
-Account roles are stored on `users.role`:
+New account roles are `user`, `execom`, and `admin` on `users.role`. Execom
+gets the published schedule, check-in and a limited roster, not administrative
+edits. Event → Team delegates check-in to a user at one event only. Only admins
+can correct attendance. Historical `chair` and `content` accounts and legacy
+scoped assignments remain readable until explicitly reviewed. A change to a
+non-admin role retires active assignments and invalidates sessions. Committee
+titles are separate from account access. See [Branch Desk operations](docs/branch-desk.md).
 
-```text
-user
-chair
-content
-admin
-```
-
-- `user` can access their own protected records plus public data.
-- `chair` and `content` carry only legacy baseline access (`chair` grants `workspace.view`); scoped society and event permissions come from active rows in `organization_assignments`.
-- `admin` has administrative access and privileged commands.
-
-Workspace assignments use the simplified capability roles `Organizer`,
-`Finance`, `Registration Staff`, `Check-in Staff`, and `Content Editor`.
-Assignments are branch-, society-, or event-scoped as appropriate. Historical
-role codes remain readable and are normalized to compatible storage aliases;
-organizational titles stay in Execom/assignment metadata and do not grant
-permissions by themselves.
 
 Generic user updates must not be able to change `role`; use the dedicated admin role command.
 

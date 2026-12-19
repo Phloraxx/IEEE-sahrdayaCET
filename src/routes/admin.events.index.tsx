@@ -1,3 +1,4 @@
+import { useDelayedSearch } from "@/features/admin/use-delayed-search";
 /**
  * `/admin/events` — the event catalogue.
  *
@@ -50,18 +51,31 @@ export const loader = ({ request }: LoaderFunctionArgs) =>
       events,
       canCreate:
         workspace.branchCapabilities.includes("events.create") ||
-        workspace.assignments.some((a) => a.scopeType === "society" && a.capabilities.includes("events.create")),
+        workspace.assignments.some(
+          (a) =>
+            a.scopeType === "society" &&
+            a.capabilities.includes("events.create"),
+        ),
       canArchive,
-      filters: { q: url.searchParams.get("q") ?? "", status: url.searchParams.get("status") ?? "", page },
+      filters: {
+        q: url.searchParams.get("q") ?? "",
+        status: url.searchParams.get("status") ?? "",
+        page,
+      },
     };
   });
 
 export async function action({ request }: ActionFunctionArgs) {
   const { actor } = await requireWorkspace(request, "events.view");
   const form = await request.formData();
-  if (String(form.get("intent")) !== "archive") return { ok: false, error: "Unknown command" };
+  if (String(form.get("intent")) !== "archive")
+    return { ok: false, error: "Unknown command" };
   try {
-    await archiveEvent(actor, String(form.get("eventId") ?? ""), String(form.get("note") ?? ""));
+    await archiveEvent(
+      actor,
+      String(form.get("eventId") ?? ""),
+      String(form.get("note") ?? ""),
+    );
     return { ok: true, message: "Event archived" };
   } catch (error) {
     if (error instanceof AppError) return { ok: false, error: error.message };
@@ -94,7 +108,11 @@ function Catalogue({
 }) {
   const [, setSearchParams] = useSearchParams();
   const [query, setQuery] = useState(filters.q);
-  const fetcher = useFetcher<{ ok: boolean; message?: string; error?: string }>();
+  const fetcher = useFetcher<{
+    ok: boolean;
+    message?: string;
+    error?: string;
+  }>();
 
   const update = (next: { q?: string; status?: string; page?: number }) => {
     const params = new URLSearchParams();
@@ -107,6 +125,9 @@ function Catalogue({
     setSearchParams(params, { replace: true });
   };
 
+  const searchLater = useDelayedSearch((value) =>
+    update({ q: value, page: 1 }),
+  );
   return (
     <div className="event-catalog space-y-5">
       <div className="title-line">
@@ -122,16 +143,20 @@ function Catalogue({
         )}
       </div>
       <nav aria-label="Event status" className="tabs">
-        {["all", "draft", "published", "completed", "cancelled"].map((status) => (
-          <button
-            key={status}
-            aria-current={(filters.status || "all") === status ? "page" : undefined}
-            onClick={() => update({ status, page: 1 })}
-          >
-            {status[0]?.toUpperCase()}
-            {status.slice(1)}
-          </button>
-        ))}
+        {["all", "draft", "published", "completed", "cancelled"].map(
+          (status) => (
+            <button
+              key={status}
+              aria-current={
+                (filters.status || "all") === status ? "page" : undefined
+              }
+              onClick={() => update({ status, page: 1 })}
+            >
+              {status[0]?.toUpperCase()}
+              {status.slice(1)}
+            </button>
+          ),
+        )}
       </nav>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <SearchField
@@ -140,7 +165,7 @@ function Catalogue({
           value={query}
           onChange={(value) => {
             setQuery(value);
-            update({ q: value, page: 1 });
+            searchLater(value);
           }}
           className="flex-1"
         />
@@ -188,7 +213,8 @@ function Catalogue({
               key={event.id}
               event={event}
               canArchive={
-                canArchive.includes(event.id) && ["draft", "completed", "cancelled"].includes(event.status)
+                canArchive.includes(event.id) &&
+                ["draft", "completed", "cancelled"].includes(event.status)
               }
               pending={fetcher.state !== "idle"}
             />
@@ -225,13 +251,24 @@ function Catalogue({
   );
 }
 
-function EventRow({ event, canArchive, pending }: { event: EventListRow; canArchive: boolean; pending: boolean }) {
+function EventRow({
+  event,
+  canArchive,
+  pending,
+}: {
+  event: EventListRow;
+  canArchive: boolean;
+  pending: boolean;
+}) {
   const [confirming, setConfirming] = useState(false);
   const fetcher = useFetcher<{ ok: boolean; error?: string }>();
 
   return (
     <div className="event-line record">
-      <Link to={`/admin/events/${event.id}`} className="grow font-semibold hover:underline">
+      <Link
+        to={`/admin/events/${event.id}`}
+        className="grow font-semibold hover:underline"
+      >
         {event.title}
         <small>
           {event.societyName} · {event.venue}
@@ -246,7 +283,11 @@ function EventRow({ event, canArchive, pending }: { event: EventListRow; canArch
         {event.maxCapacity > 0 ? ` / ${event.maxCapacity}` : ""} seats
         {event.maxCapacity > 0 && (
           <div className="seat-track">
-            <i style={{ width: `${Math.min(100, (100 * event.registeredCount) / event.maxCapacity)}%` }} />
+            <i
+              style={{
+                width: `${Math.min(100, (100 * event.registeredCount) / event.maxCapacity)}%`,
+              }}
+            />
           </div>
         )}
         <small>{event.checkedInCount} present</small>
@@ -265,15 +306,31 @@ function EventRow({ event, canArchive, pending }: { event: EventListRow; canArch
           </Button>
         )}
         {confirming && (
-          <fetcher.Form method="post" className="flex flex-wrap items-center gap-1">
-            <p>Archive {event.title}? This hides it from active lists and keeps its records.</p>
+          <fetcher.Form
+            method="post"
+            className="flex flex-wrap items-center gap-1"
+          >
+            <p>
+              Archive {event.title}? This hides it from active lists and keeps
+              its records.
+            </p>
             {fetcher.data?.error && <p role="alert">{fetcher.data.error}</p>}
             <input type="hidden" name="intent" value="archive" />
             <input type="hidden" name="eventId" value={event.id} />
-            <Button type="submit" variant="destructive" size="sm" disabled={pending || fetcher.state !== "idle"}>
+            <Button
+              type="submit"
+              variant="destructive"
+              size="sm"
+              disabled={pending || fetcher.state !== "idle"}
+            >
               Archive
             </Button>
-            <Button type="button" variant="ghost" size="sm" onClick={() => setConfirming(false)}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setConfirming(false)}
+            >
               Cancel
             </Button>
           </fetcher.Form>

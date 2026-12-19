@@ -1,5 +1,16 @@
-import { AlertTriangle, Check, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogTrigger,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogDescription,
+  AlertDialogFooter,
+} from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 
 interface ConfirmButtonProps {
@@ -30,106 +41,54 @@ export function ConfirmButton({
   disabled = false,
   icon,
 }: ConfirmButtonProps) {
-  const [confirming, setConfirming] = useState(false);
-  const cancelRef = useRef<HTMLButtonElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (confirming) cancelRef.current?.focus();
-  }, [confirming]);
-
-  useEffect(() => {
-    if (!confirming || !containerRef.current) return;
-    const el = containerRef.current;
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setConfirming(false);
-    };
-    el.addEventListener("keydown", handleKey);
-    return () => el.removeEventListener("keydown", handleKey);
-  }, [confirming]);
-
-  const handleInitialClick = (e: React.MouseEvent) => {
-    e.preventDefault();
-    setConfirming(true);
-  };
-
-  const handleConfirm = (e: React.MouseEvent<HTMLButtonElement>) => {
-    if (disabled) return;
-    if (onConfirm && onConfirm() === false) {
-      setConfirming(false);
-      return;
-    }
-    if (onConfirm) {
-      setConfirming(false);
-      return;
-    }
-    e.currentTarget.form?.requestSubmit();
-  };
-
-  const handleCancel = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setConfirming(false);
-  };
-
-  if (confirming) {
-    return (
-      <div
-        className={cn(
-          "flex flex-wrap items-center gap-2 rounded-lg border border-danger/30 bg-danger/8 p-2",
-          className,
-        )}
-        ref={containerRef}
-        role="alertdialog"
-        aria-label={`Confirm: ${confirmMessage}`}
-      >
-        <AlertTriangle className="h-4 w-4 shrink-0 text-danger" />
-        <span className="flex-1 basis-40 text-xs font-medium text-danger">
-          {confirmMessage}
-        </span>
-        <button
-          type="button"
-          disabled={disabled}
-          className="inline-flex h-7 items-center gap-1 rounded-lg bg-danger px-2.5 text-xs font-medium text-danger-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-          onClick={handleConfirm}
-        >
-          <Check className="h-3 w-3" />
-          Confirm
-        </button>
-        <button
-          ref={cancelRef}
-          type="button"
-          disabled={disabled}
-          className="inline-flex h-7 items-center gap-1 rounded-lg border border-border px-2.5 text-xs font-medium hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
-          onClick={handleCancel}
-        >
-          <X className="h-3 w-3" />
-          Cancel
-        </button>
-      </div>
-    );
-  }
-
-  // `label` wins when present: it is visible text and matches the accessible
-  // name, which keeps `label-content-name-mismatch` satisfied.
-  const accessibleName = label || ariaLabel;
-
+  const trigger = useRef<HTMLButtonElement>(null);
   return (
-    <button
-      type="button"
-      className={cn(
-        "inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-border bg-background px-3 text-sm font-medium hover:bg-muted disabled:opacity-50",
-        variant === "destructive" &&
-          "border-danger/30 text-danger hover:bg-danger/8",
-        className,
-      )}
-      disabled={disabled}
-      onClick={handleInitialClick}
-      aria-label={label ? undefined : ariaLabel}
-      title={accessibleName || undefined}
-    >
-      {icon}
-      {label}
-    </button>
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          ref={trigger}
+          disabled={disabled}
+          title={label || ariaLabel}
+          aria-label={label ? undefined : ariaLabel}
+          className={cn(
+            "min-h-9",
+            variant === "destructive" &&
+              "border-danger/30 text-danger hover:bg-danger/8",
+            className,
+          )}
+        >
+          {icon}
+          {label}
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
+            {label || ariaLabel || "Confirm action"}
+          </AlertDialogTitle>
+          <AlertDialogDescription>{confirmMessage}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>
+            {label === "Cancel registration" ? "Keep registration" : "Cancel"}
+          </AlertDialogCancel>
+          <AlertDialogAction
+            variant={variant === "destructive" ? "destructive" : "default"}
+            disabled={disabled}
+            onClick={() => {
+              if (disabled) return;
+              if (onConfirm) onConfirm();
+              else trigger.current?.form?.requestSubmit();
+            }}
+          >
+            {label === "Cancel registration"
+              ? "Cancel registration"
+              : "Confirm"}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

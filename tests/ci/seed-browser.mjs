@@ -103,6 +103,7 @@ try {
     ["e2e-user-chair", "e2e-chair@example.test", "E2E Society Chair", "E2E Society Chair", "chair"],
     ["e2e-user-branch", "e2e-branch@example.test", "E2E Branch Organizer", "E2E Branch Organizer", "user"],
     ["e2e-user-finance", "e2e-finance@example.test", "E2E Event Finance", "E2E Event Finance", "user"],
+    ["e2e-user-execom", "e2e-execom@example.test", "E2E Execom", "E2E Execom", "execom"],
     ["e2e-user-checkin", "e2e-checkin@example.test", "E2E Check-in Staff", "E2E Check-in Staff", "user"],
     ["e2e-user-content", "e2e-content@example.test", "E2E Content Editor", "E2E Content Editor", "user"],
     ["e2e-user-registration", "e2e-registration@example.test", "E2E Registration Desk", "E2E Registration Desk", "user"],
@@ -118,6 +119,7 @@ try {
     if (role === "admin") manifest.adminEmails.push(email);
   }
 
+  db.prepare("UPDATE users SET google_sub='browser-'||id WHERE role='execom'").run();
   // One session per account. The row keeps only the sha256; the manifest carries
   // the plaintext, which is how `support/session.ts` can sign in without a DB.
   const insertSession = db.prepare(

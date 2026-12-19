@@ -39,80 +39,83 @@ export interface AdminUserRow {
  * sidebar gate in `workspace-permissions.ts`, which already restricts
  * `/admin/users` to `legacyRole === "admin"`.
  */
-export async function listAdminUsers(actor: Actor, filters: AdminUserFilters = {}) {
-	if (actor.role !== "admin") {
-		fail(403, "FORBIDDEN", "Only a branch administrator can list users");
-	}
+export async function listAdminUsers(
+  actor: Actor,
+  filters: AdminUserFilters = {},
+) {
+  if (actor.role !== "admin") {
+    fail(403, "FORBIDDEN", "Only a branch administrator can list users");
+  }
 
-	const page = Math.max(1, filters.page ?? 1);
-	const perPage = Math.min(100, Math.max(1, filters.perPage ?? 40));
+  const page = Math.max(1, filters.page ?? 1);
+  const perPage = Math.min(100, Math.max(1, filters.perPage ?? 40));
 
-	const where: string[] = [];
-	const params: unknown[] = [];
+  const where: string[] = [];
+  const params: unknown[] = [];
 
-	if (filters.q) {
-		// `instr`, not `LIKE`: a search term containing `%` or `_` must not become
-		// a wildcard. Same reasoning as `listRegistrations`.
-		const term = filters.q.toLowerCase();
-		where.push(
-			"(instr(lower(COALESCE(u.name, '')), ?) > 0 OR instr(lower(COALESCE(u.email, '')), ?) > 0)",
-		);
-		params.push(term, term);
-	}
-	if (filters.role && filters.role !== "all") {
-		where.push("u.role = ?");
-		params.push(filters.role);
-	}
+  if (filters.q) {
+    // `instr`, not `LIKE`: a search term containing `%` or `_` must not become
+    // a wildcard. Same reasoning as `listRegistrations`.
+    const term = filters.q.toLowerCase();
+    where.push(
+      "(instr(lower(COALESCE(NULLIF(u.display_name,''),u.name, '')), ?) > 0 OR instr(lower(COALESCE(u.email, '')), ?) > 0)",
+    );
+    params.push(term, term);
+  }
+  if (filters.role && filters.role !== "all") {
+    where.push("u.role = ?");
+    params.push(filters.role);
+  }
 
-	const whereSql = where.length ? ` WHERE ${where.join(" AND ")}` : "";
+  const whereSql = where.length ? ` WHERE ${where.join(" AND ")}` : "";
 
-	const total =
-		(
-			await query<{ count: number }>(
-				`SELECT COUNT(*) AS count FROM users u${whereSql}`,
-				params,
-			)
-		).rows[0]?.count ?? 0;
+  const total =
+    (
+      await query<{ count: number }>(
+        `SELECT COUNT(*) AS count FROM users u${whereSql}`,
+        params,
+      )
+    ).rows[0]?.count ?? 0;
 
-	const rows = await query<{
-		id: string;
-		name: string | null;
-		email: string | null;
-		role: string | null;
-		avatar: string | null;
-		created_at: string | null;
-		registrations_count: number;
-	}>(
-		`SELECT u.id, u.name, u.email, u.role, u.avatar, u.created_at,
+  const rows = await query<{
+    id: string;
+    name: string | null;
+    email: string | null;
+    role: string | null;
+    avatar: string | null;
+    created_at: string | null;
+    registrations_count: number;
+  }>(
+    `SELECT u.id, COALESCE(NULLIF(u.display_name,''),u.name) name, u.email, u.role, u.avatar, u.created_at,
 		        (SELECT COUNT(*) FROM registrations r WHERE r.user_id = u.id) AS registrations_count
 		   FROM users u${whereSql}
-		  ORDER BY u.name, u.email
+		  ORDER BY name, u.email
 		  LIMIT ? OFFSET ?`,
-		[...params, perPage, (page - 1) * perPage],
-	);
+    [...params, perPage, (page - 1) * perPage],
+  );
 
-	return {
-		users: rows.rows.map((row) => ({
-			id: row.id,
-			name: row.name ?? "",
-			email: row.email ?? "",
-			role: row.role ?? "user",
-			avatar: row.avatar ? `/files/users/${row.id}/${row.avatar}` : "",
-			createdAt: row.created_at ?? "",
-			registrationsCount: num(row.registrations_count),
-		})),
-		total: num(total),
-		page,
-		perPage,
-		hasMore: page * perPage < num(total),
-	};
+  return {
+    users: rows.rows.map((row) => ({
+      id: row.id,
+      name: row.name ?? "",
+      email: row.email ?? "",
+      role: row.role ?? "user",
+      avatar: row.avatar ? `/files/users/${row.id}/${row.avatar}` : "",
+      createdAt: row.created_at ?? "",
+      registrationsCount: num(row.registrations_count),
+    })),
+    total: num(total),
+    page,
+    perPage,
+    hasMore: page * perPage < num(total),
+  };
 }
 
 // ---------------------------------------------------------------------------
 // Role change
 // ---------------------------------------------------------------------------
 
-const ASSIGNABLE_ROLES = ["admin", "chair", "user", "content"];
+const ASSIGNABLE_ROLES = ["user", "execom", "admin"];
 
 export async function changeUserRole(actor: Actor, userId: string, role: string) {
 	if (actor.role !== "admin") {
@@ -128,13 +131,14 @@ export async function changeUserRole(actor: Actor, userId: string, role: string)
 		// Target, administrator count and mutation share one transaction. Read
 		// outside it, two concurrent demotions both see two admins and both
 		// commit, leaving the application with none.
-		const target = await query<{ id: string; role: string | null }>(
-			`SELECT id, role FROM users WHERE id = ?`,
+		const target = await query<{ id: string; role: string | null; google_sub: string | null }>(
+			`SELECT id, role, google_sub FROM users WHERE id = ?`,
 			[userId],
 		);
 		const row = target.rows[0];
 		if (!row) fail(404, "USER_NOT_FOUND", "User not found");
 
+		if (role !== "user" && !row.google_sub) fail(409, "ACCOUNT_REQUIRED", "Ask this person to sign in before granting access");
 		if (row.role === "admin" && role !== "admin") {
 			const admins = await query<{ count: number }>(
 				`SELECT COUNT(*) AS count FROM users WHERE role = 'admin'`,
@@ -150,6 +154,13 @@ export async function changeUserRole(actor: Actor, userId: string, role: string)
 			userId,
 		]);
 		if (row.role !== role) {
+			// Demoting an account must not reactivate older, more powerful grants.
+			if (role !== "admin") {
+				const removed = await query<{id:string; event_id:string|null}>(
+					`UPDATE organization_assignments SET active=0,updated_at=? WHERE user_id=? AND active=1 RETURNING id,event_id`, [new Date().toISOString(),userId]);
+				for (const grant of removed.rows) await audit({actorId:actor.id, action:"access.assignment-deactivate", eventId:grant.event_id,
+					entityType:"organization_assignment", entityId:grant.id, before:{active:true},after:{active:false},note:"Account role changed"});
+			}
 			await sessions.deleteForUser(userId);
 		}
 		await audit({
@@ -165,4 +176,3 @@ export async function changeUserRole(actor: Actor, userId: string, role: string)
 
 	return result ?? { user: { id: userId, role } };
 }
-

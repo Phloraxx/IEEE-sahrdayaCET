@@ -5,6 +5,7 @@ export interface OutboxRow {
 	id: string;
 	registration_id: string | null;
 	event_id?: string | null;
+	announcement_id?: string | null;
 	kind: string;
 	status: string;
 	recipient: string | null;

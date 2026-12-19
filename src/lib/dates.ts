@@ -120,16 +120,18 @@ export function formatDateTimeCell(value: string | null | undefined): string {
 
 export function formatDateTime(dateString: string): string {
   const date = parseDate(dateString);
-  if (!date) return '';
-  return date.toLocaleString(DATE_LOCALE, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: true,
-    timeZone: APP_TIME_ZONE,
-  });
+  if (!date) return "";
+  return date
+    .toLocaleString(DATE_LOCALE, {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+      timeZone: APP_TIME_ZONE,
+    })
+    .replace(/\s*([ap]m)$/i, (_, period: string) => ` ${period.toUpperCase()}`);
 }
 
 /** Kickoff chip: date and time split so narrow screens don't overflow. */

@@ -1,3 +1,4 @@
+import { Checkbox } from "@/components/ui/checkbox";
 import { useEffect, useRef, useState } from "react";
 import { FileImage, Loader2, Move, ScanLine, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -406,7 +407,7 @@ export function LayoutControls({
       <div className="border-t border-border pt-5">
         <div className="flex items-start justify-between gap-4">
           <div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Scannable verification</p><p className="mt-1 text-xs leading-relaxed text-muted-foreground">Optional. The Credential ID is the primary printed identifier; add a QR only when the design benefits from one.</p></div>
-          <label className="inline-flex shrink-0 items-center gap-2 text-xs font-medium"><input type="checkbox" checked={layout.qr.enabled !== false} disabled={disabled} onChange={(event) => patch("qr", { enabled: event.target.checked })} className="h-4 w-4 rounded border-border" />QR</label>
+          <Label className="inline-flex shrink-0 items-center gap-2 text-xs font-medium"><Checkbox checked={layout.qr.enabled !== false} disabled={disabled} onCheckedChange={(ticked) => patch("qr", { enabled: ticked === true })} className="h-4 w-4 rounded border-border" />QR</Label>
         </div>
         {layout.qr.enabled !== false && <div className="mt-3 grid gap-3 sm:grid-cols-3">
           <PositionField id="cert-qr-x" label="Horizontal" value={layout.qr.x} disabled={disabled} onChange={(x) => patch("qr", { x })} />
