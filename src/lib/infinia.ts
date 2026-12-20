@@ -1,6 +1,8 @@
 import { getFlagship, type FlagshipImage } from "@/lib/flagships";
 
-export const INFINIA_DESCRIPTION = "Explore INFINIA 3.0 at Sahrdaya College of Engineering and Technology, Kodakara. Preview two days of IEEE workshops, plan your visit and make a pixel postcard.";
+// Update on significant changes to the festival preview, never on each request.
+export const INFINIA_LAST_MODIFIED = "2026-12-20";
+export const INFINIA_DESCRIPTION = "Explore INFINIA 3.0, IEEE Sahrdaya’s two-day tech festival in Kodakara, Thrissur, Kerala. Preview hands-on workshops, project exhibits and performances.";
 
 // Historical figures and media mapping: docs/infinia-showcase-20261004.md.
 export const INFINIA = getFlagship("infinia")!;

@@ -1,4 +1,5 @@
 import { FLAGSHIPS, FLAGSHIP_TIMELINE } from "@/lib/flagships";
+import { INFINIA_LAST_MODIFIED } from "@/lib/infinia";
 import { APP_URL } from "@/lib/constants";
 import { fetchEvents } from "@/server/public/events.server";
 import { fetchSocieties } from "@/server/public/societies.server";
@@ -53,7 +54,7 @@ export async function loader() {
   const entries = [
     urlEntry("/"),
     urlEntry("/events"),
-    urlEntry("/infinia"),
+    urlEntry("/infinia", INFINIA_LAST_MODIFIED),
     ...FLAGSHIPS.filter(flagship => flagship.slug === "altair").map(flagship => urlEntry(`/flagships/${flagship.slug}`)),
     ...FLAGSHIP_TIMELINE.map(item => urlEntry(item.href)),
     urlEntry("/societies"),
