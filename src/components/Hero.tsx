@@ -77,6 +77,7 @@ export const Hero: React.FC = () => {
             <div className="hero-line-mask">
               <div className="hero-line">
                 <h1
+                  aria-label="IEEE Sahrdaya Student Branch"
                   className="font-pixel text-5xl sm:text-7xl md:text-8xl lg:text-9xl text-ieee-blue tracking-tighter"
                   style={{ textShadow: "3px 3px 0px rgba(0, 98, 155, 0.22), 6px 6px 0px rgba(15, 23, 42, 0.08)" }}
                 >

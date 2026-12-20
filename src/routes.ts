@@ -96,6 +96,7 @@ export default [
   route("societies/wie", "routes/societies_.wie.tsx"),
   route("societies/:slug", "routes/societies_.$slug.tsx"),
   route("full-execom", "routes/full-execom.tsx"),
+  route("blog/:slug", "routes/retired-articles.ts"),
   route("about", "routes/about.tsx"),
   route("contact", "routes/contact.tsx"),
   route("pricing", "routes/pricing.tsx"),

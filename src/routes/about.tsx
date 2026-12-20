@@ -15,7 +15,8 @@ export const meta = () => publicMeta({
 const intro = [BRANCH_IDENTITY];
 const sections = [
   {
-    heading: "Engineering education in practice",
+    id: "highlights",
+    heading: "Branch highlights",
     paragraphs: [
       "Students build practical skills through hands-on workshops and faculty-guided projects. Seminars and conferences bring students into conversation with engineers and researchers about innovation and professional development.",
       "At INFINIA 2.0, students designed a campus app in Figma, worked with Verilog on an FPGA board and explored electric vehicles through a live industry demonstration.",
@@ -33,6 +34,15 @@ const sections = [
       EVENT_SERVICE_DESCRIPTION,
       "This official website supports registration, fee collection, attendance and certificate verification. For registrations here, check My events for confirmation and your QR admission ticket. Paid registrations require payment verification. Some programmes link to an external form with its own instructions.",
       "Only authorized organizers can publish programmes. This is not a third-party marketplace: independent sellers cannot list events or resell tickets here.",
+    ],
+  },
+  {
+    id: "membership",
+    heading: "How to join IEEE and its technical societies",
+    paragraphs: [
+      "Create an IEEE account at ieee.org and choose student membership. Enter your college and degree details, then review the dues shown for India before you pay.",
+      "Choose technical societies that match your interests and check each society’s fees before adding it. Keep your membership number and contact ieee@sahrdaya.ac.in to connect with the Sahrdaya Student Branch.",
+      "Registering for a branch event does not create an IEEE membership.",
     ],
   },
   {
