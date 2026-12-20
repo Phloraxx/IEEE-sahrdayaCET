@@ -4,6 +4,8 @@ import { Select as SelectPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/utils"
 
+export const SelectPopperContext = React.createContext(false)
+
 function Select({
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Root>) {
@@ -51,10 +53,12 @@ function SelectTrigger({
 function SelectContent({
   className,
   children,
-  position = "item-aligned",
-  align = "center",
+  position: preferred,
+  align,
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Content>) {
+  const popper = React.useContext(SelectPopperContext)
+  const position = preferred ?? (popper ? "popper" : "item-aligned")
   return (
     <SelectPrimitive.Portal>
       <SelectPrimitive.Content
@@ -66,7 +70,8 @@ function SelectContent({
           className
         )}
         position={position}
-        align={align}
+        align={align ?? (popper ? "start" : "center")}
+        collisionPadding={popper ? 12 : undefined}
         {...props}
       >
         <SelectScrollUpButton />

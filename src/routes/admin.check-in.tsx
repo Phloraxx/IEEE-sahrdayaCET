@@ -1,18 +1,19 @@
+import { Roster } from "@/features/admin/roster";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { attendanceDesk } from "@/server/attendance/desk";
 import { useLoaderData, useSearchParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  CalendarClock,
   Camera,
   CameraOff,
+  ImagePlus,
+  QrCode,
   CheckCircle2,
   CircleAlert,
   Loader2,
   RefreshCw,
   RotateCcw,
   ScanLine,
-  Users,
   XCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -56,7 +57,15 @@ declare global {
   }
 }
 
-type FeedbackKind = "success" | "duplicate" | "wrong" | "invalid" | "offline" | "unknown" | "error";
+type FeedbackKind =
+  | "review"
+  | "success"
+  | "duplicate"
+  | "wrong"
+  | "invalid"
+  | "offline"
+  | "unknown"
+  | "error";
 interface ScanFeedback {
   kind: FeedbackKind;
   title: string;
@@ -259,17 +268,19 @@ async function qrReader(): Promise<Detector> {
 import { requireWorkspace } from "@/server/admin/guard";
 export async function loader({ request }: { request: Request }) {
   const { actor } = await requireWorkspace(request, "checkin.manage");
-  return { desk: await attendanceDesk(actor), now: Date.now() };
+  return { desk: await attendanceDesk(actor), now: Date.now(), canCorrect: actor.role === "admin" };
 }
 export default function AdminCheckIn() {
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const [ticketId, setTicketId] = useState("");
   const [feedback, setFeedback] = useState<ScanFeedback | null>(null);
+  const [reading, setReading] = useState(false);
+  const [opening, setOpening] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [cameraError, setCameraError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [isOnline, setIsOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine);
+  const [isOnline, setIsOnline] = useState(true);
   const [correction, setCorrection] = useState<CorrectionState | null>(null);
   const [correctionNote, setCorrectionNote] = useState("");
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -277,44 +288,63 @@ export default function AdminCheckIn() {
   const streamRef = useRef<MediaStream | null>(null);
   const scanTimerRef = useRef<number | null>(null);
   const busyRef = useRef(false);
-  const lastScanRef = useRef<{ ticketId: string; at: number }>({ ticketId: "", at: 0 });
+  const lastScanRef = useRef<{ ticketId: string; at: number }>({
+    ticketId: "",
+    at: 0,
+  });
 
-  const { desk, now } = useLoaderData<typeof loader>();
+  const { desk, now, canCorrect } = useLoaderData<typeof loader>();
   const generation = useRef(0);
   const context = useQuery({
     initialData: desk,
+    staleTime: 10000,
     gcTime: 0,
     queryKey: ["attendance-context"],
     queryFn: getAttendanceContext,
     refetchInterval: 15_000,
   });
-  const events = useMemo(() => context.data?.events ?? [], [context.data?.events]);
+  const events = useMemo(
+    () => context.data?.events ?? [],
+    [context.data?.events],
+  );
   const requestedEventId = searchParams.get("event") || "";
   const requestedSessionId = searchParams.get("session") || "";
   const selectedEvent = useMemo(
-    () => events.find((event) => event.id === requestedEventId) ?? defaultEvent(events, now),
+    () =>
+      requestedEventId ? events.find((event) => event.id === requestedEventId) : defaultEvent(events, now),
     [events, requestedEventId, now],
   );
   const selectedSession = useMemo(() => {
     if (!selectedEvent || selectedEvent.mode !== "sessions") return undefined;
+    if (requestedSessionId) return selectedEvent.sessions.find((session) => session.id === requestedSessionId);
     return (
-      selectedEvent.sessions.find((session) => session.id === requestedSessionId) ??
-      selectedEvent.sessions.find((session) => session.attendanceEnabled && session.checkInEnabled) ??
+      selectedEvent.sessions.find(
+        (session) => session.attendanceEnabled && session.checkInEnabled,
+      ) ??
       selectedEvent.sessions[0]
     );
   }, [requestedSessionId, selectedEvent]);
 
   useEffect(() => {
-    if (!selectedEvent) return;
+    if (!selectedEvent || (requestedSessionId && !selectedSession)) return;
     const eventId = selectedEvent.id;
-    const sessionId = selectedEvent.mode === "sessions" ? selectedSession?.id || "" : "";
-    if (eventId === requestedEventId && sessionId === requestedSessionId) return;
+    const sessionId =
+      selectedEvent.mode === "sessions" ? selectedSession?.id || "" : "";
+    if (eventId === requestedEventId && sessionId === requestedSessionId)
+      return;
     const next = new URLSearchParams(searchParams);
     next.set("event", eventId);
     if (sessionId) next.set("session", sessionId);
     else next.delete("session");
     setSearchParams(next, { replace: true });
-  }, [requestedEventId, requestedSessionId, searchParams, selectedEvent, selectedSession, setSearchParams]);
+  }, [
+    requestedEventId,
+    requestedSessionId,
+    searchParams,
+    selectedEvent,
+    selectedSession,
+    setSearchParams,
+  ]);
 
   const sessionState = useQuery({
     queryKey: ["attendance-session-state", selectedSession?.id],
@@ -331,6 +361,7 @@ export default function AdminCheckIn() {
     streamRef.current?.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
+    setOpening(false);
     setScanning(false);
   }, []);
 
@@ -340,18 +371,26 @@ export default function AdminCheckIn() {
   }, [requestedEventId, requestedSessionId, stopScanner]);
 
   const refreshAttendance = useCallback(() => {
-    void queryClient.invalidateQueries({ queryKey: ["attendance-context"] });
+    void queryClient.invalidateQueries({ queryKey: ["desk-roster"] });
+    if (!selectedSession?.id)
+      void queryClient.invalidateQueries({ queryKey: ["attendance-context"] });
     if (selectedSession?.id) {
-      void queryClient.invalidateQueries({ queryKey: ["attendance-session-state", selectedSession.id] });
+      void queryClient.invalidateQueries({
+        queryKey: ["attendance-session-state", selectedSession.id],
+      });
     }
   }, [queryClient, selectedSession?.id]);
 
   const submitTicket = useCallback(
     async (value: string, camera = false) => {
-      const id = value.trim();
+      const id = ticketIdFromScan(value) || value.trim();
       if (!id || busyRef.current) return;
       if (!selectedEvent) {
-        setFeedback({ kind: "error", title: "Select an event", message: "No check-in assignment is selected." });
+        setFeedback({
+          kind: "error",
+          title: "Select an event",
+          message: "No check-in assignment is selected.",
+        });
         return;
       }
       if (selectedEvent.mode === "sessions" && !selectedSession) {
@@ -367,7 +406,8 @@ export default function AdminCheckIn() {
           kind: "offline",
           title: "Offline — not admitted yet",
           message: "Nothing was sent and nothing is queued on this device.",
-          recovery: "Reconnect, then scan the same ticket again. Admission is only confirmed when a success result shows.",
+          recovery:
+            "Reconnect, then scan the same ticket again. Admission is only confirmed when a success result shows.",
         });
         stopScanner();
         return;
@@ -387,7 +427,9 @@ export default function AdminCheckIn() {
           });
           const next: ScanFeedback = {
             kind: result.replayed ? "duplicate" : "success",
-            title: result.registration.userName || (result.replayed ? "Already recorded" : "Attendance recorded"),
+            title:
+              result.registration.userName ||
+              (result.replayed ? "Already recorded" : "Attendance recorded"),
             message: result.replayed
               ? "This same scan was retried — it was already recorded once. Admit this person; do not scan again."
               : `Attendance recorded · ${result.registration.sessionTitle} · ${result.presentCount} present`,
@@ -420,7 +462,11 @@ export default function AdminCheckIn() {
         if (camera) stopScanner();
         const next = feedbackFromError(error);
         setFeedback(next);
-        operatorFeedback(next.kind === "duplicate" || next.kind === "wrong" ? next.kind : "error");
+        operatorFeedback(
+          next.kind === "duplicate" || next.kind === "wrong"
+            ? next.kind
+            : "error",
+        );
       } finally {
         busyRef.current = false;
         setSubmitting(false);
@@ -434,6 +480,58 @@ export default function AdminCheckIn() {
     [refreshAttendance, selectedEvent, selectedSession, stopScanner],
   );
 
+  // Decode on device. A screenshot must be reviewed before it records attendance.
+  const readImage = async (file: File) => {
+    stopScanner();
+    const revision = generation.current;
+    setReading(true);
+    setFeedback(null);
+    setTicketId("");
+    setCameraError("");
+    try {
+      if (file.size > 10 * 1024 * 1024)
+        throw Error("Choose a QR image smaller than 10 MB.");
+      const bitmap = await createImageBitmap(file);
+      try {
+        const canvas = document.createElement("canvas");
+        const scale = Math.min(1, 1440 / Math.max(bitmap.width, bitmap.height));
+        canvas.width = Math.round(bitmap.width * scale);
+        canvas.height = Math.round(bitmap.height * scale);
+        const ctx = canvas.getContext("2d");
+        if (!ctx)
+          throw Error("Image reader unavailable. Enter the ticket below.");
+        ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        const frame = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const { default: decode } = await import("jsqr");
+        if (revision !== generation.current) return;
+        const id = ticketIdFromScan(
+          decode(frame.data, frame.width, frame.height)?.data || "",
+        );
+        if (!id)
+          throw Error(
+            "No ticket QR found. Crop closer to the code or enter it below.",
+          );
+        setTicketId(id);
+        window.requestAnimationFrame(() => ticketInputRef.current?.focus());
+        setFeedback({
+          kind: "review",
+          title: "Review ticket",
+          message:
+            "QR read. Verify the event and choose Record below. Not checked in yet.",
+        });
+      } finally {
+        bitmap.close();
+      }
+    } catch (error) {
+      if (revision === generation.current)
+        setCameraError(
+          error instanceof Error ? error.message : "Unable to read this image.",
+        );
+    } finally {
+      setReading(false);
+    }
+  };
+
   const startScanner = async () => {
     setCameraError("");
     setFeedback(null);
@@ -446,11 +544,14 @@ export default function AdminCheckIn() {
       return;
     }
     if (!navigator.mediaDevices?.getUserMedia) {
-      setCameraError("Camera QR scanning is not supported by this browser. Use ticket entry below.");
+      setCameraError(
+        "Camera QR scanning is not supported by this browser. Use ticket entry below.",
+      );
       return;
     }
+    const token = ++generation.current;
+    setOpening(true);
     try {
-      const token = ++generation.current;
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: { ideal: "environment" } },
         audio: false,
@@ -466,12 +567,14 @@ export default function AdminCheckIn() {
         }
       });
       streamRef.current = stream;
+      setOpening(false);
       setScanning(true);
       const video = videoRef.current;
       if (!video) throw new Error("Camera preview unavailable");
       video.srcObject = stream;
       await video.play();
       const detector = await qrReader();
+      if (token !== generation.current) return;
       let errors = 0;
       const scan = async () => {
         if (streamRef.current !== stream || !videoRef.current) return;
@@ -480,7 +583,9 @@ export default function AdminCheckIn() {
             const codes = await detector.detect(videoRef.current);
             if (streamRef.current !== stream) return;
             errors = 0;
-            const id = codes.map((code) => ticketIdFromScan(code.rawValue)).find(Boolean);
+            const id = codes
+              .map((code) => ticketIdFromScan(code.rawValue))
+              .find(Boolean);
             if (id) {
               const now = Date.now();
               const last = lastScanRef.current;
@@ -496,7 +601,9 @@ export default function AdminCheckIn() {
         } catch {
           if (++errors >= 5) {
             stopScanner();
-            setCameraError("Camera frames could not be read. Restart the camera or enter a ticket.");
+            setCameraError(
+              "Camera frames could not be read. Restart the camera or enter a ticket.",
+            );
             return;
           }
         }
@@ -504,6 +611,7 @@ export default function AdminCheckIn() {
       };
       scanTimerRef.current = window.setTimeout(scan, 220);
     } catch (error) {
+      if (token !== generation.current) return;
       stopScanner();
       setCameraError(cameraErrorMessage(error));
     }
@@ -531,18 +639,25 @@ export default function AdminCheckIn() {
     },
     onError: (error) => {
       const parsed = attendanceRequestError(error);
-      setFeedback({ kind: "error", title: "Correction failed", message: parsed.message });
+      setFeedback({
+        kind: "error",
+        title: "Correction failed",
+        message: parsed.message,
+      });
     },
   });
 
   const chooseEvent = (eventId: string) => {
     stopScanner();
+    setTicketId("");
     const event = events.find((row) => row.id === eventId);
     const next = new URLSearchParams(searchParams);
     next.set("event", eventId);
     const session =
       event?.mode === "sessions"
-        ? (event.sessions.find((row) => row.attendanceEnabled && row.checkInEnabled) ?? event.sessions[0])
+        ? (event.sessions.find(
+            (row) => row.attendanceEnabled && row.checkInEnabled,
+          ) ?? event.sessions[0])
         : undefined;
     if (session) next.set("session", session.id);
     else next.delete("session");
@@ -550,6 +665,7 @@ export default function AdminCheckIn() {
     setFeedback(null);
   };
   const chooseSession = (sessionId: string) => {
+    setTicketId("");
     stopScanner();
     const next = new URLSearchParams(searchParams);
     next.set("session", sessionId);
@@ -559,35 +675,51 @@ export default function AdminCheckIn() {
 
   const presentCount =
     selectedEvent?.mode === "sessions"
-      ? (sessionState.data?.session.presentCount ?? selectedSession?.presentCount ?? 0)
+      ? (sessionState.data?.session.presentCount ??
+        selectedSession?.presentCount ??
+        0)
       : (selectedEvent?.checkedInCount ?? 0);
   const scanDisabled =
     !selectedEvent ||
+    Boolean(requestedSessionId && !selectedSession) ||
     !selectedEvent.checkInEnabled ||
     selectedEvent.status !== "published" ||
     (selectedEvent.mode === "sessions" &&
-      (!selectedSession || !selectedSession.attendanceEnabled || !selectedSession.checkInEnabled));
+      (!selectedSession ||
+        !selectedSession.attendanceEnabled ||
+        !selectedSession.checkInEnabled));
+
   useEffect(() => {
+    setIsOnline(navigator.onLine);
     const offline = () => {
       setIsOnline(false);
       stopScanner();
-      setCameraError("Offline. Scanning stopped. Verify the last ticket before retrying.");
+      setCameraError(
+        "Offline. Scanning stopped. Verify the last ticket before retrying.",
+      );
     };
     const online = () => {
       setIsOnline(true);
       setCameraError("");
       void queryClient.invalidateQueries({ queryKey: ["attendance-context"] });
     };
+    const onVisibility = () => {
+      if (document.hidden) stopScanner();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("online", online);
     window.addEventListener("offline", offline);
     if (scanDisabled || context.isError) stopScanner();
     return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("offline", offline);
       window.removeEventListener("online", online);
     };
   }, [scanDisabled, context.isError, stopScanner, queryClient]);
   const feedbackIcon =
-    feedback?.kind === "success" ? (
+    feedback?.kind === "review" ? (
+      <QrCode />
+    ) : feedback?.kind === "success" ? (
       <CheckCircle2 className="h-5 w-5 text-success" />
     ) : feedback?.kind === "duplicate" ? (
       <RefreshCw className="h-5 w-5 text-warning" />
@@ -603,29 +735,26 @@ export default function AdminCheckIn() {
         <h1>Attendance console</h1>
         <div className="text-center">
           <span>Present</span>
-          <p className="text-3xl font-semibold">{context.isError || sessionState.isError ? "—" : presentCount}</p>
+          <p className="text-3xl font-semibold">
+            {context.isError || sessionState.isError ? "—" : presentCount}
+          </p>
         </div>
       </div>
-      {selectedEvent && (
-        <div
-          className="sticky top-2 z-10 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-border bg-card px-4 py-2.5 text-sm shadow-sm"
-          aria-label="Current check-in context"
-        >
-          <strong className="min-w-0 truncate">{selectedEvent.title}</strong>
-          <span className="text-muted-foreground">{selectedSession?.title || (selectedEvent.mode === "sessions" ? "Session attendance" : "Single check-in")}</span>
-          <span className="font-mono tabular-nums" aria-label="Present count">
-            {context.isError || sessionState.isError ? "—" : presentCount} present
-          </span>
-          {!isOnline && (
-            <span role="status" className="font-semibold text-danger">
-              Offline — scans are not queued
-            </span>
-          )}
-        </div>
+      {!isOnline && (
+        <span role="status" className="font-semibold text-danger">
+          Offline — scans are not queued
+        </span>
       )}
       {cameraError && (
         <p role="alert" className="text-danger font-semibold">
           {cameraError}
+          <button
+            type="button"
+            className="block mt-2 underline text-foreground"
+            onClick={() => ticketInputRef.current?.focus()}
+          >
+            Enter ticket manually
+          </button>
         </p>
       )}
       {context.isLoading ? (
@@ -637,7 +766,9 @@ export default function AdminCheckIn() {
         </Card>
       ) : context.isError ? (
         <Card className="border-danger/30">
-          <CardContent className="p-6 text-sm text-danger">Could not load check-in assignments.</CardContent>
+          <CardContent className="p-6 text-sm text-danger">
+            Could not load check-in assignments.
+          </CardContent>
         </Card>
       ) : events.length === 0 ? (
         <Card>
@@ -645,17 +776,27 @@ export default function AdminCheckIn() {
             <ScanLine className="mx-auto h-8 w-8 text-muted-foreground" />
             <p className="mt-3 font-medium">No check-in assignments</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              An event lead or branch organizer must assign check-in access first.
+              An event lead or branch organizer must assign check-in access
+              first.
             </p>
           </CardContent>
         </Card>
       ) : (
         <>
+          {selectedEvent && requestedSessionId && !selectedSession && <p role="alert" className="text-sm">This checkpoint is no longer available. <button className="underline" onClick={() => chooseEvent(selectedEvent.id)}>Load current checkpoint</button></p>}
+          {!selectedEvent && <p role="alert" className="text-sm">This event is unavailable. Choose a different event to continue.</p>}
           <Card>
-            <CardContent className="grid gap-3 p-3 sm:grid-cols-2 items-end">
+            <CardContent
+              aria-label="Current check-in context"
+              className="grid gap-3 p-3 sm:grid-cols-2 items-end"
+            >
               <div className="grid gap-1.5">
                 <Label>Assigned event</Label>
-                <Select disabled={submitting} value={selectedEvent?.id || ""} onValueChange={chooseEvent}>
+                <Select
+                  disabled={submitting}
+                  value={selectedEvent?.id || ""}
+                  onValueChange={chooseEvent}
+                >
                   <SelectTrigger aria-label="Assigned event">
                     <SelectValue placeholder="Choose event" />
                   </SelectTrigger>
@@ -669,15 +810,27 @@ export default function AdminCheckIn() {
                 </Select>
               </div>
               <div className="grid gap-1.5">
-                <Label>Attendance session</Label>
+                <Label>
+                  {selectedEvent?.mode === "sessions"
+                    ? "Attendance session"
+                    : "Venue"}
+                </Label>
                 {selectedEvent?.mode === "sessions" ? (
-                  <Select disabled={submitting} value={selectedSession?.id || ""} onValueChange={chooseSession}>
+                  <Select
+                    disabled={submitting}
+                    value={selectedSession?.id || ""}
+                    onValueChange={chooseSession}
+                  >
                     <SelectTrigger aria-label="Attendance session">
                       <SelectValue placeholder="Choose session" />
                     </SelectTrigger>
                     <SelectContent>
                       {selectedEvent.sessions.map((session) => (
-                        <SelectItem key={session.id} value={session.id} disabled={!session.attendanceEnabled}>
+                        <SelectItem
+                          key={session.id}
+                          value={session.id}
+                          disabled={!session.attendanceEnabled}
+                        >
                           {session.title}
                           {session.checkInEnabled ? "" : " · scanner paused"}
                         </SelectItem>
@@ -686,45 +839,73 @@ export default function AdminCheckIn() {
                   </Select>
                 ) : (
                   <div className="flex h-10 items-center rounded-md border border-border bg-muted/30 px-3 text-sm text-muted-foreground">
-                    Single check-in
+                    {selectedEvent?.venue || "Single check-in"}
                   </div>
                 )}
               </div>
             </CardContent>
           </Card>
 
-          {selectedEvent && (selectedEvent.status !== "published" || !selectedEvent.checkInEnabled) && (
-            <div className="rounded-xl border border-warning/30 bg-warning/5 px-4 py-3 text-sm text-muted-foreground">
-              Scanning is paused because this event is{" "}
-              {selectedEvent.status !== "published" ? selectedEvent.status : "not check-in enabled"}. Attendance
-              corrections remain available where permitted.
-            </div>
-          )}
-          {selectedSession && (!selectedSession.attendanceEnabled || !selectedSession.checkInEnabled) && (
-            <div className="rounded-xl border border-warning/30 bg-warning/5 px-4 py-3 text-sm text-muted-foreground">
-              Scanner check-in is paused for <strong className="text-foreground">{selectedSession.title}</strong>.
-            </div>
-          )}
+          {selectedEvent &&
+            (selectedEvent.status !== "published" ||
+              !selectedEvent.checkInEnabled) && (
+              <div className="rounded-xl border border-warning/30 bg-warning/5 px-4 py-3 text-sm text-muted-foreground">
+                Scanning is paused because this event is{" "}
+                {selectedEvent.status !== "published"
+                  ? selectedEvent.status
+                  : "not check-in enabled"}
+                .{canCorrect && " Attendance corrections remain available where permitted."}
+              </div>
+            )}
+          {selectedSession &&
+            (!selectedSession.attendanceEnabled ||
+              !selectedSession.checkInEnabled) && (
+              <div className="rounded-xl border border-warning/30 bg-warning/5 px-4 py-3 text-sm text-muted-foreground">
+                Scanner check-in is paused for{" "}
+                <strong className="text-foreground">
+                  {selectedSession.title}
+                </strong>
+                .
+              </div>
+            )}
 
-          <div className="grid gap-6 lg:grid-cols-[1.35fr_0.85fr]">
+          <div className="grid gap-5 lg:grid-cols-[1.25fr_1fr]">
             <div className="space-y-4">
               {feedback && (
                 <Card
-                  role={feedback.kind !== "success" ? "alert" : "status"}
-                  aria-live={feedback.kind !== "success" ? "assertive" : "polite"}
+                  role={
+                    feedback.kind !== "review" && feedback.kind !== "success"
+                      ? "alert"
+                      : "status"
+                  }
+                  aria-live={
+                    feedback.kind !== "review" && feedback.kind !== "success"
+                      ? "assertive"
+                      : "polite"
+                  }
                   className={`scan-result ${feedback.kind === "success" ? "border-success/30 bg-success/5 backdrop-blur-sm" : feedback.kind === "error" || feedback.kind === "invalid" || feedback.kind === "offline" || feedback.kind === "unknown" ? "border-danger/30 bg-danger/5 backdrop-blur-sm" : "border-warning/30 bg-warning/5 backdrop-blur-sm"}`}
                 >
                   <CardContent className="flex items-start gap-3 p-5">
                     {feedbackIcon}
                     <div className="min-w-0 flex-1">
                       <p className="text-2xl font-semibold">{feedback.title}</p>
-                      <p className="mt-1 text-base font-semibold">{feedback.message}</p>
-                      {feedback.recovery && <p className="mt-1 text-sm text-foreground/80">{feedback.recovery}</p>}
+                      <p className="mt-1 text-base font-semibold">
+                        {feedback.message}
+                      </p>
+                      {feedback.recovery && (
+                        <p className="mt-1 text-sm text-foreground/80">
+                          {feedback.recovery}
+                        </p>
+                      )}
                       {feedback.ticketId && (
-                        <p className="mt-2 font-mono text-xs text-muted-foreground">{feedback.ticketId}</p>
+                        <p className="mt-2 font-mono text-xs text-muted-foreground">
+                          {feedback.ticketId}
+                        </p>
                       )}
                       {feedback.occurredAt && (
-                        <p className="mt-1 text-xs text-muted-foreground">{formatDateTime(feedback.occurredAt)}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {formatDateTime(feedback.occurredAt)}
+                        </p>
                       )}
                     </div>
                   </CardContent>
@@ -733,15 +914,17 @@ export default function AdminCheckIn() {
               <div className="camera relative overflow-hidden rounded-xl">
                 <video
                   ref={videoRef}
-                  className={scanning ? "aspect-video w-full object-cover" : "hidden"}
+                  className={
+                    scanning ? "aspect-video w-full object-cover" : "hidden"
+                  }
                   muted
                   playsInline
                 />
                 {!scanning && (
                   <div className="flex aspect-video items-center justify-center text-center text-sm text-muted-foreground">
                     <div>
-                      <ScanLine className="mx-auto mb-3 h-9 w-9" />
-                      Camera preview
+                      <QrCode className="mx-auto mb-3 h-12 w-12" />
+                      Scan a ticket QR
                       <br />
                       <span className="text-xs text-muted-foreground">
                         Continuous mode stays open after each scan
@@ -758,32 +941,45 @@ export default function AdminCheckIn() {
               </div>
               <Button
                 type="button"
-                onClick={scanning ? stopScanner : startScanner}
-                disabled={!scanning && (scanDisabled || submitting)}
+                onClick={scanning || opening ? stopScanner : startScanner}
+                disabled={
+                  !scanning && !opening &&
+                  (!isOnline || scanDisabled || submitting || reading)
+                }
                 className="w-full min-h-14 gap-2 text-base"
               >
                 {scanning ? <CameraOff /> : <Camera />}
-                {scanning ? "Stop camera" : "Start continuous scan"}
+                {opening ? "Cancel camera request" : scanning ? "Stop camera" : "Start continuous scan"}
               </Button>
-              {!scanning && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={scanDisabled}
-                  className="min-h-11 w-full"
-                  onClick={() => ticketInputRef.current?.focus()}
-                >
-                  No camera? Enter ticket manually
-                </Button>
+              {!scanning && !opening && (
+                <label className="bd-photo">
+                  <ImagePlus size={18} />
+                  {reading ? "Reading QR…" : "Read QR from image"}
+                  <input
+                    className="sr-only"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    disabled={submitting || scanDisabled || reading}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = "";
+                      if (file) void readImage(file);
+                    }}
+                  />
+                </label>
               )}
               <Card>
                 <CardContent className="p-5">
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <p className="font-medium">Manual ticket entry</p>
-                      <p className="text-xs text-muted-foreground">Enter the code printed below the QR.</p>
+                      <p className="text-xs text-muted-foreground">
+                        Enter the code printed below the QR.
+                      </p>
                     </div>
-                    {submitting && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
+                    {submitting && (
+                      <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                    )}
                   </div>
                   <div className="mt-4 flex gap-2">
                     <div className="relative flex-1">
@@ -798,15 +994,16 @@ export default function AdminCheckIn() {
                         value={ticketId}
                         onChange={(event) => setTicketId(event.target.value)}
                         onKeyDown={(event) => {
-                          if (event.key === "Enter") void submitTicket(ticketId);
+                          if (event.key === "Enter")
+                            void submitTicket(ticketId);
                         }}
                         className="pl-9 font-mono"
-                        disabled={submitting || scanDisabled}
+                        disabled={opening || reading || submitting || scanDisabled}
                       />
                     </div>
                     <Button
                       onClick={() => void submitTicket(ticketId)}
-                      disabled={!ticketId.trim() || submitting || scanDisabled}
+                      disabled={opening || !ticketId.trim() || submitting || scanDisabled}
                     >
                       Record
                     </Button>
@@ -816,39 +1013,28 @@ export default function AdminCheckIn() {
             </div>
 
             <div className="space-y-4">
-              <Card>
-                <CardContent className="p-5">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-                        Current checkpoint
-                      </p>
-                      <h2 className="mt-1 font-semibold">{selectedSession?.title || selectedEvent?.title}</h2>
-                    </div>
-                    <div className="rounded-lg bg-muted p-2">
-                      <Users className="h-4 w-4 text-primary" />
-                    </div>
-                  </div>
-                  <div className="mt-4 space-y-2 text-sm text-muted-foreground">
-                    {selectedSession?.startsAt && (
-                      <p className="flex items-center gap-2">
-                        <CalendarClock className="h-4 w-4" />
-                        {formatDateTime(selectedSession.startsAt)}
-                      </p>
-                    )}
-                    <p>{selectedSession?.venue || selectedEvent?.venue || "Venue not specified"}</p>
-                    <p>{selectedEvent?.mode === "sessions" ? "Session attendance" : "Single check-in"}</p>
-                  </div>
-                </CardContent>
-              </Card>
-
+              {selectedSession && (
+                <p>
+                  {selectedSession.venue || selectedEvent?.venue} ·{" "}
+                  {formatDateTime(selectedSession.startsAt)}
+                </p>
+              )}
+              {selectedEvent && (
+                <Roster
+                  key={`${selectedEvent.id}:${selectedSession?.id}`}
+                  event={selectedEvent.id}
+                  session={selectedSession?.id || ""}
+                />
+              )}
               {selectedEvent?.mode === "sessions" && (
                 <Card>
                   <CardContent className="p-5">
                     <div className="flex items-center justify-between gap-3">
                       <div>
                         <p className="font-medium">Recent scans</p>
-                        <p className="text-xs text-muted-foreground">Latest 20 records for this session.</p>
+                        <p className="text-xs text-muted-foreground">
+                          Latest 20 records for this session.
+                        </p>
                       </div>
                       {sessionState.isFetching && (
                         <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
@@ -857,12 +1043,16 @@ export default function AdminCheckIn() {
                     <div className="mt-4 space-y-2">
                       {sessionState.isError ? (
                         <div className="rounded-xl border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-muted-foreground">
-                          Could not refresh recent attendance. Existing scans are not changed; retry the page
-                          before making a correction.
+                          Could not refresh recent attendance. Existing scans
+                          are not changed; retry the page before making a
+                          correction.
                         </div>
                       ) : sessionState.data?.recent.length ? (
                         sessionState.data.recent.map((row) => (
-                          <div key={row.id} className="rounded-xl border border-border p-3">
+                          <div
+                            key={row.id}
+                            className="rounded-xl border border-border p-3"
+                          >
                             <div className="flex items-start justify-between gap-3">
                               <div className="min-w-0">
                                 <p className="truncate text-sm font-semibold">
@@ -872,16 +1062,22 @@ export default function AdminCheckIn() {
                                   {row.ticketId}
                                 </p>
                                 <p className="mt-1 text-xs text-muted-foreground">
-                                  {formatDateTime(row.occurredAt)} · {row.type.replaceAll("_", " ")}
+                                  {formatDateTime(row.occurredAt)} ·{" "}
+                                  {row.type.replaceAll("_", " ")}
                                 </p>
                               </div>
-                              {row.isLatestForRegistration && (
+                              {canCorrect && row.isLatestForRegistration && (
                                 <Button
                                   size="sm"
                                   variant="outline"
                                   className="h-8 shrink-0 gap-1.5 text-xs"
                                   onClick={() => {
-                                    setCorrection({ row, action: row.present ? "manual_remove" : "manual_add" });
+                                    setCorrection({
+                                      row,
+                                      action: row.present
+                                        ? "manual_remove"
+                                        : "manual_add",
+                                    });
                                     setCorrectionNote("");
                                   }}
                                 >
@@ -918,11 +1114,13 @@ export default function AdminCheckIn() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {correction?.action === "manual_remove" ? "Correct attendance" : "Restore attendance"}
+              {correction?.action === "manual_remove"
+                ? "Correct attendance"
+                : "Restore attendance"}
             </DialogTitle>
             <DialogDescription>
-              Attendance history is never rewritten. This creates a new correction record and keeps the original
-              scan for audit.
+              Attendance history is never rewritten. This creates a new
+              correction record and keeps the original scan for audit.
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-2 py-2">
@@ -947,13 +1145,27 @@ export default function AdminCheckIn() {
               Cancel
             </Button>
             <Button
-              variant={correction?.action === "manual_remove" ? "destructive" : "default"}
-              disabled={!correction || !correctionNote.trim() || correctionMutation.isPending}
+              variant={
+                correction?.action === "manual_remove"
+                  ? "destructive"
+                  : "default"
+              }
+              disabled={
+                !correction ||
+                !correctionNote.trim() ||
+                correctionMutation.isPending
+              }
               onClick={() =>
-                correction && correctionMutation.mutate({ state: correction, note: correctionNote.trim() })
+                correction &&
+                correctionMutation.mutate({
+                  state: correction,
+                  note: correctionNote.trim(),
+                })
               }
             >
-              {correctionMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {correctionMutation.isPending && (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              )}
               Append correction
             </Button>
           </DialogFooter>

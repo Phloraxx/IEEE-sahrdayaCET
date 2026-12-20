@@ -1,3 +1,4 @@
+import { Checkbox } from "@/components/ui/checkbox";
 import { useState, type ComponentType } from "react";
 import { Link } from "react-router";
 import { BadgeCheck, Loader2, UserCheck } from "lucide-react";
@@ -199,17 +200,15 @@ export function ManualRegistrationDialog({
           />
         </div>
         {eventFull && (
-          <label className="mt-2 flex items-start gap-3 rounded-xl border border-warning/30 bg-warning/5 p-3 text-sm">
-            <input
-              type="checkbox"
-              className="mt-1"
+          <Label className="mt-2 flex items-start gap-3 rounded-xl border border-warning/30 bg-warning/5 p-3 text-sm">
+            <Checkbox className="mt-1"
               checked={form.capacityOverride}
-              onChange={(e) => set("capacityOverride", e.target.checked)}
+              onCheckedChange={(ticked) => set("capacityOverride", ticked === true)}
             />
             <span>
               <strong>Override capacity.</strong> This event is currently full. A note is required and the override will be audited.
             </span>
-          </label>
+          </Label>
         )}
         <DialogFooter className="mt-2">
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>Cancel</Button>
@@ -353,10 +352,10 @@ export function ResolutionDialog({
             <Textarea id="resolution-note" rows={4} value={note} onChange={(e) => setNote(e.target.value)} />
           </div>
           {state?.action === "restore" && (
-            <label className="flex items-start gap-3 rounded-xl border border-border bg-muted/30 p-3 text-sm">
-              <input type="checkbox" className="mt-1" checked={capacityOverride} onChange={(e) => setCapacityOverride(e.target.checked)} />
+            <Label className="flex items-start gap-3 rounded-xl border border-border bg-muted/30 p-3 text-sm">
+              <Checkbox className="mt-1" checked={capacityOverride} onCheckedChange={(ticked) => setCapacityOverride(ticked === true)} />
               <span>Allow an explicit capacity override if the event is currently full.</span>
-            </label>
+            </Label>
           )}
         </div>
         <DialogFooter>

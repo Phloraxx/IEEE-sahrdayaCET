@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Portrait } from "./Portrait";
 import { Mail, Phone, Globe2 } from "lucide-react";
 import { Instagram, Linkedin } from "@/components/icons";
 import { DragCarousel } from "@/components/Execom";
@@ -16,30 +16,26 @@ export function MemberCard({
   core?: boolean;
   duplicate?: boolean;
 }) {
-  const [broken, setBroken] = useState(false);
   const tabIndex = duplicate ? -1 : undefined;
   return (
     <figure>
       <div>
         {core && m.position && <span className="sb-badge">{m.position}</span>}
-        {m.photoUrl && !broken ? (
-          <img
-            src={m.photoUrl}
-            srcSet={buildSrcSet(m.photoUrl)}
-            sizes={
-              core
-                ? "(min-width: 640px) 270px, 200px"
-                : "(max-width:767px) 44vw, 22vw"
-            }
-            alt=""
-            draggable={false}
-            loading="lazy"
-            decoding="async"
-            onError={() => setBroken(true)}
-          />
-        ) : (
-          personInitials(m.name)
-        )}
+        <Portrait
+          key={m.photoUrl}
+          src={m.photoUrl}
+          srcSet={buildSrcSet(m.photoUrl)}
+          sizes={
+            core
+              ? "(min-width: 640px) 270px, 200px"
+              : "(max-width:767px) 44vw, 22vw"
+          }
+          alt=""
+          draggable={false}
+          loading="lazy"
+          decoding="async"
+          fallback={personInitials(m.name)}
+        />
         <div className="sb-contact">
           {m.email && (
             <a

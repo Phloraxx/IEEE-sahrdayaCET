@@ -1,3 +1,4 @@
+import { Disclosure } from "@/components/admin/disclosure";
 import { Check, GraduationCap } from "lucide-react";
 import {
   PROGRAMMES,
@@ -66,15 +67,14 @@ export function EventAudienceEditor({ eligibleSemesters, eligibleProgrammes, onS
           })}
         </div>
       </div>
-      <details className="rounded-lg border border-border bg-muted/15 p-4">
-        <summary className="cursor-pointer text-xs font-semibold">Advanced semester control</summary>
+      <Disclosure className="rounded-lg border border-border bg-muted/15 p-4" label={<> Advanced semester control </>}>
         <div className="mt-4 grid grid-cols-4 gap-2 sm:grid-cols-8">
           {SEMESTERS.map(({ code }) => {
             const active = semesterChecked(code);
             return <button key={code} type="button" onClick={() => onSemestersChange(toggleSemester(semesters, code))} className={`rounded-lg border px-2 py-2 text-xs font-semibold ${active ? "border-primary bg-primary/5 text-primary" : "border-border text-muted-foreground"}`}>{code}</button>;
           })}
         </div>
-      </details>
+      </Disclosure>
 
       <div className="border-t border-border pt-5">
         <div className="flex items-center justify-between gap-4">

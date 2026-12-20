@@ -290,10 +290,6 @@ body:has(.desk.dark),
 .small-menu {
   display: none;
 }
-.desk-dialog .nav-group > span {
-  color: var(--muted-foreground);
-  padding-top: 10px;
-}
 .rail-tip {
   background: var(--navy);
   color: var(--nav-ink);
@@ -434,21 +430,6 @@ body:has(.desk.dark),
 .date-leaf small {
   color: var(--primary);
 }
-.desk-dialog {
-  position: fixed;
-  margin: 10dvh auto;
-  width: min(92%, 550px);
-  max-height: 80dvh;
-  overflow: auto;
-  background: var(--card);
-  color: var(--foreground);
-  padding: 22px;
-  border-radius: 14px;
-  border: 1px solid var(--border);
-}
-.desk-dialog::backdrop {
-  background: var(--veil);
-}
 .commands {
   display: grid;
   gap: 6px;
@@ -529,17 +510,6 @@ body:has(.desk.dark),
   }
   .mast .find {
     margin-left: auto;
-  }
-  .desk-dialog[aria-label="Workspace"] {
-    margin: 0;
-    inset: 0 auto 0 0;
-    max-height: 100dvh;
-    height: 100dvh;
-    width: min(84%, 310px);
-    border-radius: 0;
-  }
-  .desk-dialog .nav-group a {
-    min-height: 44px;
   }
   .desk-columns {
     grid-template-columns: minmax(0, 1fr);
@@ -829,9 +799,6 @@ body:has(.desk.dark),
   .desk :is(.lead, [data-slot="button"]):active {
     transform: scale(0.98);
   }
-  .desk .desk-dialog[open]:not([aria-label="Find"]) {
-    animation: desk-enter 200ms var(--ease-desk);
-  }
   .desk-page,
   .desk-page .tabs + *,
   .desk-page .scan-result {
@@ -1022,22 +989,6 @@ body:has(.desk.dark),
   }
   .health-page > div {
     grid-column: 1/-1;
-  }
-  .registration-story {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-  }
-  .registration-story > * {
-    grid-column: 1/-1;
-  }
-  .registration-story > dl ~ [data-slot="card"] {
-    grid-column: auto;
-  }
-  .registration-story > dl ~ [data-slot="card"] .sm\:grid-cols-2 {
-    grid-template-columns: 1fr;
-  }
-  .registration-story > button {
-    justify-self: start;
   }
   .society-editor {
     grid-template-columns: 1fr 1fr;
@@ -1487,9 +1438,6 @@ body:has(.desk.dark),
 
 /* --- Third pass: societies directory + inspector --- */
 .soc-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-items: start; }
-@media (min-width: 1100px) {
-  .soc-layout:has(.soc-inspector) { grid-template-columns: minmax(0, 1fr) 360px; }
-}
 .soc-head-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-left: auto; }
 .soc-search { width: min(280px, 100%); }
 .soc-list { background: var(--card); }
@@ -1523,14 +1471,8 @@ body:has(.desk.dark),
 .soc-switch.is-on { background: var(--primary); border-color: var(--primary); }
 .soc-switch.is-on span { left: 18px; }
 .soc-vis-error { position: absolute; right: 0; top: 100%; font-size: 11px; color: var(--danger); white-space: nowrap; }
-.soc-inspector {
-  background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px;
-  position: sticky; top: 16px; max-height: calc(100dvh - 32px); overflow: auto;
-}
 .soc-inspector-head { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 14px; }
 .soc-inspector-head h2 { font-size: 17px; }
-.soc-close { margin-left: auto; width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 9px; flex: none; }
-.soc-sheet-handle { display: none; }
 .soc-preview { border: 1px dashed var(--input); border-radius: 10px; padding: 12px; background: var(--muted); display: grid; gap: 8px; }
 .soc-preview h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted-foreground); margin: 0; }
 .soc-preview-row { display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--border); border-radius: 9px; padding: 8px 10px; }
@@ -1538,12 +1480,6 @@ body:has(.desk.dark),
 .soc-preview-note { font-size: 12.5px; color: var(--muted-foreground); margin: 0; }
 @media (max-width: 720px) {
   .soc-owner, .soc-counts { display: none; }
-  .soc-inspector {
-    position: fixed; inset: auto 0 0 0; z-index: 70; max-height: 88dvh; overflow: auto;
-    border-radius: 16px 16px 0 0; border-bottom: 0; padding: 8px 16px calc(16px + env(safe-area-inset-bottom, 0px));
-    box-shadow: 0 -12px 40px rgb(0 0 0 / 25%);
-  }
-  .soc-sheet-handle { width: 44px; height: 5px; border-radius: 999px; background: var(--input); margin: 2px auto 12px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .soc-switch span { transition: left .15s; }
@@ -1630,6 +1566,3 @@ body:has(.desk.dark),
 }
 .soc-inspector input[type="file"] { max-width: 100%; min-width: 0; }
 .soc-inspector .grid { min-width: 0; }
-@media (min-width: 1100px) {
-  .soc-inspector { max-height: calc(100dvh - 215px); }
-}

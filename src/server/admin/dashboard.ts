@@ -3,15 +3,24 @@ import { readPreference } from "@/lib/desk";
 import { accessibleEventIds, listPayments } from "./service";
 import type { WorkspaceContext } from "./guard";
 
-export async function workList({ actor, workspace }: WorkspaceContext, cookies: string) {
+export async function workList(
+  { actor, workspace }: WorkspaceContext,
+  cookies: string,
+) {
   const finance = workspace.branchCapabilities.includes("finance.view");
   const ids = await accessibleEventIds(actor, "registrations.manage");
-  const scope = ids === null ? "1" : ids.length ? `e.id IN (${ids.map(() => "?").join(",")})` : "0";
+  const scope =
+    ids === null
+      ? "1"
+      : ids.length
+        ? `e.id IN (${ids.map(() => "?").join(",")})`
+        : "0";
   const params = ids ?? [];
   const now = new Date().toISOString();
   const events = await query<{
     id: string;
     title: string;
+    society_id: string | null;
     date: string;
     venue: string;
     registered_count: number;
@@ -22,13 +31,14 @@ export async function workList({ actor, workspace }: WorkspaceContext, cookies: 
     checked_in_count: number;
   }>(
     `
-SELECT e.id,e.title,e.date,e.venue,e.registered_count,e.max_capacity,e.status,s.name AS host,e.check_in_enabled,e.checked_in_count
+SELECT e.id,e.title,e.society_id,e.date,e.venue,e.registered_count,e.max_capacity,e.status,s.name AS host,e.check_in_enabled,e.checked_in_count
 FROM events e LEFT JOIN societies s ON s.id=e.society_id
  WHERE ${scope} AND e.is_deleted=0 AND (e.status='draft' OR (e.status='published' AND coalesce(nullif(e.end_date,''),e.date)>=?))
  ORDER BY e.status='draft',e.date LIMIT 8`,
     [...params, now],
   );
-  const tasks: { label: string; hint: string; to: string; urgent: boolean }[] = [];
+  const tasks: { label: string; hint: string; to: string; urgent: boolean }[] =
+    [];
   if (finance) {
     const ledger = await listPayments(actor, { attention: true, perPage: 1 });
     if (ledger.total)
@@ -39,7 +49,13 @@ FROM events e LEFT JOIN societies s ON s.id=e.society_id
         urgent: true,
       });
   }
-  const flags = await query<{ id: string; title: string; pending: number; collision: number; failed: number }>(
+  const flags = await query<{
+    id: string;
+    title: string;
+    pending: number;
+    collision: number;
+    failed: number;
+  }>(
     `
  SELECT e.id,e.title,
  (SELECT count(*) FROM registrations r WHERE r.event_id=e.id AND r.registration_status='pending' AND coalesce(nullif(r.registration_date,''),r.created_at)<?) pending,
@@ -59,7 +75,7 @@ FROM events e LEFT JOIN societies s ON s.id=e.society_id
       });
     if (row.failed)
       tasks.push({
-        label: `${row.failed} failed deliver${row.failed===1?"y":"ies"}`,
+        label: `${row.failed} failed deliver${row.failed === 1 ? "y" : "ies"}`,
         hint: `${row.title} — ticket or receipt mail failed repeatedly; those attendees may not have their ticket.`,
         to: `/admin/events/registrations?event=${row.id}&delivery=failed`,
         urgent: false,
@@ -73,9 +89,13 @@ FROM events e LEFT JOIN societies s ON s.id=e.society_id
       });
   }
   const recent: { label: string; to: string; detail: string }[] = [];
-  for (const to of readPreference(cookies, actor.id, "recent").split(",").slice(0, 5)) {
-    const inline = to.match(/^\/admin\/(?:events\/registrations|finance)\?detail=([\w-]+)$/) ||
-      to.match(/^\/admin\/events\/[\w-]+\?detail=([\w-]+)$/);
+  for (const to of readPreference(cookies, actor.id, "recent")
+    .split(",")
+    .slice(0, 5)) {
+    const inline =
+      to.match(
+        /^\/admin\/(?:events\/registrations|finance)\?detail=([\w-]+)$/,
+      ) || to.match(/^\/admin\/events\/[\w-]+\?detail=([\w-]+)$/);
     if (inline) {
       const hit = (
         await query<{ label: string }>(
@@ -83,7 +103,12 @@ FROM events e LEFT JOIN societies s ON s.id=e.society_id
           [...params, inline[1]],
         )
       ).rows[0];
-      if (hit) recent.push({ label: hit.label || inline[1]!, to, detail: "Registration" });
+      if (hit)
+        recent.push({
+          label: hit.label || inline[1]!,
+          to,
+          detail: "Registration",
+        });
       continue;
     }
     const match = to.match(/^\/admin\/(events|registrations)\/([\w-]+)$/);
@@ -96,9 +121,19 @@ FROM events e LEFT JOIN societies s ON s.id=e.society_id
         [...params, match[2]],
       )
     ).rows[0];
-    if (hit) recent.push({ label: hit.label || match[2]!, to, detail: reg ? "Registration" : "Event" });
+    if (hit)
+      recent.push({
+        label: hit.label || match[2]!,
+        to,
+        detail: reg ? "Registration" : "Event",
+      });
   }
-  const actions = await query<{ id: string; title: string; action: string; registration_id: string }>(
+  const actions = await query<{
+    id: string;
+    title: string;
+    action: string;
+    registration_id: string;
+  }>(
     `
  SELECT e.id,e.title,l.action,l.registration_id FROM admin_audit_log l JOIN events e ON e.id=l.event_id
  WHERE l.actor_id=? AND ${scope} AND e.is_deleted=0 ORDER BY l.created_at DESC LIMIT 4`,
@@ -108,7 +143,9 @@ FROM events e LEFT JOIN societies s ON s.id=e.society_id
     recent.push({
       label: row.title,
       detail: row.action.replace(/[._-]/g, " "),
-      to: row.registration_id ? `/admin/registrations/${row.registration_id}` : `/admin/events/${row.id}`,
+      to: row.registration_id
+        ? `/admin/registrations/${row.registration_id}`
+        : `/admin/events/${row.id}`,
     });
   // Waitlist total across the same scoped events (SQL-scoped like the rest).
   const waitlistRows = await query<{ n: number }>(
@@ -117,11 +154,30 @@ FROM events e LEFT JOIN societies s ON s.id=e.society_id
     params,
   );
   const waitlist = waitlistRows.rows[0]?.n ?? 0;
-  const stats = {
-    liveNow: events.rows.filter((e) => e.status === "published" && e.date <= now && e.check_in_enabled).length,
-    checkedIn: events.rows.reduce((sum, e) => sum + (e.checked_in_count ?? 0), 0),
-    drafts: events.rows.filter((e) => e.status === "draft").length,
-    waitlist,
+  // Count the complete authorized scope, independently from the eight agenda slots.
+  const counts = (
+    await query<{
+      liveNow: number;
+      checkedIn: number;
+      drafts: number;
+      registered: number;
+    }>(
+      `
+    SELECT count(*) FILTER (WHERE e.status='published' AND e.date<=? AND e.check_in_enabled=1) liveNow,
+      coalesce(sum(e.checked_in_count) FILTER (WHERE e.status='published'),0) checkedIn,
+      coalesce(sum(e.registered_count) FILTER (WHERE e.status='published'),0) registered,
+      count(*) FILTER (WHERE e.status='draft') drafts
+    FROM events e WHERE ${scope} AND e.is_deleted=0 AND
+      (e.status='draft' OR (e.status='published' AND coalesce(nullif(e.end_date,''),e.date)>=?))`,
+      [now, ...params, now],
+    )
+  ).rows[0]!;
+  const stats = { ...counts, waitlist };
+  return {
+    tasks: tasks.sort((a, b) => Number(b.urgent) - Number(a.urgent)),
+    events: events.rows,
+    recent,
+    now,
+    stats,
   };
-  return { tasks: tasks.sort((a, b) => Number(b.urgent) - Number(a.urgent)), events: events.rows, recent, now, stats };
 }

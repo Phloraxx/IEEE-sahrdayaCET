@@ -1,7 +1,11 @@
 import { query } from "@/lib/db.server";
 import { hasEventCapability } from "@/server/authz/capabilities";
 import { loadAssignments } from "@/server/workspace/service";
-import { sessionsForEvent, sessionPayload } from "@/server/attendance/service";
+import {
+  sessionSummary,
+  sessionCounts,
+  type SessionRow,
+} from "@/server/attendance/service";
 
 import type { Actor } from "@/server/authz/capabilities";
 export async function attendanceDesk(actor: Actor) {
@@ -19,15 +23,35 @@ export async function attendanceDesk(actor: Actor) {
     check_in_enabled: number;
   }>(
     `SELECT id,date,end_date,venue,checked_in_count,title, society_id, status, check_in_enabled FROM events
-			  WHERE is_deleted = 0 ORDER BY date DESC`,
+			  WHERE is_deleted = 0 AND (? = 1 OR status='published') ORDER BY date DESC`,
+    [actor.role === 'admin' ? 1 : 0],
   );
 
+  const allowed = events.rows.filter((event) =>
+    hasEventCapability(
+      actor,
+      "checkin.manage",
+      { id: event.id, societyId: event.society_id },
+      assignments,
+    ),
+  );
+  const sessions = (
+    await query<SessionRow>(
+      `SELECT * FROM event_sessions WHERE event_id IN (SELECT value FROM json_each(?))
+    ORDER BY event_id,sort_order,starts_at,id`,
+      [JSON.stringify(allowed.map((e) => e.id))],
+    )
+  ).rows;
+  const counts = await sessionCounts(sessions.map((s) => s.id));
+  const grouped = new Map<string, ReturnType<typeof sessionSummary>[]>();
+  for (const row of sessions) {
+    const list = grouped.get(row.event_id) ?? [];
+    list.push(sessionSummary(row, counts.get(row.id) ?? 0));
+    grouped.set(row.event_id, list);
+  }
   const visible = [];
-  for (const event of events.rows) {
-    if (!hasEventCapability(actor, "checkin.manage", { id: event.id, societyId: event.society_id }, assignments)) {
-      continue;
-    }
-    const sessions = await sessionsForEvent(event.id);
+  for (const event of allowed) {
+    const summaries = grouped.get(event.id) ?? [];
     visible.push({
       id: event.id,
       date: event.date,
@@ -37,8 +61,8 @@ export async function attendanceDesk(actor: Actor) {
       title: event.title ?? "",
       status: event.status ?? "",
       checkInEnabled: event.check_in_enabled === 1,
-      mode: sessions.length ? ("sessions" as const) : ("legacy" as const),
-      sessions: await Promise.all(sessions.map(sessionPayload)),
+      mode: summaries.length ? ("sessions" as const) : ("legacy" as const),
+      sessions: summaries,
     });
   }
 

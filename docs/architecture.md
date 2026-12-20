@@ -235,10 +235,13 @@ uncacheable.
 
 SSR public reads never impersonate a user. Admin loaders authorize private SSR reads per request.
 
-Account roles are `user`, `chair`, `content`, and `admin`, stored on `users.role` for
-compatibility. Scoped workspace assignments expose the capability roles
-Organizer, Finance, Registration Staff, Check-in Staff, and Content Editor;
-historical role codes remain readable aliases.
+New account roles are `user`, `execom`, and `admin` on `users.role`. Execom
+gets the published schedule, check-in and a limited roster, not administrative
+edits. Event → Team delegates check-in to a user at one event only. Only admins
+can correct attendance. Historical `chair` and `content` accounts and legacy
+scoped assignments remain readable until explicitly reviewed. A change to a
+non-admin role retires active assignments and invalidates sessions. Committee
+titles are separate from account access. See [Branch Desk operations](branch-desk.md).
 
 ## Architecture decision: Better Auth, Drizzle and Zod deferred
 

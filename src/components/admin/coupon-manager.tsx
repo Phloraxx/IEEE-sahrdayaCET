@@ -1,3 +1,5 @@
+import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Plus, X, Copy } from "lucide-react";
 import type { Coupon } from "@/types";
 import { fromAppDateTimeLocal, toAppDateTimeLocal } from "@/lib/dates";
@@ -155,20 +157,18 @@ export function CouponManager({ coupons, onChange }: CouponManagerProps) {
                 />
               </div>
               <div className="flex items-end">
-                <label className="flex items-center gap-2 cursor-pointer pb-1">
-                  <input
-                    aria-label="Coupon active"
-                    type="checkbox"
+                <Label className="flex items-center gap-2 cursor-pointer pb-1">
+                  <Checkbox aria-label="Coupon active"
                     checked={coupon.isActive}
-                    onChange={(e) =>
+                    onCheckedChange={(ticked) =>
                       updateCoupon(couponKey(coupon), {
-                        isActive: e.target.checked,
+                        isActive: ticked === true,
                       })
                     }
                     className="rounded border-input"
                   />
                   <span className="text-xs text-muted-foreground">Active</span>
-                </label>
+                </Label>
               </div>
             </div>
           </div>

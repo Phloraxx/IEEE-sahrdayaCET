@@ -63,7 +63,7 @@ export const users = {
 					"SELECT 1 FROM organization_assignments WHERE user_id = ? AND active = 1 LIMIT 1",
 					[byEmail.id],
 				);
-				if (byEmail.role === "admin" || delegation) {
+				if (byEmail.role === "admin" || byEmail.role === "execom" || delegation) {
 					throw new Error("Establish the Google identity before granting privileged access");
 				}
 			}

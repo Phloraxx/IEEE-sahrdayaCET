@@ -527,6 +527,9 @@ export async function syncEventCoupons(
 	if (!event.society_id) fail(400, "EVENT_WITHOUT_SOCIETY", "Event has no society");
 
 	const incoming = Array.isArray(input.coupons) ? (input.coupons as IncomingCoupon[]) : [];
+	if (incoming.length && !(await query(`SELECT 1 FROM events WHERE id=? AND (price>0 OR base_fee_paise>0)`,[eventId])).rows.length) {
+		fail(400,"FREE_EVENTS_ONLY","Free events do not use coupons.");
+	}
 
 	// Validate before opening the transaction so a bad payload writes nothing.
 	const normalized: Array<{

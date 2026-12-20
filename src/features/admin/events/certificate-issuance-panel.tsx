@@ -1,3 +1,4 @@
+import { Checkbox } from "@/components/ui/checkbox";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -91,12 +92,16 @@ function Metric({ label, value, warning = false }: { label: string; value: numbe
   );
 }
 export function CertificateIssuancePanel({
+  preferredId,
+  onDelivery,
   eventId,
   templates,
   canIssue,
 }: {
   eventId: string;
   templates: CertificateTemplate[];
+  preferredId: string;
+  onDelivery: (id:string)=>void;
   canIssue: boolean;
 }) {
   const queryClient = useQueryClient();
@@ -112,7 +117,7 @@ export function CertificateIssuancePanel({
   const [note, setNote] = useState("");
   const [issued, setIssued] = useState<CertificateIssueResult | null>(null);
 
-  const activeTemplateId = templateId || published[0]?.id || "";
+  const activeTemplateId = templateId || preferredId || published[0]?.id || "";
   const attendanceQuery = useQuery({
     queryKey: ["event-attendance-sessions", eventId],
     queryFn: () => listEventAttendanceSessions(eventId),
@@ -364,11 +369,9 @@ export function CertificateIssuancePanel({
                   ) : filteredCandidates.map((candidate) => {
                     const checked = selectedIds.includes(candidate.id);
                     return (
-                      <label key={candidate.id} className="flex cursor-pointer items-start gap-3 border-b border-border px-4 py-3 last:border-b-0 hover:bg-muted/20">
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => setSelectedIds(checked ? selectedIds.filter((id) => id !== candidate.id) : [...selectedIds, candidate.id])}
+                      <Label key={candidate.id} className="flex cursor-pointer items-start gap-3 border-b border-border px-4 py-3 last:border-b-0 hover:bg-muted/20">
+                        <Checkbox checked={checked}
+                          onCheckedChange={() => setSelectedIds(checked ? selectedIds.filter((id) => id !== candidate.id) : [...selectedIds, candidate.id])}
                           className="mt-1 h-4 w-4 rounded border-border accent-primary"
                         />
                         <span className="min-w-0 flex-1">
@@ -388,7 +391,7 @@ export function CertificateIssuancePanel({
                             </>
                           )}
                         </span>
-                      </label>
+                      </Label>
                     );
                   })}
                 </div>
@@ -538,11 +541,9 @@ export function CertificateIssuancePanel({
                   <Textarea id="certificate-batch-note" rows={3} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Why this audience was approved, organizer reference, etc." />
                 </div>
                 <label htmlFor="cert-confirm-issue" className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-background p-4">
-                  <input
-                    id="cert-confirm-issue"
-                    type="checkbox"
+                  <Checkbox id="cert-confirm-issue"
                     checked={confirmed}
-                    onChange={(event) => setConfirmed(event.target.checked)}
+                    onCheckedChange={(ticked) => setConfirmed(ticked === true)}
                     className="mt-1 h-4 w-4 rounded border-border accent-primary"
                   />
                   <span className="text-sm leading-relaxed">
@@ -578,7 +579,7 @@ export function CertificateIssuancePanel({
                   <h3 className="text-lg font-semibold">{issued.batch.issuedCount} certificate{issued.batch.issuedCount === 1 ? "" : "s"} issued</h3>
                   <p className="mt-1 text-sm text-muted-foreground">The credentials now have permanent IDs and verification tokens.</p>
                   <p className="mt-3 font-semibold text-foreground">No email has been sent yet.</p>
-                  <p className="mt-1 text-xs text-muted-foreground">Use the separate Send & delivery panel below when you are ready to queue email.</p>
+                  <p className="mt-1 text-xs text-muted-foreground">Email has not been sent. Review this batch in Delivery.</p>
                 </div>
               </div>
             </div>
@@ -628,7 +629,7 @@ export function CertificateIssuancePanel({
             <div className="flex flex-col gap-3 rounded-xl border border-border bg-muted/10 p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-start gap-3">
                 <UserCheck className="mt-0.5 h-5 w-5 text-primary" />
-                <p className="text-sm text-muted-foreground">Batch issuance is complete. Sending remains a separate action in the delivery panel below.</p>
+                <p className="text-sm text-muted-foreground"><Button onClick={()=>onDelivery(issued.batch.id)}>Review delivery →</Button></p>
               </div>
               <Button variant="outline" onClick={reset}>Start another batch</Button>
             </div>

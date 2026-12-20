@@ -63,3 +63,20 @@ test.describe('societies directory', () => {
     })
   })
 })
+
+test('a throttled committee thumbnail falls back to the original portrait', async ({ page }) => {
+  const path = '/files/execom/e2e-execom-4/portrait.png'
+  let throttled = false
+  await page.route(url => url.pathname === path && url.searchParams.has('w'), route => {
+    throttled = true
+    return route.fulfill({ status: 429 })
+  })
+  await page.goto('/societies')
+  const portrait = page.locator('#wie figure img').first()
+  await portrait.scrollIntoViewIfNeeded()
+  await expect.poll(() => portrait.evaluate((img: HTMLImageElement) =>
+    img.naturalWidth > 0 && new URL(img.currentSrc).pathname === '/files/execom/e2e-execom-4/portrait.png' &&
+    !new URL(img.currentSrc).search
+  )).toBe(true)
+  expect(throttled).toBe(true)
+})

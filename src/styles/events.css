@@ -1,44 +1,3 @@
-.events-page {
-  --font-sans: "Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-  --ev-deep: #06304c;
-  --ev-blue: #00629b;
-  --ev-white: #ffffff;
-  --ev-surface: #ffffff;
-  --ev-wash: #eff5f9;
-  --ev-pale: #8fb9cf;
-  --ev-muted: #55636e;
-  --ev-line: rgb(6 48 76 / 0.14);
-  --ev-line-strong: rgb(6 48 76 / 0.22);
-  font-family: var(--font-sans);
-}
-
-/* The closing panel borrows the same ripple, widened to the panel. */
-.events-ripple-panel {
-  background-image: radial-gradient(circle, rgb(255 255 255 / 0.9) 1px, transparent 1.6px);
-  background-size: 12px 12px;
-  opacity: 0.14;
-  -webkit-mask-image: repeating-radial-gradient(ellipse 60% 90% at 50% 120%, #000 0 1.5px, transparent 1.5px 16px);
-  mask-image: repeating-radial-gradient(ellipse 60% 90% at 50% 120%, #000 0 1.5px, transparent 1.5px 16px);
-}
-
-
-@keyframes event-signal-pulse {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 rgb(0 98 155 / 0);
-    opacity: 0.72;
-  }
-  45% {
-    box-shadow: 0 0 0 6px rgb(0 98 155 / 0.12);
-    opacity: 1;
-  }
-}
-
-.event-signal-dot {
-  animation: event-signal-pulse 2.8s ease-out infinite;
-}
-
 @keyframes sustainx-marquee {
   from {
     transform: translate3d(0, 0, 0);
@@ -47,33 +6,13 @@
     transform: translate3d(-33.333%, 0, 0);
   }
 }
-
 .sustainx-marquee-track {
   animation: sustainx-marquee 34s linear infinite;
   will-change: transform;
 }
-
 @media (prefers-reduced-motion: reduce) {
-  .event-signal-dot,
   .sustainx-marquee-track {
     animation: none;
-  }
-
-  .event-signal-dot {
-    box-shadow: none;
-    opacity: 1;
-  }
-
-  .sustainx-marquee-track {
     transform: none;
-  }
-}
-
-/* ── Programme wall ─────────────────────────────────────────
-   Hovering one poster recedes the rest, so the wall always has
-   a single subject instead of forty equal ones. */
-@media (hover: hover) {
-  .poster-wall:has(.wall-card:hover) .wall-card:not(:hover) {
-    opacity: 0.42;
   }
 }

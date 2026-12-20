@@ -1,3 +1,4 @@
+import { useDelayedSearch } from "@/features/admin/use-delayed-search";
 /**
  * `/admin/people` — the one place people are administered.
  *
@@ -23,11 +24,21 @@ import { AppError } from "@/server/http/errors";
 import { requireWorkspace, withAppErrors } from "@/server/admin/guard";
 import { listAdminUsers, changeUserRole } from "@/server/admin/service";
 import { setVerifiedMembership } from "@/server/registration/membership";
-import { listAssignments, createAssignment, deactivateAssignment, searchUsers } from "@/server/workspace/service";
+import {
+  listAssignments,
+  deactivateAssignment,
+} from "@/server/workspace/service";
 import { listExecom, listSocietyOptions } from "@/server/admin/directory";
-import { createCatalogRecord, deleteCatalogRecord, updateCatalogRecord } from "@/server/admin/catalog";
+import {
+  createCatalogRecord,
+  deleteCatalogRecord,
+  updateCatalogRecord,
+} from "@/server/admin/catalog";
 import { storeImageUpload } from "@/server/uploads/store";
-import { parseExecomDelete, parseExecomSave } from "@/server/admin/boundary-schemas";
+import {
+  parseExecomDelete,
+  parseExecomSave,
+} from "@/server/admin/boundary-schemas";
 
 const TABS = [
   { id: "members", label: "Members" },
@@ -49,14 +60,25 @@ export const loader = ({ request }: LoaderFunctionArgs) =>
     const isAdmin = actor.role === "admin";
     const wide = workspace.branchCapabilities.includes("assignments.manage");
     const managed = workspace.assignments.filter(
-      (a) => a.scopeType === "society" && a.capabilities.includes("assignments.manage"),
+      (a) =>
+        a.scopeType === "society" &&
+        a.capabilities.includes("assignments.manage"),
     );
     if (!wide && !managed.length) throw new Response(null, { status: 403 });
 
     if (tab === "members") {
       // The directory is administrator-only by policy, not by capability: an
       // admin capability must not widen a `self` collection.
-      if (!isAdmin) return { tab, isAdmin, isPlatformAdmin: false, workspace: null, members: null, actorId: actor.id, committee: [] };
+      if (!isAdmin)
+        return {
+          tab,
+          isAdmin,
+          isPlatformAdmin: false,
+          workspace: null,
+          members: null,
+          actorId: actor.id,
+          committee: [],
+        };
       const members = await listAdminUsers(actor, {
         q: url.searchParams.get("q") ?? undefined,
         role: url.searchParams.get("role") ?? undefined,
@@ -66,19 +88,45 @@ export const loader = ({ request }: LoaderFunctionArgs) =>
       // One identity: the committee entry (if any) for people on this page, so
       // the inspector can show account + committee together without a second tab.
       const pageIds = new Set(members.users.map((u) => u.id));
-      const pageEmails = new Set(members.users.map((u) => u.email.toLowerCase()));
+      const pageEmails = new Set(
+        members.users.map((u) => u.email.toLowerCase()),
+      );
       const committee = (await listExecom())
-        .filter((e) => pageIds.has(e.userId) || pageEmails.has(e.email.toLowerCase()))
-        .map((e) => ({ id: e.id, name: e.name, position: e.position, societyName: e.societyName, term: e.term, email: e.email, userId: e.userId }));
-      return { tab, isAdmin, isPlatformAdmin: false, workspace: null, members, actorId: actor.id, committee };
+        .filter(
+          (e) => pageIds.has(e.userId) || pageEmails.has(e.email.toLowerCase()),
+        )
+        .map((e) => ({
+          id: e.id,
+          name: e.name,
+          position: e.position,
+          societyName: e.societyName,
+          term: e.term,
+          email: e.email,
+          userId: e.userId,
+        }));
+      return {
+        tab,
+        isAdmin,
+        isPlatformAdmin: false,
+        workspace: null,
+        members,
+        actorId: actor.id,
+        committee,
+      };
     }
 
     if (tab === "execom") {
       if (!isAdmin) throw new Response(null, { status: 403 });
-      const [execom, societies] = await Promise.all([listExecom(), listSocietyOptions()]);
+      const [execom, societies] = await Promise.all([
+        listExecom(),
+        listSocietyOptions(),
+      ]);
       // Duplicate-aware create: account matches for the "check first" step.
       const check = url.searchParams.get("check")?.trim() ?? "";
-      const accountMatches = check.length >= 2 ? (await listAdminUsers(actor, { q: check, perPage: 5 })).users : [];
+      const accountMatches =
+        check.length >= 2
+          ? (await listAdminUsers(actor, { q: check, perPage: 5 })).users
+          : [];
       return {
         tab,
         isAdmin,
@@ -94,9 +142,15 @@ export const loader = ({ request }: LoaderFunctionArgs) =>
 
     // access
     const scopeType: "branch" | "society" =
-      !wide || url.searchParams.get("scope") === "society" ? "society" : "branch";
-    const scopeId = scopeType === "society" ? url.searchParams.get("society") || managed[0]?.societyId || "" : "";
-    if (!wide && !managed.some((a) => a.societyId === scopeId)) throw new Response(null, { status: 403 });
+      !wide || url.searchParams.get("scope") === "society"
+        ? "society"
+        : "branch";
+    const scopeId =
+      scopeType === "society"
+        ? url.searchParams.get("society") || managed[0]?.societyId || ""
+        : "";
+    if (!wide && !managed.some((a) => a.societyId === scopeId))
+      throw new Response(null, { status: 403 });
     const [societies, assignments] = await Promise.all([
       listSocietyOptions(),
       scopeType === "society" && !scopeId
@@ -104,16 +158,11 @@ export const loader = ({ request }: LoaderFunctionArgs) =>
         : listAssignments(actor, scopeType, scopeId).catch((error: unknown) => {
             // A society this caller cannot administer is not a fault; the panel
             // simply shows nothing and the create form stays closed for it.
-            if (error instanceof AppError && error.status === 403) return { assignments: [] };
+            if (error instanceof AppError && error.status === 403)
+              return { assignments: [] };
             throw error;
           }),
     ]);
-    const userQuery = url.searchParams.get("person") ?? "";
-    const people =
-      userQuery.trim().length >= 2
-        ? await searchUsers(actor, userQuery.trim(), scopeType, scopeId).catch(() => ({ users: [] }))
-        : { users: [] };
-
     return {
       tab,
       isAdmin,
@@ -121,12 +170,12 @@ export const loader = ({ request }: LoaderFunctionArgs) =>
       workspace,
       actorId: actor.id,
       wide,
-      societies: societies.filter((s) => wide || managed.some((a) => a.societyId === s.id)),
+      societies: societies.filter(
+        (s) => wide || managed.some((a) => a.societyId === s.id),
+      ),
       assignments,
-      people,
       scopeType,
       scopeId,
-      userQuery,
     };
   });
 
@@ -140,7 +189,11 @@ export async function action({ request }: ActionFunctionArgs) {
   try {
     switch (intent) {
       case "role": {
-        await changeUserRole(actor, String(form.get("userId") ?? ""), String(form.get("role") ?? ""));
+        await changeUserRole(
+          actor,
+          String(form.get("userId") ?? ""),
+          String(form.get("role") ?? ""),
+        );
         return { ok: true, message: "Role updated" };
       }
       case "membership": {
@@ -152,24 +205,17 @@ export async function action({ request }: ActionFunctionArgs) {
         });
         return {
           ok: true,
-          message: form.get("decision") === "revoke" ? "Membership verification revoked" : "Membership verified",
+          message:
+            form.get("decision") === "revoke"
+              ? "Membership verification revoked"
+              : "Membership verified",
         };
       }
-      case "assignment-create": {
-        await createAssignment(actor, {
-          userId: form.get("userId"),
-          roleCode: form.get("roleCode"),
-          scopeType: form.get("scopeType"),
-          societyId: form.get("societyId"),
-          title: form.get("title"),
-          term: form.get("term"),
-          startsAt: form.get("startsAt"),
-          endsAt: form.get("endsAt"),
-        });
-        return { ok: true, message: "Assignment added" };
-      }
       case "assignment-deactivate": {
-        await deactivateAssignment(actor, String(form.get("assignmentId") ?? ""));
+        await deactivateAssignment(
+          actor,
+          String(form.get("assignmentId") ?? ""),
+        );
         return { ok: true, message: "Assignment removed" };
       }
       case "execom-save": {
@@ -207,15 +253,27 @@ export async function action({ request }: ActionFunctionArgs) {
         const id = String(saved.id ?? memberId);
         const photo = form.get("photo");
         if (photo instanceof File && photo.size > 0) {
-          await storeImageUpload({ actor, collection: "execom", recordId: id, field: "photo", file: photo });
+          await storeImageUpload({
+            actor,
+            collection: "execom",
+            recordId: id,
+            field: "photo",
+            file: photo,
+          });
         }
-        return { ok: true, message: memberId ? "Committee member saved" : "Committee member added" };
+        return {
+          ok: true,
+          message: memberId
+            ? "Committee member saved"
+            : "Committee member added",
+        };
       }
       case "execom-delete": {
         await deleteCatalogRecord(
           actor,
           "execom",
-          parseExecomDelete({ memberId: String(form.get("memberId") ?? "") }).memberId,
+          parseExecomDelete({ memberId: String(form.get("memberId") ?? "") })
+            .memberId,
         );
         return { ok: true, message: "Committee member removed" };
       }
@@ -223,7 +281,8 @@ export async function action({ request }: ActionFunctionArgs) {
         return { ok: false, error: `Unknown command: ${intent}`, tab };
     }
   } catch (error) {
-    if (error instanceof AppError) return { ok: false, error: error.message, tab };
+    if (error instanceof AppError)
+      return { ok: false, error: error.message, tab };
     throw error;
   }
 }
@@ -233,9 +292,12 @@ export default function AdminPeople() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigation = useNavigation();
   const busy = navigation.state !== "idle";
-  const [personSearch, setPersonSearch] = useState(searchParams.get("q") ?? searchParams.get("person") ?? "");
+  const [personSearch, setPersonSearch] = useState(
+    searchParams.get("q") ?? searchParams.get("person") ?? "",
+  );
 
-  const setTab = (tab: Tab) => setSearchParams(tab === "members" ? {} : { tab }, { replace: true });
+  const setTab = (tab: Tab) =>
+    setSearchParams(tab === "members" ? {} : { tab }, { replace: true });
 
   // One search for the one identity, whatever tab is open: administrators land
   // on the account directory, everyone else on Access (their only people view),
@@ -245,12 +307,15 @@ export default function AdminPeople() {
     // Live-drive the current tab's search (members q / execom q); on Access the
     // scoped account search runs on the Find button, as before.
     if (data.tab === "access") return;
+    searchLater(value);
+  };
+  const searchLater = useDelayedSearch((value) => {
     const params = new URLSearchParams(searchParams);
     if (value.trim()) params.set("q", value.trim());
     else params.delete("q");
     params.delete("page");
     setSearchParams(params, { replace: true });
-  };
+  });
 
   const submitPersonSearch = () => {
     const term = personSearch.trim();
@@ -262,8 +327,10 @@ export default function AdminPeople() {
       params.set("tab", "access");
       if (term) params.set("person", term);
       // Preserve the access scope already chosen.
-      if (searchParams.get("scope")) params.set("scope", searchParams.get("scope")!);
-      if (searchParams.get("society")) params.set("society", searchParams.get("society")!);
+      if (searchParams.get("scope"))
+        params.set("scope", searchParams.get("scope")!);
+      if (searchParams.get("society"))
+        params.set("society", searchParams.get("society")!);
     }
     setSearchParams(params, { replace: true });
   };
@@ -278,7 +345,7 @@ export default function AdminPeople() {
               ? data.tab === "members"
                 ? "Changing a member’s role ends their active sessions."
                 : data.tab === "access"
-                  ? "Assign a role and choose where it applies."
+                  ? "Review existing appointments and remove outdated access."
                   : "These profiles appear on the public committee page."
               : "Manage appointments within your assignment."}
           </p>
@@ -315,7 +382,11 @@ export default function AdminPeople() {
       <div className={busy ? "opacity-60 transition-opacity" : undefined}>
         {data.tab === "members" &&
           (data.isAdmin ? (
-            <MembersTab members={data.members} actorId={data.actorId} committee={data.committee} />
+            <MembersTab
+              members={data.members}
+              actorId={data.actorId}
+              committee={data.committee}
+            />
           ) : (
             <NotAllowed what="The account directory" />
           ))}
@@ -335,12 +406,9 @@ export default function AdminPeople() {
             wide={data.wide}
             societies={data.societies}
             assignments={data.assignments.assignments}
-            people={data.people.users}
             scopeType={data.scopeType}
             scopeId={data.scopeId}
-            userQuery={data.userQuery}
             isPlatformAdmin={data.isPlatformAdmin}
-            actorId={data.actorId}
           />
         )}
       </div>

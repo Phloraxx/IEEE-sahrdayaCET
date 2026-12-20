@@ -1,3 +1,5 @@
+import { Disclosure } from "@/components/admin/disclosure";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ChevronDown, ChevronUp, Copy, Plus, Settings2, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -85,23 +87,22 @@ export function CustomFieldBuilder({ fields, onChange, readOnly = false }: {
 
           <label htmlFor={`field-required-${field.id}`} className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-border px-4 py-3">
             <span><span className="block text-sm font-medium">Required answer</span><span className="mt-0.5 block text-xs text-muted-foreground">Participants cannot continue without answering this question.</span></span>
-            <input id={`field-required-${field.id}`} type="checkbox" checked={field.required} disabled={readOnly} onChange={(event) => update(field.id, { required: event.target.checked })} />
+            <Checkbox id={`field-required-${field.id}`} checked={field.required} disabled={readOnly} onCheckedChange={(ticked) => update(field.id, { required: ticked === true })} />
           </label>
 
           {hasOptions && <div className="rounded-xl border border-border p-4"><div className="flex items-center justify-between"><div><Label>Answer options</Label><p className="mt-1 text-xs text-muted-foreground">Participants choose one option.</p></div>{!readOnly && <Button type="button" variant="outline" size="sm" onClick={() => update(field.id, { options: [...field.options, ""] })}><Plus className="mr-1 h-3.5 w-3.5" />Option</Button>}</div>
             <div className="mt-4 space-y-2">{field.options.map((option, optionIndex) => <div key={optionIndex} className="flex items-center gap-2"><span className="w-5 text-right text-xs text-muted-foreground">{optionIndex + 1}</span><Input value={option} disabled={readOnly} onChange={(event) => { const options = [...field.options]; options[optionIndex] = event.target.value; update(field.id, { options }); }} placeholder={`Option ${optionIndex + 1}`} />{!readOnly && field.options.length > 1 && <Button type="button" variant="ghost" size="icon" className="h-9 w-9 shrink-0" onClick={() => update(field.id, { options: field.options.filter((_, i) => i !== optionIndex) })} aria-label="Remove option"><X className="h-4 w-4" /></Button>}</div>)}</div>
           </div>}
-          <details className="rounded-xl border border-border bg-muted/15 p-4">
-            <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-medium"><Settings2 className="h-4 w-4 text-muted-foreground" />Advanced question settings</summary>
+          <Disclosure className="rounded-xl border border-border bg-muted/15 p-4" label={<> <Settings2 className="h-4 w-4 text-muted-foreground" />Advanced question settings </>}>
             <div className="mt-5 grid gap-5">
               {supportsPlaceholder && <div className="grid gap-2"><Label>Placeholder / hint</Label><Input value={field.placeholder || ""} disabled={readOnly} onChange={(event) => update(field.id, { placeholder: event.target.value })} placeholder="Optional hint shown inside the answer field" /></div>}
               {field.type === "checkbox" ? <div className="grid gap-2"><Label>Checkbox statement</Label><Input value={field.defaultValue || ""} disabled={readOnly} onChange={(event) => update(field.id, { defaultValue: event.target.value })} placeholder="e.g. I agree to bring my laptop" /></div> : field.type !== "boolean" && <div className="grid gap-2"><Label>Default answer</Label><Input value={field.defaultValue || ""} disabled={readOnly} onChange={(event) => update(field.id, { defaultValue: event.target.value })} placeholder="Usually leave this empty" /></div>}
               {dependencyOptions.length > 0 && <div className="rounded-lg border border-border bg-background p-4">
-                <label htmlFor={`field-depends-${field.id}`} className="flex items-center justify-between gap-4"><span><span className="block text-sm font-medium">Conditional question</span><span className="mt-0.5 block text-xs text-muted-foreground">Only show this after a particular answer.</span></span><input id={`field-depends-${field.id}`} type="checkbox" checked={Boolean(field.dependsOn)} disabled={readOnly} onChange={(event) => update(field.id, { dependsOn: event.target.checked ? { fieldId: dependencyOptions[0]!.id, value: "" } : undefined })} /></label>
+                <label htmlFor={`field-depends-${field.id}`} className="flex items-center justify-between gap-4"><span><span className="block text-sm font-medium">Conditional question</span><span className="mt-0.5 block text-xs text-muted-foreground">Only show this after a particular answer.</span></span><Checkbox id={`field-depends-${field.id}`} checked={Boolean(field.dependsOn)} disabled={readOnly} onCheckedChange={(ticked) => update(field.id, { dependsOn: ticked === true ? { fieldId: dependencyOptions[0]!.id, value: "" } : undefined })} /></label>
                 {field.dependsOn && <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto_1fr] sm:items-end"><div className="grid gap-2"><Label>Show when</Label><Select value={field.dependsOn.fieldId} disabled={readOnly} onValueChange={(fieldId) => update(field.id, { dependsOn: { fieldId, value: field.dependsOn?.value || "" } })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{dependencyOptions.map((candidate) => <SelectItem key={candidate.id} value={candidate.id}>{candidate.label || "Untitled question"}</SelectItem>)}</SelectContent></Select></div><span className="pb-2 text-center text-xs text-muted-foreground">equals</span><div className="grid gap-2"><Label>Answer</Label><Input value={field.dependsOn.value} disabled={readOnly} onChange={(event) => update(field.id, { dependsOn: { fieldId: field.dependsOn!.fieldId, value: event.target.value } })} placeholder="Answer value" /></div></div>}
               </div>}
             </div>
-          </details>
+          </Disclosure>
         </div>
       </article>;
     })}

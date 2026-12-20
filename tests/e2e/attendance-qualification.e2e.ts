@@ -17,6 +17,7 @@ test.describe("Attendance qualification closeout", () => {
     await expect(page.getByRole("button", { name: "Reopen", exact: true })).toBeVisible();
 
     await page.goto(`/admin/events/${eventId}?tab=certificates`);
+    await page.getByRole("button", { name: /Recipients/ }).click();
     await expect(page.getByText("Attendance qualification is locked at version 2 with 1 required session.", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: /Attendance qualified/ })).toBeEnabled();
 

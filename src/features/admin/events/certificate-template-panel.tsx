@@ -60,6 +60,8 @@ export function CertificateTemplatePanel({
   canRevoke: boolean;
 }) {
   const queryClient = useQueryClient();
+  const [step, setStep] = useState<"design"|"issue"|"delivery"|null>(null);
+  const [deliveryId, setDeliveryId] = useState("");
   const [selectedId, setSelectedId] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const [layout, setLayout] = useState<CertificateTemplateLayout | null>(null);
@@ -256,14 +258,13 @@ export function CertificateTemplatePanel({
           <PanelHeader
             eyebrow="Certificates"
             title="Template Studio"
-            description="Create a versioned certificate design before selecting recipients. Issuing and sending remain separate later steps."
-            actions={canManage ? <Button size="sm" className="gap-2" onClick={() => setCreateOpen(true)}><Plus className="h-4 w-4" />New template</Button> : undefined}
+            description="Prepare the design, review recipients, then issue. You decide when to email certificates."
           />
-          <div className="mt-8 rounded-2xl border border-dashed border-border bg-muted/15 px-6 py-14 text-center">
+          <div className="mt-8 rounded-2xl border border-dashed border-border bg-muted/15 px-6 py-8 text-center md:py-12">
             <ShieldCheck className="mx-auto h-8 w-8 text-primary/60" />
-            <h3 className="mt-4 text-lg font-semibold">No certificate templates yet</h3>
+            <h3 className="mt-4 text-lg font-semibold">Start with your certificate artwork</h3>
             <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">
-              Upload one finished certificate artwork. Keep every static element—logos, signatures, titles, borders and fixed wording—in that image. The system adds only recipient-specific fields.
+              Include the logos, signatures and fixed text in one image. Leave space for each recipient’s details.
             </p>
             {canManage && <Button className="mt-5 gap-2" onClick={() => setCreateOpen(true)}><Plus className="h-4 w-4" />Create first template</Button>}
           </div>
@@ -273,10 +274,16 @@ export function CertificateTemplatePanel({
     );
   }
 
+  const ready = templates.some(t=>t.status==="published");
+  const current = step === "issue" && !ready ? "design" : step ?? "design";
   const busy = saveMutation.isPending || publishMutation.isPending || testEmailMutation.isPending || archiveMutation.isPending || versionMutation.isPending || deleteMutation.isPending;
 
   return (
     <div className="space-y-6">
+      <nav className="desk-cert-steps" aria-label="Certificate workflow">
+        {(["design","issue","delivery"] as const).map((key,i) => <button key={key} type="button" disabled={busy || (key==="issue" && (!canIssue||!ready))} aria-current={current===key?"step":undefined} onClick={()=>setStep(key)}><small>0{i+1}</small> {['Design','Recipients','Delivery'][i]}{key==="design" && dirty && " •"}</button>)}
+      </nav>
+      <div hidden={current!=="design"}>
       <Card>
         <CardContent className="p-6 md:p-8">
           <PanelHeader
@@ -397,8 +404,10 @@ export function CertificateTemplatePanel({
         </CardContent>
       </Card>
       <CreateTemplateDialog open={createOpen} onOpenChange={setCreateOpen} pending={createMutation.isPending} onCreate={(name, certificateType) => createMutation.mutate({ name, certificateType })} />
-      <CertificateIssuancePanel eventId={eventId} templates={templates} canIssue={canIssue} />
-      <CertificateDeliveryPanel eventId={eventId} canView={canView} canSend={canSend} canRevoke={canRevoke} templates={templates} />
+      {ready && canIssue && <Button className="mt-4" onClick={()=>setStep("issue")}>Choose recipients →</Button>}
+      </div>
+      {ready && canIssue && <div hidden={current!=="issue"}><CertificateIssuancePanel key={selected.id} preferredId={selected.status==="published"?selected.id:""} eventId={eventId} templates={templates} canIssue={canIssue} onDelivery={(id)=>{setDeliveryId(id);setStep("delivery");}} /></div>}
+      {current==="delivery" && <CertificateDeliveryPanel key={deliveryId || eventId} batchId={deliveryId} eventId={eventId} canView={canView} canSend={canSend} canRevoke={canRevoke} templates={templates} />}
     </div>
   );
 }
