@@ -222,6 +222,10 @@ try {
   for (const row of execom) {
     insertExecom.run(...row, iso(), iso());
   }
+  const portraitDir = join(uploadsDir, "execom", "e2e-execom-4");
+  mkdirSync(portraitDir, { recursive: true });
+  writeFileSync(join(portraitDir, "portrait.png"), seedPng);
+  db.prepare("UPDATE execom SET photo = 'portrait.png' WHERE id = 'e2e-execom-4'").run();
   manifest.execom.portfolioSmokeMember = "Portfolio Smoke Member";
 
   // -------------------------------------------------------------------------

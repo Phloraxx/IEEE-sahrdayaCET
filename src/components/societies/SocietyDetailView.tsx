@@ -1,3 +1,4 @@
+import { Portrait } from "@/features/societies/Portrait";
 import "@/features/societies/profile.css";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -57,13 +58,21 @@ function MemberPortrait({ member, accent }: { member: SocietyMember; accent: str
   const srcSet = buildSrcSet(member.photoUrl);
   return (
     <div className="relative aspect-[4/5] overflow-hidden bg-white/[0.055]">
-      {member.photoUrl ? (
-        <img src={member.photoUrl} srcSet={srcSet} sizes={srcSet ? SOCIETY_MEMBER_SIZES : undefined} alt={member.name} loading="lazy" decoding="async" className="h-full w-full object-cover object-top transition duration-500 group-hover:scale-[1.025]" />
-      ) : (
-        <div className="grid h-full place-items-center" style={{ backgroundColor: `${accent}16` }}>
-          <span className="text-4xl font-semibold text-white/70">{personInitials(member.name)}</span>
-        </div>
-      )}
+      <Portrait
+        key={member.photoUrl}
+        src={member.photoUrl}
+        srcSet={srcSet}
+        sizes={srcSet ? SOCIETY_MEMBER_SIZES : undefined}
+        alt={member.name}
+        loading="lazy"
+        decoding="async"
+        className="h-full w-full object-cover object-top transition duration-500 group-hover:scale-[1.025]"
+        fallback={
+          <div className="grid h-full place-items-center" style={{ backgroundColor: `${accent}16` }}>
+            <span className="text-4xl font-semibold text-white/70">{personInitials(member.name)}</span>
+          </div>
+        }
+      />
     </div>
   );
 }
