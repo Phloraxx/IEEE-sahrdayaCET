@@ -1,3 +1,4 @@
+import type { UserRole } from '@/lib/constants';
 export interface NavItem {
     label: string;
     href: string;
@@ -80,7 +81,7 @@ export interface AuthUser {
     id: string
     email?: string | null
     name?: string | null
-    role?: 'admin' | 'chair' | 'user' | 'content'
+    role?: UserRole
 }
 
 

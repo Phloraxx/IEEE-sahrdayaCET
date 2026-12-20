@@ -216,7 +216,7 @@ function formatAssignmentRow(row: EnrichedAssignmentRow): WorkspaceAssignment {
 // ---------------------------------------------------------------------------
 
 export async function getWorkspaceMe(actor: Actor): Promise<WorkspaceMe> {
-	const rows = await queryEnrichedAssignments("a.user_id = ? AND a.active = 1", [actor.id]);
+	const rows = actor.role === "execom" ? [] : await queryEnrichedAssignments("a.user_id = ? AND a.active = 1", [actor.id]);
 	const assignments = rows.map(toAssignment);
 	const capabilities = effectiveCapabilities(actor, assignments);
 	// Branch-wide capabilities are what the legacy role grants plus assignments
@@ -357,6 +357,10 @@ export async function createAssignment(actor: Actor, input: CreateAssignmentInpu
 
 		const user = await query<{ id: string }>(`SELECT id FROM users WHERE id = ?`, [userId]);
 		if (!user.rows[0]) fail(404, "USER_NOT_FOUND", "User not found");
+
+		if (scopeType !== "event" || storedRoleCode !== "event_checkin") {
+			fail(400, "RETIRED_ASSIGNMENT", "Only event check-in can be delegated. Manage branch access in People.");
+		}
 
 		// Duplicate check: same user, role, scope and target. `IS` so an absent
 		// society/event (NULL) compares equal instead of yielding NULL.

@@ -1,3 +1,5 @@
+import { Checkbox } from "@/components/ui/checkbox";
+import { RecordSheet } from "@/components/admin/record-sheet";
 /**
  * `/admin/societies` — the public identity of the branch.
  *
@@ -16,7 +18,7 @@
  */
 import { Link, useFetcher, useLoaderData, useNavigate } from "react-router";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { ChevronRight, Eye, EyeOff, Plus, X } from "lucide-react";
+import { ChevronRight, Eye, EyeOff, Plus, Building2 } from "lucide-react";
 
 import { SearchField } from "@/components/admin/search-field";
 import { Badge } from "@/components/ui/badge";
@@ -169,26 +171,6 @@ function SocietyTile({ society, small = false }: { society: Society; small?: boo
 export default function AdminWebsite() {
   const { societies, editingId, canEdit, canPublish, canCreate } = useLoaderData<typeof loader>();
   const navigate = useNavigate();
-  const wasEditing = useRef("");
-
-  // Esc closes the inspector; focus returns to the row that opened it.
-  useEffect(() => {
-    if (editingId) wasEditing.current = editingId;
-    else if (wasEditing.current) {
-      const id = wasEditing.current;
-      wasEditing.current = "";
-      document.querySelector<HTMLElement>(`[data-society-row="${CSS.escape(id)}"]`)?.focus();
-    }
-  }, [editingId]);
-  useEffect(() => {
-    if (!editingId) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") void navigate("/admin/societies");
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [editingId, navigate]);
-
   const editing = societies.find((candidate) => candidate.id === editingId);
   if (editingId && editingId !== "new" && !editing) {
     return (
@@ -232,7 +214,9 @@ export default function AdminWebsite() {
         canPublish={canPublish}
         editingId={editingId}
       />
-      {editingId && <SocietyInspector society={editing} canPublish={canPublish} />}
+      <RecordSheet icon={<Building2 size={18}/>} title="Society editor" onClose={()=>void navigate("/admin/societies",{preventScrollReset:true})}>
+        {editingId && <SocietyInspector society={editing} canPublish={canPublish} />}
+      </RecordSheet>
     </div>
   );
 }
@@ -389,16 +373,12 @@ function SocietyInspector({ society, canPublish }: { society?: Society; canPubli
   }, [society?.id]);
 
   return (
-    <aside className="soc-inspector" role="dialog" aria-modal="false" aria-labelledby="soc-inspector-title">
-      <div className="soc-sheet-handle" aria-hidden="true" />
+    <div className="soc-inspector">
       <div className="soc-inspector-head">
         <div className="min-w-0">
           <h2 id="soc-inspector-title">{society ? society.name : "New society"}</h2>
           {society && <small className="soc-slug">/societies/{society.slug} · slug is locked</small>}
         </div>
-        <Link className="soc-close" to="/admin/societies" aria-label="Close editor">
-          <X size={18} />
-        </Link>
       </div>
 
       <fetcher.Form method="post" encType="multipart/form-data" className="society-editor grid gap-4">
@@ -503,12 +483,11 @@ function SocietyInspector({ society, canPublish }: { society?: Society; canPubli
 
         {canPublish && (
           <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/25 px-3 py-2">
-            <input
+            <input type="hidden" name="isHidden" value={String(hidden)} />
+            <Checkbox
               id="soc-hidden"
-              name="isHidden"
-              type="checkbox"
               checked={hidden}
-              onChange={(event) => setHidden(event.target.checked)}
+              onCheckedChange={(checked) => setHidden(checked === true)}
               className="h-4 w-4"
             />
             <Label htmlFor="soc-hidden">Hidden from the public directory</Label>
@@ -560,7 +539,7 @@ function SocietyInspector({ society, canPublish }: { society?: Society; canPubli
           </Button>
         </div>
       </fetcher.Form>
-    </aside>
+    </div>
   );
 }
 

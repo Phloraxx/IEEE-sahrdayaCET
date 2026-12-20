@@ -4,7 +4,7 @@ import { json, toErrorResponse } from "@/server/http/api";
 import { query } from "@/lib/db.server";
 import { hasEventCapability } from "@/server/authz/capabilities";
 import { loadAssignments, WorkspaceError } from "@/server/workspace/service";
-import { presentCount, recentAttendance, sessionPayload, type SessionRow } from "@/server/attendance/service";
+import { recentAttendance, sessionPayload, type SessionRow } from "@/server/attendance/service";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
 	try {
@@ -18,8 +18,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 		}
 
 		const event = await query<{ id: string; society_id: string | null }>(
-			`SELECT id, society_id FROM events WHERE id = ?`,
-			[session.event_id],
+			`SELECT id, society_id FROM events WHERE id = ? AND is_deleted = 0 AND (?=1 OR status='published')`,
+			[session.event_id, actor.role === 'admin' ? 1 : 0],
 		);
 		const scope = event.rows[0];
 		const assignments = await loadAssignments(actor.id);
@@ -27,10 +27,14 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 			throw new WorkspaceError(403, "FORBIDDEN", "You are not assigned to check in this event");
 		}
 
+		const recent = await recentAttendance(session.id, 20);
+		const summary = await sessionPayload(session);
 		return json({
-			session: await sessionPayload(session),
-			presentCount: await presentCount(session.id),
-			recent: await recentAttendance(session.id, 20),
+			session: summary,
+			presentCount: summary.presentCount,
+			recent: actor.role === "admin" ? recent : recent.map(row => ({
+				...row, ticketId: row.ticketId ? `•••• ${row.ticketId.slice(-4)}` : "",
+			})),
 		});
 	} catch (error) {
 		return toErrorResponse(error);

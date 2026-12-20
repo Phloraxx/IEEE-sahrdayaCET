@@ -139,79 +139,89 @@ export async function registrationSessionState(
 	return { present, lastAt, lastType, recordCount: rows.length };
 }
 
-/** Distinct confirmed registrations currently credited for a session. */
-export async function presentCount(sessionId: string): Promise<number> {
-	const rows = await attendanceRows(sessionId);
-	const states = new Map<string, boolean>();
-	for (const row of rows) {
-		if (!row.registration_id) continue;
-		states.set(row.registration_id, nextCreditState(states.get(row.registration_id) === true, row.type));
-	}
+// In SQL the fold is the last state-changing record, not necessarily the last scan.
+// Keep append-order ties consistent with attendanceRows and ignore non-crediting types.
+const creditList = CREDITING_TYPES.map((type) => `'${type}'`).join(",");
+export const latestCreditSQL = `coalesce((SELECT type IN (${creditList}) FROM attendance_records
+  WHERE session_id=? AND registration_id=r.id AND type IN (${creditList},'manual_remove')
+  ORDER BY occurred_at DESC, created_at DESC, rowid DESC LIMIT 1),0)`;
 
-	const present = [...states.entries()].filter(([, value]) => value).map(([id]) => id);
-	if (!present.length) return 0;
-
-	const confirmed = await query<{ id: string }>(
-		`SELECT id FROM registrations
-		  WHERE registration_status = 'confirmed'
-		    AND id IN (${present.map(() => "?").join(", ")})`,
-		present,
-	);
-	return confirmed.rows.length;
+export async function sessionCounts(ids: string[]) {
+  const counts = new Map<string, number>();
+  if (!ids.length) return counts;
+  const result = await query<{ session_id: string; n: number }>(
+    `SELECT session_id,count(*) n FROM (
+    SELECT a.session_id,a.type,row_number() OVER (PARTITION BY a.session_id,a.registration_id
+      ORDER BY a.occurred_at DESC,a.created_at DESC,a.rowid DESC) seq
+    FROM attendance_records a JOIN registrations r ON r.id=a.registration_id
+    WHERE r.registration_status='confirmed' AND a.session_id IN (SELECT value FROM json_each(?))
+      AND a.type IN (${creditList},'manual_remove')
+  ) WHERE seq=1 AND type!='manual_remove' GROUP BY session_id`,
+    [JSON.stringify(ids)],
+  );
+  for (const row of result.rows) counts.set(row.session_id, row.n);
+  return counts;
 }
-
+export async function presentCount(sessionId: string) {
+  return (await sessionCounts([sessionId])).get(sessionId) ?? 0;
+}
 export async function sessionPayload(session: SessionRow) {
-	return {
-		id: session.id,
-		eventId: session.event_id,
-		title: session.title ?? "",
-		startsAt: session.starts_at ?? "",
-		endsAt: session.ends_at ?? "",
-		venue: session.venue ?? "",
-		sortOrder: session.sort_order,
-		attendanceEnabled: session.attendance_enabled === 1,
-		checkInEnabled: session.check_in_enabled === 1,
-		requiredForCertificate: session.required_for_certificate === 1,
-		attendanceWeight: session.attendance_weight,
-		presentCount: await presentCount(session.id),
-	};
+  return sessionSummary(session, await presentCount(session.id));
+}
+export function sessionSummary(session: SessionRow, count: number) {
+  return {
+    id: session.id,
+    eventId: session.event_id,
+    title: session.title ?? "",
+    startsAt: session.starts_at ?? "",
+    endsAt: session.ends_at ?? "",
+    venue: session.venue ?? "",
+    sortOrder: session.sort_order,
+    attendanceEnabled: session.attendance_enabled === 1,
+    checkInEnabled: session.check_in_enabled === 1,
+    requiredForCertificate: session.required_for_certificate === 1,
+    attendanceWeight: session.attendance_weight,
+    presentCount: count,
+  };
 }
 
 export async function recentAttendance(sessionId: string, limit = 20) {
-	const bounded = Math.max(1, Math.min(50, Number(limit) || 20));
-	const rows = await query<AttendanceRow & { ticket_id: string | null; user_name: string | null }>(
-		`SELECT a.*, r.ticket_id, r.user_name
+  const bounded = Math.max(1, Math.min(50, Number(limit) || 20));
+  const rows = await query<
+    AttendanceRow & {
+      credited: number;
+      ticket_id: string | null;
+      user_name: string | null;
+    }
+  >(
+    `SELECT a.*, r.ticket_id, r.user_name, ${latestCreditSQL} credited
 		   FROM attendance_records a
 		   LEFT JOIN registrations r ON r.id = a.registration_id
 		  WHERE a.session_id = ?
 		  ORDER BY a.occurred_at DESC, a.created_at DESC, a.rowid DESC
 		  LIMIT ?`,
-		[sessionId, bounded],
-	);
+    [sessionId, sessionId, bounded],
+  );
 
-	const stateCache = new Map<string, boolean>();
-	const seen = new Set<string>();
+  const seen = new Set<string>();
 
-	const out = [];
-	for (const row of rows.rows) {
-		if (!stateCache.has(row.registration_id)) {
-			stateCache.set(row.registration_id, (await registrationSessionState(sessionId, row.registration_id)).present);
-		}
-		const isLatest = !seen.has(row.registration_id);
-		seen.add(row.registration_id);
-		out.push({
-			id: row.id,
-			registrationId: row.registration_id,
-			ticketId: row.ticket_id ?? "",
-			userName: row.user_name ?? "",
-			type: row.type,
-			occurredAt: row.occurred_at,
-			source: row.source ?? "",
-			present: stateCache.get(row.registration_id) === true,
-			isLatestForRegistration: isLatest,
-		});
-	}
-	return out;
+  const out = [];
+  for (const row of rows.rows) {
+    const isLatest = !seen.has(row.registration_id);
+    seen.add(row.registration_id);
+    out.push({
+      id: row.id,
+      registrationId: row.registration_id,
+      ticketId: row.ticket_id ?? "",
+      userName: row.user_name ?? "",
+      type: row.type,
+      occurredAt: row.occurred_at,
+      source: row.source ?? "",
+      present: row.credited === 1,
+      isLatestForRegistration: isLatest,
+    });
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -679,6 +689,7 @@ export interface CorrectInput {
 }
 
 export async function correctAttendance(actor: Actor, input: CorrectInput) {
+	if (actor.role !== "admin") fail(403, "FORBIDDEN", "Ask a branch administrator to correct attendance.");
 	const registrationId = clip(input.registrationId, 80);
 	const sessionId = clip(input.sessionId, 80);
 	const action = clip(input.action, 40);

@@ -1,235 +1,255 @@
 import { Link, redirect, useLoaderData, type LoaderFunctionArgs } from "react-router";
 import {
   ArrowRight,
-  CheckCircle2,
+  CalendarDays,
+  MapPin,
+  Clock3,
+  UserCheck,
+  Users,
+  Ticket,
+  ListChecks,
   ChevronRight,
-  MailWarning,
-  Plus,
-  ScanLine,
-  TriangleAlert,
+  ArrowUpRight,
 } from "lucide-react";
+import { hasScopedWorkspaceCapability } from "@/lib/workspace-permissions";
+import Counter from "@/components/ui/animated-counter";
 import { adminMeta } from "@/lib/admin-meta";
 import { requireWorkspace, preferredWorkspacePath } from "@/server/admin/guard";
 import { workList } from "@/server/admin/dashboard";
 import { destinations } from "@/lib/desk";
-import { formatDateTime } from "@/lib/dates";
 
 export const meta = () => adminMeta("Overview");
 export async function loader({ request }: LoaderFunctionArgs) {
   const ctx = await requireWorkspace(request);
   const path = preferredWorkspacePath(ctx.workspace);
   if (path !== "/admin") throw redirect(path);
-  const caps = ctx.workspace.capabilities;
+  const work = await workList(ctx, request.headers.get("Cookie") || "");
   return {
     name: ctx.name.split(" ")[0],
     create:
       ctx.workspace.branchCapabilities.includes("events.create") ||
-      ctx.workspace.assignments.some((a) => a.scopeType === "society" && a.capabilities.includes("events.create")),
-    scan: caps.includes("checkin.manage"),
+      ctx.workspace.assignments.some(
+        (a) =>
+          a.scopeType === "society" && a.capabilities.includes("events.create"),
+      ),
+    ...work,
+    events: work.events.map((e) => ({
+      ...e,
+      scan: hasScopedWorkspaceCapability(ctx.workspace, "checkin.manage", {
+        eventId: e.id,
+        societyId: e.society_id ?? undefined,
+      }),
+    })),
     links: destinations(ctx.workspace),
-    ...(await workList(ctx, request.headers.get("Cookie") || "")),
   };
 }
 export default function Overview() {
-  const { tasks, events, recent, now, name, scan, create, links, stats } = useLoaderData<typeof loader>();
-  const live = events.find((e) => e.status === "published" && e.date <= now && e.check_in_enabled);
+  const { tasks, events, recent, now, name, create, links, stats } =
+    useLoaderData<typeof loader>();
+  const live = events.find(
+    (e) => e.status === "published" && e.date <= now && e.check_in_enabled,
+  );
   const next = live ?? events.find((e) => e.status === "published");
-  const urgent = tasks[0];
-  const rest = tasks.slice(1);
-  const date = (value: string, options: Intl.DateTimeFormatOptions) =>
-    new Date(value).toLocaleDateString("en-IN", { ...options, timeZone: "Asia/Kolkata" });
-  const notYetArrived = next ? Math.max(0, next.registered_count - (next.checked_in_count ?? 0)) : 0;
-
+  const fmt = (value: string, options: Intl.DateTimeFormatOptions) =>
+    new Date(value)
+      .toLocaleString("en-IN", { ...options, timeZone: "Asia/Kolkata" })
+      .replace(/\b(am|pm)\b/gi, (m) => m.toUpperCase());
+  const day = (value: string) => fmt(value, { day: "numeric", month: "short" });
+  const upcoming = events.filter((e) => e !== next);
+  const history = recent
+    .filter((r, i, a) => a.findIndex((t) => t.to === r.to) === i)
+    .slice(0, 5);
+  const metrics = [
+    { Icon: CalendarDays, title: "Live events", n: stats.liveNow },
+    { Icon: Ticket, title: "Registrations", n: stats.registered },
+    { Icon: UserCheck, title: "Checked in", n: stats.checkedIn },
+    { Icon: Users, title: "Waitlist", n: stats.waitlist },
+  ];
+  const admit = live?.scan;
   return (
-    <>
-      <div className="title-line">
-        <div>
-          <small>{date(now, { weekday: "long", day: "numeric", month: "long" })}</small>
-          <h1>Hello, {name}</h1>
-        </div>
-        {scan && live ? (
-          <Link className="lead" to={`/admin/check-in?event=${live.id}`}>
-            <ScanLine />
-            Open check-in
-          </Link>
-        ) : create ? (
-          <Link className="lead" to="/admin/events/new">
-            <Plus />
-            Create event
-          </Link>
-        ) : null}
+    <div className="bd-home">
+      <div className="bd-line bd-hello">
+        <h1>Hello, {name}</h1>
+        <span>
+          <CalendarDays size={16} />
+          {fmt(now, { weekday: "long", day: "numeric", month: "long" })}
+        </span>
       </div>
-
       {links.length === 1 ? (
-        <p>Ask your branch lead to assign a society or event to start working here.</p>
+        <p>Ask your branch lead for an event or society assignment.</p>
       ) : (
         <>
-          {/* One inline stat strip — numbers, not metric cards. */}
-          <dl className="statstrip" aria-label="Today at a glance">
-            <div>
-              <dt>Live now</dt>
-              <dd>{stats.liveNow} {stats.liveNow === 1 ? "event" : "events"}</dd>
-            </div>
-            <div>
-              <dt>Checked in</dt>
-              <dd>{stats.checkedIn}</dd>
-            </div>
-            <div>
-              <dt>Waiting on you</dt>
-              <dd>{tasks.length} {tasks.length === 1 ? "action" : "actions"}</dd>
-            </div>
-            <div>
-              <dt>Waitlist</dt>
-              <dd>{stats.waitlist} {stats.waitlist === 1 ? "person" : "people"}</dd>
-            </div>
-            <div>
-              <dt>Drafts</dt>
-              <dd>{stats.drafts}</dd>
-            </div>
-          </dl>
-
-          <div className="desk-columns">
-            <div className="agenda">
-              {/* The single most urgent exception first, with why + next step. */}
-              {urgent ? (
-                <section className={`inbox ov-urgent${urgent.urgent ? " is-urgent" : ""}`} aria-label="Needs you first">
-                  <div className="ov-urgent-head">
-                    <span className="ov-urgent-chip">
-                      {urgent.urgent ? <TriangleAlert size={15} /> : <MailWarning size={15} />}
-                      Needs you
-                    </span>
-                  </div>
-                  <h2>{urgent.label}</h2>
-                  <p className="ov-why">{urgent.hint}</p>
-                  <Link className="lead ov-urgent-action" to={urgent.to}>
-                    {urgent.urgent ? "Review it now" : "Open it"}
-                    <ArrowRight size={16} />
-                  </Link>
-                </section>
+          <section
+            className="bd-hero"
+            aria-label={live ? "Happening now" : "Next event"}
+          >
+            <strong>
+              {live ? "Happening now" : next ? "Coming up" : "Branch desk"}
+            </strong>
+            <h2>
+              {next ? (
+                <Link
+                  className="bd-title-link"
+                  to={`/admin/events/${next.id}`}
+                  prefetch="intent"
+                >
+                  {next.title}
+                </Link>
               ) : (
-                <section className="inbox" aria-label="All clear">
-                  <div className="flex gap-3 items-center">
-                    <CheckCircle2 className="text-success" />
-                    <div>
-                      Nothing needs you right now.
-                      <small>No registrations are waiting, and no ticket or receipt mail has failed.</small>
-                    </div>
-                  </div>
-                </section>
+                "No upcoming events"
               )}
-
-              {next && (
-                <section className="ov-live" aria-label={live ? "Happening now" : "Next event"}>
-                  <div className="ov-live-head">
-                    <div>
-                      <h2>{live ? `Now live — ${next.title}` : `Next — ${next.title}`}</h2>
-                      <small>{[next.host, formatDateTime(next.date), next.venue].filter(Boolean).join(" · ")}</small>
-                    </div>
-                    <dl className="ov-live-counts" aria-label="Live event counts">
-                      <div>
-                        <dd>{next.registered_count}</dd>
-                        <dt>Registered</dt>
-                      </div>
-                      <div>
-                        <dd>{next.checked_in_count ?? 0}</dd>
-                        <dt>Checked in</dt>
-                      </div>
-                      <div>
-                        <dd>{notYetArrived}</dd>
-                        <dt>Not yet arrived</dt>
-                      </div>
-                    </dl>
-                  </div>
-                  <div className="ov-live-actions">
-                    {scan && live ? (
-                      <Link className="lead" to={`/admin/check-in?event=${next.id}`}>
-                        <ScanLine /> Open scan desk
-                      </Link>
-                    ) : (
-                      <Link className="lead" to={`/admin/events/${next.id}`}>
-                        Open event workspace <ArrowRight size={16} />
-                      </Link>
-                    )}
-                  </div>
-                </section>
-              )}
-
-              <div className="schedule">
-                <div className="section-title">
-                  <h2>Upcoming &amp; drafts</h2>
-                  <Link to="/admin/events">All events</Link>
-                </div>
-                {events
-                  .filter((e) => e !== next)
-                  .slice(0, 5)
-                  .map((e) => (
-                    <Link key={e.id} to={`/admin/events/${e.id}`} className="line">
-                      <time className="date-leaf" dateTime={e.date}>
-                        {date(e.date, { day: "2-digit" })}
-                        <small>{date(e.date, { month: "short" })}</small>
-                      </time>
-                      <div className="grow">
-                        {e.title}
-                        <small>{[e.host, e.venue].filter(Boolean).join(" · ") || formatDateTime(e.date)}</small>
-                      </div>
-                      <small className="ov-num">
-                        {e.status === "draft"
-                          ? "Draft"
-                          : e.date <= now
-                            ? "Live"
-                            : `${e.registered_count}${e.max_capacity ? ` / ${e.max_capacity}` : ""} seats`}
-                      </small>
-                      <ChevronRight />
-                    </Link>
-                  ))}
-                {!events.some((e) => e !== next) && (
-                  <p>
-                    No other events scheduled.{" "}
-                    <Link className="text-primary underline" to="/admin/events">
-                      Browse past events
-                    </Link>
-                  </p>
+            </h2>
+            {next && (
+              <div>
+                <Clock3 size={16} />
+                {day(next.date)} ·{" "}
+                {fmt(next.date, { hour: "numeric", minute: "2-digit" })}
+                {next.venue && (
+                  <>
+                    <MapPin size={16} />
+                    {next.venue}
+                  </>
                 )}
               </div>
-            </div>
-
-            {/* Right rail: the rest of the queue, then scoped recent work. */}
-            <section className="home-context ov-rail" aria-label="Your queue and recent work">
-              {rest.length > 0 && (
-                <div className="ov-rail-card">
-                  <h2>Next on your desk</h2>
-                  {rest.map((t) => (
-                    <Link className="line" key={t.to + t.label} to={t.to}>
-                      {t.urgent ? <TriangleAlert className="text-danger" /> : <MailWarning className="text-warning" />}
-                      <span>
-                        {t.label}
-                        <small>{t.hint}</small>
-                      </span>
-                      <ArrowRight />
-                    </Link>
-                  ))}
-                </div>
+            )}
+            <div>
+              <Link
+                prefetch="intent"
+                to={
+                  next
+                    ? admit
+                      ? `/admin/check-in?event=${next.id}`
+                      : `/admin/events/${next.id}`
+                    : create
+                      ? "/admin/events/new"
+                      : "/admin/events"
+                }
+              >
+                {next
+                  ? admit
+                    ? "Open check-in"
+                    : "View event"
+                  : create
+                    ? "Create event"
+                    : "View events"}{" "}
+                <ArrowRight size={17} />
+              </Link>
+              {next && (
+                <span>
+                  {live
+                    ? `${next.checked_in_count.toLocaleString("en-IN")} / ${next.registered_count.toLocaleString("en-IN")} checked in`
+                    : `${next.registered_count} registered`}
+                </span>
               )}
-              <div className="recents ov-rail-card">
-                <h2>Recent work</h2>
-                {recent
-                  .filter((r, i, all) => all.findIndex((item) => item.to === r.to) === i)
-                  .slice(0, 5)
-                  .map((r, i) => (
-                    <Link className="line" to={r.to} key={i}>
-                      <div>
-                        {r.label}
-                        <small>{r.detail}</small>
-                      </div>
-                      <ChevronRight />
-                    </Link>
-                  ))}
-                {!recent.length && <small>Nothing here yet — events and registrations you open will show up here.</small>}
+            </div>
+          </section>
+          <dl
+            className="bd-stats bd-panel"
+            aria-label="Live and upcoming events"
+          >
+            {metrics.map(({ Icon, title, n }) => (
+              <div key={title}>
+                <dt>
+                  <Icon size={16} />
+                  {title}
+                </dt>
+                <dd>
+                  <Counter value={n} />
+                </dd>
               </div>
+            ))}
+          </dl>
+          <div className="bd-grid">
+            <section className="bd-panel">
+              <div className="bd-line">
+                <h2>On the calendar</h2>
+                <Link to="/admin/events">
+                  All events <ArrowUpRight size={14} />
+                </Link>
+              </div>
+              {upcoming.slice(0, 4).map((e) => (
+                <Link
+                  key={e.id}
+                  className="bd-row"
+                  to={`/admin/events/${e.id}`}
+                >
+                  <time dateTime={e.date}>
+                    {fmt(e.date, { day: "2-digit" })}
+                    <small>{fmt(e.date, { month: "short" })}</small>
+                  </time>
+                  <div>
+                    {e.title}
+                    <small>
+                      {[e.host, e.venue].filter(Boolean).join(" · ")}
+                    </small>
+                  </div>
+                  <small>
+                    {e.status === "draft"
+                      ? "Draft"
+                      : `${e.registered_count} registered`}
+                  </small>
+                  <ChevronRight size={15} />
+                </Link>
+              ))}
+              {!upcoming.length && <small>No other events scheduled.</small>}
+              {stats.drafts > 0 && (
+                <Link className="bd-row" to="/admin/events?status=draft">
+                  {stats.drafts} draft {stats.drafts === 1 ? "event" : "events"}{" "}
+                  <ArrowRight size={15} />
+                </Link>
+              )}
             </section>
+            <div>
+              <section className="bd-panel">
+                <div className="bd-line">
+                  <h2>Needs your attention</h2>
+                  <ListChecks size={19} />
+                </div>
+                {tasks.map((t) => (
+                  <Link key={t.to + t.label} className="bd-row" to={t.to}>
+                    <div>
+                      {t.label}
+                      <small>{t.hint}</small>
+                    </div>
+                    <ArrowRight size={16} />
+                  </Link>
+                ))}
+                {!tasks.length && (
+                  <small className="bd-clear">
+                    <UserCheck size={16} />
+                    All caught up.
+                  </small>
+                )}
+              </section>
+              <section className="bd-panel">
+                <h2>Recent work</h2>
+                {history.map((r) => (
+                  <Link key={r.to} className="bd-row" to={r.to}>
+                    <div>
+                      {r.label}
+                      <small>{r.detail}</small>
+                    </div>
+                    <ChevronRight size={16} />
+                  </Link>
+                ))}
+                {!history.length && (
+                  <small>
+                    Events and registrations you visit will appear here.
+                  </small>
+                )}
+                {!history.length && next && (
+                  <Link className="bd-row" to={`/admin/events/${next.id}`}>
+                    <div>
+                      Manage event<small>{next.title}</small>
+                    </div>
+                    <ArrowRight size={16} />
+                  </Link>
+                )}
+              </section>
+            </div>
           </div>
         </>
       )}
-    </>
+    </div>
   );
 }

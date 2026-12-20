@@ -1,8 +1,9 @@
+import { useDelayedSearch } from "@/features/admin/use-delayed-search";
 /** The queue, export and shared registration detail use the same capability scope. */
 import { hasScopedWorkspaceCapability } from "@/lib/workspace-permissions";
 import { Link, useLoaderData, useSearchParams } from "react-router";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { AlertTriangle, ClipboardList, WalletCards } from "lucide-react";
 
 import { SearchField } from "@/components/admin/search-field";
@@ -14,7 +15,13 @@ import { getRegistration } from "@/server/admin/service";
 import { resendRegistrationEmail } from "@/server/admin/notification-read";
 import { readPreference, remember } from "@/lib/desk";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 import { adminMeta } from "@/lib/admin-meta";
 
@@ -26,7 +33,10 @@ import { listEventRows } from "@/server/admin/events";
 
 export const loader = ({ request }: LoaderFunctionArgs) =>
   withAppErrors(async () => {
-    const { actor, workspace } = await requireWorkspace(request, "registrations.view");
+    const { actor, workspace } = await requireWorkspace(
+      request,
+      "registrations.view",
+    );
     const url = new URL(request.url);
     const page = Math.max(1, Number(url.searchParams.get("page") ?? 1) || 1);
     const financeAuthorized =
@@ -34,12 +44,18 @@ export const loader = ({ request }: LoaderFunctionArgs) =>
       workspace.branchCapabilities.includes("finance.manage");
 
     if (!url.search) {
-      const saved = readPreference(request.headers.get("Cookie") || "", actor.id, "queue");
+      const saved = readPreference(
+        request.headers.get("Cookie") || "",
+        actor.id,
+        "queue",
+      );
       if (/^[a-z_,0-9]+$/.test(saved)) {
         const [status, payment, attention] = saved.split(",");
         if (status) url.searchParams.set("status", status);
-        if (financeAuthorized && payment) url.searchParams.set("payment", payment);
-        if (financeAuthorized && attention === "1") url.searchParams.set("attention", "1");
+        if (financeAuthorized && payment)
+          url.searchParams.set("payment", payment);
+        if (financeAuthorized && attention === "1")
+          url.searchParams.set("attention", "1");
       }
     }
     const [registrations, events] = await Promise.all([
@@ -49,7 +65,9 @@ export const loader = ({ request }: LoaderFunctionArgs) =>
         deliveryFailed: url.searchParams.get("delivery") === "failed",
         eventId: url.searchParams.get("event") ?? undefined,
         status: url.searchParams.get("status") ?? undefined,
-        paymentStatus: financeAuthorized ? (url.searchParams.get("payment") ?? undefined) : undefined,
+        paymentStatus: financeAuthorized
+          ? (url.searchParams.get("payment") ?? undefined)
+          : undefined,
         source: url.searchParams.get("source") ?? undefined,
         q: url.searchParams.get("q")?.trim() || undefined,
         attention: url.searchParams.get("attention") === "1" ? true : undefined,
@@ -58,8 +76,12 @@ export const loader = ({ request }: LoaderFunctionArgs) =>
     ]);
 
     const detailId = url.searchParams.get("detail") ?? "";
-    const detail = detailId ? await loadRegistrationDetail(actor, workspace, detailId) : null;
+    const detail = detailId
+      ? await loadRegistrationDetail(actor, workspace, detailId)
+      : null;
 
+    // The detail belongs to the inspector, not the export or the list identity.
+    url.searchParams.delete("detail");
     return {
       registrations,
       detail,
@@ -96,13 +118,15 @@ export async function action({ request }: ActionFunctionArgs) {
     const intent = String(form.get("intent") ?? "");
     if (intent === "resend") {
       const kind = String(form.get("kind") ?? "");
-      if (kind !== "ticket" && kind !== "receipt") return { ok: false, error: "Invalid notification kind" };
+      if (kind !== "ticket" && kind !== "receipt")
+        return { ok: false, error: "Invalid notification kind" };
       await resendRegistrationEmail(actor, registrationId, kind);
       return { ok: true, message: `Queued ${kind} email` };
     }
     if (action === "tickets") {
       const ids = [...new Set(form.getAll("registrationId").map(String))];
-      if (!ids.length || ids.length > 40) return { ok: false, error: "Select up to 40 tickets." };
+      if (!ids.length || ids.length > 40)
+        return { ok: false, error: "Select up to 40 tickets." };
       const skipped: string[] = [];
       for (const id of ids) {
         try {
@@ -115,7 +139,9 @@ export async function action({ request }: ActionFunctionArgs) {
           try {
             const row = (await getRegistration(actor, id)).registration;
             label = `${row.userName || row.userEmail || id} (${id})`;
-          } catch { /* keep the id */ }
+          } catch {
+            /* keep the id */
+          }
           skipped.push(label);
         }
       }
@@ -133,22 +159,33 @@ export async function action({ request }: ActionFunctionArgs) {
 }
 
 export default function AdminRegistrations() {
-  const { registrations, detail, events, manage, actorId, exportQuery, financeAuthorized, filters } =
-    useLoaderData<typeof loader>();
+  const {
+    registrations,
+    detail,
+    events,
+    manage,
+    actorId,
+    exportQuery,
+    financeAuthorized,
+    filters,
+  } = useLoaderData<typeof loader>();
   const [searchParams, setSearchParams] = useSearchParams();
-  const detailFetcher = useFetcher<{ ok: boolean; message?: string; error?: string }>();
+  const detailFetcher = useFetcher<{
+    ok: boolean;
+    message?: string;
+    error?: string;
+  }>({key:`detail:${detail?.registration.id ?? "none"}`});
   const [query, setQuery] = useState(filters.q);
 
   const openDetail = (id: string) => {
     const params = new URLSearchParams(searchParams);
     params.set("detail", id);
-    setSearchParams(params, { replace: true });
+    setSearchParams(params, { replace: true, preventScrollReset:true });
   };
   const closeDetail = () => {
     const params = new URLSearchParams(searchParams);
     params.delete("detail");
-    setSearchParams(params, { replace: true });
-    // Focus returns to the opening row via the effect below, after the list re-renders.
+    setSearchParams(params, { replace: true, preventScrollReset:true });
   };
   const detailCommand = (actionName: string) => {
     if (!detail) return;
@@ -166,18 +203,12 @@ export default function AdminRegistrations() {
     detailFetcher.submit(body, { method: "post" });
   };
 
-  const wasDetailRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (detail) wasDetailRef.current = detail.registration.id;
-    else if (wasDetailRef.current) {
-      const id = wasDetailRef.current;
-      wasDetailRef.current = null;
-      document.querySelector<HTMLElement>(`[data-registration-row="${CSS.escape(id)}"]`)?.focus();
-    }
-  }, [detail]);
+
   const bulkScope = [
     filters.event ? `event filter applied` : "all events in scope",
-    filters.status && filters.status !== "all" ? `${filters.status} only` : "all states",
+    filters.status && filters.status !== "all"
+      ? `${filters.status} only`
+      : "all states",
     `page ${filters.page} of the current filter (max 40 per send)`,
   ].join(" · ");
 
@@ -195,24 +226,43 @@ export default function AdminRegistrations() {
     const merged = { ...filters, ...next };
     const params = new URLSearchParams();
     if (merged.q) params.set("q", merged.q);
-    if (merged.event && merged.event !== "all") params.set("event", merged.event);
-    if (merged.status && merged.status !== "all") params.set("status", merged.status);
-    if (merged.payment && merged.payment !== "all") params.set("payment", merged.payment);
-    if (merged.source && merged.source !== "all") params.set("source", merged.source);
+    if (merged.event && merged.event !== "all")
+      params.set("event", merged.event);
+    if (merged.status && merged.status !== "all")
+      params.set("status", merged.status);
+    if (merged.payment && merged.payment !== "all")
+      params.set("payment", merged.payment);
+    if (merged.source && merged.source !== "all")
+      params.set("source", merged.source);
     if (merged.attention) params.set("attention", "1");
     if (merged.page > 1) params.set("page", String(merged.page));
-    if (next.status !== undefined || next.payment !== undefined || next.attention !== undefined)
-      remember(actorId, "queue", [params.get("status"), params.get("payment"), params.get("attention")].join(","));
+    if (
+      next.status !== undefined ||
+      next.payment !== undefined ||
+      next.attention !== undefined
+    )
+      remember(
+        actorId,
+        "queue",
+        [
+          params.get("status"),
+          params.get("payment"),
+          params.get("attention"),
+        ].join(","),
+      );
     if (!params.size) params.set("view", "all");
     setSearchParams(params, { replace: true });
   };
 
+  const searchLater = useDelayedSearch((value) =>
+    update({ q: value, page: 1 }),
+  );
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 registrations-queue">
       <div className="title-line">
         <div>
           <h1>Registrations</h1>
-          <small>{registrations.total} matching records</small>
+          <small>{registrations.total.toLocaleString("en-IN")} matching records</small>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {financeAuthorized && (
@@ -242,11 +292,14 @@ export default function AdminRegistrations() {
           value={query}
           onChange={(value) => {
             setQuery(value);
-            update({ q: value, page: 1 });
+            searchLater(value);
           }}
           placeholder="Name, email, phone or ticket"
         />
-        <Select value={filters.event || "all"} onValueChange={(value) => update({ event: value, page: 1 })}>
+        <Select
+          value={filters.event || "all"}
+          onValueChange={(value) => update({ event: value, page: 1 })}
+        >
           <SelectTrigger aria-label="Filter by event">
             <SelectValue placeholder="All events" />
           </SelectTrigger>
@@ -259,7 +312,10 @@ export default function AdminRegistrations() {
             ))}
           </SelectContent>
         </Select>
-        <Select value={filters.status || "all"} onValueChange={(value) => update({ status: value, page: 1 })}>
+        <Select
+          value={filters.status || "all"}
+          onValueChange={(value) => update({ status: value, page: 1 })}
+        >
           <SelectTrigger aria-label="Filter by registration state">
             <SelectValue />
           </SelectTrigger>
@@ -271,7 +327,10 @@ export default function AdminRegistrations() {
           </SelectContent>
         </Select>
         {financeAuthorized && (
-          <Select value={filters.payment || "all"} onValueChange={(value) => update({ payment: value, page: 1 })}>
+          <Select
+            value={filters.payment || "all"}
+            onValueChange={(value) => update({ payment: value, page: 1 })}
+          >
             <SelectTrigger aria-label="Filter by payment state">
               <SelectValue />
             </SelectTrigger>
@@ -284,7 +343,10 @@ export default function AdminRegistrations() {
             </SelectContent>
           </Select>
         )}
-        <Select value={filters.source || "all"} onValueChange={(value) => update({ source: value, page: 1 })}>
+        <Select
+          value={filters.source || "all"}
+          onValueChange={(value) => update({ source: value, page: 1 })}
+        >
           <SelectTrigger aria-label="Filter by source">
             <SelectValue />
           </SelectTrigger>
@@ -310,7 +372,9 @@ export default function AdminRegistrations() {
       {registrations.registrations.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-card/50 px-6 py-16 text-center">
           <ClipboardList className="h-8 w-8 text-muted-foreground/40" />
-          <p className="text-sm font-medium">No registrations match these filters</p>
+          <p className="text-sm font-medium">
+            No registrations match these filters
+          </p>
           <p className="text-xs text-muted-foreground">
             <Link
               className="underline text-primary"
@@ -337,7 +401,8 @@ export default function AdminRegistrations() {
       {registrations.total > registrations.perPage && (
         <div className="flex items-center justify-between">
           <p className="text-xs text-muted-foreground">
-            Page {registrations.page} of {Math.ceil(registrations.total / registrations.perPage)}
+            Page {registrations.page} of{" "}
+            {Math.ceil(registrations.total / registrations.perPage)}
           </p>
           <div className="flex gap-2">
             <Button
@@ -360,7 +425,10 @@ export default function AdminRegistrations() {
         </div>
       )}
       {searchParams.get("detail") && !detail && (
-        <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+        <p
+          role="alert"
+          className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+        >
           That registration detail is not available with your current access.{" "}
           <button type="button" className="underline" onClick={closeDetail}>
             Back to the queue
@@ -373,7 +441,11 @@ export default function AdminRegistrations() {
         onCommand={detailCommand}
         onResend={detailResend}
         pending={detailFetcher.state !== "idle"}
-        message={detailFetcher.state === "idle" && detailFetcher.data?.ok ? detailFetcher.data.message : undefined}
+        message={
+          detailFetcher.state === "idle" && detailFetcher.data?.ok
+            ? detailFetcher.data.message
+            : undefined
+        }
         error={detailFetcher.data?.error}
       />
     </div>

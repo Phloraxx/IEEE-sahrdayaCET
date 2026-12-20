@@ -1,3 +1,4 @@
+import { Input } from "@/components/ui/input";
 import { RouteSkeleton } from "@/components/admin/route-skeleton";
 import {
   Link,
@@ -11,13 +12,27 @@ import {
   type LoaderFunctionArgs,
 } from "react-router";
 import { useEffect, useRef, useState } from "react";
+import { SelectPopperContext } from "@/components/ui/select";
+import { Dialog, DialogTitle, DialogContent } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
+import { RecordSheet } from "@/components/admin/record-sheet";
 import { Tooltip } from "radix-ui";
 import {
   LayoutDashboard,
+  Plus,
   CalendarDays,
   ContactRound,
   ScanLine,
   WalletCards,
+  Mail,
+  Database,
   Award,
   Users,
   Building2,
@@ -32,7 +47,7 @@ import {
   Moon,
   Search,
   Sun,
-  X,
+  Compass,
 } from "lucide-react";
 import { AppProviders } from "@/components/app-providers";
 import { useAuth } from "@/lib/auth-context";
@@ -40,20 +55,38 @@ import { preferredWorkspacePath, requireWorkspace } from "@/server/admin/guard";
 import { adminMeta } from "@/lib/admin-meta";
 import { destinations, readPreference, remember } from "@/lib/desk";
 import type { loader as find } from "./admin.find";
+import "@fontsource-variable/dm-sans/index.css";
+import "@fontsource/instrument-serif/latin-400.css";
 import "@/features/admin/desk.css";
+import "@/features/admin/branch.css";
+import "@/features/admin/surfaces.css";
 
 export const meta = () => adminMeta("Branch desk");
 export async function loader({ request }: LoaderFunctionArgs) {
   const { workspace, actor, name } = await requireWorkspace(request);
-  const prefs = (key: string) => readPreference(request.headers.get("Cookie") || "", actor.id, key);
+  const prefs = (key: string) =>
+    readPreference(request.headers.get("Cookie") || "", actor.id, key);
   const job = workspace.assignments[0];
   const role = job
-    ? [job.title || job.roleCode.replaceAll("_", " "), job.societyName || job.eventTitle]
+    ? [
+        job.title || job.roleCode.replaceAll("_", " "),
+        job.societyName || job.eventTitle,
+      ]
         .filter(Boolean)
         .join(" · ")
-    : { admin: "Platform administrator", chair: "Society chair", content: "Content editor" }[actor.role] ||
-      "Branch team";
+    : {
+        admin: "Admin",
+        execom: "Execom",
+        chair: "Society chair",
+        content: "Content editor",
+      }[actor.role] || "Branch team";
   return {
+    create:
+      workspace.branchCapabilities.includes("events.create") ||
+      workspace.assignments.some(
+        (a) =>
+          a.scopeType === "society" && a.capabilities.includes("events.create"),
+      ),
     id: actor.id,
     name,
     role,
@@ -69,25 +102,65 @@ export default function Admin() {
   const data = useLoaderData<typeof loader>();
   return (
     <AppProviders key={data.id}>
-      <DeskShell {...data} />
+      <SelectPopperContext.Provider value>
+        <DeskShell {...data} />
+      </SelectPopperContext.Provider>
     </AppProviders>
   );
 }
-function DeskShell({ id, name, role, links, home, light, compact, collapsed }: Desk) {
+function DeskShell({
+  create,
+  id,
+  name,
+  role,
+  links,
+  home,
+  light,
+  compact,
+  collapsed,
+}: Desk) {
   const { signOut, status, user } = useAuth();
   const { pathname, search } = useLocation();
   const [mini, setMini] = useState(collapsed);
   const nav = useNavigation();
-  const modal = useRef<HTMLDialogElement>(null);
+  const shell = useRef<HTMLDivElement>(null);
+  // Menus are portalled outside the shell. Keep the page out of the tab
+  // order while a menu is expanded, not during its closing animation.
+  useEffect(() => {
+    const root = shell.current;
+    if (!root) return;
+    const observer = new MutationObserver(() => {
+      root.inert = Boolean(
+        root.querySelector(
+          ':is([data-slot="select-trigger"],[data-slot="dropdown-menu-trigger"])[aria-expanded="true"]',
+        ),
+      );
+    });
+    observer.observe(root, {
+      subtree: true,
+      attributeFilter: ["aria-expanded"],
+    });
+    return () => {
+      observer.disconnect();
+      root.inert = false;
+    };
+  }, [pathname]);
+  const searchTrigger = useRef<HTMLButtonElement>(null);
   const [panel, open] = useState("");
   const [day, setDay] = useState(light);
   const [dense, setDense] = useState(compact);
   const show = (type: string) => {
+    if (
+      document.querySelector(
+        '[role="dialog"], [role="alertdialog"], [role="listbox"], [role="menu"]',
+      )
+    )
+      return;
     open(type);
-    modal.current?.showModal();
   };
   useEffect(() => {
-    if (status === "unauthenticated" || (user && user.id !== id)) window.location.replace("/");
+    if (status === "unauthenticated" || (user && user.id !== id))
+      window.location.replace("/");
   }, [status, user, id]);
   useEffect(() => {
     const shortcut = (event: KeyboardEvent) => {
@@ -112,20 +185,33 @@ function DeskShell({ id, name, role, links, home, light, compact, collapsed }: D
     const detailId = params.get("detail") || params.get("registration") || "";
     const isDetailPath =
       /^\/admin\/(events|registrations)\/[\w-]+$/.test(pathname) &&
-      !["new", "registrations", "certificates"].includes(pathname.split("/").pop()!);
+      !["new", "registrations", "certificates"].includes(
+        pathname.split("/").pop()!,
+      );
     const isInlineDetail =
       detailId &&
       (pathname === "/admin/events/registrations" ||
         pathname === "/admin/finance" ||
         /^\/admin\/events\/[\w-]+$/.test(pathname));
     if (isDetailPath || isInlineDetail) {
-      const entry = isInlineDetail && !isDetailPath ? `${pathname}?detail=${detailId}` : pathname;
+      const entry =
+        isInlineDetail && !isDetailPath
+          ? `${pathname}?detail=${detailId}`
+          : pathname;
       const prior = readPreference(document.cookie, id, "recent").split(",");
-      remember(id, "recent", [...new Set([entry, ...prior])].slice(0, 5).join(","));
+      remember(
+        id,
+        "recent",
+        [...new Set([entry, ...prior])].slice(0, 5).join(","),
+      );
     }
   }, [pathname, search, id]);
   const destination =
-    nav.state === "loading" && !nav.formMethod && nav.location.pathname !== pathname ? nav.location.pathname : "";
+    nav.state === "loading" &&
+    !nav.formMethod &&
+    nav.location.pathname !== pathname
+      ? nav.location.pathname
+      : "";
   const [pending, setPending] = useState("");
   useEffect(() => {
     if (!destination) return;
@@ -136,27 +222,38 @@ function DeskShell({ id, name, role, links, home, light, compact, collapsed }: D
     };
   }, [destination]);
   const waiting = Boolean(destination && pending === destination);
-  const activePath = pathname.startsWith("/admin/registrations/") ? "/admin/events/registrations" : pathname;
+  const activePath = pathname.startsWith("/admin/registrations/")
+    ? "/admin/events/registrations"
+    : pathname;
   const current = links
-    .filter((l) => activePath === l.to.split("?")[0] || activePath.startsWith(`${l.to.split("?")[0]}/`))
+    .filter(
+      (l) =>
+        activePath === l.to.split("?")[0] ||
+        activePath.startsWith(`${l.to.split("?")[0]}/`),
+    )
     .at(-1);
-  const icons: Record<string, typeof Users> = {
-    Overview: LayoutDashboard,
-    Events: CalendarDays,
-    Registrations: ContactRound,
-    "Check-in": ScanLine,
-    Finance: WalletCards,
-    Certificates: Award,
-    People: Users,
-    Societies: Building2,
-    Settings,
-  };
+  const tools = [
+    ...links,
+    ...(create ? [{ label: "New event", to: "/admin/events/new" }] : []),
+    ...(links.some((l) => l.label === "Database")
+      ? [
+          { label: "Finance", to: "/admin/finance" },
+          { label: "Activity log", to: "/admin/database?table=activity" },
+          { label: "Execom directory", to: "/admin/people?tab=execom" },
+        ]
+      : []),
+  ];
   const menu = (compactNav = false) => (
     <aside aria-label="IEEE Workspace navigation">
       <nav className="desk-nav">
-        {["Workspace", "Branch"].map((group) => {
+        {["Workspace", "Outreach", "Branch"].map((group) => {
           const entries = links.filter(
-            (l) => (["People", "Societies", "Settings"].includes(l.label) ? "Branch" : "Workspace") === group,
+            (l) =>
+              (["People", "Societies", "Settings", "Database"].includes(l.label)
+                ? "Branch"
+                : ["Mail", "Certificates"].includes(l.label)
+                  ? "Outreach"
+                  : "Workspace") === group,
           );
           if (!entries.length) return null;
           return (
@@ -167,10 +264,11 @@ function DeskShell({ id, name, role, links, home, light, compact, collapsed }: D
                 const link = (
                   <Link
                     key={l.to}
+                    prefetch="intent"
                     to={l.to}
                     aria-label={l.label}
                     aria-current={current === l ? "page" : undefined}
-                    onClick={() => modal.current?.close()}
+                    onClick={() => open("")}
                   >
                     <Icon size={18} strokeWidth={1.8} />
                     <span>{l.label}</span>
@@ -180,7 +278,11 @@ function DeskShell({ id, name, role, links, home, light, compact, collapsed }: D
                   <Tooltip.Root key={l.to}>
                     <Tooltip.Trigger asChild>{link}</Tooltip.Trigger>
                     <Tooltip.Portal>
-                      <Tooltip.Content className="rail-tip" side="right" sideOffset={10}>
+                      <Tooltip.Content
+                        className="rail-tip"
+                        side="right"
+                        sideOffset={10}
+                      >
                         {l.label}
                       </Tooltip.Content>
                     </Tooltip.Portal>
@@ -212,16 +314,47 @@ function DeskShell({ id, name, role, links, home, light, compact, collapsed }: D
     </>
   );
   return (
-    <div className={`desk ${day ? "" : "dark"}`} data-compact={dense} data-mini={mini}>
+    <div
+      ref={shell}
+      className={`desk ${day ? "" : "dark"}`}
+      data-compact={dense}
+      data-mini={mini}
+    >
       <header className="mast">
-        <button className="small-menu" aria-label="Open sidebar" onClick={() => show("Workspace")}>
+        <button
+          className="small-menu"
+          aria-label="Open sidebar"
+          onClick={() => show("Workspace")}
+        >
           <Menu size={20} />
         </button>
         <Link to={home} className="desk-mark" aria-label="IEEE Sahrdaya">
-          <img src="/emblem.png" alt="" width="30" height="30" />
-          <span>IEEE Sahrdaya</span>
+          <img
+            src={mini ? "/emblem.png" : "/Ieee.svg"}
+            alt=""
+            width={mini ? 30 : 79}
+            height="30"
+          />
+          <span>
+            Sahrdaya<small>Student Branch</small>
+          </span>
         </Link>
-        <button className="find" onClick={() => show("Find")} aria-label="Search workspace">
+        {create && (
+          <Link
+            to="/admin/events/new"
+            className="bd-new"
+            aria-label="New event"
+          >
+            <Plus size={18} />
+            <span>New event</span>
+          </Link>
+        )}
+        <button
+          ref={searchTrigger}
+          className="find"
+          onClick={() => show("Find")}
+          aria-label="Search workspace"
+        >
           <Search size={16} />
           <span>Search</span>
           <kbd>⌘ K</kbd>
@@ -236,6 +369,7 @@ function DeskShell({ id, name, role, links, home, light, compact, collapsed }: D
           }}
         >
           {day ? <Moon size={17} /> : <Sun size={17} />}
+          <span>{day ? "Dark mode" : "Light mode"}</span>
         </button>
         <div className="wide-menu">
           <Tooltip.Provider delayDuration={250}>{menu(mini)}</Tooltip.Provider>
@@ -257,15 +391,83 @@ function DeskShell({ id, name, role, links, home, light, compact, collapsed }: D
             </>
           )}
         </button>
-        <button className="owner" onClick={() => show("Preferences")} aria-label={`Preferences for ${name}`}>
-          <span className="owner-label">{identity}</span>
-          <ChevronsUpDown size={15} />
-        </button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button className="owner" aria-label={`Preferences for ${name}`}>
+              <span className="owner-label">{identity}</span>
+              <ChevronsUpDown size={15} />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            className="desk-account"
+            side="top"
+            align="start"
+            sideOffset={10}
+            collisionPadding={10}
+            loop
+            aria-label="Preferences"
+          >
+            <DropdownMenuLabel className="owner-label">
+              {identity}
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onSelect={(e) => {
+                e.preventDefault();
+                remember(id, "theme", day ? "dark" : "light");
+                setDay(!day);
+              }}
+            >
+              {day ? <Moon /> : <Sun />}Switch to {day ? "dark" : "light"} mode
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onSelect={(e) => {
+                e.preventDefault();
+                remember(id, "density", dense ? "normal" : "compact");
+                setDense(!dense);
+              }}
+            >
+              <AlignJustify />
+              Use {dense ? "comfortable" : "compact"} rows
+            </DropdownMenuItem>
+            {links.some((l) => l.label === "Database") && (
+              <DropdownMenuItem asChild>
+                <Link to="/admin/finance">
+                  <WalletCards /> Finance &amp; refunds
+                </Link>
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuItem asChild>
+              <Link to="/">
+                <ArrowUpRight />
+                Visit branch website
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              variant="destructive"
+              onSelect={() => void signOut()}
+            >
+              <LogOut />
+              Sign out
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </header>
-      <main className="desk-width" data-page-content tabIndex={-1} aria-busy={nav.state !== "idle"}>
+      <main
+        className="desk-width"
+        data-page-content
+        tabIndex={-1}
+        aria-busy={nav.state !== "idle"}
+      >
         <span className="sr-only" aria-live="polite">
-          {nav.state === "submitting" ? "Saving changes" : waiting ? "Opening workspace" : ""}
+          {nav.state === "submitting"
+            ? "Saving changes"
+            : waiting
+              ? "Opening workspace"
+              : ""}
         </span>
+        {nav.state !== "idle" && <div className="desk-progress" aria-hidden />}
         {waiting && <RouteSkeleton />}
         <div className="desk-page" key={pathname} hidden={waiting}>
           <Outlet context={{ id, name, role }} />
@@ -277,61 +479,93 @@ function DeskShell({ id, name, role, links, home, light, compact, collapsed }: D
         {links.slice(0, 4).map((l) => {
           const Icon = icons[l.label] || LayoutDashboard;
           return (
-            <Link key={l.to} to={l.to} aria-current={current === l ? "page" : undefined} aria-label={l.label}>
+            <Link
+              key={l.to}
+              to={l.to}
+              aria-current={current === l ? "page" : undefined}
+              aria-label={l.label}
+            >
               <Icon size={19} strokeWidth={1.8} />
               <span>{l.label === "Registrations" ? "Register" : l.label}</span>
             </Link>
           );
         })}
         {links.length > 4 && (
-          <button type="button" onClick={() => show("Workspace")} aria-label="More destinations">
+          <button
+            type="button"
+            onClick={() => show("Workspace")}
+            aria-label="More destinations"
+          >
             <Menu size={19} />
             <span>More</span>
           </button>
         )}
       </nav>
-      <dialog className="desk-dialog" ref={modal} aria-label={panel} onClose={() => open("")}>
-        <div className="flex items-center justify-between mb-4">
-          <strong>{panel}</strong>
-          <button aria-label="Close" onClick={() => modal.current?.close()}>
-            <X size={20} />
-          </button>
-        </div>
-        {panel === "Workspace" && menu()}
-        {panel === "Find" && <Finder links={links} close={() => modal.current?.close()} />}
-        {panel === "Preferences" && (
-          <div className="commands">
-            <div className="owner">{identity}</div>
-            <button
-              onClick={() => {
-                remember(id, "theme", day ? "dark" : "light");
-                setDay(!day);
-              }}
-            >
-              {day ? <Moon /> : <Sun />}Switch to {day ? "dark" : "light"} mode
-            </button>
-            <button
-              onClick={() => {
-                remember(id, "density", dense ? "normal" : "compact");
-                setDense(!dense);
-              }}
-            >
-              <AlignJustify />
-              Use {dense ? "comfortable" : "compact"} rows
-            </button>
-            <Link to="/">
-              Visit branch website <ArrowUpRight />
-            </Link>
-            <button onClick={signOut}>
-              <LogOut />
-              Sign out
-            </button>
-          </div>
+      <RecordSheet
+        title="Workspace"
+        icon={<Compass size={18} />}
+        className="workspace-sheet"
+        onClose={() => open("")}
+      >
+        {panel === "Workspace" && (
+          <>
+            {create && (
+              <Link
+                className="bd-new"
+                to="/admin/events/new"
+                onClick={() => open("")}
+              >
+                <Plus size={18} />
+                New event
+              </Link>
+            )}
+            {menu()}
+          </>
         )}
-      </dialog>
+      </RecordSheet>
+      <Dialog
+        open={panel === "Find"}
+        onOpenChange={(active) => {
+          if (!active) open("");
+        }}
+      >
+        <DialogContent
+          className="desk-finder"
+          aria-hidden={panel === "Find" ? undefined : true}
+          aria-describedby={undefined}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            if (
+              !document.querySelector(
+                '[data-slot="sheet-content"][data-state="open"]',
+              )
+            )
+              searchTrigger.current?.focus({ preventScroll: true });
+          }}
+        >
+          <DialogTitle>Find</DialogTitle>
+          <Finder links={tools} close={() => open("")} />
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
+const icons: Record<string, typeof Users> = {
+  "New event": Plus,
+  Overview: LayoutDashboard,
+  Events: CalendarDays,
+  Schedule: CalendarDays,
+  Registrations: ContactRound,
+  "Check-in": ScanLine,
+  Finance: WalletCards,
+  Mail,
+  Database,
+  Certificates: Award,
+  People: Users,
+  Societies: Building2,
+  Settings,
+};
+
 function Finder({ links, close }: { links: Desk["links"]; close: () => void }) {
   const [term, setTerm] = useState("");
   const input = useRef<HTMLInputElement>(null);
@@ -342,14 +576,23 @@ function Finder({ links, close }: { links: Desk["links"]; close: () => void }) {
   }, []);
   useEffect(() => {
     if (q.length >= 2) {
-      const t = setTimeout(() => void load(`/admin/find?q=${encodeURIComponent(q)}`), 160);
+      const t = setTimeout(
+        () => void load(`/admin/find?q=${encodeURIComponent(q)}`),
+        160,
+      );
       return () => clearTimeout(t);
     }
   }, [q, load]);
-  const matches = links.filter((l) => l.label.toLowerCase().includes(q.toLowerCase()));
+  const matches = links.filter((l) =>
+    l.label.toLowerCase().includes(q.toLowerCase()),
+  );
   const records = q === data?.q ? data.results : [];
   const keys = (event: React.KeyboardEvent<HTMLElement>) => {
-    const items = [...event.currentTarget.parentElement!.querySelectorAll<HTMLElement>("input,a")];
+    const items = [
+      ...event.currentTarget.parentElement!.querySelectorAll<HTMLElement>(
+        "input,a",
+      ),
+    ];
     const i = items.indexOf(event.target as HTMLElement);
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
@@ -360,7 +603,7 @@ function Finder({ links, close }: { links: Desk["links"]; close: () => void }) {
   };
   return (
     <div className="commands" role="search">
-      <input
+      <Input
         onKeyDown={keys}
         type="search"
         ref={input}
@@ -369,15 +612,21 @@ function Finder({ links, close }: { links: Desk["links"]; close: () => void }) {
         value={term}
         onChange={(e) => setTerm(e.target.value)}
       />
-      {matches.map((l) => (
-        <Link key={l.to} to={l.to} onKeyDown={keys} onClick={close}>
-          {l.label}
-        </Link>
-      ))}
+      {matches.map((l) => {
+        const Icon = icons[l.label] || LayoutDashboard;
+        return (
+          <Link key={l.to} to={l.to} onKeyDown={keys} onClick={close}>
+            <Icon size={17} /> {l.label}
+          </Link>
+        );
+      })}
       {records.map((l, i) => (
         <Link key={i} to={l.to} onKeyDown={keys} onClick={close}>
-          {l.label}
-          <small>{l.detail}</small>
+          <Search size={16} />
+          <span>
+            {l.label}
+            <small>{l.detail}</small>
+          </span>
         </Link>
       ))}
       <small aria-live="polite">

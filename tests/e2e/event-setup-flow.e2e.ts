@@ -3,7 +3,7 @@ import { fixtures, requireFixture } from "./support/fixtures";
 import { signInAs } from "./support/session";
 
 test.describe("event setup UX", () => {
-  test("creates a draft and configures registration and fees", async ({ page }, testInfo) => {
+  test("creates a draft and configures free registration, including a retired fee deep link", async ({ page }, testInfo) => {
     const f = fixtures();
     const branchEmail = requireFixture(f.personas.branch, "the branch organizer persona");
     const societyId = requireFixture(f.societies["ieee-sb"]?.id, "the IEEE SB society");
@@ -45,32 +45,10 @@ test.describe("event setup UX", () => {
     await expect(page.getByText("All changes saved")).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath("event-setup-registration-desktop.png"), fullPage: true });
     await page.goto(`/admin/events/${eventId}?tab=settings&section=fees`);
-    await page.getByRole("button", { name: "Paid event" }).click();
-    await page.locator("#price").fill("150");
-    await page.locator("#ieee-member-discount").fill("10");
-    await page.getByRole("button", { name: "Add Coupon" }).click();
-    await page.getByLabel("Coupon code").fill("TEST20");
-    await expect(page.getByLabel("Coupon code")).toHaveValue("TEST20");
-    await page.getByLabel("Discount percent").fill("20");
-    await page.getByLabel("Max uses").fill("2");
-    await page.getByRole("button", { name: "Save changes" }).click();
-    await expect(page.getByText("All changes saved")).toBeVisible();
-
-    // Save the same newly-created coupon again without reloading. This catches
-    // client-only IDs being mistaken for real record IDs.
-    await expect(page.getByLabel("Coupon code")).toHaveValue("TEST20");
-    await page.getByLabel("Discount percent").fill("30");
-    await page.getByRole("button", { name: "Save changes" }).click();
-    await expect(page.getByText("All changes saved")).toBeVisible();
-
-    await page.reload();
-    await expect(page.locator("#price")).toHaveValue("150");
-    await expect(page.locator("#ieee-member-discount")).toHaveValue("10");
-    await expect(page.getByLabel("Coupon code")).toHaveCount(1);
-    await expect(page.getByLabel("Coupon code")).toHaveValue("TEST20");
-    await expect(page.getByLabel("Discount percent")).toHaveValue("30");
-    await page.screenshot({ path: testInfo.outputPath("event-setup-fees-desktop.png"), fullPage: true });
-
+    await expect(page.getByText("Event setup · Free registration")).toBeVisible();
+    await expect(page.locator("#price")).toHaveCount(0);
+    await expect(page.getByRole("button",{name:"Paid event"})).toHaveCount(0);
+    await expect(page.getByRole("button",{name:"Fees & discounts"})).toHaveCount(0);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/admin/events/${eventId}?tab=settings&section=details`);
     const setupNav = page.getByRole("navigation", { name: "Event setup sections" }).first();

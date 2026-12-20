@@ -2,7 +2,7 @@ import type { listAdminUsers } from "@/server/admin/service";
 import type { listSocietyOptions } from "@/server/admin/directory";
 import { useFetcher } from "react-router";
 import { useState } from "react";
-import { X } from "lucide-react";
+
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -126,28 +126,5 @@ export function Pagination({
         </Button>
       </div>
     </div>
-  );
-}
-
-export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
-  return (
-    <dialog
-      className="desk-dialog"
-      ref={(node) => {
-        if (node && !node.open) node.showModal();
-      }}
-      onCancel={onClose}
-      aria-label={title}
-    >
-      <div className="w-full max-w-lg rounded-xl border border-border bg-card p-6 shadow-xl">
-        <div className="mb-3 flex items-start justify-between gap-3">
-          <h2 className="text-base font-semibold">{title}</h2>
-          <Button type="button" variant="ghost" size="icon" aria-label="Close" onClick={onClose}>
-            <X className="h-4 w-4" />
-          </Button>
-        </div>
-        {children}
-      </div>
-    </dialog>
   );
 }

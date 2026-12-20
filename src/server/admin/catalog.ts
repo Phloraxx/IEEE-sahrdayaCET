@@ -541,6 +541,14 @@ async function uniqueEventSlug(title: string): Promise<string> {
 	return `${base}-${crypto.randomUUID().slice(0, 8)}`;
 }
 
+// The branch no longer opens new paid events. Existing payment history
+// remains available for settlement, refunds and participant support.
+function requireFreePricing(entries: readonly (readonly [string, unknown])[]) {
+	if (entries.some(([key,value]) => ["price", "base_fee_paise", "ieee_member_discount_percent"].includes(key) && Number(value) !== 0)) {
+		throw new WorkspaceError(400, "FREE_EVENTS_ONLY", "New branch events are free. Remove the fee and discounts.");
+	}
+}
+
 export async function createCatalogRecord(
 	actor: Actor,
 	entity: AdminCatalogEntity,
@@ -576,6 +584,7 @@ export async function createCatalogRecord(
 	}
 
 	if (entity === "events") {
+		requireFreePricing(entries);
 		await validateEventSociety(entries);
 	}
 
@@ -685,6 +694,7 @@ export async function updateCatalogRecord(
 				throw new WorkspaceError(403, "FORBIDDEN", "Not authorized for this resource");
 			}
 
+			if (entity === "events" && !existing.price && !existing.base_fee_paise) requireFreePricing(entries);
 			const changed = entries.filter(([key, value]) => !sameFieldValue(existing[key], value));
 			await query(`UPDATE ${table} SET ${assignmentsSql} WHERE "id" = ?`, [...values, id]);
 			const row = await readCurrent();

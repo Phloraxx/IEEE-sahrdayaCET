@@ -250,6 +250,7 @@ export function legacyHasCapability(
 ): boolean {
 	const role = authRole(actor);
 	if (role === "admin") return true;
+	if (role === "execom") return capability === "workspace.view" || capability === "checkin.manage";
 	if (role === "content") {
 		return capability === "workspace.view" || capability === "content.manage";
 	}
@@ -275,6 +276,7 @@ export function hasCapability(
 ): boolean {
 	if (!actor?.id || !capability) return false;
 	if (legacyHasCapability(actor, capability)) return true;
+	if (authRole(actor) === "execom") return false;
 
 	for (const row of activeAssignments(assignments, nowMs)) {
 		if (!capabilitiesForRole(row.roleCode).includes(capability)) continue;
@@ -329,6 +331,7 @@ export function effectiveCapabilities(
 	if (!actor?.id) return [];
 	const role = authRole(actor);
 	if (role === "admin") return [...ALL_CAPABILITIES];
+	if (role === "execom") return ["checkin.manage", "workspace.view"];
 
 	const out = new Set<Capability>();
 	if (role === "content") {

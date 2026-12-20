@@ -1,5 +1,5 @@
 import { useFetcher, useSearchParams } from "react-router";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -30,19 +30,17 @@ export function AttendeesTab({
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const [query, setQuery] = useState(filters.q);
-  const detailFetcher = useFetcher<{ ok: boolean; message?: string; error?: string }>();
+  const detailFetcher = useFetcher<{ ok: boolean; message?: string; error?: string }>({key:`detail:${detail?.registration.id ?? "none"}`});
   const openDetail = (id: string) => {
     const params = new URLSearchParams(searchParams);
     params.set("tab", "attendees");
     params.set("registration", id);
-    setSearchParams(params, { replace: true });
+    setSearchParams(params, { replace: true, preventScrollReset:true });
   };
   const closeDetail = () => {
-    const id = detail?.registration.id;
     const params = new URLSearchParams(searchParams);
     params.delete("registration");
-    setSearchParams(params, { replace: true });
-    void id; // focus restored by the effect below
+    setSearchParams(params, { replace: true, preventScrollReset:true });
   };
   const detailUrl = detail ? `/admin/registrations/${detail.registration.id}` : undefined;
   const detailCommand = (actionName: string) => {
@@ -59,15 +57,7 @@ export function AttendeesTab({
     detailFetcher.submit(body, { method: "post", action: detailUrl });
   };
 
-  const wasDetailRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (detail) wasDetailRef.current = detail.registration.id;
-    else if (wasDetailRef.current) {
-      const id = wasDetailRef.current;
-      wasDetailRef.current = null;
-      document.querySelector<HTMLElement>(`[data-registration-row="${CSS.escape(id)}"]`)?.focus();
-    }
-  }, [detail]);
+
   const update = (next: Partial<typeof filters>) => {
     const merged = { ...filters, ...next };
     const params = new URLSearchParams();

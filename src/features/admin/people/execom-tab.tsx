@@ -1,3 +1,4 @@
+import { Checkbox } from "@/components/ui/checkbox";
 import type { MembersResult, SocietyOptions } from "./shared";
 import { Link, useFetcher, useSearchParams } from "react-router";
 import { useEffect, useState } from "react";
@@ -250,15 +251,13 @@ function ExecomForm({
                     Grant workspace access separately under Access &amp; roles.
                   </p>
                 ))}
-                <label className="flex items-start gap-2 text-xs text-foreground">
-                  <input
-                    type="checkbox"
-                    checked={duplicateAck}
-                    onChange={(e) => setDuplicateAck(e.target.checked)}
+                <Label className="flex items-start gap-2 text-xs text-foreground">
+                  <Checkbox checked={duplicateAck}
+                    onCheckedChange={(ticked) => setDuplicateAck(ticked === true)}
                     className="mt-0.5"
                   />
                   I checked — this is a separate committee profile for the same person, or a genuinely different person.
-                </label>
+                </Label>
               </div>
             )}
           </section>

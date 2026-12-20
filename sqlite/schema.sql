@@ -70,7 +70,7 @@ CREATE TABLE IF NOT EXISTS users (
 	display_name   TEXT,
 	avatar         TEXT,
 	role           TEXT NOT NULL DEFAULT 'user'
-	               CHECK (role IN ('admin', 'chair', 'user', 'content')),
+	               CHECK (role IN ('admin', 'chair', 'user', 'content', 'execom')),
 	-- Google OAuth subject. NULL means "directory-only record": the user exists
 	-- (execom, society chairs) but cannot sign in.
 	google_sub     TEXT,
@@ -733,12 +733,24 @@ CREATE INDEX IF NOT EXISTS oa_scope_idx
 -- ---------------------------------------------------------------------------
 -- Content and operations
 -- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS announcements (
+	id TEXT PRIMARY KEY,
+	author_id TEXT REFERENCES users (id) ON DELETE SET NULL,
+	event_id TEXT REFERENCES events (id) ON DELETE CASCADE,
+	audience TEXT NOT NULL CHECK (audience IN ('members','confirmed','present','expected')),
+	subject TEXT NOT NULL,
+	body TEXT NOT NULL,
+	fingerprint TEXT NOT NULL,
+	created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ'))
+);
+
 CREATE TABLE IF NOT EXISTS notification_outbox (
+	announcement_id TEXT REFERENCES announcements (id) ON DELETE CASCADE,
 	id                 TEXT PRIMARY KEY,
 	-- Null for certificate emails: a volunteer certificate has no registration.
 	registration_id    TEXT REFERENCES registrations (id) ON DELETE CASCADE,
 	event_id           TEXT REFERENCES events (id) ON DELETE CASCADE,
-	kind               TEXT NOT NULL CHECK (kind IN ('ticket', 'receipt', 'certificate', 'event_cancelled')),
+	kind               TEXT NOT NULL CHECK (kind IN ('ticket', 'receipt', 'certificate', 'event_cancelled', 'announcement')),
 	-- `stubbed` records a delivery the safety policy would have made but did not
 	-- send. It is distinct from `sent` (really delivered) and `failed` (a real
 	-- error), so a non-production environment can exercise the whole pipeline

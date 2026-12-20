@@ -20,7 +20,7 @@ import type { RegistrationNotificationState } from "@/features/admin/registratio
 export interface RegistrationDetailData {
   registration: Awaited<ReturnType<typeof getRegistration>>["registration"];
   notifications: RegistrationNotificationState | null;
-  permissions: { viewFinance: boolean; viewProfile: boolean; finance: boolean; checkIn: boolean; manage: boolean };
+  permissions: { viewFinance: boolean; viewProfile: boolean; finance: boolean; checkIn: boolean; sessionCheckIn: boolean; manage: boolean };
 }
 
 /** Returns null when the registration is not accessible to this actor (404 semantics). */
@@ -38,6 +38,8 @@ export async function loadRegistrationDetail(
     throw error;
   }
   const context = { eventId: registration.eventId, societyId: registration.eventSocietyId };
+  const canCheckIn = hasScopedWorkspaceCapability(workspace, "checkin.manage", context);
+  const sessionCheckIn = canCheckIn && await eventHasSessions(registration.eventId);
   const canManage = hasScopedWorkspaceCapability(workspace, "registrations.manage", context);
   let notifications: RegistrationNotificationState | null = null;
   if (canManage) {
@@ -56,9 +58,8 @@ export async function loadRegistrationDetail(
         hasScopedWorkspaceCapability(workspace, "finance.manage", context),
       viewProfile: hasScopedWorkspaceCapability(workspace, "registrations.view", context),
       finance: hasScopedWorkspaceCapability(workspace, "finance.manage", context),
-      checkIn:
-        hasScopedWorkspaceCapability(workspace, "checkin.manage", context) &&
-        !(await eventHasSessions(registration.eventId)),
+      checkIn: canCheckIn && !sessionCheckIn,
+      sessionCheckIn,
       manage: canManage,
     },
   };
