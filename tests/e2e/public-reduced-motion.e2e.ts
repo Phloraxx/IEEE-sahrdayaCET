@@ -9,7 +9,7 @@ test.describe("public reduced motion", () => {
     const response = await page.goto("/");
     expect(response?.status()).toBe(200);
 
-    await expect(page.getByRole("heading", { level: 1, name: "IEEE", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "IEEE Sahrdaya Student Branch", exact: true })).toBeVisible();
     await expect(page.locator("[data-stars-background]").first()).toBeVisible();
     // The redesign deliberately has one markup tree: reduced motion only stops
     // the automatic cruise, it no longer swaps in a static variant. So the
