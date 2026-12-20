@@ -37,8 +37,9 @@ test.describe("release gate — no-JS first paint", () => {
 		await page.route("**/*.js", (route) => route.abort());
 		await page.goto("/");
 
-		const heading = page.getByRole("heading", { level: 1, name: "IEEE", exact: true });
+		const heading = page.getByRole("heading", { level: 1, name: "IEEE Sahrdaya Student Branch", exact: true });
 		await expect(heading).toBeVisible();
+		await expect(heading).toHaveText("IEEE");
 		await expect
 			.poll(() => heading.evaluate((element) => getComputedStyle(element).opacity))
 			.toBe("1");
