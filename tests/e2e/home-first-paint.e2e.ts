@@ -43,7 +43,7 @@ test.describe("home first paint", () => {
     await page.route("**/*.js", (route) => route.abort());
     await page.goto("/");
 
-    const heading = page.getByRole("heading", { level: 1, name: "IEEE", exact: true });
+    const heading = page.getByRole("heading", { level: 1, name: "IEEE Sahrdaya Student Branch", exact: true });
     await expect(heading).toBeVisible();
     // Fully opaque on the first frame: no animation, no fill-mode, no hide.
     await expect.poll(() => heading.evaluate((element) => getComputedStyle(element).opacity)).toBe("1");
@@ -81,7 +81,7 @@ test.describe("home first paint", () => {
   test("reveals the subordinate rows without motion when reduced motion is requested", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/");
-    const heading = page.getByRole("heading", { level: 1, name: "IEEE", exact: true });
+    const heading = page.getByRole("heading", { level: 1, name: "IEEE Sahrdaya Student Branch", exact: true });
     await expect(heading).toBeVisible();
     await expect.poll(() => heading.evaluate((element) => getComputedStyle(element).transform)).toBe("none");
     const tagline = page.getByText("INNOVATE.", { exact: true });
