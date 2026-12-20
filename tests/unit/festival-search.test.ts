@@ -1,0 +1,30 @@
+import { describe, expect, it } from "vitest";
+import { loader } from "@/routes/retired-articles";
+import { meta } from "@/routes/infinia";
+import markup from "@/features/infinia/festival.html?raw";
+
+describe("festival search", () => {
+  it("identifies the preview without publishing an unconfirmed event", () => {
+    const tags = meta();
+    expect(tags).toContainEqual({ title: expect.stringContaining("INFINIA 3.0") });
+    expect(JSON.stringify(tags)).toContain('"@type":"WebPage"');
+    expect(JSON.stringify(tags)).not.toContain('"@type":"Event"');
+    expect(markup).toContain('<h1 aria-label="INFINIA 3.0');
+    expect(markup).not.toMatch(/href="\/infinia\/20/);
+  });
+
+  it.each([
+    ["how-to-become-a-member-of-ieee-for-all-the-socities", "/about#membership"],
+    ["what-is-ieee-history-or-future-of-ieee-sahrdaya-sb", "/about"],
+    ["achievements-and-highlights-of-ieee", "/about#highlights"],
+    ["event-recap-techx-infinia-2024-where-imagination-meets-technology", "/infinia/2024"],
+  ])("preserves the destination of %s", (slug, destination) => {
+    const response = loader({ params: { slug } });
+    expect(response.status).toBe(301);
+    expect(response.headers.get("Location")).toBe(destination);
+  });
+
+  it("does not redirect unrelated URLs", () => {
+    expect(() => loader({ params: { slug: "unknown" } })).toThrow(expect.objectContaining({ status: 404 }));
+  });
+});

@@ -114,6 +114,17 @@ function resolveEventImage(event: SerializableEvent): string {
   return imagePath.startsWith("http") ? imagePath : `${APP_URL}${imagePath}`;
 }
 
+const workshopSnippets = new Map([
+  ["risimide-workshop-2026", {
+    title: "Risimide Circuit Simulation Workshop 2026",
+    description: "Explore circuit design, simulation and analysis with Risimide in this hands-on IEEE Sahrdaya CASS workshop recap, including a guided mini project.",
+  }],
+  ["eda-workshop-2026", {
+    title: "EDA Workshop 2026 – EasyEDA and PCB Fabrication",
+    description: "See how participants went from component libraries and EasyEDA layouts to PCB etching, soldering and assembly at IEEE Sahrdaya’s two-day PES workshop.",
+  }],
+]);
+
 export const meta = ({ data }: { data?: EventDetailData }) => {
   const event = data?.event;
   if (!event)
@@ -122,6 +133,7 @@ export const meta = ({ data }: { data?: EventDetailData }) => {
       { name: "robots", content: "noindex" },
     ];
 
+  const workshop = workshopSnippets.get(event.slug);
   // The archive preserves the announcement and the post-event report at
   // separate stable URLs for this workshop. Distinguish them in search and shares.
   const title = event.slug === "machine-learning-workshop-z7ojkh"
@@ -132,9 +144,9 @@ export const meta = ({ data }: { data?: EventDetailData }) => {
     : eventPreview(event) || `${event.title} at IEEE Sahrdaya Student Branch.`;
   return publicMeta({
     path: `/events/${event.slug}`,
-    title: `${title} | IEEE Sahrdaya`,
-    description,
-    socialTitle: title,
+    title: `${workshop?.title ?? title} | IEEE Sahrdaya`,
+    description: workshop?.description ?? description,
+    socialTitle: workshop?.title ?? title,
     image: resolveEventImage(event),
     imageAlt: resolveEventArtwork(event) ? `Programme artwork for ${event.title}` : "IEEE Women in Engineering",
     parent: { name: "Events", path: "/events" },

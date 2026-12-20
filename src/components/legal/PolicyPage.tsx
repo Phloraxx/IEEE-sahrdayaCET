@@ -5,6 +5,7 @@ import Footer from "@/components/Footer";
 import { CanonicalLink } from "@/components/CanonicalLink";
 
 export type PolicySection = {
+  id?: string;
   heading?: string;
   paragraphs?: string[];
   items?: string[];
@@ -22,7 +23,7 @@ export function PolicyPage({
   sections: PolicySection[];
 }) {
   const contents = sections.flatMap((section, index) => section.heading
-    ? [{ heading: section.heading, id: `policy-section-${index + 1}` }]
+    ? [{ heading: section.heading, id: section.id ?? `policy-section-${index + 1}` }]
     : []);
   const contentsLinks = contents.map(({ heading, id }) => (
     <li key={id}>
@@ -70,7 +71,7 @@ export function PolicyPage({
             <article className="min-w-0 max-w-[70ch] space-y-10 text-[15px] leading-7 text-gray-700 sm:text-base sm:leading-8">
               {intro?.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
               {sections.map((section, index) => (
-                <section id={`policy-section-${index + 1}`} tabIndex={-1} key={`${section.heading ?? "section"}-${index}`} className="scroll-mt-28 space-y-4 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-8 focus-visible:outline-ieee-blue">
+                <section id={section.id ?? `policy-section-${index + 1}`} tabIndex={-1} key={`${section.heading ?? "section"}-${index}`} className="scroll-mt-28 space-y-4 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-8 focus-visible:outline-ieee-blue">
                   {section.heading && (
                     <h2 className="text-xl font-semibold tracking-tight text-gray-950 sm:text-2xl">
                       {section.heading}

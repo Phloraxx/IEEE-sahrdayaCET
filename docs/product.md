@@ -13,3 +13,9 @@ The public `/infinia` page previews INFINIA 3.0. Visitors can explore two propos
 Use the existing platform rather than building a separate login, database or staff dashboard for an individual event. Keep public event information separate from attendee-only details such as joining instructions.
 
 See [design](design.md) for interaction rules, [architecture](architecture.md) for data ownership and [security](security-architecture.md) for access checks.
+
+### Search and retired articles
+
+The festival preview uses WebPage metadata until dates are confirmed. Update INFINIA_LAST_MODIFIED for significant changes. When a schedule is public, publish matching Event data and validate it before requesting indexing. Keep the current preview separate from past editions.
+
+Four retired article addresses redirect permanently to the corresponding branch information, membership instructions, highlights and 2024 recap. Unmapped articles remain missing. The sitemap is production-only. After production releases, compare its URL count and download date with Search Console, then review clicks, impressions and indexing for the changed URLs.
