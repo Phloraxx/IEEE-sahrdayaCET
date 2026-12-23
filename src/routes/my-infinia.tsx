@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   Form,
   Link,
@@ -41,6 +42,56 @@ export async function action({ request }: ActionFunctionArgs) {
   }
 }
 const stamp = (s: string) => `${istInput(s).replace("T", " ")} IST`;
+function Admission({
+  ticket,
+  state,
+}: {
+  ticket: string;
+  state: Awaited<ReturnType<typeof personalSchedule>>["qrState"];
+}) {
+  const [failed, setFailed] = useState(false);
+  const available = state === "eligible" && !failed;
+  return (
+    <div className="rounded-2xl bg-white p-4 text-center text-slate-900">
+      {available ? (
+        <img
+          className="mx-auto mb-3 w-52 max-w-full"
+          width="420"
+          height="420"
+          alt="Festival admission QR"
+          ref={(image) => {
+            // A failed SSR image may finish before React attaches onError.
+            if (image?.complete && image.naturalWidth === 0) setFailed(true);
+          }}
+          onError={() => setFailed(true)}
+          src={`/ticket/${encodeURIComponent(ticket)}/qr.png`}
+        />
+      ) : (
+        <p role="status" className="mb-3 text-sm">
+          {state === "past"
+            ? "Check-in has ended."
+            : state === "disabled"
+              ? "Check-in is not enabled. Your booking is still confirmed."
+              : "QR unavailable. Give the help desk your support ID."}
+        </p>
+      )}
+      <p className="text-sm text-slate-600">Support ID</p>
+      <p className="mb-3 break-all font-mono font-bold">{ticket}</p>
+      {available ? (
+        <Link
+          className="font-bold text-violet-900 underline"
+          to={`/ticket/${encodeURIComponent(ticket)}`}
+        >
+          Show my ticket ↗
+        </Link>
+      ) : (
+        <Link className="font-bold text-violet-900 underline" to="/contact">
+          Contact the help desk
+        </Link>
+      )}
+    </div>
+  );
+}
 export default function MyInfinia() {
   const d = useLoaderData<typeof loader>();
   const message = useActionData<typeof action>();
@@ -73,18 +124,7 @@ export default function MyInfinia() {
                     : "Festival guide"}
           </h2>
           {d.ticket && (
-            <Link
-              className="block rounded-2xl bg-white p-4 text-center font-bold text-black"
-              to={`/ticket/${d.ticket}`}
-            >
-              Show my ticket ↗
-              <img
-                className="mx-auto my-3 w-48"
-                alt="Festival admission QR"
-                src={`/ticket/${d.ticket}/qr.png`}
-              />
-              {d.ticket}
-            </Link>
+            <Admission key={d.ticket} ticket={d.ticket} state={d.qrState} />
           )}
           {d.paymentRequired && (
             <p>

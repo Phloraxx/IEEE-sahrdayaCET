@@ -62,6 +62,7 @@ export default function Control() {
       "Reservations",
       `${event?.registered_count ?? 0} / ${event?.max_capacity ?? "—"}`,
     ],
+    ["Places incl. offers", `${d.occupied} / ${d.capacity || "—"}`],
     ["Waitlist", stats.waiting],
     ["Checked in", event?.checked_in_count ?? 0],
     ["Awaiting payment", stats.pending],

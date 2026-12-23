@@ -1,5 +1,6 @@
 import { query } from "@/lib/db.server";
 import { edition, festivalAction, type Participant } from "@/lib/festival";
+import { ticketQrState } from "@/server/public/ticket-qr.server";
 import { campaign } from "@/server/public/festival.server";
 import { getEdition, tracks, readyTrack } from "./edition.server";
 import {
@@ -37,6 +38,7 @@ export async function account(user?: string, now = Date.now()) {
     r.ticketId &&
     !r.manualReview
   );
+  const qrState = valid ? await ticketQrState(r!.ticketId, now) : null;
   const certificate = valid
     ? (
         await query<{ verification_token: string }>(
@@ -56,6 +58,7 @@ export async function account(user?: string, now = Date.now()) {
       : null;
   if (user && event) {
     participant.admitted = valid;
+    participant.qrUnavailable = qrState !== "eligible";
     participant.certificate = Boolean(certificate);
     participant.uncertain = !!(
       r?.manualReview ||
@@ -83,6 +86,7 @@ export async function account(user?: string, now = Date.now()) {
     registration: r?.found ? r.registrationId : null,
     paymentRequired: r?.paymentRequired,
     receipt: r?.receiptAvailable,
+    qrState,
     ticket: valid ? r?.ticketId : null,
     certificate,
     wait: participant.offered ? wait?.offer_expires_at : null,

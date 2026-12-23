@@ -1,4 +1,4 @@
-import { reservationsBlocked } from "@/server/festival/edition.server";
+import { registrationLimit, reservationsBlocked } from "@/server/festival/edition.server";
 /**
  * Waitlist and cancellation semantics — port of the legacy helper.
  *
@@ -278,7 +278,8 @@ export async function reconcileEventWaitlist(
 			return { expired, offered: 0, ...counts };
 		}
 
-		let slots = Math.max(0, capacity - counts.activeRegistrations - counts.reservedOffers);
+		const limit = await registrationLimit(event,nowMs);
+		let slots = Math.max(0, limit - counts.activeRegistrations - counts.reservedOffers);
 		let offered = 0;
 		if (slots > 0) {
 			const waiting = await waitingRows(eventId);
