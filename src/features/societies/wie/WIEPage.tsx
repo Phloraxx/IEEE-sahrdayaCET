@@ -158,7 +158,7 @@ export function WIEPage({ data }: { data: SocietyPageData }) {
         visibleEvents.map((event) => eventYear(event.date)).filter(Boolean),
       ),
     ];
-    return years.sort((a, b) => Number(b) - Number(a)).join(" / ") || "Current";
+    return years.sort((a, b) => Number(b) - Number(a)).join(", ") || "Current";
   }, [visibleEvents]);
 
   const organizationSchema = {
@@ -233,7 +233,7 @@ export function WIEPage({ data }: { data: SocietyPageData }) {
                       className="h-5 w-7 object-contain"
                     />
                   )}
-                  IEEE SAHRDAYA / WIE
+                  IEEE WIE Sahrdaya
                 </span>
                 <span className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[#625568]">
                   ACTIVITY ARCHIVE · {archiveYears}
@@ -383,7 +383,7 @@ export function WIEPage({ data }: { data: SocietyPageData }) {
                 </div>
               </div>
               <div className="absolute -bottom-5 right-8 rounded-full border border-[#2c1a31]/15 bg-[#fbf8fc] px-4 py-2 font-mono text-[9px] font-bold uppercase tracking-[0.18em] text-[#6b5b70] shadow-sm">
-                Field notes / WIE
+                Field notes
               </div>
             </motion.div>
           </div>
@@ -396,7 +396,7 @@ export function WIEPage({ data }: { data: SocietyPageData }) {
           <div className="mx-auto grid max-w-7xl min-w-0 gap-12 px-5 sm:px-8 lg:grid-cols-[1.2fr_.8fr] lg:gap-20">
             <div className="min-w-0">
               <p className="font-pixel text-[8px] leading-relaxed tracking-[0.18em] text-[#d5a8de]">
-                01 / WHY WIE AT SAHRDAYA
+                WHY WIE AT SAHRDAYA
               </p>
               <h2 className="mt-8 max-w-[15ch] font-display text-[clamp(2.85rem,5vw,5.5rem)] uppercase leading-[0.9] tracking-[-0.025em]">
                 We create room to{" "}
@@ -425,7 +425,7 @@ export function WIEPage({ data }: { data: SocietyPageData }) {
             <div className="mb-12 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
               <div>
                 <p className="font-pixel text-[8px] leading-relaxed tracking-[0.18em] text-[#7a2d8d]">
-                  02 / HOW WE WORK
+                  HOW WE WORK
                 </p>
                 <h2 className="mt-5 font-display text-5xl uppercase leading-none tracking-tight text-[#211326] sm:text-7xl">
                   What we focus on

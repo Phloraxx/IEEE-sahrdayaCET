@@ -137,13 +137,13 @@ export function SocietyDetailView({ page, directory }: SocietyDetailViewProps) {
               <ArrowLeft className="h-3.5 w-3.5 transition group-hover:-translate-x-0.5" /> Society directory
             </Link>
             <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-black/60">
-              Profile {String(directoryIndex + 1).padStart(2, "0")} / {String(directory.length).padStart(2, "0")}
+              Profile {String(directoryIndex + 1).padStart(2, "0")} of {String(directory.length).padStart(2, "0")}
             </span>
           </div>
 
           <div className="grid gap-10 py-10 md:grid-cols-12 md:items-end md:gap-8 md:py-14 lg:py-16">
             <div className="md:col-span-7 lg:col-span-8">
-              <p className="text-[10px] font-bold uppercase tracking-[0.23em]" style={{ color: palette.accent }}>IEEE Sahrdaya / {code}</p>
+              <p className="text-[10px] font-bold uppercase tracking-[0.23em]" style={{ color: palette.accent }}>IEEE {code}</p>
               <h1 className="mt-5 max-w-5xl break-words text-[clamp(2.5rem,7.4vw,7.4rem)] font-semibold leading-[1] tracking-[-0.072em] text-[#111315]">
                 {society.name}
               </h1>
@@ -168,7 +168,7 @@ export function SocietyDetailView({ page, directory }: SocietyDetailViewProps) {
                   {society.logoUrl ? <img src={society.logoUrl} alt={`${society.name} logo`} className="max-h-full max-w-full object-contain" /> : <span className="text-7xl font-semibold" style={{ color: palette.accent }}>{code}</span>}
                 </div>
                 <div className="absolute inset-x-5 bottom-5 flex items-center justify-between border-t border-black/10 pt-3 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-black/60">
-                  <span>Society identity</span><span>{code} / 2026</span>
+                  <span>Society identity</span><span>{code} 2026</span>
                 </div>
               </div>
             </div>
@@ -179,7 +179,7 @@ export function SocietyDetailView({ page, directory }: SocietyDetailViewProps) {
               ["People", String(members.length).padStart(2, "0")],
               ["Activities", String(events.length).padStart(2, "0")],
               ["Next", upcoming[0] ? formatSignalDate(upcoming[0].date) : "—"],
-              ["Directory", `${String(directoryIndex + 1).padStart(2, "0")} / ${String(directory.length).padStart(2, "0")}`],
+              ["Directory", `${String(directoryIndex + 1).padStart(2, "0")} of ${String(directory.length).padStart(2, "0")}`],
             ].map(([label, value], index) => (
               <div key={label} className={`min-w-0 py-4 ${index % 2 ? "border-l border-black/10 pl-4" : ""} ${index > 1 ? "border-t border-black/10 sm:border-t-0" : ""} ${index > 0 ? "sm:border-l sm:border-black/10 sm:px-5" : ""}`}>
                 <dt className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-black/60">{label}</dt>
@@ -201,7 +201,7 @@ export function SocietyDetailView({ page, directory }: SocietyDetailViewProps) {
           <div className="relative aspect-[16/8] overflow-hidden sm:aspect-[16/6] lg:aspect-[16/5]">
             <img src={society.bannerUrl} alt={`${society.name} chapter`} loading="lazy" decoding="async" className="h-full w-full object-cover" />
             <div className="absolute inset-0 bg-linear-to-t from-black/45 via-transparent to-transparent" />
-            <figcaption className="absolute bottom-4 left-5 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-white/65 sm:left-8">Chapter frame / {code}</figcaption>
+            <figcaption className="absolute bottom-4 left-5 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-white/65 sm:left-8">IEEE {code}</figcaption>
           </div>
         </figure>
       )}
@@ -209,7 +209,7 @@ export function SocietyDetailView({ page, directory }: SocietyDetailViewProps) {
       <section id="about" className="bg-white">
         <div className="mx-auto grid max-w-[1440px] gap-8 border-b border-black/10 px-5 py-16 sm:px-8 sm:py-20 lg:grid-cols-12 lg:px-12 lg:py-24">
           <div className="lg:col-span-4">
-            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em]" style={{ color: palette.accent }}>01 / Mission</p>
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em]" style={{ color: palette.accent }}>Mission</p>
             <h2 className="mt-4 max-w-sm text-4xl font-semibold leading-[0.95] tracking-[-0.055em] sm:text-5xl">About {code}.</h2>
           </div>
           <div className="lg:col-span-7 lg:col-start-6">
@@ -225,7 +225,7 @@ export function SocietyDetailView({ page, directory }: SocietyDetailViewProps) {
         <div className="relative mx-auto max-w-[1440px] px-5 py-16 sm:px-8 sm:py-20 lg:px-12 lg:py-24">
           <div className="grid gap-7 border-b border-white/12 pb-10 lg:grid-cols-12 lg:items-end">
             <div className="lg:col-span-8">
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em]" style={{ color: palette.onDark }}>02 / People</p>
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em]" style={{ color: palette.onDark }}>People</p>
               <h2 className="mt-4 text-5xl font-semibold leading-[0.9] tracking-[-0.065em] sm:text-6xl lg:text-7xl">The people behind {code}.</h2>
             </div>
             <p className="max-w-sm text-sm leading-6 text-white/70 lg:col-span-4 lg:justify-self-end">Current public office-bearer records for {society.name}.</p>
@@ -248,13 +248,13 @@ export function SocietyDetailView({ page, directory }: SocietyDetailViewProps) {
 
           {officers.length > 0 ? (
             <div className="grid gap-px bg-white/10 sm:grid-cols-2 lg:grid-cols-3">
-              {officers.map((member, index) => (
+              {officers.map((member) => (
                 <article key={member.id} className="group bg-[#07121f] p-4 sm:p-5">
                   <MemberPortrait member={member} accent={palette.accent} />
                   <div className="pt-5">
                     <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:gap-4">
                       <div className="flex min-h-11 min-w-0 flex-col justify-center">
-                        <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em]" style={{ color: palette.onDark }}>{String(index + 1).padStart(2, "0")} / {member.position}</p>
+                        <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em]" style={{ color: palette.onDark }}>{member.position}</p>
                         <h3 className="mt-2 break-words text-2xl font-semibold leading-tight tracking-[-0.04em]">{member.name}</h3>
                       </div>
                       <div className="flex shrink-0 gap-3 pt-1">
@@ -277,7 +277,7 @@ export function SocietyDetailView({ page, directory }: SocietyDetailViewProps) {
         <div className="mx-auto max-w-[1440px] px-5 py-16 sm:px-8 sm:py-20 lg:px-12 lg:py-24">
           <div className="grid gap-7 border-b border-black/12 pb-10 lg:grid-cols-12 lg:items-end">
             <div className="lg:col-span-8">
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em]" style={{ color: palette.accent }}>03 / Activity</p>
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em]" style={{ color: palette.accent }}>Activity</p>
               <h2 className="mt-4 text-5xl font-semibold leading-[0.9] tracking-[-0.065em] sm:text-6xl lg:text-7xl">Events by {code}.</h2>
             </div>
             <div className="flex items-center gap-5 lg:col-span-4 lg:justify-self-end">
@@ -291,7 +291,7 @@ export function SocietyDetailView({ page, directory }: SocietyDetailViewProps) {
               <Link to={`/events/${featuredEvent.slug}`} className="group grid gap-7 border-b border-black/12 py-10 lg:grid-cols-12 lg:items-center">
                 <div className="relative aspect-[4/3] overflow-hidden bg-[#07121f] sm:aspect-[16/9] lg:col-span-5 lg:aspect-[4/3]"><EventVisual event={featuredEvent} society={society} /></div>
                 <div className="min-w-0 lg:col-span-6 lg:col-start-7">
-                  <div className="flex flex-wrap items-center justify-between gap-4 font-mono text-[10px] font-semibold uppercase tracking-[0.18em]"><span style={{ color: palette.accent }}>{eventState(featuredEvent)} / Lead activity</span><span className="text-black/60">{formatDate(featuredEvent.date)}</span></div>
+                  <div className="flex flex-wrap items-center justify-between gap-4 font-mono text-[10px] font-semibold uppercase tracking-[0.18em]"><span style={{ color: palette.accent }}>{eventState(featuredEvent)}</span><span className="text-black/60">{formatDate(featuredEvent.date)}</span></div>
                   <h3 className="mt-5 break-words text-4xl font-semibold leading-[0.95] tracking-[-0.055em] transition group-hover:text-[#00629B] sm:text-5xl">{featuredEvent.title}</h3>
                   <p className="mt-5 max-w-xl text-sm leading-6 text-black/58">{htmlToPlainText(featuredEvent.description || "").replace(/\s+/g, " ").trim() || "Open the programme record for full details."}</p>
                   <div className="mt-7 flex flex-wrap gap-x-6 gap-y-3 text-[10px] font-bold uppercase tracking-[0.15em] text-black/60"><span>{formatEventTime(featuredEvent.date, featuredEvent.timeTbc)}</span><span>{featuredEvent.venue || "Venue TBC"}</span><span>{featuredEvent.price > 0 ? `₹${featuredEvent.price}` : "Free"}</span></div>

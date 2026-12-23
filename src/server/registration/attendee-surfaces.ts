@@ -156,6 +156,7 @@ export async function lookupTicketForClient(
 		payload.registrationId = registration.id;
 		payload.registration = {
 			id: registration.id,
+			checkedIn: registration.checked_in === 1,
 			userName: registration.user_name ?? "",
 			userEmail: registration.user_email ?? "",
 			userPhone: registration.user_phone ?? "",
@@ -710,6 +711,7 @@ export interface TicketPageData {
 		externalLink: string;
 	} | null;
 	registration: {
+		checkedIn: boolean;
 		id: string;
 		name: string;
 		email: string;
@@ -762,6 +764,7 @@ export function toTicketPageData(lookup: TicketLookup): TicketPageData {
 	const registration = rawRegistration
 		? {
 				id: String(rawRegistration.id || lookup.registrationId || ""),
+				checkedIn: rawRegistration.checkedIn === true,
 				name: String(rawRegistration.userName || ""),
 				email: String(rawRegistration.userEmail || ""),
 				phone: String(rawRegistration.userPhone || ""),

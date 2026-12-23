@@ -1,3 +1,5 @@
+import { formatDateTime } from "@/lib/dates";
+import { useEffect, useState } from "react";
 import {
   Form,
   Link,
@@ -8,20 +10,24 @@ import {
   type ActionFunctionArgs,
   type LoaderFunctionArgs,
 } from "react-router";
-import { useState } from "react";
+import {
+  ArrowRight,
+  ChevronRight,
+  Ticket,
+  UserCheck,
+  Users,
+  Clock3,
+  RefreshCw,
+  ScanLine,
+  CalendarDays,
+  Mail,
+  BadgeCheck,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { adminMeta } from "@/lib/admin-meta";
 import { requireWorkspace } from "@/server/admin/guard";
 import { dashboard, editFestival } from "@/server/admin/festival.server";
 import { AppError } from "@/server/http/errors";
-import {
-  istInput,
-  modes,
-  sections,
-  states,
-  type Transition,
-} from "@/lib/festival";
-import "@/features/infinia/control.css";
-
 export const meta = () => adminMeta("INFINIA");
 export const headers = () => ({ "Cache-Control": "private, no-store" });
 async function guard(request: Request) {
@@ -33,383 +39,332 @@ async function guard(request: Request) {
 }
 export async function loader({ request }: LoaderFunctionArgs) {
   await guard(request);
-  return dashboard();
+  const { event, stats, e, open, now, history, tracks, capacity, occupied } =
+    await dashboard();
+  if (!event || event.is_deleted) return { event: null, now };
+  return {
+    event: { id: event.id, checkIn: Boolean(event.check_in_enabled) },
+    stats,
+    capacity,
+    occupied,
+    open,
+    now,
+    revision: e.revision,
+    reservation: e.reservation_pause,
+    checkout: e.checkout_pause,
+    workshops: tracks
+      .filter((t) => t.released)
+      .map(({ title, used, capacity }) => ({ title, used, capacity })),
+    history: history
+      .filter((h) => ["festival.pause", "festival.resume"].includes(h.action))
+      .slice(0, 3),
+  };
 }
 export async function action({ request }: ActionFunctionArgs) {
   const actor = await guard(request);
   if (request.method !== "POST") throw new Response(null, { status: 405 });
+  const form = await request.formData();
+  const intent = form.get("intent"),
+    desk = form.get("desk");
+  // The desk is for incident response, not authoring or enabling sales.
+  if (
+    (intent !== "pause" && intent !== "resume") ||
+    (desk !== "checkout" && desk !== "reservation")
+  )
+    throw new Response("Unsupported operation", { status: 400 });
+  const current = await dashboard();
+  if (!current.event || current.event.is_deleted)
+    throw new Response("Event unavailable", { status: 409 });
   try {
-    return await editFestival(actor.id, await request.formData());
+    return await editFestival(actor.id, form);
   } catch (error) {
     if (error instanceof AppError) return { message: error.message };
     throw error;
   }
 }
-function stamp(iso: string) {
-  return istInput(iso).replace("T", " ");
-}
-export default function Control() {
-  const d = useLoaderData<typeof loader>();
-  const { e, event, stats } = d;
+export default function InfiniaDesk() {
+  const data = useLoaderData<typeof loader>();
   const reply = useActionData<typeof action>();
   const nav = useNavigation();
   const refresh = useRevalidator();
-  const [preview, show] = useState("");
-  const schedule = JSON.parse(e.schedule) as Transition[];
-  const revision = <input type="hidden" name="revision" value={e.revision} />;
-  const rows = [
-    [
-      "Reservations",
-      `${event?.registered_count ?? 0} / ${event?.max_capacity ?? "—"}`,
-    ],
-    ["Places incl. offers", `${d.occupied} / ${d.capacity || "—"}`],
-    ["Waitlist", stats.waiting],
-    ["Checked in", event?.checked_in_count ?? 0],
-    ["Awaiting payment", stats.pending],
-    ["Collected", `₹${(stats.collected / 100).toFixed(2)}`],
-    ["Refunded", `₹${(stats.refunded / 100).toFixed(2)}`],
-    ["Finance review", stats.review],
-    ["Mail outstanding", stats.queued],
+  const [stale, setStale] = useState(false);
+  useEffect(() => {
+    const check = () =>
+      setStale(
+        !navigator.onLine || Date.now() - Date.parse(data.now) > 120_000,
+      );
+    check();
+    const poll = setInterval(check, 15_000);
+    window.addEventListener("offline", check);
+    window.addEventListener("online", check);
+    return () => {
+      clearInterval(poll);
+      window.removeEventListener("offline", check);
+      window.removeEventListener("online", check);
+    };
+  }, [data.now]);
+  const busy = nav.state !== "idle" || refresh.state !== "idle";
+  const title = (
+    <div className="bd-line bd-hello">
+      <h1>INFINIA 3.0</h1>
+      <Button
+        type="button"
+        variant="ghost"
+        disabled={busy}
+        onClick={() => void refresh.revalidate()}
+        aria-label="Refresh festival totals"
+      >
+        <RefreshCw size={16} />
+        {busy ? "Updating…" : "Refresh"}
+      </Button>
+    </div>
+  );
+  if (!data.event)
+    return (
+      <div className="bd-home">
+        {title}
+        <section className="bd-panel">
+          <h2>Registration is closed</h2>
+          <p className="my-3">
+            No festival event is linked. Bookings and check-in will appear here
+            once the event is confirmed.
+          </p>
+          <Link className="bd-row" to="/admin/events">
+            View events <ArrowRight size={16} />
+          </Link>
+        </section>
+      </div>
+    );
+  const { stats, event } = data;
+  const id = encodeURIComponent(event.id);
+  const metrics = [
+    { title: "Confirmed", Icon: Ticket, n: stats.confirmed },
+    { title: "Pending payment", Icon: Clock3, n: stats.pending },
+    { title: "Waitlist", Icon: Users, n: stats.waiting },
+    { title: "Checked in", Icon: UserCheck, n: stats.checked },
+  ];
+  const links = [
+    {
+      to: `/admin/events/registrations?event=${id}`,
+      title: "Registrations",
+      note: "Find a participant or check a payment",
+      Icon: Ticket,
+    },
+    ...(event.checkIn
+      ? [
+          {
+            to: `/admin/check-in?event=${id}`,
+            title: "Check-in",
+            note: "Scan a ticket or look up a name",
+            Icon: ScanLine,
+          },
+        ]
+      : []),
+    {
+      to: `/admin/events/${id}`,
+      title: "Event and sessions",
+      note: "View the programme and attendance",
+      Icon: CalendarDays,
+    },
+    {
+      to: `/admin/events/certificates?event=${id}`,
+      title: "Certificates",
+      note: "Review eligibility",
+      Icon: BadgeCheck,
+    },
   ];
   return (
-    <section className="records festival-control">
-      <small>FLAGSHIP / EDITION 03</small>
-      <h1>INFINIA 3.0</h1>
-      <p>
-        {stamp(d.now)} IST · Revision {e.revision} ·{" "}
-        <button type="button" onClick={() => void refresh.revalidate()}>
-          Refresh
-        </button>
-      </p>
-      <div role="status">
-        {nav.state !== "idle" || refresh.state !== "idle"
-          ? "Updating…"
-          : reply?.message}
+    <div className="bd-home" aria-busy={busy}>
+      {title}
+      <div className="bd-line flex-wrap">
+        <strong>
+          {data.reservation
+            ? "Reservations paused"
+            : data.open
+              ? "Registration open"
+              : "Registration closed"}
+        </strong>
+        <span>As of {formatDateTime(data.now)} IST</span>
       </div>
-      <div className="fest-overview">
-        <strong>{d.mode}</strong>
-        <p>
-          {d.next
-            ? `Next transition ${stamp(d.next)} IST`
-            : "No transition scheduled"}{" "}
-          · {d.open ? "Booking window active" : "New reservations closed"}
+      {stale && (
+        <p
+          role="status"
+          className="rounded-xl bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900"
+        >
+          Totals may be out of date. Check your connection and refresh before
+          acting.
         </p>
-        <Link to="/infinia">View festival ↗</Link>
-      </div>
-      <div className="fest-metrics">
-        {rows.map(([label, value]) => (
-          <div key={label}>
-            <small>{label}</small>
-            <b>{value}</b>
+      )}
+      {data.capacity > 0 && (
+        <div className="bd-panel">
+          <div className="bd-line">
+            <strong>Places in use</strong>
+            <span>
+              {data.occupied} / {data.capacity}
+            </span>
+          </div>
+          <progress
+            className="mt-2 w-full accent-[#00629b]"
+            aria-label="Places in use"
+            value={data.occupied}
+            max={data.capacity}
+          />
+          <small>
+            Includes active reservations. Pending payment is not admission.
+          </small>
+        </div>
+      )}
+      <dl className="bd-stats bd-panel" aria-label="Festival totals">
+        {metrics.map(({ title, Icon, n }) => (
+          <div key={title}>
+            <dt>
+              <Icon size={16} />
+              {title}
+            </dt>
+            <dd>{n.toLocaleString("en-IN")}</dd>
           </div>
         ))}
-      </div>
-      {event ? (
-        <Link to={`/admin/events/${event.id}`}>
-          Manage {event.title} · registrations, sessions and check-in →
-        </Link>
-      ) : (
-        <Form method="post">
-          {revision}
-          <label>
-            Canonical event (one-time link)
-            <select name="event" required>
-              <option value="">Choose a closed draft</option>
-              {d.events.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.title} / {x.slug}
-                </option>
+      </dl>
+      <div className="bd-grid">
+        <div>
+          <section className="bd-panel">
+            <h2>Participant desk</h2>
+            {links.map(({ to, title, note, Icon }) => (
+              <Link className="bd-row" to={to} key={to}>
+                <Icon size={18} />
+                <div>
+                  {title}
+                  <small>{note}</small>
+                </div>
+                <ChevronRight size={16} />
+              </Link>
+            ))}
+          </section>
+          {data.workshops.length > 0 && (
+            <section className="bd-panel">
+              <h2>Workshop places</h2>
+              {data.workshops.map((t, i) => (
+                <div key={i} className="bd-line py-2">
+                  <span>{t.title}</span>
+                  <b>
+                    {t.used} / {t.capacity}
+                  </b>
+                </div>
               ))}
-            </select>
-          </label>
-          <button name="intent" value="link">
-            Link event
-          </button>
-        </Form>
-      )}
-      <h2>Sales and emergency controls</h2>
-      {d.missing.length > 0 && (
-        <p>Required before opening: {d.missing.join(" · ")}</p>
-      )}
-      <div className="fest-metrics">
-        {(["reservation", "checkout"] as const).map((desk) => {
-          const reason = e[`${desk}_pause`];
-          return (
-            <Form method="post" key={`${desk}-${reason}`}>
-              {revision}
-              <input type="hidden" name="desk" value={desk} />
-              <strong>
-                {desk} {reason ? "paused" : "switch"}
-              </strong>
-              {reason ? (
-                <p>{reason}</p>
-              ) : (
-                <label>
-                  Internal reason
-                  <input name="reason" required maxLength={200} />
-                </label>
-              )}
-              <button name="intent" value={reason ? "resume" : "pause"}>
-                {reason ? "Resume" : "Pause"} {desk}
-              </button>
-            </Form>
-          );
-        })}
-      </div>
-      <Form method="post">
-        {revision}
-        <input
-          type="hidden"
-          name="enable"
-          value={e.sales_enabled ? "no" : "yes"}
-        />
-        <button
-          disabled={!e.sales_enabled && !!d.missing.length}
-          name="intent"
-          value="sales"
-        >
-          {e.sales_enabled
-            ? "Disable sales"
-            : "Enable sales within event window"}
-        </button>
-      </Form>
-      <p>
-        Pauses do not revoke tickets or stop payment confirmation. A checkout
-        pause also blocks new paid reservations.
-      </p>
-      <div key={e.revision}>
-        <details>
-          <summary>Editorial schedule · Asia/Kolkata</summary>
-          <p>
-            Leave unused transitions blank. These times do not grant booking
-            access.
-          </p>
-          <Form method="post">
-            {revision}
-            <div className="fest-metrics">
-              {modes.map((mode) => (
-                <label key={mode}>
-                  {mode}
-                  <input
-                    type="datetime-local"
-                    name={mode}
-                    defaultValue={istInput(
-                      schedule.find((t) => t.mode === mode)?.at,
-                    )}
-                  />
-                </label>
-              ))}
+            </section>
+          )}
+        </div>
+        <div>
+          <section className="bd-panel">
+            <h2>Payments and mail</h2>
+            {stats.review > 0 && (
+              <Link className="bd-row" to={`/admin/events/${id}?tab=payments`}>
+                Review payment evidence <ChevronRight size={16} />
+              </Link>
+            )}
+            {stats.queued > 0 && (
+              <Link className="bd-row" to="/admin/mail">
+                Open branch mail queue <ChevronRight size={16} />
+              </Link>
+            )}
+            <div className="bd-line py-3">
+              <span>Collected</span>
+              <b>
+                {(stats.collected / 100).toLocaleString("en-IN", {
+                  style: "currency",
+                  currency: "INR",
+                })}
+              </b>
             </div>
-            <button name="intent" value="schedule">
-              Save schedule
-            </button>
-          </Form>
-          <Form method="post">
-            {revision}
-            <label>
-              Preview mode
-              <select
-                name="mode"
-                value={preview || d.mode}
-                onChange={(ev) => show(ev.target.value)}
-              >
-                {modes.map((mode) => (
-                  <option key={mode}>{mode}</option>
-                ))}
-              </select>
-            </label>
-            <p>
-              Preview · {preview || d.mode} ·{" "}
-              {d.open
-                ? "Registration available subject to eligibility and capacity"
-                : "Explore INFINIA 3.0"}
-            </p>
-            <label>
-              Override until (IST)
-              <input type="datetime-local" name="until" required />
-            </label>
-            <button name="intent" value="override">
-              Apply temporary override
-            </button>
-            <button formNoValidate name="intent" value="rollback">
-              Return to schedule
-            </button>
-          </Form>
-        </details>
-        <details>
-          <summary>Workshops · {d.tracks.length} configured</summary>
-          <Form method="post">
-            {revision}
-            <label>
-              Selection
-              <select name="selection" defaultValue={e.selection}>
-                <option value="unresolved" disabled>
-                  Unresolved
-                </option>
-                <option value="deferred">Deferred · no promised track</option>
-                <option value="required">One track required at booking</option>
-              </select>
-            </label>
-            <label>
-              Selection / switching cutoff (IST, blank disables switching)
-              <input
-                type="datetime-local"
-                name="cutoff"
-                defaultValue={istInput(e.switch_until)}
-              />
-            </label>
-            <button name="intent" value="policy">
-              Save policy
-            </button>
-          </Form>
-          {[...d.tracks, null].map((t) => (
-            <Form key={t?.session_id ?? "add"} method="post">
-              {revision}
-              <strong>
-                {t
-                  ? `${t.title} · ${t.used}/${t.capacity}`
-                  : "Configure a session"}
-              </strong>
-              <label>
-                Event session
-                <select
-                  name="session"
-                  required
-                  defaultValue={t?.session_id ?? ""}
+            <div className="bd-line py-2">
+              <span>Net after refunds</span>
+              <b>₹{((stats.collected - stats.refunded) / 100).toFixed(2)}</b>
+            </div>
+            {stats.refunded > 0 && (
+              <div className="bd-line py-2">
+                <span>Refunded</span>
+                <b>₹{(stats.refunded / 100).toFixed(2)}</b>
+              </div>
+            )}
+            <div className="bd-line py-2">
+              <span>Payments to review</span>
+              <b>{stats.review}</b>
+            </div>
+            <div className="bd-line py-2">
+              <span>
+                <Mail size={15} /> Mail outstanding
+              </span>
+              <b>{stats.queued}</b>
+            </div>
+          </section>
+          <section className="bd-panel">
+            <h2>Service controls</h2>
+            <small>
+              Pausing does not revoke passes or stop payment confirmation.
+            </small>
+            {(["reservation", "checkout"] as const).map((desk) => {
+              const reason = data[desk],
+                label = desk === "reservation" ? "Reservations" : "Checkout";
+              return (
+                <details
+                  className="mt-3 border-t pt-3"
+                  key={`${desk}-${data.revision}`}
                 >
-                  <option value="">Choose session</option>
-                  {d.sessions
-                    .filter((s) =>
-                      t
-                        ? s.id === t.session_id
-                        : !d.tracks.some((a) => a.session_id === s.id),
-                    )
-                    .map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.title}
-                      </option>
-                    ))}
-                </select>
-              </label>
-              <label>
-                Instructor
-                <input
-                  name="instructor"
-                  defaultValue={t?.instructor}
-                  required
-                />
-              </label>
-              <label>
-                Prerequisites
-                <input
-                  name="prerequisites"
-                  defaultValue={t?.prerequisites}
-                  required
-                />
-              </label>
-              <label>
-                Seats
-                <input
-                  type="number"
-                  min="1"
-                  name="capacity"
-                  defaultValue={t?.capacity}
-                  required
-                />
-              </label>
-              <label>
-                <input
-                  type="checkbox"
-                  name="release"
-                  value="yes"
-                  defaultChecked={!!t?.released}
-                />{" "}
-                Approved for selection
-              </label>
-              <button name="intent" value="track">
-                Save track
-              </button>
-            </Form>
-          ))}
-        </details>
-        <details>
-          <summary>Content register · {d.content.length} items</summary>
-          <p>
-            Public preview now:{" "}
-            {d.released.map((x) => x.copy).join(" · ") ||
-              "Festival preview only"}
-          </p>
-          {[null, ...d.content].map((item) => (
-            <details key={item?.id ?? "new"}>
-              <summary>
-                {item
-                  ? `${item.section} · ${item.state} · ${stamp(item.updated_at)}`
-                  : "Add content"}
-              </summary>
-              <Form method="post">
-                {revision}
-                <input type="hidden" name="id" value={item?.id ?? ""} />
-                <label>
-                  Section
-                  <select name="section" defaultValue={item?.section}>
-                    {sections.map((s) => (
-                      <option key={s}>{s}</option>
-                    ))}
-                  </select>
-                </label>
-                {(["editor", "source", "rights", "fallback"] as const).map(
-                  (k) => (
-                    <label key={k}>
-                      {k}
-                      <input name={k} required defaultValue={item?.[k]} />
-                    </label>
-                  ),
-                )}
-                <label>
-                  Accessible copy (plain text)
-                  <textarea
-                    name="copy"
-                    required
-                    maxLength={2000}
-                    defaultValue={item?.copy}
-                  />
-                </label>
-                <label>
-                  Release state
-                  <select name="state" defaultValue={item?.state}>
-                    {states.map((s) => (
-                      <option key={s}>{s}</option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Scheduled release (IST)
-                  <input
-                    type="datetime-local"
-                    name="publish"
-                    defaultValue={istInput(item?.publish_at)}
-                  />
-                </label>
-                <label>
-                  <input type="checkbox" name="approve" value="yes" /> I approve
-                  this text and rights for public release. Only scheduled and
-                  published items can appear.
-                </label>
-                <button name="intent" value="content">
-                  Save content
-                </button>
-              </Form>
-            </details>
-          ))}
-        </details>
-        <h2>Recent changes</h2>
-        {!d.history.length && <p>No changes recorded.</p>}
-        {d.history.map((h, i) => (
-          <p key={i}>
-            {stamp(h.created_at)} · {h.name} · {h.action} · {h.note}
-          </p>
-        ))}
+                  <summary className="cursor-pointer py-1 font-medium">
+                    {label}
+                    {reason ? " · Paused" : ""}
+                  </summary>
+                  <Form method="post" className="mt-2 grid gap-3">
+                    <input type="hidden" name="desk" value={desk} />
+                    <input
+                      type="hidden"
+                      name="revision"
+                      value={data.revision}
+                    />
+                    {reason ? (
+                      <p className="text-sm wrap-anywhere">{reason}</p>
+                    ) : (
+                      <label className="text-sm">
+                        Reason for pausing
+                        <input
+                          className="mt-1 block w-full rounded-lg border p-2"
+                          required
+                          name="reason"
+                          maxLength={200}
+                        />
+                      </label>
+                    )}
+                    <Button
+                      variant={reason ? "outline" : "destructive"}
+                      name="intent"
+                      disabled={busy}
+                      value={reason ? "resume" : "pause"}
+                    >
+                      {reason ? "Resume" : "Pause"} {label.toLowerCase()}
+                    </Button>
+                  </Form>
+                </details>
+              );
+            })}
+            <p role="status" className="text-sm">
+              {reply?.message}
+            </p>
+          </section>
+          {data.history.length > 0 && (
+            <section className="bd-panel">
+              <h2>Recent changes</h2>
+              {data.history.map((h, i) => (
+                <p className="mt-3 text-sm wrap-anywhere" key={i}>
+                  {h.note.replace("_pause:", ":")}
+                  <small>
+                    {h.name} · {formatDateTime(h.created_at)} IST
+                  </small>
+                </p>
+              ))}
+            </section>
+          )}
+        </div>
       </div>
-    </section>
+    </div>
   );
 }

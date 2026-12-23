@@ -1,4 +1,26 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import {
+  motion,
+  MotionConfig,
+  AnimatePresence,
+  LayoutGroup,
+} from "framer-motion";
+import { ToggleGroup } from "radix-ui";
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { AnimatedCounter } from "@/components/ui/animated-counter";
+import { TicketScene } from "@/features/my-events/ticket-scene";
+import { getEdition } from "@/server/festival/edition.server";
+import {
+  CalendarDays,
+  ArrowUpRight,
+  Search,
+  ChevronRight,
+  LogIn,
+  CircleHelp,
+} from "lucide-react";
+import "@/features/my-events/wallet.css";
 import { Link, useFetcher, useLoaderData } from "react-router";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import {
@@ -16,11 +38,22 @@ import {
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { getSessionUser } from "@/server/auth/session.server";
-import { listMyEvents as listMyEventsServer, type MyEventItem, type MyEventsResponse } from "@/server/registration/status";
+import {
+  listMyEvents as listMyEventsServer,
+  type MyEventItem,
+  type MyEventsResponse,
+} from "@/server/registration/status";
 import { cancelRegistration } from "@/server/registration/cancel";
 import { leaveWaitlist } from "@/server/registration/attendee-surfaces";
 import { AppError } from "@/server/http/errors";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { formatDate, formatDateTime, formatEventTime } from "@/lib/dates";
 
@@ -31,11 +64,20 @@ import { formatDate, formatDateTime, formatEventTime } from "@/lib/dates";
  * the page explains itself), signed-in callers get their registrations. Writes
  * are intents on this route: cancel and leave-waitlist.
  */
+export const headers = () => ({ "Cache-Control": "private, no-store" });
 export async function loader({ request }: LoaderFunctionArgs) {
   const context = await getSessionUser(request);
   if (!context) return { authenticated: false as const, data: null };
   const data = await listMyEventsServer(context.user.id);
-  return { authenticated: true as const, data };
+  const festivalId = (await getEdition())?.event_id;
+  return {
+    authenticated: true as const,
+    data,
+    festivalId: data.items.some((i) => i.event.id === festivalId)
+      ? festivalId
+      : null,
+    asOf: Date.now(),
+  };
 }
 
 export async function action({ request }: ActionFunctionArgs) {
@@ -51,10 +93,19 @@ export async function action({ request }: ActionFunctionArgs) {
         reason: String(form.get("reason") ?? ""),
       });
       if (!result.ok) return { ok: false, error: result.error };
-      return { ok: true, message: result.action === "refund_requested" ? "Refund request sent" : "Registration cancelled" };
+      return {
+        ok: true,
+        message:
+          result.action === "refund_requested"
+            ? "Refund request sent"
+            : "Registration cancelled",
+      };
     }
     if (intent === "leave-waitlist") {
-      await leaveWaitlist({ id: context.user.id, role: context.user.role }, String(form.get("eventId") ?? ""));
+      await leaveWaitlist(
+        { id: context.user.id, role: context.user.role },
+        String(form.get("eventId") ?? ""),
+      );
       return { ok: true, message: "Left the waitlist" };
     }
     return { ok: false, error: `Unknown command: ${intent}` };
@@ -71,21 +122,32 @@ export const meta = () => [
   { name: "robots", content: "noindex,nofollow" },
 ];
 function financialException(item: MyEventItem) {
-  return item.registration.status === "cancelled" && item.registration.paymentStatus === "paid";
+  return (
+    item.registration.status === "cancelled" &&
+    item.registration.paymentStatus === "paid"
+  );
 }
 
 function isPublicEventRecord(item: MyEventItem) {
-  return !item.event.isArchived && (item.event.status === "published" || item.event.status === "completed");
+  return (
+    !item.event.isArchived &&
+    (item.event.status === "published" || item.event.status === "completed")
+  );
 }
 
-
 function needsAction(item: MyEventItem) {
-  return item.registration.paymentRequired || item.registration.manualReview || financialException(item);
+  return (
+    item.registration.paymentRequired ||
+    item.registration.manualReview ||
+    financialException(item)
+  );
 }
 
 function eventLocation(item: MyEventItem) {
   if (item.event.attendanceMode === "online") return "Online";
-  return item.event.venue || item.event.locationAddress || "Venue to be confirmed";
+  return (
+    item.event.venue || item.event.locationAddress || "Venue to be confirmed"
+  );
 }
 
 function attendanceLabel(item: MyEventItem) {
@@ -93,7 +155,9 @@ function attendanceLabel(item: MyEventItem) {
   if (attendance.mode === "sessions") {
     return `${attendance.attendedSessions}/${attendance.totalSessions} sessions attended`;
   }
-  return attendance.checkedIn ? "Attendance recorded" : "No attendance recorded";
+  return attendance.checkedIn
+    ? "Attendance recorded"
+    : "No attendance recorded";
 }
 
 function paymentLabel(item: MyEventItem) {
@@ -101,34 +165,16 @@ function paymentLabel(item: MyEventItem) {
   if (item.registration.paymentRequired) return "Payment required";
   if (item.registration.paymentStatus === "paid") return "Paid";
   if (item.registration.paymentStatus === "refunded") return "Refunded";
-  return item.registration.status === "confirmed" ? "Confirmed" : item.registration.status;
+  return item.registration.status === "confirmed"
+    ? "Confirmed"
+    : item.registration.status;
 }
-function PrimaryAction({ item }: { item: MyEventItem }) {
-  if (item.registration.manualReview || financialException(item)) return null;
-  if (item.registration.paymentRequired) {
-    return <Link className="inline-flex min-h-11 items-center gap-2 bg-[#00629B] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#004f7d]" to={`/payment/${item.registration.id}`}>Continue payment <ArrowRight className="h-4 w-4" /></Link>;
-  }
-  const certificate = item.certificates[0];
-  if (item.privateAccess?.virtualJoinUrl) {
-    return <a className="inline-flex min-h-11 items-center gap-2 bg-[#00629B] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#004f7d]" href={item.privateAccess.virtualJoinUrl} target="_blank" rel="noopener noreferrer">Join event <ExternalLink className="h-4 w-4" /></a>;
-  }
-  const certificateReady = Boolean(certificate && (item.ended || item.event.isArchived || item.event.status === "completed" || item.event.status === "cancelled"));
-  if (certificateReady && certificate) {
-    return <Link className="inline-flex min-h-11 items-center gap-2 bg-[#00629B] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#004f7d]" to={`/c/${certificate.verificationToken}`}>View certificate <Award className="h-4 w-4" /></Link>;
-  }
-  if (item.registration.ticketId) {
-    return <Link className="inline-flex min-h-11 items-center gap-2 bg-[#00629B] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#004f7d]" to={`/ticket/${item.registration.ticketId}`}>View ticket <Ticket className="h-4 w-4" /></Link>;
-  }
-  if (certificate) {
-    return <Link className="inline-flex min-h-11 items-center gap-2 bg-[#00629B] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#004f7d]" to={`/c/${certificate.verificationToken}`}>View certificate <Award className="h-4 w-4" /></Link>;
-  }
-  if (isPublicEventRecord(item)) {
-    return <a className="inline-flex min-h-11 items-center gap-2 bg-[#00629B] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#004f7d]" href={`/events/${item.event.slug}/calendar.ics`}>Add to calendar <CalendarPlus className="h-4 w-4" /></a>;
-  }
-  return null;
-}
-
-function CancellationDialog({ item, pending, onClose, onSubmit }: {
+function CancellationDialog({
+  item,
+  pending,
+  onClose,
+  onSubmit,
+}: {
   item: MyEventItem | null;
   pending: boolean;
   onClose: () => void;
@@ -136,26 +182,48 @@ function CancellationDialog({ item, pending, onClose, onSubmit }: {
 }) {
   const refund = item?.cancellation.mode === "refund_request";
   return (
-    <Dialog open={Boolean(item)} onOpenChange={(open) => { if (!open) onClose(); }}>
+    <Dialog
+      open={Boolean(item)}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{refund ? "Request cancellation and refund" : "Cancel registration"}</DialogTitle>
+          <DialogTitle>
+            {refund ? "Request cancellation and refund" : "Cancel registration"}
+          </DialogTitle>
           <DialogDescription>
             {refund
               ? "This sends a request to the event finance team. Your paid registration stays valid until a refund is actually completed."
               : "This releases your place immediately. An unpaid payment session, if any, will be closed."}
           </DialogDescription>
         </DialogHeader>
-        {item?.cancellation.deadline && <p className="text-xs text-black/58">Available until {formatDateTime(item.cancellation.deadline)}.</p>}
+        {item?.cancellation.deadline && (
+          <p className="text-xs text-black/58">
+            Available until {formatDateTime(item.cancellation.deadline)}.
+          </p>
+        )}
         {refund && item?.cancellation.refundPolicy && (
           <div className="border-l-2 border-[#00629B] pl-3 text-sm leading-6 text-black/60">
-            <strong className="text-black/75">Refund policy:</strong> {item.cancellation.refundPolicy}
+            <strong className="text-black/75">Refund policy:</strong>{" "}
+            {item.cancellation.refundPolicy}
           </div>
         )}
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={pending}>Keep registration</Button>
-          <Button variant="destructive" disabled={pending} onClick={() => onSubmit("")}>
-            {pending ? "Saving…" : refund ? "Send refund request" : "Cancel registration"}
+          <Button variant="outline" onClick={onClose} disabled={pending}>
+            Keep registration
+          </Button>
+          <Button
+            variant="destructive"
+            disabled={pending}
+            onClick={() => onSubmit("")}
+          >
+            {pending
+              ? "Saving…"
+              : refund
+                ? "Send refund request"
+                : "Cancel registration"}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -163,236 +231,695 @@ function CancellationDialog({ item, pending, onClose, onSubmit }: {
   );
 }
 
-function WaitlistSection({ items, leavingId, onLeave }: {
-  items: MyEventWaitlistItem[];
-  leavingId: string;
-  onLeave: (eventId: string) => void;
-}) {
-  if (!items.length) return null;
+const spring = { type: "spring", stiffness: 400, damping: 35 } as const;
+const lift = { rest: {}, show: { transition: { staggerChildren: 0.06 } } };
+const slide = { rest: { y: 8 }, show: { y: 0, transition: spring } };
+function ended(item: MyEventItem) {
   return (
-    <section className="mt-14">
-      <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-[#00629B]">Waiting for a place</p>
-      <h2 className="mt-2 text-4xl font-semibold tracking-[-0.055em]">Waitlist.</h2>
-      <div className="mt-6 border-t border-black/15">
-        {items.map((item) => {
-          const offered = item.entry.status === "offered";
-          return (
-            <article key={item.entry.id} className="grid gap-5 border-b border-black/12 py-6 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-              <div>
-                <p className={`text-[9px] font-bold uppercase tracking-[0.18em] ${offered ? "text-emerald-700" : "text-black/58"}`}>
-                  {offered ? "A seat is reserved for you" : item.entry.position > 0 ? `Position ${item.entry.position}` : "Waiting"}
-                </p>
-                <Link to={`/events/${item.event.slug}`} className="mt-2 block text-2xl font-semibold tracking-[-0.04em] transition hover:text-[#00629B]">{item.event.title}</Link>
-                <p className="mt-2 text-xs text-black/58">{formatDate(item.event.date)}{item.event.venue ? ` · ${item.event.venue}` : ""}</p>
-                {offered && item.entry.offerExpiresAt && <p className="mt-3 text-sm font-semibold text-emerald-800">Claim by {formatDateTime(item.entry.offerExpiresAt)}.</p>}
-              </div>
-              <div className="flex flex-wrap gap-3 sm:justify-end">
-                {offered && <Link to={`/register/${item.event.id}`} className="inline-flex min-h-11 items-center gap-2 bg-[#00629B] px-4 py-3 text-sm font-bold text-white">Claim seat <ArrowRight className="h-4 w-4" /></Link>}
-                <button type="button" disabled={leavingId === item.event.id} onClick={() => onLeave(item.event.id)} className="min-h-11 px-2 text-xs font-bold text-black/58 transition hover:text-rose-700 disabled:opacity-40">
-                  {leavingId === item.event.id ? "Leaving…" : "Leave waitlist"}
-                </button>
-              </div>
-            </article>
-          );
-        })}
-      </div>
+    item.ended ||
+    item.event.isArchived ||
+    item.event.status === "completed" ||
+    item.event.status === "cancelled" ||
+    item.registration.status === "cancelled"
+  );
+}
+function validPass({ registration: r, event }: MyEventItem) {
+  return (
+    r.status === "confirmed" &&
+    !r.manualReview &&
+    ["paid", "not_required"].includes(r.paymentStatus) &&
+    !!r.ticketId &&
+    event.status !== "cancelled"
+  );
+}
+function DateStamp({ date }: { date: string }) {
+  const instant = new Date(date);
+  if (!Number.isFinite(instant.getTime())) return <CalendarDays aria-hidden />;
+  const part = (option: Intl.DateTimeFormatOptions) =>
+    instant.toLocaleString("en-GB", { timeZone: "Asia/Kolkata", ...option });
+  return (
+    <time className="wallet-date" dateTime={date}>
+      <span>{part({ weekday: "short" })}</span>
+      <b>{part({ day: "2-digit" })}</b>
+      <span>
+        {part({ month: "short" })} {part({ year: "numeric" })}
+      </span>
+    </time>
+  );
+}
+function WaitlistSection({
+  items,
+  pending,
+  asOf,
+  onLeave,
+}: {
+  items: MyEventWaitlistItem[];
+  pending: boolean;
+  asOf: number;
+  onLeave: (id: string) => void;
+}) {
+  const [now, setNow] = useState(asOf);
+  useEffect(() => {
+    const refresh = () => setNow(Date.now());
+    const next = Math.min(
+      ...items
+        .filter((i) => i.entry.status === "offered")
+        .map((i) => Date.parse(i.entry.offerExpiresAt))
+        .filter((t) => t > now),
+    );
+    const timer = Number.isFinite(next)
+      ? window.setTimeout(
+          refresh,
+          Math.min(2147483647, Math.max(1, next - Date.now() + 10)),
+        )
+      : undefined;
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [items, now]);
+  return (
+    <section className="wallet-group">
+      <h2>Waitlist.</h2>
+      {items.map(({ entry, event }) => {
+        const expired =
+          entry.status === "offered" &&
+          !(Date.parse(entry.offerExpiresAt) > now);
+        const offered = entry.status === "offered" && !expired;
+        return (
+          <article key={entry.id} className="wallet-queue">
+            <div>
+              <b className="wallet-label">
+                {expired
+                  ? "Offer expired"
+                  : offered
+                    ? "A seat is reserved for you"
+                    : entry.position > 0
+                      ? `Position ${entry.position}`
+                      : "Waiting"}
+              </b>
+              <h3>
+                <Link viewTransition to={`/events/${event.slug}`}>{event.title}</Link>
+              </h3>
+              <p>
+                {formatDate(event.date)} {event.venue && ` · ${event.venue}`}
+              </p>
+              {offered && (
+                <p>Claim by {formatDateTime(entry.offerExpiresAt)} IST.</p>
+              )}
+            </div>
+            <div className="wallet-buttons">
+              {offered && (
+                <Button asChild>
+                  <Link viewTransition to={`/register/${event.id}`}>
+                    Claim seat <ArrowRight />
+                  </Link>
+                </Button>
+              )}
+              {!expired && (
+                <Button
+                  variant="ghost"
+                  disabled={pending}
+                  onClick={() => onLeave(event.id)}
+                >
+                  Leave waitlist
+                </Button>
+              )}
+            </div>
+          </article>
+        );
+      })}
     </section>
   );
 }
-
-function EventArtwork({ item }: { item: MyEventItem }) {
-  if (item.event.bannerUrl) {
-    return <img src={item.event.bannerUrl} alt="" className="h-full w-full object-cover" loading="lazy" />;
-  }
-  return <div className="flex h-full w-full items-end bg-[#07121f] p-4 text-xs font-bold uppercase tracking-[0.18em] text-white/50">IEEE Sahrdaya</div>;
-}
-function EventCard({ item, onManageCancellation }: { item: MyEventItem; onManageCancellation: (item: MyEventItem) => void }) {
-  const issue = financialException(item);
-  const cancelled = item.event.status === "cancelled" || item.registration.status === "cancelled";
+function Status({ item }: { item: MyEventItem }) {
+  const cancelled =
+    item.event.status === "cancelled" ||
+    item.registration.status === "cancelled";
+  const label = cancelled
+    ? item.registration.paymentStatus === "refunded"
+      ? "Refunded"
+      : "Cancelled"
+    : paymentLabel(item);
   return (
-    <article className="grid overflow-hidden border-t border-black/15 py-6 sm:grid-cols-[150px_minmax(0,1fr)] sm:gap-6">
-      {isPublicEventRecord(item) ? (
-        <Link to={`/events/${item.event.slug}`} className="mb-5 aspect-[4/3] overflow-hidden bg-[#07121f] sm:mb-0"><EventArtwork item={item} /></Link>
-      ) : (
-        <div className="mb-5 aspect-[4/3] overflow-hidden bg-[#07121f] sm:mb-0"><EventArtwork item={item} /></div>
+    <Badge
+      className="wallet-status"
+      variant="outline"
+      data-state={
+        cancelled ? "closed" : needsAction(item) ? "attention" : "normal"
+      }
+    >
+      {!cancelled && !needsAction(item) && <CheckCircle2 />}
+      {label}
+    </Badge>
+  );
+}
+function BookingLinks({
+  item,
+  festival,
+}: {
+  item: MyEventItem;
+  festival: boolean;
+}) {
+  const r = item.registration;
+  const actionable = validPass(item);
+  const online =
+    actionable && !ended(item) && item.privateAccess?.virtualJoinUrl;
+  const pay = r.paymentRequired && !r.manualReview && !ended(item);
+  const join = online && (
+    <Button variant={festival ? "outline" : "default"} asChild>
+      <a href={online} target="_blank" rel="noopener noreferrer">
+        Join event <ExternalLink />
+      </a>
+    </Button>
+  );
+  return (
+    <motion.div variants={slide} className="wallet-buttons">
+      {pay && (
+        <Button asChild>
+          <Link viewTransition to={`/payment/${r.id}`}>
+            Continue payment <ArrowRight />
+          </Link>
+        </Button>
       )}
-      <div className="min-w-0">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-[#00629B]">{item.event.society?.name || "IEEE Sahrdaya"}</p>
-            {isPublicEventRecord(item) ? (
-              <Link to={`/events/${item.event.slug}`} className="mt-2 block text-2xl font-semibold leading-[1] tracking-[-0.04em] transition hover:text-[#00629B] sm:text-3xl">{item.event.title}</Link>
-            ) : (
-              <h3 className="mt-2 text-2xl font-semibold leading-[1] tracking-[-0.04em] sm:text-3xl">{item.event.title}</h3>
+      {(r.manualReview || financialException(item)) && (
+        <Button asChild>
+          <Link viewTransition to="/contact">
+            <CircleHelp />
+            Contact support
+          </Link>
+        </Button>
+      )}
+      {!festival && join}
+      {item.certificates.map((cert, i) => (
+        <Button
+          key={cert.credentialId}
+          variant={ended(item) && !i ? "default" : "outline"}
+          asChild
+        >
+          <Link viewTransition to={`/c/${cert.verificationToken}`}>
+            <Award />
+            {item.certificates.length === 1
+              ? "View certificate"
+              : `Certificate · ${cert.certificateType}`}
+          </Link>
+        </Button>
+      ))}
+      {actionable && (
+        <Button
+          asChild
+          variant={(online && !festival) || ended(item) ? "outline" : "default"}
+        >
+          <Link viewTransition to={`/ticket/${r.ticketId}`}>
+            <Ticket />
+            {(online && !festival) || ended(item) ? "Ticket" : "Show ticket"}
+          </Link>
+        </Button>
+      )}
+      {festival && actionable && (
+        <Button variant="outline" asChild>
+          <Link viewTransition to="/my-infinia">
+            My INFINIA <ArrowUpRight />
+          </Link>
+        </Button>
+      )}
+      {festival && join}
+    </motion.div>
+  );
+}
+function EventCard({
+  item,
+  festival,
+  featured,
+  onManageCancellation,
+}: {
+  item: MyEventItem;
+  festival: boolean;
+  featured: boolean;
+  onManageCancellation: (item: MyEventItem) => void;
+}) {
+  const issue = financialException(item),
+    cancelled =
+      item.event.status === "cancelled" ||
+      item.registration.status === "cancelled";
+  const publicRecord = isPublicEventRecord(item);
+  const event = item.event;
+  return (
+    <motion.article
+      layout="position"
+      variants={slide}
+      className={featured ? "wallet-feature" : "wallet-row"}
+      data-festival={festival}
+    >
+      <Card variant="flat" className="wallet-paper">
+        {!featured && <DateStamp date={event.date} />}
+        <div className="wallet-face">
+          {featured && <TicketScene festival={festival} />}
+          <motion.div className="wallet-copy" variants={lift}>
+            <motion.div className="wallet-kicker" variants={slide}>
+              <span className="wallet-label">
+                {featured ? "Up next" : event.society?.name || "IEEE Sahrdaya"}
+              </span>
+              <Status item={item} />
+            </motion.div>
+            <motion.h3 variants={slide}>
+              {publicRecord ? (
+                <Link viewTransition to={`/events/${event.slug}`}>{event.title}</Link>
+              ) : (
+                event.title
+              )}
+            </motion.h3>
+            <motion.div variants={slide} className="wallet-when">
+              <span>
+                <Clock3 />
+                {formatDate(event.date)} ·{" "}
+                {formatEventTime(event.date, event.timeTbc)}
+              </span>
+              <span>
+                <MapPin />
+                {eventLocation(item)}
+              </span>
+            </motion.div>
+            {(item.ended ||
+              item.event.isArchived ||
+              item.event.status === "completed") && (
+              <div className="mt-4 flex flex-wrap items-center gap-3 text-xs font-semibold text-black/55">
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-700" />
+                  {attendanceLabel(item)}
+                </span>
+                {item.certificates.length > 0 && (
+                  <span>
+                    {item.certificates.length} certificate
+                    {item.certificates.length === 1 ? "" : "s"}
+                  </span>
+                )}
+              </div>
+            )}
+            {item.registration.manualReview && (
+              <div className="mt-4 flex gap-2 border-l-2 border-amber-500 pl-3 text-sm leading-6 text-amber-900">
+                <Clock3 className="mt-1 h-4 w-4 shrink-0" />
+                <p>
+                  An organiser is reviewing this payment. Do not register or pay
+                  again.
+                </p>
+              </div>
+            )}
+            {issue && (
+              <div className="mt-4 flex gap-2 border-l-2 border-amber-500 pl-3 text-sm leading-6 text-amber-900">
+                <AlertTriangle className="mt-1 h-4 w-4 shrink-0" />
+                <p>
+                  This registration is cancelled but still recorded as paid. An
+                  organiser needs to resolve the financial record.
+                </p>
+              </div>
+            )}
+            {item.privateAccess?.joinInstructions && (
+              <div className="wallet-instructions mt-4 border-l-2 border-[#00629B] pl-3 text-sm leading-6 text-black/60">
+                {item.privateAccess.joinInstructions}
+              </div>
+            )}
+            {item.cancellation.request?.status === "open" && (
+              <div className="mt-4 flex gap-2 border-l-2 border-amber-500 pl-3 text-sm leading-6 text-amber-900">
+                <Clock3 className="mt-1 h-4 w-4 shrink-0" />
+                <p>
+                  Your refund request is awaiting an organiser decision. Your
+                  paid registration remains active in the meantime.
+                </p>
+              </div>
+            )}
+            {item.cancellation.request?.status === "accepted" && (
+              <div className="mt-4 flex gap-2 border-l-2 border-emerald-600 pl-3 text-sm leading-6 text-emerald-900">
+                <CheckCircle2 className="mt-1 h-4 w-4 shrink-0" />
+                <p>
+                  Your refund request was accepted. Your registration closes
+                  only when the refund is actually recorded.
+                </p>
+              </div>
+            )}
+
+            <BookingLinks item={item} festival={festival} />
+          </motion.div>
+        </div>
+        {featured && (
+          <div className="wallet-stub">
+            <DateStamp date={event.date} />
+            {publicRecord && (
+              <a href={`/events/${event.slug}/calendar.ics`}>
+                <CalendarPlus />
+                Calendar
+              </a>
             )}
           </div>
-          <span className={`text-[9px] font-bold uppercase tracking-[0.16em] ${cancelled ? "text-rose-700" : needsAction(item) ? "text-amber-700" : "text-black/58"}`}>
-            {cancelled ? "Cancelled" : paymentLabel(item)}
-          </span>
-        </div>
-        <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs text-black/65">
-          <span>{formatDate(item.event.date)} · {formatEventTime(item.event.date, item.event.timeTbc)}</span>
-          <span className="inline-flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5" />{eventLocation(item)}</span>
-        </div>
-        {(item.ended || item.event.isArchived || item.event.status === "completed") && (
-          <div className="mt-4 flex flex-wrap items-center gap-3 text-xs font-semibold text-black/55">
-            <span className="inline-flex items-center gap-1.5"><CheckCircle2 className="h-4 w-4 text-emerald-700" />{attendanceLabel(item)}</span>
-            {item.certificates.length > 0 && <span>{item.certificates.length} certificate{item.certificates.length === 1 ? "" : "s"}</span>}
-          </div>
         )}
-        {item.registration.manualReview && (
-          <div className="mt-4 flex gap-2 border-l-2 border-amber-500 pl-3 text-sm leading-6 text-amber-900">
-            <Clock3 className="mt-1 h-4 w-4 shrink-0" />
-            <p>An organiser is reviewing this payment. Do not register or pay again.</p>
-          </div>
+      </Card>
+      <div className="wallet-tools text-black/65">
+        {publicRecord && (
+          <Link viewTransition to={`/events/${event.slug}`}>
+            Event details <ChevronRight />
+          </Link>
         )}
-        {issue && (
-          <div className="mt-4 flex gap-2 border-l-2 border-amber-500 pl-3 text-sm leading-6 text-amber-900">
-            <AlertTriangle className="mt-1 h-4 w-4 shrink-0" />
-            <p>This registration is cancelled but still recorded as paid. An organiser needs to resolve the financial record.</p>
-          </div>
+        {publicRecord && !featured && !ended(item) && (
+          <a href={`/events/${event.slug}/calendar.ics`}>
+            <CalendarPlus />
+            Calendar
+          </a>
         )}
-        {item.privateAccess?.joinInstructions && (
-          <div className="mt-4 border-l-2 border-[#00629B] pl-3 text-sm leading-6 text-black/60">
-            {item.privateAccess.joinInstructions}
-          </div>
+        {item.registration.receiptAvailable && (
+          <a
+            href={`/registrations/${item.registration.id}/receipt.pdf`}
+            download
+          >
+            <ReceiptText />
+            Receipt
+          </a>
         )}
-        {item.cancellation.request?.status === "open" && (
-          <div className="mt-4 flex gap-2 border-l-2 border-amber-500 pl-3 text-sm leading-6 text-amber-900">
-            <Clock3 className="mt-1 h-4 w-4 shrink-0" />
-            <p>Your refund request is awaiting an organiser decision. Your paid registration remains active in the meantime.</p>
-          </div>
-        )}
-        {item.cancellation.request?.status === "accepted" && (
-          <div className="mt-4 flex gap-2 border-l-2 border-emerald-600 pl-3 text-sm leading-6 text-emerald-900">
-            <CheckCircle2 className="mt-1 h-4 w-4 shrink-0" />
-            <p>Your refund request was accepted. Your registration closes only when the refund is actually recorded.</p>
-          </div>
-        )}
-        <div className="mt-5 flex flex-wrap items-center gap-3">
-          <PrimaryAction item={item} />
-          {isPublicEventRecord(item) && (
-            <Link to={`/events/${item.event.slug}`} className="inline-flex min-h-11 items-center gap-1.5 px-1 text-xs font-bold text-black/65 transition hover:text-[#00629B]">
-              Event details <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          )}
-          {isPublicEventRecord(item) && (
-            <a href={`/events/${item.event.slug}/calendar.ics`} className="inline-flex min-h-11 items-center gap-1.5 px-1 text-xs font-bold text-black/65 transition hover:text-[#00629B]">
-              Calendar <CalendarPlus className="h-3.5 w-3.5" />
-            </a>
-          )}
-          {item.registration.ticketId && (item.privateAccess?.virtualJoinUrl || item.certificates.length > 0) && (
-            <Link to={`/ticket/${item.registration.ticketId}`} className="inline-flex min-h-11 items-center gap-1.5 px-1 text-xs font-bold text-black/65 transition hover:text-[#00629B]">
-              Ticket <Ticket className="h-3.5 w-3.5" />
-            </Link>
-          )}
-          {item.certificates[0] && !(item.ended || item.event.isArchived || item.event.status === "completed" || item.event.status === "cancelled") && (
-            <Link to={`/c/${item.certificates[0].verificationToken}`} className="inline-flex min-h-11 items-center gap-1.5 px-1 text-xs font-bold text-black/65 transition hover:text-[#00629B]">
-              Certificate <Award className="h-3.5 w-3.5" />
-            </Link>
-          )}
-          {item.registration.receiptAvailable && (
-            <a href={`/registrations/${item.registration.id}/receipt.pdf`} download className="inline-flex min-h-11 items-center gap-1.5 px-1 text-xs font-bold text-black/65 transition hover:text-[#00629B]">
-              Receipt <ReceiptText className="h-3.5 w-3.5" />
-            </a>
-          )}
-          {item.cancellation.allowed && !item.cancellation.request && !cancelled && (
-            <button type="button" onClick={() => onManageCancellation(item)} className="inline-flex min-h-11 items-center gap-1.5 px-1 text-xs font-bold text-black/58 transition hover:text-rose-700">
-              {item.cancellation.mode === "refund_request" ? "Request cancellation" : "Cancel registration"}
+        {item.cancellation.allowed &&
+          !item.cancellation.request &&
+          !cancelled && (
+            <button type="button" onClick={() => onManageCancellation(item)}>
+              {item.cancellation.mode === "refund_request"
+                ? "Request cancellation"
+                : "Cancel registration"}
             </button>
           )}
-        </div>
       </div>
-    </article>
+    </motion.article>
   );
 }
-
-function EventSection({ title, eyebrow, items, onManageCancellation }: { title: string; eyebrow: string; items: MyEventItem[]; onManageCancellation: (item: MyEventItem) => void }) {
-  if (!items.length) return null;
+function Welcome({ authenticated }: { authenticated: boolean }) {
   return (
-    <section className="mt-14">
-      <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-[#00629B]">{eyebrow}</p>
-      <h2 className="mt-2 text-4xl font-semibold tracking-[-0.055em]">{title}</h2>
-      <div className="mt-6">{items.map((item) => <EventCard key={`${item.event.id}-${item.registration.id}`} item={item} onManageCancellation={onManageCancellation} />)}</div>
-    </section>
+    <div className="wallet-welcome">
+      <TicketScene festival={false} />
+      <div className="wallet-copy">
+        <Ticket size={36} />
+        <h2>
+          {authenticated
+            ? "Your first ticket starts here."
+            : "Your tickets, in one place."}
+        </h2>
+        <p>
+          {authenticated
+            ? "Pick an event to get started. Your bookings and certificates will appear here."
+            : "Sign in with the Google account you used to register."}
+        </p>
+        <div className="wallet-buttons">
+          <Button asChild>
+            {authenticated ? (
+              <Link viewTransition to="/events">
+                Browse events <ArrowRight />
+              </Link>
+            ) : (
+              <a href="/auth/google?next=%2Fmy-events">
+                <LogIn />
+                Sign in with Google
+              </a>
+            )}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+function Wallet({
+  data,
+  festivalId,
+  asOf,
+  pending,
+  onLeave,
+  onCancel,
+}: {
+  data: MyEventsResponse;
+  festivalId?: string | null;
+  asOf: number;
+  pending: boolean;
+  onLeave: (id: string) => void;
+  onCancel: (item: MyEventItem) => void;
+}) {
+  const action = data.items.filter(needsAction);
+  const sorted = data.items
+    .filter((i) => !needsAction(i))
+    .sort((a, b) => Date.parse(a.event.date) - Date.parse(b.event.date));
+  const groups = {
+    upcoming: sorted.filter((i) => !ended(i)),
+    past: sorted.filter(ended).reverse(),
+  };
+  const [group, select] = useState<keyof typeof groups>(
+    groups.upcoming.length ? "upcoming" : "past",
+  );
+  const [search, find] = useState("");
+  const shown = groups[group].filter(({ event }) =>
+    [event.title, event.venue, event.society?.name]
+      .join(" ")
+      .toLowerCase()
+      .includes(search.trim().toLowerCase()),
+  );
+  function card(item: MyEventItem, featured = false) {
+    return (
+      <EventCard
+        key={item.registration.id}
+        item={item}
+        festival={item.event.id === festivalId}
+        featured={featured}
+        onManageCancellation={onCancel}
+      />
+    );
+  }
+  const first = groups.upcoming.find(validPass);
+  const offered = data.waitlist.filter((i) => i.entry.status === "offered");
+  const waiting = data.waitlist.filter((i) => i.entry.status !== "offered");
+  return (
+    <>
+      {offered.length > 0 && (
+        <WaitlistSection
+          items={offered}
+          pending={pending}
+          asOf={asOf}
+          onLeave={onLeave}
+        />
+      )}
+      {action.length > 0 && (
+        <section className="wallet-group">
+          <h2>Needs attention.</h2>
+          {action.map((i) => card(i))}
+        </section>
+      )}
+      {sorted.length > 0 && (
+        <section aria-label="My bookings">
+          <div className="wallet-filter">
+            <LayoutGroup id="booking-view">
+              <ToggleGroup.Root
+                className="wallet-switch"
+                type="single"
+                value={group}
+                aria-label="Filter events"
+                onValueChange={(next) => {
+                  if (next === "upcoming" || next === "past") {
+                    select(next);
+                    find("");
+                  }
+                }}
+              >
+                {(["upcoming", "past"] as const).map((key) => (
+                  <ToggleGroup.Item
+                    value={key}
+                    key={key}
+                    aria-label={
+                      key === "past" ? "Past events" : "Upcoming events"
+                    }
+                  >
+                    {group === key && (
+                      <motion.span
+                        className="wallet-ink"
+                        layoutId="active"
+                        transition={spring}
+                      />
+                    )}
+                    {key === "past" ? "Past" : "Upcoming"}{" "}
+                    <span aria-hidden="true">
+                      <AnimatedCounter value={groups[key].length} />
+                    </span>
+                  </ToggleGroup.Item>
+                ))}
+              </ToggleGroup.Root>
+            </LayoutGroup>
+            {groups[group].length >= 4 && (
+              <label>
+                <Search />
+                <Input
+                  type="search"
+                  value={search}
+                  onChange={(e) => find(e.target.value)}
+                  aria-label="Search events"
+                  placeholder="Search events"
+                />
+              </label>
+            )}
+          </div>
+          <p className="sr-only" role="status">
+            {shown.length} {group} events
+          </p>
+          <AnimatePresence initial={false} mode="wait">
+            <motion.div
+              key={group}
+              variants={lift}
+              initial="rest"
+              animate="show"
+              exit={{ opacity: 0, transition: { duration: 0.09 } }}
+            >
+              {shown.length === 0 && (
+                <div className="wallet-empty">
+                  <CalendarDays />
+                  <h2>
+                    {search
+                      ? "No matching events."
+                      : group === "past"
+                        ? "No past events yet."
+                        : "No upcoming events."}
+                  </h2>
+                  {search ? (
+                    <Button variant="outline" onClick={() => find("")}>
+                      Clear search
+                    </Button>
+                  ) : group === "past" ? (
+                    <p>
+                      Attendance and certificates will appear here after your
+                      events.
+                    </p>
+                  ) : (
+                    <Link viewTransition to="/events">Browse events →</Link>
+                  )}
+                </div>
+              )}
+              {shown.map((i) => card(i, i === first))}
+            </motion.div>
+          </AnimatePresence>
+        </section>
+      )}
+      {waiting.length > 0 && (
+        <WaitlistSection
+          items={waiting}
+          pending={pending}
+          asOf={asOf}
+          onLeave={onLeave}
+        />
+      )}
+    </>
   );
 }
 export default function MyEventsPage() {
-  const { authenticated, data } = useLoaderData<typeof loader>();
-  const fetcher = useFetcher<{ ok: boolean; message?: string; error?: string }>();
-  const [cancellationItem, setCancellationItem] = useState<MyEventItem | null>(null);
+  const result = useLoaderData<typeof loader>();
+  const { authenticated, data } = result;
+  const fetcher = useFetcher<{
+    ok: boolean;
+    message?: string;
+    error?: string;
+  }>();
+  const [cancellationItem, setCancellationItem] = useState<MyEventItem | null>(
+    null,
+  );
+  const [leave, setLeave] = useState("");
   const pending = fetcher.state !== "idle";
-
-  const items = data?.items || [];
-  const waitlist = data?.waitlist || [];
-  const offeredWaitlist = waitlist.filter((item) => item.entry.status === "offered");
-  const action = items.filter(needsAction);
-  const actionIds = new Set(action.map((item) => item.registration.id));
-  const upcoming = items.filter((item) => !item.ended && !item.event.isArchived && item.event.status !== "completed" && item.event.status !== "cancelled" && item.registration.status !== "cancelled" && !actionIds.has(item.registration.id));
-  const past = items.filter((item) => (item.ended || item.event.isArchived || item.event.status === "completed" || item.event.status === "cancelled" || item.registration.status === "cancelled") && !actionIds.has(item.registration.id));
-
-  const submit = (fields: Record<string, string>) => {
-    const body = new FormData();
-    for (const [key, value] of Object.entries(fields)) body.set(key, value);
-    fetcher.submit(body, { method: "post" });
-  };
-
   return (
     <>
       <Navbar />
-      <main className="min-h-screen bg-[#f4f2ed] text-[#111315] selection:bg-[#00629B] selection:text-white">
-      <section className="border-b border-black/10 bg-[#07121f] text-white">
-        <div className="mx-auto max-w-[1200px] px-5 pb-12 pt-16 sm:px-8 sm:pt-20 md:pt-24 lg:px-12 lg:pb-16 lg:pt-32">
-          <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-[#58c6ff]">Attendee record</p>
-          <h1 className="mt-4 max-w-4xl text-5xl font-semibold leading-[0.9] tracking-[-0.065em] sm:text-7xl">Your events, in one place.</h1>
-          <p className="mt-6 max-w-2xl text-sm leading-6 text-white/50 sm:text-base">Tickets, payments, attendee access, attendance and certificates stay available after you leave an event page.</p>
-        </div>
-      </section>
-      <div className="mx-auto max-w-[1200px] px-5 py-10 sm:px-8 lg:px-12 lg:py-14">
-        {fetcher.data?.error && (
-          <p role="alert" className="mb-6 border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800">{fetcher.data.error}</p>
-        )}
-        {fetcher.data?.ok && fetcher.data.message && (
-          <p className="mb-6 border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900">{fetcher.data.message}</p>
-        )}
-        {!authenticated ? (
-          <div className="border-y border-black/15 py-14">
-            <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-[#00629B]">Sign in required</p>
-            <h2 className="mt-3 max-w-2xl text-4xl font-semibold tracking-[-0.055em]">Use your Sahrdaya account to open your attendee record.</h2>
-            <p className="mt-4 max-w-xl text-sm leading-6 text-black/58">Sign in from the navigation above. Only registrations linked to your account are shown here.</p>
+      <MotionConfig reducedMotion="user">
+        <main className="wallet-page">
+          <div className="wallet-inner">
+            <header className="wallet-title">
+              <h1>
+                My events<span>.</span>
+              </h1>
+              {(!data || data.items.length + data.waitlist.length > 0) && (
+                <Button asChild variant="outline">
+                  <Link viewTransition to="/events">
+                    Browse events <ArrowUpRight />
+                  </Link>
+                </Button>
+              )}
+            </header>
+            {fetcher.data?.error && (
+              <p role="alert" className="mb-5 text-rose-800">
+                {fetcher.data.error}
+              </p>
+            )}
+            {fetcher.data?.ok && (
+              <p role="status" className="mb-5 text-emerald-800">
+                {fetcher.data.message}
+              </p>
+            )}
+            {!authenticated || (!data.items.length && !data.waitlist.length) ? (
+              <Welcome authenticated={authenticated} />
+            ) : (
+              <Wallet
+                data={data}
+                festivalId={result.festivalId}
+                asOf={result.asOf}
+                pending={pending}
+                onLeave={setLeave}
+                onCancel={setCancellationItem}
+              />
+            )}
+            <CancellationDialog
+              item={cancellationItem}
+              pending={pending}
+              onClose={() => setCancellationItem(null)}
+              onSubmit={(reason) => {
+                if (!cancellationItem || pending) return;
+                fetcher.submit(
+                  {
+                    intent: "cancel",
+                    registrationId: cancellationItem.registration.id,
+                    reason,
+                  },
+                  { method: "post" },
+                );
+                setCancellationItem(null);
+              }}
+            />
+            <Dialog
+              open={!!leave}
+              onOpenChange={(open) => {
+                if (!open) setLeave("");
+              }}
+            >
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Leave the waitlist?</DialogTitle>
+                  <DialogDescription>
+                    You’ll lose your place and any reserved seat for{" "}
+                    {
+                      data?.waitlist.find((i) => i.event.id === leave)?.event
+                        .title
+                    }
+                    .
+                  </DialogDescription>
+                </DialogHeader>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setLeave("")}>
+                    Keep my place
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    disabled={pending}
+                    onClick={() => {
+                      if (!leave || pending) return;
+                      fetcher.submit(
+                        { intent: "leave-waitlist", eventId: leave },
+                        { method: "post" },
+                      );
+                      setLeave("");
+                    }}
+                  >
+                    Leave waitlist
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
           </div>
-        ) : items.length === 0 && waitlist.length === 0 ? (
-          <div className="border-y border-black/15 py-14">
-            <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-[#00629B]">No registrations yet</p>
-            <h2 className="mt-3 text-4xl font-semibold tracking-[-0.055em]">Your first event will appear here.</h2>
-            <Link to="/events" className="mt-7 inline-flex min-h-11 items-center gap-2 font-bold text-[#00629B]">Browse events <ArrowRight className="h-4 w-4" /></Link>
-          </div>
-        ) : (
-          <>
-            <div className="grid gap-4 border-b border-black/10 pb-8 sm:grid-cols-2 lg:grid-cols-4">
-              <div><p className="text-[9px] font-bold uppercase tracking-[0.18em] text-black/58">Action needed</p><p className="mt-2 text-3xl font-semibold tracking-[-0.05em]">{action.length + offeredWaitlist.length}</p></div>
-              <div><p className="text-[9px] font-bold uppercase tracking-[0.18em] text-black/58">Waitlist</p><p className="mt-2 text-3xl font-semibold tracking-[-0.05em]">{waitlist.length}</p></div>
-              <div><p className="text-[9px] font-bold uppercase tracking-[0.18em] text-black/58">Upcoming</p><p className="mt-2 text-3xl font-semibold tracking-[-0.05em]">{upcoming.length}</p></div>
-              <div><p className="text-[9px] font-bold uppercase tracking-[0.18em] text-black/58">Past</p><p className="mt-2 text-3xl font-semibold tracking-[-0.05em]">{past.length}</p></div>
-            </div>
-            <WaitlistSection items={waitlist} leavingId={pending ? "" : ""} onLeave={(eventId) => submit({ intent: "leave-waitlist", eventId })} />
-            <EventSection eyebrow="Needs your attention" title="Action needed." items={action} onManageCancellation={setCancellationItem} />
-            <EventSection eyebrow="What’s ahead" title="Upcoming." items={upcoming} onManageCancellation={setCancellationItem} />
-            <EventSection eyebrow="Your history" title="Past events." items={past} onManageCancellation={setCancellationItem} />
-          </>
-        )}
-      </div>
-      <CancellationDialog
-        item={cancellationItem}
-        pending={pending}
-        onClose={() => setCancellationItem(null)}
-        onSubmit={(reason) => {
-          if (!cancellationItem) return;
-          submit({ intent: "cancel", registrationId: cancellationItem.registration.id, reason });
-          setCancellationItem(null);
-        }}
-      />
-      </main>
+        </main>
+      </MotionConfig>
       <Footer />
     </>
   );

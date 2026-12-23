@@ -44,13 +44,17 @@ export function festivalNavigation(host: HTMLElement, signal: AbortSignal, quiet
     const top = from + target.getBoundingClientRect().top - offset;
     const end = Math.max(0, Math.min(top, document.documentElement.scrollHeight - innerHeight));
     const distance = end - from;
-    const duration = Math.min(1250, 420 + Math.sqrt(Math.abs(distance)) * 10);
+    const duration = Math.min(1580, 270 + Math.sqrt(Math.abs(distance)) * 13);
     const start = performance.now();
+    const initialHeight = document.documentElement.scrollHeight;
     function step(now: number) {
       const t = quiet() || Math.abs(distance) < 2 ? 1 : Math.min(1, Math.max(0, (now - start) / duration));
-      // Quintic smoothstep: start and finish with zero velocity and acceleration.
-      const eased = t * t * t * (10 + t * (-15 + 6 * t));
-      window.scrollTo({ top: from + distance * eased, behavior: "instant" });
+      // Cosine easing limits peak velocity on the long flight to the arcade.
+      // Recalculate when lazy content changes how far there is to travel.
+      const eased = .5 - Math.cos(t * Math.PI) / 2;
+      const shifted = document.documentElement.scrollHeight !== initialHeight;
+      const destination = shifted || t === 1 ? window.scrollY + target.getBoundingClientRect().top - offset : end;
+      window.scrollTo({ top: from + (destination - from) * eased, behavior: "instant" });
       if (t < 1) frame = requestAnimationFrame(step);
       else {
         frame = 0;

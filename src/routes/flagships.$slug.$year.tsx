@@ -38,7 +38,7 @@ export default function FlagshipEditionPage() {
         <span aria-hidden="true">/</span><span aria-current="page">{edition.year}</span>
       </nav>
       <header className="mb-8 mt-5 border-b border-slate-300 pb-8 sm:pb-12">
-        <p className={flagshipLabelClass}>{edition.year} / {edition.recordType === "programme" ? "Programme archive" : "Event story"}</p>
+        <p className={flagshipLabelClass}>{edition.year} {edition.recordType === "programme" ? "Programme archive" : "Event story"}</p>
         <h1 className="mt-5 max-w-5xl text-[clamp(2.7rem,7vw,6rem)] font-black leading-[1.02] tracking-[-0.06em]">{edition.title}</h1>
         <p className="mt-5 text-lg font-medium text-ieee-blue">{edition.date}</p>
         {edition.recordType === "programme" && <p className="mt-4 max-w-2xl text-sm leading-7 text-slate-600">Explore the workshops and sessions announced in the Altair 2.0 brochure.</p>}

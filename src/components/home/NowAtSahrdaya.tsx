@@ -68,7 +68,7 @@ export function NowAtSahrdaya({ events, societies, upcomingCount, pastCount, soc
               <div className="absolute inset-0"><EventVisual event={lead} /></div>
               <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-black/5" />
               <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-4 p-5 font-mono text-[8px] font-semibold uppercase tracking-[0.18em] text-white/65 sm:p-7">
-                <span>Next / 01</span>
+                <span>Up next</span>
                 <span>{lead.registrationAvailable ? "Registration open" : "Programme entry"}</span>
               </div>
               <div className="absolute inset-x-0 bottom-0 p-5 sm:p-7 lg:p-8">
@@ -85,7 +85,7 @@ export function NowAtSahrdaya({ events, societies, upcomingCount, pastCount, soc
 
             <aside className="flex flex-col rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
               <div className="flex items-center justify-between border-b border-gray-100 pb-4">
-                <p className="font-pixel text-[10px] text-gray-700">UPCOMING / {String(upcomingCount).padStart(2, "0")}</p>
+                <p className="font-pixel text-[10px] text-gray-700">UPCOMING {String(upcomingCount).padStart(2, "0")}</p>
                 <span className="font-mono text-[8px] font-semibold uppercase tracking-[0.16em] text-gray-600">Live programme</span>
               </div>
               <ol className="grow">

@@ -1,0 +1,206 @@
+.infinia3 article#post {
+  grid-template-columns: minmax(0, 0.71fr) minmax(0, 1.29fr);
+  grid-template-areas: "title picture" "editor picture";
+  grid-template-rows: auto auto;
+  gap: 1.5rem clamp(32px, 6vw, 100px);
+  align-items: center;
+  background:
+    radial-gradient(ellipse at 77% 50%, #34224b80, transparent 54%),
+    var(--space);
+  padding-block: clamp(40px, 7vw, 110px) clamp(96px, 10vw, 180px);
+}
+.infinia3 #post #postTitle {
+  grid-area: title;
+  margin: 0;
+  align-self: end;
+  font-size: clamp(38px, 4.35vw, 68px);
+  line-height: 1.1;
+}
+.infinia3 #post .write {
+  grid-area: editor;
+  align-self: start;
+  min-width: 0;
+}
+.infinia3 article#post #card {
+  grid-area: picture;
+  transform: rotate(1.2deg);
+  height: auto;
+  box-shadow:
+    0 2px #cfae93,
+    0 4px #907a77,
+    0 28px 48px #0008;
+  outline: 0;
+  aspect-ratio: 3/2;
+}
+.infinia3 #post .write .buttons {
+  gap: 0.55rem;
+  flex-wrap: wrap;
+  padding: 0 0 0.25rem;
+}
+.infinia3 #post .write .buttons button {
+  font-size: 0.92rem;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  color: var(--muted);
+  padding: 0.25rem 0.55rem;
+  border: 1px solid transparent;
+  min-height: 44px;
+}
+.infinia3 #post .write .buttons button:hover {
+  color: var(--highlight);
+}
+.infinia3 #post .write .buttons button[aria-pressed="true"] {
+  border-color: var(--violet);
+  color: var(--text);
+  background: #231a35;
+}
+.infinia3 #post .write .buttons button:before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  clip-path: polygon(
+    0 3px,
+    3px 3px,
+    3px 0,
+    calc(100% - 3px) 0,
+    calc(100% - 3px) 3px,
+    100% 3px,
+    100% calc(100% - 3px),
+    calc(100% - 3px) calc(100% - 3px),
+    calc(100% - 3px) 100%,
+    3px 100%,
+    3px calc(100% - 3px),
+    0 calc(100% - 3px)
+  );
+  background: linear-gradient(#6865b1, #ffbc95 76%, #a45683 76%);
+}
+.infinia3 #post .buttons button:nth-child(2):before {
+  background: linear-gradient(#512780, #ff8e59 76%, #753d80 76%);
+}
+.infinia3 #post .buttons button:nth-child(3):before {
+  background:
+    radial-gradient(circle at 70% 30%, #ffe2b6 13%, transparent 14%),
+    linear-gradient(#211855, #846bdc);
+}
+.infinia3 #post .buttons #nova:before {
+  background: linear-gradient(40deg, #3085ca, #90ffcf, #483696);
+}
+.infinia3 #post .buttons #orbit:before {
+  background: linear-gradient(40deg, #9135a2, #eeaae6, #ff8f78);
+}
+.infinia3 #post .write label {
+  margin: 1.15rem 0 0.15rem;
+  color: var(--accent);
+}
+.infinia3 #post .write input#sign {
+  display: block;
+  box-sizing: border-box;
+  background: transparent;
+  color: var(--text);
+  width: 100%;
+  font:
+    400 1.6rem Caveat,
+    cursive;
+  border: 0;
+  border-bottom: 1px solid #b99afb69;
+  border-radius: 0;
+  padding: 0.3rem 0.1rem;
+  min-height: 46px;
+}
+.infinia3 #post .write input#sign::placeholder {
+  color: #bbb0cd;
+  opacity: 1;
+}
+.infinia3 #post .write input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.infinia3 #post .postActions {
+  display: flex;
+  gap: 1.3rem;
+  margin-top: 1.85rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.infinia3 #post .postActions #download {
+  gap: 1rem;
+  min-height: 48px;
+}
+.infinia3 #post .write p#cardFeedback {
+  margin: 0.55rem 0 0;
+  min-height: 1.4em;
+  font: 12px var(--mono);
+  color: var(--muted);
+}
+@media (max-width: 900px) {
+  .infinia3 article#post {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "title" "picture" "editor";
+    justify-items: center;
+    gap: 1.6rem;
+    padding-inline: 6vw;
+  }
+  .infinia3 article#post #card {
+    max-width: 570px;
+    transform: rotate(0deg);
+  }
+  .infinia3 #post .write {
+    width: min(100%, 500px);
+  }
+  .infinia3 #post .write .buttons {
+    justify-content: center;
+    gap: 0.2rem;
+  }
+  .infinia3 #post .write .buttons button {
+    gap: 0.32rem;
+    font-size: 0.86rem;
+    padding: 0.24rem 0.4rem;
+  }
+  .infinia3 #post .write label {
+    margin-top: 0.65rem;
+  }
+  .infinia3 #post .postActions {
+    margin-top: 1.25rem;
+  }
+  .infinia3 #post .postActions #download {
+    justify-content: center;
+    flex: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .infinia3:not(.quiet) article#post #card {
+    transition: transform 0.38s ease-out;
+  }
+  .infinia3:not(.quiet) article#post #card:hover {
+    transform: rotate(0deg) translateY(-5px);
+  }
+}
+
+.infinia3:not(.enhanced) #post .write {
+  visibility: hidden;
+}
+.infinia3 #post .write {
+  container-type: inline-size;
+  width: 100%;
+}
+@media (max-width: 900px) {
+  .infinia3 #post .write {
+    max-width: 500px;
+  }
+}
+@container (max-width: 34rem) {
+  .infinia3 #post .write .buttons:has(:is(#nova, #orbit):not([hidden])) {
+    gap: 0.1rem;
+    justify-content: space-between;
+  }
+  .infinia3 #post .write .buttons:has(:is(#nova, #orbit):not([hidden])) button {
+    flex: 1 0 44px;
+    flex-direction: column;
+    gap: 5px;
+    padding: 0.4rem 0.1rem;
+    font-size: clamp(0.75rem, 3.8cqi, 0.92rem);
+  }
+}

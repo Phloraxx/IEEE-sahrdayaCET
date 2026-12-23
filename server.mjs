@@ -52,6 +52,10 @@ app.use((req, res, next) => {
   res.redirect(301, `${canonical}${url.search}`);
 });
 app.use(compression());
+app.use(["/sw.js", "/offline.html", "/site.webmanifest"], (_req, res, next) => {
+  res.setHeader("Cache-Control", "no-cache");
+  next();
+});
 app.use(
   posix.join(build.publicPath, "assets"),
   express.static(join(build.assetsBuildDirectory, "assets"), {

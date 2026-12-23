@@ -140,7 +140,7 @@ function PhotoStrip({
       <header>
         <div>
           <small className="ev-index">
-            {albums.length} albums / {photos.length} photos
+            {albums.length} albums, {photos.length} photos
           </small>
           <h2>In pictures.</h2>
         </div>
@@ -197,7 +197,7 @@ export function FieldNotes() {
       <section className="ev-section ev-cinema">
         <header>
           <div>
-            <small className="ev-index">Short films / 01 — 06</small>
+            <small className="ev-index">Short films</small>
             <h2>In motion.</h2>
           </div>
         </header>

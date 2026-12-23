@@ -8,7 +8,9 @@ test.describe("Infinia showcase and independent Altair archive", () => {
       await page.goto("/infinia");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Beyond boundaries. Into possibilities.");
       await expect(page.getByRole("heading", { name: "Meet me at Sahrdaya." })).toBeVisible();
-      await expect(page.getByRole("heading", { name: "Hands-on workshops." })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "The lab opens soon." })).toBeVisible();
+      await expect(page.locator("#announce")).toHaveText("Artist and speaker lineups coming soon.");
+      await expect(page.locator("#end")).toContainText("Dates and pass details coming soon.");
       await expect(page.locator(".dayFallback h3")).toHaveText(["Day 01", "Day 02"]);
       await expect(page.locator("video, #timeline, .infinia-stat-grid")).toHaveCount(0);
       await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://ieeesahrdaya.com/infinia");
@@ -65,10 +67,12 @@ test.describe("Infinia showcase and independent Altair archive", () => {
     await expect(page.locator('#agenda .session')).toHaveCount(4);
     await page.locator('#agenda a[href="#workshop"]').click();
     await expect(page.locator('#workshop')).toBeFocused();
-    await page.locator('#enlarge').click();
-    await expect(page.locator('#os')).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(page.locator('#enlarge')).toBeFocused();
+    await expect(page.locator("#decode")).toHaveAccessibleName("The lab opens soon.");
+    await expect(page.locator("#os, #enlarge")).toHaveCount(0);
+    await page.locator("#saveLab").focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#saveLab")).toBeFocused();
+    await expect(page.locator("#workshopNote")).toHaveText(/No seat reserved/);
   });
 
   test("a programme link stays aligned as the campus and session cards load", async ({ page }) => {
@@ -130,7 +134,7 @@ test.describe("Infinia showcase and independent Altair archive", () => {
     await expect(page.locator(".infinia-video-chapter video")).toHaveCount(0);
     await expect.poll(() => car.evaluate(element => !(element as HTMLVideoElement).paused)).toBe(true);
     await expect.poll(() => car.evaluate(element => [(element as HTMLVideoElement).videoWidth, (element as HTMLVideoElement).videoHeight])).toEqual([1080, 1920]);
-    await expect(hero.getByText("Lanterns · RC cars · Flight / TechX Infinia, 2024", { exact: true })).toBeVisible();
+    await expect(hero.getByText("Lanterns, RC cars and flight at TechX Infinia, 2024", { exact: true })).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, 180));
     await expect.poll(() => hero.locator(".infinia-scene-progress span").evaluate(element => new DOMMatrixReadOnly(getComputedStyle(element).transform).a)).toBeGreaterThan(.2);
     expect(await hero.locator(".infinia-hero-stage").evaluate(element => Math.round(element.getBoundingClientRect().top))).toBe(0);
@@ -464,25 +468,97 @@ test.describe("Infinia showcase and independent Altair archive", () => {
   });
 });
 
-test("festival shortcut clears both navigation rows and the hero at every breakpoint", async ({page})=>{
+test("homepage uses the festival silhouette in dark purple without changing the festival page", async ({page})=>{
   await page.emulateMedia({reducedMotion:"reduce"});
-  await page.goto("/infinia");
-  const action=page.getByRole("link",{name:"Festival updates"});
-  await expect(action).toBeVisible();
-  for(const [width,height] of [[320,568],[390,844],[430,932],[667,375],[768,1024],[1024,768],[1440,960]] as const){
+  const style = (selector:string)=>page.locator(selector).evaluate(el=>{
+    const css=getComputedStyle(el);
+    return [css.fontFamily,css.fontWeight,css.fontSize,css.clipPath,css.gap,css.paddingInline,el.querySelector('path')?.getAttribute('d')];
+  });
+  await page.goto('/');
+  const cta=page.locator('.festival-action');
+  await expect(cta).toHaveAttribute('href','/infinia');
+  for(const [width,height] of [[320,568],[390,844],[430,932],[768,1024],[1440,960]] as const){
     await page.setViewportSize({width,height});
-    await page.evaluate(()=>document.fonts.ready);
-    const overlap=await action.evaluate(a=>{
-      const box=a.getBoundingClientRect();
-      const problems=Array.from(document.querySelectorAll("#start header img, #start header nav, #start h1, #start .go, .branch-nav")).filter(n=>{
-        const b=n.getBoundingClientRect();
-        return b.width && b.height && b.right>box.left && b.left<box.right && b.bottom>box.top && b.top<box.bottom;
-      }).map(n=>n.tagName);
-      if(box.left<0||box.right>innerWidth||box.top<0||box.bottom>innerHeight)problems.push("outside viewport");
-      return problems;
-    });
-    expect(overlap,`${width}×${height}`).toEqual([]);
+    await expect(cta).toBeInViewport({ratio:1});
   }
-  await action.click();
-  await expect(page.locator('#festival-news')).toBeInViewport();
+  await expect(cta).toHaveCSS('background-color','rgb(87, 49, 166)');
+  await expect(cta).toHaveCSS('color','rgb(255, 255, 255)');
+  await expect(cta).toHaveCSS('min-height','48px');
+  await expect(cta.locator('svg')).toHaveCSS('rotate','-90deg');
+  const before=await style('.festival-action');
+  await cta.hover();
+  await expect(cta).toHaveCSS('background-color','rgb(65, 33, 126)');
+  const hovered=await style('.festival-action');
+  await cta.click(); await page.mouse.move(0,0); await page.keyboard.press('Escape');
+  await expect(page.locator('#start .go')).toBeAttached();
+  await expect(page.locator('#start .go')).toHaveCSS('background-color','rgb(214, 195, 255)');
+  await expect.poll(()=>style('#start .go')).toEqual(before);
+  await page.locator('#start .go').hover();
+  await expect.poll(()=>style('#start .go')).toEqual(hovered);
+  await expect(page.getByText('Festival updates',{exact:true})).toHaveCount(0);
+  await expect(page.locator('#festival-news')).toHaveCount(0);
+});
+
+test("Flight Plan cycles the exact stage palettes and keeps workshop saves separate from seats", async ({page}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/infinia#live");
+  await expect(page.locator(".infinia3.enhanced")).toBeAttached();
+  const colours = () => page.locator("#show").evaluate((canvas: HTMLCanvasElement) => {
+    const context = canvas.getContext("2d")!;
+    return ([[141, 28], [140, 27], [113, 92]] as const).map(([x, y]) =>
+      Array.from(context.getImageData(x,y,1,1).data.slice(0,3)).map(v=>v.toString(16).padStart(2,"0")).join(""));
+  });
+  const violet = ["a370fd", "6c33c8", "f8deff"];
+  await expect.poll(colours).toEqual(violet);
+  for (const expected of [["f297cf", "984bcd", "ffcf9f"], ["a6f7ed", "614bdf", "edf8ff"], violet]) {
+    await page.locator("#lights").click();
+    await expect.poll(colours).toEqual(expected);
+  }
+  await expect(page.locator("#announce")).toHaveText("Artist lineup coming soon.");
+  await page.getByRole("button", { name: "Speakers", exact: true }).click();
+  await expect(page.locator("#announce")).toHaveText("Speaker lineup coming soon.");
+  await expect(page.locator("#fly")).toBeHidden();
+  await expect(page.locator("#headline")).toHaveText("Tune in.");
+  await page.getByRole("button", { name: "Artists", exact: true }).click();
+  await expect(page.locator("#headline")).toHaveText("Turn it up.");
+  await expect(page.locator("#announce")).toHaveText("Artist lineup coming soon.");
+  await expect(page.locator("#workshop")).not.toContainText(/prompt|warm-up|folder/i);
+  await expect(page.locator("#saveLab")).toHaveAttribute("aria-pressed", "false");
+  await page.locator("#saveLab").click();
+  await expect(page.locator("#workshopNote")).toHaveText(/No seat reserved/);
+  await page.locator("#days .switch button").last().click();
+  await expect(page.locator('.keep[data-id="1-1"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".infinia3")).not.toContainText(/proposed|provisional|tentative|10 AM – 1 PM/i);
+});
+
+test("Pip arcs across the valley and lands over the paths without a reverse-scroll trail", async ({page}) => {
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  await page.goto("/infinia#start");
+  await expect(page.locator(".infinia3.enhanced")).toBeAttached();
+  const scroll = (fraction:number) => page.evaluate(v => scrollTo({top:document.querySelector<HTMLElement>("#start")!.offsetHeight * v, behavior:"instant"}),fraction);
+  const angle = () => page.locator("#fly").evaluate(el => new DOMMatrix(getComputedStyle(el).transform).b);
+  await scroll(0.49);
+  await expect.poll(angle).toBeGreaterThan(0.23);
+  await scroll(1);
+  await expect.poll(angle).toBeCloseTo(0);
+  const gap = await page.evaluate(()=>document.querySelector("#paths")!.getBoundingClientRect().top-document.querySelector("#fly")!.getBoundingClientRect().bottom);
+  expect(gap).toBeCloseTo(10,0);
+  await scroll(0);
+  await expect(page.locator("#fly")).toBeHidden();
+});
+
+
+test("the registration invitation offers a real archive and contact, not checkout", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/infinia#end");
+  await expect(page.locator(".infinia3.enhanced")).toBeAttached();
+  await expect(page.locator(".coordinates")).toContainText(/tech fest /i);
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /tech fest in Kodakara/i);
+  await expect(page.locator("#end")).toBeInViewport();
+  const invitation = page.locator("#registration");
+  await expect(invitation).toContainText("Dates and pass details coming soon.");
+  await expect(invitation.locator("input, button, form")).toHaveCount(0);
+  await expect(invitation.getByRole("link", { name: /Contact organisers/ })).toHaveAttribute("href", "mailto:ieee@sahrdaya.ac.in");
+  await invitation.getByRole("link", { name: /Explore INFINIA 2.0/ }).click();
+  await expect(page).toHaveURL(/infinia\/2025$/);
 });

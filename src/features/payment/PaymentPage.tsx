@@ -441,7 +441,7 @@ export default function PaymentPage({ registrationId, initialSession, whatsappUr
             <p className="mt-3 text-sm font-semibold text-slate-700" role="status">{REFUND_STATUS[session.refundStatus]}</p>
           )}
           <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-slate-600">
-            Your place is confirmed. Save your ticket and join the attendee group for event updates.
+            Your place is confirmed. Find your ticket and receipt in My Events.
           </p>
           <div className="mx-auto mt-8 grid w-full max-w-md gap-3 px-4 sm:px-0">
             {successWhatsappUrl && (
@@ -512,7 +512,7 @@ export default function PaymentPage({ registrationId, initialSession, whatsappUr
     return (
       <PaymentShell>
         <div className="grid w-full items-stretch gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(400px,500px)] lg:gap-7">
-          <EventVisual session={session} reduceMotion={Boolean(reduceMotion)} />
+          <EventVisual expired session={session} reduceMotion={Boolean(reduceMotion)} />
           <section className="flex flex-col justify-center border-y border-black/12 py-8 text-center sm:py-10">
             <PaymentProgress />
             <Clock3 className="mx-auto mt-10 h-11 w-11 text-amber-500" />

@@ -25,6 +25,7 @@ export type FestivalEvent = EventRow & {
   finance_approval_status: string;
   registered_count: number;
   waitlist_reserved_count: number;
+  check_in_enabled: number;
   checked_in_count: number;
 };
 export type Track = {
@@ -69,10 +70,10 @@ export async function getEdition(eventId?: string) {
     )
   ).rows[0];
 }
-export async function published(id: string, now: number) {
+async function bookingDisclosures(id: string, now: number) {
   return (
     await query<{ section: string; copy: string }>(
-      `SELECT section,copy FROM festival_content WHERE edition=? AND visibility='public' AND approved_by IS NOT NULL
+      `SELECT section,copy FROM festival_content WHERE edition=? AND section IN ('Pass terms','Eligibility') AND visibility='public' AND approved_by IS NOT NULL
     AND (state='published' OR (state='scheduled' AND publish_at<=?)) ORDER BY updated_at DESC,id`,
       [id, new Date(now).toISOString()],
     )
@@ -82,7 +83,7 @@ export async function readiness(e: Edition, now: number) {
   const event = (
     await query<FestivalEvent>("SELECT * FROM events WHERE id=?", [e.event_id])
   ).rows[0];
-  const released = await published(e.id, now);
+  const released = await bookingDisclosures(e.id, now);
   const missing: string[] = [];
   if (!event) missing.push("Link the canonical event");
   else {

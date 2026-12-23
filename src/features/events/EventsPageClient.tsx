@@ -1,4 +1,3 @@
-import {FestivalAction} from "@/features/infinia/Action";
 import { useEffect, useRef, useState } from "react";
 import { Link, useRevalidator, useSearchParams } from "react-router";
 import {
@@ -58,7 +57,7 @@ function Entry({
   const art = resolveEventArtwork(event);
 
   return (
-    <Link className="ev-entry" to={`/events/${event.slug}`}>
+    <Link viewTransition className="ev-entry" to={`/events/${event.slug}`}>
       <Poster
         src={art?.src}
         label={event.society?.slug.toUpperCase() || "IEEE"}
@@ -187,7 +186,7 @@ function Archive({
       <header>
         <div>
           <small className="ev-index">
-            IEEE Sahrdaya {years.length > 0 && ` / ${years.at(-1)}`}
+            {years.at(-1)}
             {years.length > 1 && ` — ${years[0]}`}
           </small>
           <h2 id="archive-heading">
@@ -341,7 +340,6 @@ export default function EventsPageClient({
           <Signal />
           <Explore upcoming={next.length > 0} />
         </div>
-        <FestivalAction placement="events"/>
         <div className="ev-wrap">
           {next.length > 0 && (
             <section className="ev-section" id="upcoming">

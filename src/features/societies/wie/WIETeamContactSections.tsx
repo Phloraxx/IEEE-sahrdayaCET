@@ -150,7 +150,7 @@ export function WIETeamContactSections({
           <div className="grid gap-8 lg:grid-cols-[.65fr_1.35fr] lg:items-end">
             <div>
               <p className="font-pixel text-[8px] leading-relaxed tracking-[0.18em] text-[#7a2d8d]">
-                04 / PEOPLE
+                PEOPLE
               </p>
               <h2 className="mt-5 font-display text-6xl uppercase leading-[0.9] tracking-tight text-[#211326] sm:text-8xl">
                 The team behind the work
@@ -296,7 +296,7 @@ export function WIETeamContactSections({
         <div className="mx-auto grid max-w-7xl min-w-0 gap-12 px-5 sm:px-8 lg:grid-cols-[1fr_.8fr] lg:items-end">
           <div className="min-w-0">
             <p className="max-w-full break-words font-pixel text-[7px] leading-relaxed tracking-[0.14em] text-white/80 sm:text-[8px] sm:tracking-[0.18em]">
-              05 / CONTACT AND COLLABORATION
+              CONTACT AND COLLABORATION
             </p>
             <h2 className="mt-6 max-w-[12ch] font-display text-[clamp(3rem,6vw,6.5rem)] uppercase leading-[0.86] tracking-[-0.025em]">
               Let’s build something meaningful.

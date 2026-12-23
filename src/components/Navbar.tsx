@@ -1,7 +1,8 @@
-import {useCampaign} from "@/features/infinia/Action";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigation } from "react-router";
 import {
+  Download,
+  Search,
   BadgeCheck,
   Building2,
   ReceiptText,
@@ -45,6 +46,7 @@ const mobileHelpItems = [
   { label: "Contact & support", short: "Contact", href: "/contact", Glyph: MessageCircle },
   { label: "Verify a certificate", short: "Verify", href: "/verify", Glyph: BadgeCheck },
   { label: "Programme fees", short: "Fees", href: "/pricing", Glyph: ReceiptText },
+  { label: "Install website", short: "Install", href: "/install", Glyph: Download },
   { label: "About the branch", short: "About", href: "/about", Glyph: Building2 },
 ] as const;
 
@@ -71,7 +73,6 @@ export default function Navbar() {
   const { pathname, hash } = useLocation();
   const [navHidden, setNavHidden] = useState(false);
   const { user, status, hasWorkspace, workspacePath, signOut } = useAuth();
-  const {action:festival}=useCampaign();
   const authenticatedUser = status === "authenticated" ? user : null;
   const loading = status === "loading";
 
@@ -214,11 +215,11 @@ export default function Navbar() {
         onPointerLeave={() => setHovered(null)}
         className={`branch-nav fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] z-[101] mx-auto flex max-w-md drop-shadow-[0_4px_12px_rgba(0,26,48,0.15)] md:top-6 md:bottom-auto md:w-fit md:max-w-none ${navHidden ? "md:-translate-y-[160%] md:opacity-0 md:focus-within:translate-y-0 md:focus-within:opacity-100" : ""}`}>
         {navItems.map(({ label, href, Glyph }, index) => (
-          <Link key={href} {...tabProps(index)} to={href==="/infinia" ? festival.href : href} viewTransition={pathname !== href} prefetch={href==="/infinia"?"none":"viewport"} title={label==="INFINIA"?festival.label:undefined}
-            aria-label={label==="INFINIA"&&festival.href!==href?`INFINIA · ${festival.label}`:label[0] + label.slice(1).toLowerCase()}
+          <Link key={href} {...tabProps(index)} to={href} viewTransition={pathname !== href} prefetch="viewport"
+            aria-label={label[0] + label.slice(1).toLowerCase()}
             onClick={(event) => {
               if (event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return;
-              if (href === "/infinia" && festival.href===href && pathname === href) {
+              if (href === "/infinia" && pathname === href) {
                 // Avoid a second router reset cutting off the active-tab scroll.
                 event.preventDefault();
                 history.replaceState(history.state, "", pathname + window.location.search);
@@ -255,6 +256,12 @@ export default function Navbar() {
             <h2 id="mobile-site-navigation-title" className="sr-only">Site navigation</h2>
             <p id="mobile-site-navigation-description" className="sr-only">Branch links and account actions</p>
             <div className="p-2">
+              <button type="button" aria-keyshortcuts="Control+k Meta+k" aria-label="Search website" onClick={()=>{
+                mobileDialogRef.current?.close();
+                window.dispatchEvent(new Event('branch:find'));
+              }} className="flex min-h-11 w-full items-center gap-3 rounded-[20px] bg-sky-50 px-4 text-sm font-semibold text-ieee-blue">
+                <Search size={16}/> Search website <kbd className="ml-auto text-xs">⌘ / Ctrl K</kbd>
+              </button>
               <nav className="grid grid-cols-2 py-1" aria-label="Mobile help navigation">
                 {mobileHelpItems.map(({ href, label, short, Glyph }) => (
                   <Link key={href} to={href} aria-label={label}

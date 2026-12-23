@@ -12,7 +12,7 @@ test.describe("event audience registration UX", () => {
     await page.goto(`/register/${event.id}`);
 
     await expect(page.getByText(event.title)).toBeVisible();
-    const programme = page.getByLabel("Programme / Branch *");
+    const programme = page.getByLabel("Programme or branch *");
     const semester = page.getByLabel("Semester *");
     await expect(programme).toBeVisible();
     await expect(semester).toBeVisible();

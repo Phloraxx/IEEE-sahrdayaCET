@@ -9,6 +9,7 @@ export type PolicySection = {
   heading?: string;
   paragraphs?: string[];
   items?: string[];
+  extra?: React.ReactNode;
 };
 
 export function PolicyPage({
@@ -78,6 +79,7 @@ export function PolicyPage({
                     </h2>
                   )}
                   {section.paragraphs?.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+                  {section.extra}
                   {section.items && (
                     <ol className="list-decimal space-y-4 pl-6 marker:font-semibold marker:text-gray-900">
                       {section.items.map((item) => <li key={item} className="pl-2">{item}</li>)}

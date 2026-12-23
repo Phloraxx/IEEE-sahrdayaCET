@@ -35,7 +35,7 @@ export default function FlagshipStoryPage() {
       </nav>
       <header className="mb-8 mt-5 grid gap-6 lg:grid-cols-[1.15fr_1fr] lg:items-end lg:gap-16">
         <div>
-          <p className="font-pixel text-[9px] leading-loose text-ieee-blue">IEEE SAHRDAYA / {flagship.name.toUpperCase()}</p>
+          <p className="font-pixel text-[9px] leading-loose text-ieee-blue">{flagship.name.toUpperCase()}</p>
           <h1 className="mt-4 text-6xl font-black leading-none tracking-[-0.065em] sm:text-8xl lg:text-9xl">{flagship.name}</h1>
           <p className="mt-4 text-2xl font-semibold tracking-tight text-ieee-blue sm:text-3xl">{flagship.tagline}</p>
         </div>

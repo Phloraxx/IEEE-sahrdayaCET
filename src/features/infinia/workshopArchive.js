@@ -22,7 +22,7 @@ export function workshopArchive({ host, listen, track, schedule, unschedule, ran
       viewer.prepend(large);
       large.src = image.src;
       large.alt = image.alt;
-      viewer.querySelector("#photo-caption").textContent = title + "  /  INFINIA 2.0, 2025";
+      viewer.querySelector("#photo-caption").textContent = title + " · INFINIA 2.0, 2025";
       viewer.showModal();
     });
     if (!pen) continue;

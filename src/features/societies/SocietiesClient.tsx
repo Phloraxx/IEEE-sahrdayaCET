@@ -6,7 +6,7 @@ import {
   useState,
   type CSSProperties,
 } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { ArrowDown, ArrowUpRight, List, X, ChevronDown } from "lucide-react";
 import Footer from "@/components/Footer";
 import { SocietyStrip, logoSrc } from "@/components/SocietyStrip";
@@ -97,10 +97,8 @@ function Pixels() {
 
 function Chapter({
   chapter: c,
-  index,
 }: {
   chapter: Chapters[number];
-  index: number;
 }) {
   const bio = htmlToPlainText(c.bio || "")
     .replace(/\s+/g, " ")
@@ -142,8 +140,8 @@ function Chapter({
         <div className="sb-id">
           <span>
             {c.core
-              ? `IEEE Sahrdaya / Student Branch · ${number(c.members.length)}`
-              : `${number(index + 1)} / IEEE ${code(c.slug)}`}
+              ? `IEEE Sahrdaya Student Branch`
+              : `IEEE ${code(c.slug)}`}
           </span>
           {logo && <img src={logo} loading="lazy" alt="" />}
         </div>
@@ -204,6 +202,20 @@ export default function SocietiesClient({ chapters }: { chapters: Chapters }) {
   const main = useRef<HTMLElement>(null),
     rail = useRef<HTMLElement>(null);
 
+  const { hash, key } = useLocation();
+  useEffect(() => {
+    if (!hash.startsWith("#member-")) return;
+    const frame = requestAnimationFrame(() => {
+      const card = document.getElementById(hash.slice(1));
+      card?.focus({ preventScroll: true });
+      card?.scrollIntoView({
+        block: "center",
+        inline: "center",
+        behavior: "instant",
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [hash, key]);
   const [active, setActive] = useState(-1);
   useEffect(() => {
     const root = main.current!,
@@ -400,11 +412,10 @@ export default function SocietiesClient({ chapters }: { chapters: Chapters }) {
             <Pixels />
           </div>
         )}
-        {chapters.map((c, i) => (
+        {chapters.map((c) => (
           <Chapter
             key={c.id}
             chapter={c}
-            index={chapters[0]?.core ? i - 1 : i}
           />
         ))}
       </main>

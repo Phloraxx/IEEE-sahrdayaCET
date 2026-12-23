@@ -150,12 +150,27 @@ describe("mail templates", () => {
 		expect(mail.subject).toBe("Your Ticket for Cyber Security Workshop");
 		expect(mail.html).toContain("https://ieeesahrdaya.com/ticket/TKT-TEST-1/qr.png");
 		expect(mail.html).toContain("TKT-TEST-1");
+        expect(mail.html).toContain("https://ieeesahrdaya.com/media/infinia/mail-orbit.png");
+        expect(mail.html).toContain("09:30 am IST");
+        expect(mail.html).toContain("Friday, 20 November 2026");
 		expect(mail.html).toContain("PAID · ₹500.00");
 		expect(mail.html).toContain("Bring your laptop");
 		expect(mail.text).toContain("Open e-ticket: https://ieeesahrdaya.com/ticket/TKT-TEST-1");
 	});
 
-	it("builds a receipt PDF that starts with a PDF header", async () => {
+	it("does not promise a time or QR when disabled and escapes the title",()=>{
+  const mail=ticketEmail(registration,{...event,title:'<img onerror="x">',qrEnabled:false,timeTbc:true});
+  expect(mail.html).not.toContain('/qr.png');
+  expect(mail.html).not.toContain('Keep the QR');
+  expect(mail.html).not.toContain('<img onerror');
+  expect(mail.text).toContain('Time to be confirmed');
+  expect(mail.text).toContain('QR check-in is not enabled');
+ });
+ it("renders exact received and refunded amounts without inventing a date",()=>{
+  const mail=receiptEmail({...registration,payment_data:JSON.stringify({payableAmountPaise:50237,amountRefundedPaise:20100})},event);
+  expect(mail.text).toContain('INR 502.37');expect(mail.text).toContain('Refunded: INR 201.00');expect(mail.text).toContain('Paid: TBA');expect(mail.html).toContain('/my-events');
+ });
+ it("builds a receipt PDF that starts with a PDF header", async () => {
 		const pdf = await receiptPdf(registration, event);
 		expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
 		expect(pdf.length).toBeGreaterThan(800);
@@ -177,7 +192,9 @@ describe("mail templates", () => {
 			{ email_subject: "Your certificate | {{eventTitle}}", email_text: "Hi {{firstName}}" },
 		);
 		expect(mail.subject).toBe("Your certificate | Cyber Security Workshop");
-		expect(mail.text).toBe("Hi Anagha");
+		expect(mail.text).toContain("Hi Anagha");
+  expect(mail.text).toContain("View and verify: https://ieeesahrdaya.com/c/token-123");
+  expect(mail.text).toContain("Download PDF: https://ieeesahrdaya.com/c/token-123/certificate.pdf");
 		expect(mail.html).toContain("https://ieeesahrdaya.com/c/token-123");
 		expect(mail.html).toContain("IEEESB-2026-VOL-ABC");
 	});

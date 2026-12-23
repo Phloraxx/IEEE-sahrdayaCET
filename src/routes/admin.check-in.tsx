@@ -68,6 +68,7 @@ type FeedbackKind =
   | "error";
 interface ScanFeedback {
   kind: FeedbackKind;
+  decision?: "Recorded" | "Retry confirmed" | "Correction saved";
   title: string;
   message: string;
   /** What the operator should do next — admission is never implied without a success result. */
@@ -427,6 +428,7 @@ export default function AdminCheckIn() {
           });
           const next: ScanFeedback = {
             kind: result.replayed ? "duplicate" : "success",
+            decision: result.replayed ? "Retry confirmed" : "Recorded",
             title:
               result.registration.userName ||
               (result.replayed ? "Already recorded" : "Attendance recorded"),
@@ -447,6 +449,7 @@ export default function AdminCheckIn() {
           const registration = result.registration;
           const next: ScanFeedback = {
             kind: "success",
+            decision: "Recorded",
             title: registration?.userName || "Checked in",
             message: "Attendance recorded",
             ticketId: registration?.ticketId,
@@ -632,6 +635,7 @@ export default function AdminCheckIn() {
       refreshAttendance();
       setFeedback({
         kind: "success",
+        decision: "Correction saved",
         title: result.present ? "Attendance restored" : "Attendance corrected",
         message: "The correction was appended to the attendance history.",
       });
@@ -740,6 +744,14 @@ export default function AdminCheckIn() {
           </p>
         </div>
       </div>
+      <details className="rounded-xl border p-3 text-sm">
+        <summary className="cursor-pointer font-semibold">Gate checklist and connection problems</summary>
+        <ol className="mt-2 list-decimal space-y-2 pl-5">
+          <li>Verify the event and session before scanning. If the camera is unavailable, enter the ticket ID manually.</li>
+          <li>Only a recorded check-in confirms entry. A repeat ticket is not another admission. Check recent attendance before correcting a mistake.</li>
+          <li>If the connection drops, stop parallel lanes and refer attendees to the lead desk. Reconcile the last scan on reconnect. Offline checks cannot detect duplicates on other devices.</li>
+        </ol>
+      </details>
       {!isOnline && (
         <span role="status" className="font-semibold text-danger">
           Offline — scans are not queued
@@ -888,6 +900,7 @@ export default function AdminCheckIn() {
                   <CardContent className="flex items-start gap-3 p-5">
                     {feedbackIcon}
                     <div className="min-w-0 flex-1">
+                      <p className="mb-2 font-mono text-xs font-bold uppercase tracking-widest">{feedback.decision ?? (feedback.kind === "review" ? "Not yet recorded" : feedback.kind === "duplicate" ? "Stop · Already present" : "Hold · Verify before entry")}</p>
                       <p className="text-2xl font-semibold">{feedback.title}</p>
                       <p className="mt-1 text-base font-semibold">
                         {feedback.message}

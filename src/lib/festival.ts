@@ -10,31 +10,6 @@ export const modes = [
   "archived",
 ] as const;
 export type Mode = (typeof modes)[number];
-export const sections = [
-  "Pass terms",
-  "Eligibility",
-  "Speakers",
-  "Artists",
-  "Workshops",
-  "Sponsors",
-  "Programme",
-  "Directions",
-  "Food",
-  "Travel",
-  "Accommodation",
-  "Updates",
-  "Feedback",
-  "Recap",
-  "Certificates",
-] as const;
-export const states = [
-  "draft",
-  "coming soon",
-  "scheduled",
-  "published",
-  "changed",
-  "withdrawn",
-] as const;
 export type Transition = { mode: Mode; at: string };
 export function istInput(iso?: string | null) {
   return iso

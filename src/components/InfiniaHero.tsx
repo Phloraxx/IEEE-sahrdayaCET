@@ -51,7 +51,7 @@ export function InfiniaHero({ latest, title, date, photo }: {
           <a href="#experience" className="infinia-hero-enter"><span>Explore the programme</span><ArrowDown size={21} aria-hidden="true" /></a>
         </div>
       </div>
-      <div className="infinia-hero-caption"><p>{film ? "Lanterns · RC cars · Flight / TechX Infinia, 2024" : date}</p>
+      <div className="infinia-hero-caption"><p>{film ? "Lanterns, RC cars and flight at TechX Infinia, 2024" : date}</p>
         <div className="infinia-scene-progress" aria-hidden="true"><motion.span style={scene.allowed && !scene.paused ? { scaleX: scene.progress } : { scaleX: 0 }} /></div>
         {film && <SceneControl scene={scene} name="hero films" />}
         {film && <Link to="#film" className="infinia-hero-watch">Watch the 2024 film<ArrowUpRight size={16} aria-hidden="true" /></Link>}
