@@ -4720,37 +4720,3 @@ html:has(.infinia3 dialog[open]) {
     margin-top: 14px;
   }
 }
-
-/* The sticky wrapper occupies no layout space: the logos and primary dock
-   share a baseline. Keep the shortcut over the landscape, not the links. */
-.festival-shortcut {
-  position: sticky;
-  top: calc(100svh - 76px - env(safe-area-inset-bottom, 0px));
-  z-index: 10;
-  display: flex;
-  height: 0;
-  justify-content: flex-end;
-  align-items: flex-start;
-  padding-inline: clamp(1rem, 3vw, 3rem);
-  pointer-events: none;
-}
-.festival-shortcut a {
-  pointer-events: auto;
-  box-shadow: 0 0 0 1px #e6d5ff59, 0 6px 24px #09061666;
-}
-.festival-shortcut:has(+ .infinia3.intro) { visibility: hidden; }
-@media (max-width: 767px) {
-  .festival-shortcut {
-    justify-content: center;
-    top: calc(100svh - 144px - env(safe-area-inset-bottom, 0px));
-  }
-}
-/* In short landscape layouts keep the centre free for the main hero link. */
-@media (max-height: 580px) and (max-width: 767px) {
-  .festival-shortcut { justify-content: flex-end; padding-inline: 12px; }
-  .festival-shortcut a { max-width: 145px; font-size: 12px; padding: 6px 10px; gap: 4px; }
-}
-#festival-news { scroll-margin-top: 5rem; padding-bottom: calc(11rem + env(safe-area-inset-bottom, 0px)); }
-@media (max-height: 480px) and (max-width: 767px) {
-  .festival-shortcut { top: 106px; }
-}

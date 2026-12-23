@@ -463,26 +463,3 @@ test.describe("Infinia showcase and independent Altair archive", () => {
     await expect(page.getByRole("link", { name: "Explore all events", exact: true })).toHaveCount(0);
   });
 });
-
-test("festival shortcut clears both navigation rows and the hero at every breakpoint", async ({page})=>{
-  await page.emulateMedia({reducedMotion:"reduce"});
-  await page.goto("/infinia");
-  const action=page.getByRole("link",{name:"Festival updates"});
-  await expect(action).toBeVisible();
-  for(const [width,height] of [[320,568],[390,844],[430,932],[667,375],[768,1024],[1024,768],[1440,960]] as const){
-    await page.setViewportSize({width,height});
-    await page.evaluate(()=>document.fonts.ready);
-    const overlap=await action.evaluate(a=>{
-      const box=a.getBoundingClientRect();
-      const problems=Array.from(document.querySelectorAll("#start header img, #start header nav, #start h1, #start .go, .branch-nav")).filter(n=>{
-        const b=n.getBoundingClientRect();
-        return b.width && b.height && b.right>box.left && b.left<box.right && b.bottom>box.top && b.top<box.bottom;
-      }).map(n=>n.tagName);
-      if(box.left<0||box.right>innerWidth||box.top<0||box.bottom>innerHeight)problems.push("outside viewport");
-      return problems;
-    });
-    expect(overlap,`${width}×${height}`).toEqual([]);
-  }
-  await action.click();
-  await expect(page.locator('#festival-news')).toBeInViewport();
-});

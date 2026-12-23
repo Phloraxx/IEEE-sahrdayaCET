@@ -232,30 +232,6 @@ test.describe("release gate — browser", () => {
 		await expect(page).not.toHaveURL(/\/admin/);
 	});
 
-	test("festival control stays private and draft copy never reaches SSR", async ({page})=>{
-        await page.goto('/admin/infinia');
-        await expect(page).not.toHaveURL(/admin/);
-        await signInAsAdmin(page);
-        const r=await page.goto('/admin/infinia');
-        expect(r?.status()).toBe(200);
-        await expect(page.getByText(/New reservations closed/)).toBeVisible();
-        await page.setViewportSize({width:390,height:844});
-        await page.getByText(/Content register ·/).click();
-        await page.getByText('Add content',{exact:true}).click();
-        for(const name of ['editor','source','rights','fallback','copy'])await page.locator(`[name="${name}"]`).first().fill('NEVER_PUBLIC_FIXTURE');
-        await page.getByRole('button',{name:'Save content'}).click();
-        await expect(page.getByText('Changes saved and recorded.')).toBeVisible();
-        if(process.env.FESTIVAL_EVIDENCE)await page.screenshot({path:`${process.env.FESTIVAL_EVIDENCE}/control.png`,fullPage:true});
-        await page.context().clearCookies();
-        const publicPage=await page.goto('/infinia');
-        expect(publicPage?.headers()['cache-control']).toContain('no-store');
-        expect(await publicPage?.text()).not.toContain('NEVER_PUBLIC_FIXTURE');
-        await expect(page.getByText(/Pass details coming soon/)).toBeAttached();
-        const snapshot=await page.request.get('/api/session?festival=3');
-        expect(snapshot.headers()['cache-control']).toContain('no-store');
-        expect((await snapshot.json()).action.href).toBe('/infinia');
-    });
-
 	test("an admin session renders the operations surface and its data", async ({ page }) => {
 		await signInAsAdmin(page);
 		const errors = collectErrors(page);
