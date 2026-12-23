@@ -1,0 +1,258 @@
+/* Star Catch shares its palette and pixel edges with the festival sky. */
+.infinia3 #arcade .cab {
+  background: linear-gradient(150deg, #31234a, #161125 60%);
+  border: 1px solid #725696;
+  border-bottom: 5px solid #39294f;
+  box-shadow:
+    0 0 0 3px #150f20,
+    0 22px 60px #07040a88;
+  padding: clamp(9px, 1.3vw, 18px);
+}
+.infinia3 #arcade .scorebar {
+  padding: 0 2px 12px;
+  gap: 6px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.infinia3 #gameGuide {
+  color: var(--highlight);
+  font: 400 clamp(12px, 1.08vw, 15px) var(--sans);
+}
+.infinia3 #gems {
+  display: flex;
+  gap: clamp(3px, 0.6vw, 9px);
+}
+.infinia3 #gems i,
+.infinia3 #board button span {
+  display: block;
+  width: clamp(14px, 1.5vw, 22px);
+  aspect-ratio: 1;
+  background: #715b96;
+  clip-path: polygon(
+    43% 0,
+    57% 0,
+    57% 23%,
+    69% 23%,
+    69% 33%,
+    80% 33%,
+    80% 43%,
+    100% 43%,
+    100% 57%,
+    80% 57%,
+    80% 67%,
+    69% 67%,
+    69% 77%,
+    57% 77%,
+    57% 100%,
+    43% 100%,
+    43% 77%,
+    31% 77%,
+    31% 67%,
+    20% 67%,
+    20% 57%,
+    0 57%,
+    0 43%,
+    20% 43%,
+    20% 33%,
+    31% 33%,
+    31% 23%,
+    43% 23%
+  );
+}
+.infinia3 #gems i.lit {
+  background: #ffda82;
+  animation: gem-land 0.48s ease-out;
+}
+@keyframes gem-land {
+  0% {
+    transform: scale(0.7) translateY(8px);
+  }
+  50% {
+    transform: scale(1.42) rotate(90deg);
+  }
+  100% {
+    transform: scale(1) rotate(90deg);
+  }
+}
+.infinia3 #arcade #hint.gameReader {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  padding: 0;
+  min-height: 0;
+  white-space: nowrap;
+}
+.infinia3 #arcade .controls {
+  margin: 10px 0 0;
+  gap: 9px;
+}
+.infinia3 #arcade .controls :is(#plus, #minus) {
+  font: 500 24px/1 var(--mono);
+  color: var(--highlight);
+}
+.infinia3 #arcade .controls button {
+  min-height: 44px;
+  clip-path: polygon(
+    4px 0,
+    calc(100% - 4px) 0,
+    calc(100% - 4px) 4px,
+    100% 4px,
+    100% calc(100% - 4px),
+    calc(100% - 4px) calc(100% - 4px),
+    calc(100% - 4px) 100%,
+    4px 100%,
+    4px calc(100% - 4px),
+    0 calc(100% - 4px),
+    0 4px,
+    4px 4px
+  );
+  box-shadow: inset 0 -4px #0b061731;
+  transition: transform 0.16s ease;
+}
+.infinia3 #arcade .controls button:focus-visible {
+  clip-path: none;
+  outline-offset: 2px;
+}
+.infinia3 #arcade .lanes button,
+.infinia3 #arcade .lanes,
+.infinia3 #arcade #playfield {
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.infinia3 #arcade .lanes button:focus-visible {
+  outline-offset: -4px;
+}
+.infinia3 #prize[hidden] {
+  display: none;
+}
+.infinia3 #prize:not([hidden]) {
+  display: flex;
+  justify-content: center;
+  color: #aaffdf;
+  margin: 6px 0 -4px;
+  animation: arcade-arrive 0.35s ease-out;
+}
+.infinia3 #prize:hover {
+  text-decoration: underline;
+}
+.infinia3 #arcade .subhead {
+  max-width: 29ch;
+}
+.infinia3 #room[open] {
+  background: radial-gradient(ellipse at 50% 44%, #382252, #171027 72%);
+  border: 1px solid #7e68a8;
+  box-shadow:
+    0 5px #453666,
+    0 24px 100px #0009;
+  text-align: center;
+  animation: arcade-arrive 0.25s ease-out;
+}
+@keyframes arcade-arrive {
+  from {
+    opacity: 0.2;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.infinia3 #room::backdrop {
+  background: rgba(6, 4, 15, 0.81);
+  backdrop-filter: blur(7px);
+}
+.infinia3 #room #board {
+  gap: 10px;
+  margin: 18px auto 14px;
+  width: min(92%, 32svh, 276px);
+}
+.infinia3 #room #board button {
+  border: 1px solid #554476;
+  background: #1b132e;
+  box-shadow:
+    0 4px #110b20,
+    inset 0 3px #33244c;
+  border-radius: 6px;
+  transition:
+    background-color 0.18s,
+    box-shadow 0.18s;
+}
+.infinia3 #room #board button span {
+  width: 19%;
+  background: #6b568c;
+  transition: width 0.22s ease;
+}
+.infinia3 #room #board [aria-pressed="true"] {
+  background: #d9c7ff;
+  box-shadow:
+    0 4px #9378c9,
+    inset 0 3px #f3eeff,
+    0 0 22px #b581ff52;
+  border-color: transparent;
+}
+.infinia3 #room #board [aria-pressed="true"] span {
+  width: 48%;
+  background: #4d2672;
+}
+.infinia3 #room #board.complete button {
+  background: #ffe3a4;
+  box-shadow:
+    0 4px #d48a5f,
+    0 0 23px #ffd38245;
+  opacity: 1;
+  cursor: default;
+}
+.infinia3 #room #moved {
+  min-height: 1.5em;
+  margin: 0 0 14px;
+}
+.infinia3 #room .osfoot {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr 1fr;
+  gap: 6px;
+}
+.infinia3 #room .osfoot button {
+  background: #322446;
+  min-height: 44px;
+  font: 500 15px var(--sans);
+}
+.infinia3 #room .osfoot button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.infinia3 #room .osfoot #resetboard {
+  background: var(--accent);
+  color: var(--space);
+}
+@media (hover: hover) {
+  .infinia3 #arcade .lanes button:hover {
+    background: linear-gradient(transparent 58%, #ccbaff1c);
+  }
+  .infinia3 #room #board button:not(:disabled):hover {
+    border-color: #fff;
+  }
+  .infinia3 #arcade .controls button:not(:active):hover {
+    transform: translateY(-2px);
+  }
+}
+@media (max-width: 760px) {
+  .infinia3 #arcade .gridpage {
+    gap: 1.1rem;
+  }
+  .infinia3 #arcade #gameTitle {
+    margin: 0 0 0.25em;
+    font-size: clamp(42px, 11vw, 62px);
+  }
+  .infinia3 #arcade .subhead {
+    font-size: 17px;
+    margin: 0;
+  }
+  .infinia3 #room[open] {
+    padding: 18px 14px;
+    max-height: 90svh;
+    overflow: auto;
+  }
+}

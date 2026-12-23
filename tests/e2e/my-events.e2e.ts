@@ -37,7 +37,7 @@ test.describe("My Events attendee continuity", () => {
     await signInAs(page.context(), fixture.email);
     await page.goto("/my-events");
 
-    await expect(page.getByRole("heading", { name: "Your events, in one place." })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "My events." })).toBeVisible();
     const card = page.getByRole("article").filter({ hasText: fixture.eventTitle });
     await expect(card).toBeVisible();
     await expect(card.getByRole("link", { name: "Join event" })).toHaveAttribute(
@@ -121,7 +121,7 @@ test.describe("My Events attendee continuity", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await signInAs(page.context(), fixture.email);
     await page.goto("/my-events");
-    await expect(page.getByRole("heading", { name: "Your events, in one place." })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "My events." })).toBeVisible();
     await expect(page.getByText(fixture.eventTitle, { exact: true }).first()).toBeVisible();
     const geometry = await page.evaluate(() => ({
       viewport: document.documentElement.clientWidth,
@@ -160,4 +160,24 @@ test.describe("My Events attendee continuity", () => {
     await expect(card.getByText(/refund request is awaiting an organiser decision/i)).toBeVisible();
     await expect(card.getByText("Paid", { exact: true })).toBeVisible();
   });
+});
+
+test('wallet offers a high-contrast keyboard switch and restores the ticket under reduced motion',async({page})=>{
+  await page.setViewportSize({width:320,height:640});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await signInAs(page.context(),fixture.email);
+  const response = await page.goto('/my-events');
+  expect(response?.headers()['cache-control']).toMatch(/private.*no-store/);
+  const upcoming=page.getByRole('radio',{name:'Upcoming events'});
+  const past=page.getByRole('radio',{name:'Past events'});
+  await expect(upcoming).toHaveCSS('color','rgb(255, 255, 255)');
+  expect((await past.boundingBox())!.x).toBeGreaterThan((await upcoming.boundingBox())!.x);
+  await upcoming.press('ArrowRight');
+  await expect(past).toBeFocused();
+  await past.press('Space');
+  await expect(page.getByRole('link',{name:'Join event'})).toHaveCount(0);
+  await past.press('ArrowLeft');
+  await upcoming.press('Space');
+  await expect(page.getByRole('link',{name:'Join event'})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
 });

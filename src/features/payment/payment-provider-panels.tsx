@@ -1,3 +1,4 @@
+import "@/features/ticket/journey.css";
 import { RegistrationPolicies } from "@/components/legal/RegistrationPolicies";
 import type { ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -12,7 +13,7 @@ import {
 } from "lucide-react";
 
 import type { RegistrationPaymentSession } from "@/lib/data/payment.client";
-import { formatDate } from "@/lib/dates";
+import { formatDate, formatDateTime } from "@/lib/dates";
 import { MOTION_DURATION, MOTION_EASE } from "@/lib/motion";
 
 export function formatCountdown(seconds: number): string {
@@ -61,7 +62,7 @@ export function PaymentProgress({ complete = false }: { complete?: boolean }) {
 
 export function PaymentShell({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-dvh bg-[#f4f2ed] text-[#111315] selection:bg-[#00629B] selection:text-white">
+    <div className="min-h-dvh journey-paper selection:bg-[#00629B] selection:text-white">
       <main className="mx-auto flex min-h-dvh w-full max-w-[1440px] items-center px-5 py-8 sm:px-8 sm:py-10 lg:px-12">
         {children}
       </main>
@@ -71,9 +72,11 @@ export function PaymentShell({ children }: { children: ReactNode }) {
 
 export function EventVisual({
   session,
+  expired = false,
   reduceMotion,
 }: {
   session: RegistrationPaymentSession;
+  expired?: boolean;
   reduceMotion: boolean;
 }) {
   const event = session.event;
@@ -82,28 +85,28 @@ export function EventVisual({
       initial={reduceMotion ? false : { opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: reduceMotion ? 0 : MOTION_DURATION.reveal, ease: MOTION_EASE }}
-      className="flex min-h-[260px] flex-col justify-between border-y border-black/12 py-7 text-left sm:min-h-[320px] sm:py-9 lg:min-h-[650px] lg:py-10"
+      className="journey-sheet flex h-fit min-w-0 flex-col gap-5 border-t-4 border-ieee-blue p-5 text-left sm:p-9 lg:sticky lg:top-10 lg:gap-10"
     >
       <div className="flex items-center justify-between gap-4">
-        <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-[#00629B]">Registration / Payment</p>
+        <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-[#00629B]">Registration payment</p>
         <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.14em] text-black/58">
-          <motion.span
+          {!expired && <motion.span
             className="h-1.5 w-1.5 rounded-full bg-emerald-500"
             animate={reduceMotion ? undefined : { opacity: [0.45, 1, 0.45], scale: [1, 1.2, 1] }}
             transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
-          />
-          Seat reserved
+          />}
+          {expired ? "Window ended" : "Seat reserved"}
         </div>
       </div>
 
-      <div className="py-10 lg:py-16">
+      <div className="min-w-0">
         <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-black/58">Complete your registration</p>
         <div className="mt-4 overflow-hidden pb-1">
           <motion.h1
             initial={reduceMotion ? false : { y: "105%" }}
             animate={{ y: 0 }}
             transition={{ duration: reduceMotion ? 0 : MOTION_DURATION.reveal, ease: MOTION_EASE, delay: reduceMotion ? 0 : 0.08 }}
-            className="max-w-3xl text-4xl font-semibold leading-[0.94] tracking-[-0.06em] sm:text-5xl lg:text-6xl"
+            className="max-w-3xl text-3xl font-semibold leading-[1.02] tracking-[-0.06em] sm:text-5xl lg:text-6xl"
           >
             {event?.title || "IEEE Sahrdaya event"}
           </motion.h1>
@@ -181,12 +184,12 @@ export function PaymentProviderPanel({
           <motion.section
             initial={reduceMotion ? false : { opacity: 0, y: 18 }}
             animate={reduceMotion ? undefined : { opacity: 1, y: 0 }}
-            className="relative flex flex-col justify-center overflow-hidden border-y border-black/12 py-8 text-center sm:py-10"
+            className="journey-sheet relative flex min-w-0 flex-col justify-center p-5 text-center sm:p-8"
           >
             <div className="absolute inset-x-0 top-0 h-px bg-[#00629B]" />
             <PaymentProgress />
 
-            <div className="mx-auto mt-8 flex h-16 w-16 items-center justify-center rounded-2xl bg-ieee-blue/10 text-ieee-blue">
+            <div className="mx-auto mt-5 hidden h-12 w-12 lg:flex items-center justify-center rounded-2xl bg-ieee-blue/10 text-ieee-blue">
               {isMobileUpi ? <Smartphone className="h-8 w-8" /> : <QrCode className="h-8 w-8" />}
             </div>
             <p className="mt-6 text-[10px] font-black uppercase tracking-[0.2em] text-ieee-blue">
@@ -201,8 +204,13 @@ export function PaymentProviderPanel({
               ₹{payable || "—"}
             </motion.p>
             <p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-slate-500">
-              Pay the exact amount shown. The unique paise amount allows your payment to be verified automatically.
+              Pay the exact amount shown, once. Already paid? Check payment below instead of paying again.
             </p>
+            {session.requestedAmountPaise > 0 && session.payableAmountPaise >= session.requestedAmountPaise && (
+              <p className="mx-auto mt-3 rounded-xl bg-sky-50 px-3 py-2 text-sm font-semibold tabular-nums text-sky-950">
+                ₹{(session.requestedAmountPaise/100).toFixed(2)} fee + ₹{((session.payableAmountPaise-session.requestedAmountPaise)/100).toFixed(2)} matching adjustment
+              </p>
+            )}
             {session.transactionNote && (
               <p className="mt-2 font-mono text-xs text-slate-500">
                 Payment reference: {session.transactionNote}
@@ -258,7 +266,7 @@ export function PaymentProviderPanel({
                     <Download className="h-3.5 w-3.5" /> Save QR
                   </a>
                 </motion.div>
-              ) : (
+              ) : qrGenerationFailed ? null : (
                 <div className="rounded-2xl border border-slate-200 bg-white p-6">
                   <Loader2 className="mx-auto h-6 w-6 animate-spin text-ieee-blue" />
                   <p className="mt-3 text-xs font-bold text-slate-500">Preparing your UPI QR…</p>
@@ -301,6 +309,8 @@ export function PaymentProviderPanel({
                 Check payment
               </button>
 
+              {session.lastSyncedAt && <p className="mt-2 text-xs text-slate-600">Last checked: {formatDateTime(session.lastSyncedAt)} IST</p>}
+              <p className="mt-2 break-all font-mono text-xs text-slate-600">Support ID: {session.registrationId}</p>
               <AnimatePresence initial={false}>
                 {error && (
                   <motion.p
@@ -318,7 +328,7 @@ export function PaymentProviderPanel({
 
             <div className="mx-auto mt-7 w-full max-w-sm border-t border-slate-100 pt-5">
               <div className="flex items-center justify-between gap-4 text-xs">
-                <span className="font-bold text-slate-500">Pay before</span>
+                <span className="font-bold text-slate-500">Time remaining</span>
                 <span className="font-mono text-base font-black text-slate-900">{formatCountdown(secondsLeft)}</span>
               </div>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
@@ -328,7 +338,7 @@ export function PaymentProviderPanel({
                 />
               </div>
               <p className="mt-4 inline-flex items-center justify-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-600">
-                <ShieldCheck className="h-3.5 w-3.5" /> Verified securely by PayGate
+                <ShieldCheck className="h-3.5 w-3.5" /> {session.expiresAt ? `Expires ${formatDateTime(session.expiresAt)} IST` : "Awaiting PayGate"}
               </p>
               <RegistrationPolicies />
             </div>

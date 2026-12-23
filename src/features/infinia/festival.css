@@ -1,3 +1,6 @@
+@import "./pixel-action.css";
+@import "./arcade.css";
+@import "./postcard.css";
 .infinia3 {
   --space: #08070d;
   --alternate: #100d19;
@@ -10,40 +13,6 @@
   --muted: #a49bad;
   --pixel: #e8a6d8;
   color-scheme: dark;
-}
-@font-face {
-  font-family: Sneak;
-  src: local("Sneak Light"), local("Sneak-Light");
-  font-style: normal;
-  font-weight: 300;
-  font-display: swap;
-  font-feature-settings: "ss06" 1;
-}
-@font-face {
-  font-family: Sneak;
-  src: local("Sneak Regular"), local("Sneak-Regular"), local("Sneak");
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  font-feature-settings: "ss06" 1;
-}
-@font-face {
-  font-family: Sneak;
-  src: local("Sneak Medium"), local("Sneak-Medium");
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  font-feature-settings: "ss06" 1;
-}
-@font-face {
-  font-family: "Space Grotesk";
-  src: url(/media/infinia/3/space-grotesk.ttf) format("truetype");
-  font-weight: 300 700;
-  font-style: normal;
-  font-display: swap;
-  font-feature-settings:
-    "ss04" 1,
-    "ss05" 1;
 }
 .infinia3 {
   --sans: Sneak, "Space Grotesk", "Helvetica Neue", Helvetica, Arial, sans-serif;
@@ -496,16 +465,6 @@
 .infinia3 #mark {
   opacity: 0;
 }
-.infinia3 .flight-pixel {
-  position: absolute;
-  inset: 0 auto auto 0;
-  z-index: 2;
-  pointer-events: none;
-  width: 4px;
-  height: 4px;
-  opacity: 0;
-  background: var(--accent);
-}
 .infinia3 #fly {
   position: absolute;
   left: 0;
@@ -569,9 +528,6 @@
 }
 .infinia3 #workshop {
   padding: 11vh 8vw;
-}
-.infinia3 #enlarge {
-  padding: 0;
 }
 .infinia3 #post {
   background: var(--alternate);
@@ -752,9 +708,6 @@
 .infinia3 #choice h3 {
   margin: 0.16em 0;
 }
-.infinia3 #enlarge span {
-  color: var(--text);
-}
 .infinia3 #post #sign::placeholder {
   color: var(--muted);
 }
@@ -815,42 +768,12 @@
   height: 100%;
   pointer-events: none;
 }
-.infinia3 #enlarge {
-  display: flex;
-  align-items: center;
-  flex-direction: column;
-  gap: 14px;
-  position: relative;
-  margin-top: 8px;
-  color: var(--accent);
-  background: transparent;
-  font-size: 14px;
-  padding: 0;
-}
 .infinia3 #machine {
   width: clamp(145px, 16vw, 285px);
   image-rendering: pixelated;
   aspect-ratio: 84/74;
   transform: translateY(var(--rise, 0));
   transition: transform 0.35s cubic-bezier(0.23, 0.86, 0.35, 1);
-}
-.infinia3 #enlarge:is(:hover, :focus-visible) #machine {
-  transform: translateY(-7px) rotate(-2deg);
-}
-.infinia3 #enlarge .swap {
-  position: relative;
-  display: block;
-  overflow: hidden;
-  height: 1.4em;
-  line-height: 1.4em;
-}
-.infinia3 #enlarge .swap b {
-  font-weight: 500;
-  display: block;
-  transition: transform 0.36s cubic-bezier(0.25, 1, 0.32, 1);
-}
-.infinia3 #enlarge:is(:hover, :focus-visible) b {
-  transform: translateY(-100%);
 }
 
 .infinia3 dialog {
@@ -888,13 +811,9 @@
   .infinia3 #lab {
     height: clamp(240px, 55vw, 320px);
   }
-  .infinia3 #enlarge {
-    font-size: 12px;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .infinia3 #machine,
-  .infinia3 #enlarge .swap b {
+  .infinia3 #machine {
     transition: none !important;
   }
 }
@@ -921,108 +840,18 @@
   pointer-events: auto;
   z-index: 4;
 }
-.infinia3 #os {
-  position: fixed;
-  inset: 0;
-  margin: auto;
-  width: min(95vw, 635px);
-  max-width: 95vw;
-  max-height: 91svh;
-  overflow: auto;
-  padding: 0;
-  background: var(--alternate);
-  color: var(--text);
-  border: 3px solid var(--plum);
-  box-shadow: 7px 7px var(--plum);
-  letter-spacing: -0.02em;
-}
-.infinia3 #os[open] {
-  display: block;
-}
-.infinia3 #os .bar,
 .infinia3 .osfoot,
 .infinia3 .scorebar {
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
-.infinia3 #os .bar,
 .infinia3 .osfoot span,
 .infinia3 .scorebar,
 .infinia3 .eyebrow,
 .infinia3 #hint {
   font: 500 12px/1.45 var(--mono);
   letter-spacing: 0.06em;
-}
-.infinia3 #os .bar {
-  background: var(--plum);
-  color: var(--text);
-  padding: 0 0 0 16px;
-}
-.infinia3 #os .bar span {
-  margin-left: auto;
-  color: var(--accent);
-}
-.infinia3 #os #quit {
-  position: static;
-  display: grid;
-  place-items: center;
-  height: 44px;
-  width: 48px;
-  margin-left: 14px;
-  color: var(--text);
-  font-size: 24px;
-  background: transparent;
-  border: 0;
-}
-.infinia3 #os section {
-  padding: clamp(12px, 3vw, 25px);
-}
-.infinia3 .files {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 5px;
-}
-.infinia3 .files button {
-  display: grid;
-  justify-items: center;
-  gap: 9px;
-  padding: 14px 0;
-  font-size: 14px;
-  color: var(--text);
-  background: none;
-}
-.infinia3 .files button:is(:hover, [aria-pressed="true"]) {
-  background: var(--accent);
-}
-.infinia3 .files canvas {
-  width: 56px;
-  image-rendering: pixelated;
-}
-.infinia3 .term {
-  display: flex;
-  align-items: center;
-  text-align: left;
-  gap: 16px;
-  padding: 18px;
-  color: var(--text);
-  margin: 18px 0 8px;
-  background: var(--space);
-  min-height: 140px;
-}
-.infinia3 .term h3 {
-  font: 500 22px/1.1 var(--sans);
-  margin: 0 0 7px;
-  letter-spacing: -0.04em;
-}
-.infinia3 .term p {
-  font: 400 14px/1.45 var(--sans);
-  margin: 0;
-  color: var(--highlight);
-}
-.infinia3 .term canvas {
-  flex-shrink: 0;
-  image-rendering: pixelated;
 }
 .infinia3 .osfoot button {
   font-size: 14px;
@@ -1031,9 +860,6 @@
 }
 .infinia3 .osfoot span {
   font-size: 12px;
-}
-.infinia3 #os button:hover {
-  color: var(--highlight);
 }
 .infinia3 .chapter {
   position: relative;
@@ -1229,8 +1055,7 @@
   letter-spacing: 0;
   min-height: 2.3em;
 }
-.infinia3 .chapter button:focus-visible,
-.infinia3 #os button:focus-visible {
+.infinia3 .chapter button:focus-visible {
   outline: 3px solid var(--accent);
 }
 .infinia3 #post .buttons {
@@ -1280,16 +1105,6 @@
   .infinia3 .gridpage .subhead br {
     display: none;
   }
-  .infinia3 .term {
-    padding: 14px;
-    gap: 6px;
-  }
-  .infinia3 .term canvas {
-    display: none;
-  }
-  .infinia3 .files button {
-    font-size: 12px;
-  }
   .infinia3 .osfoot span {
     font-size: 12px;
   }
@@ -1309,51 +1124,8 @@
     white-space: nowrap;
   }
 }
-
-.infinia3 #os .files button {
-  position: relative;
-  inset: auto;
-  display: grid;
-  height: auto;
-  width: 100%;
-  min-width: 0;
-  margin: 0;
-  line-height: 1.3;
-  align-content: center;
-  font-weight: 500;
-}
-.infinia3 #os .files button canvas {
-  max-width: 80%;
-}
-.infinia3 #os .osfoot button {
-  margin-left: 0;
-}
-.infinia3 #os .files button[aria-pressed="true"] {
-  color: var(--text);
-}
-.infinia3 .term {
-  margin: 12px 0 3px;
-}
 .infinia3 .quick {
   gap: 6px;
-}
-
-.infinia3 #os .files button:after {
-  content: "";
-  position: absolute;
-  width: 5px;
-  height: 5px;
-  right: 8px;
-  top: 8px;
-  background: transparent;
-}
-.infinia3 #os .files button[aria-pressed="true"]:after {
-  background: var(--accent);
-}
-.infinia3 #labpreview {
-  font-size: 12px;
-  color: var(--muted);
-  margin: 0 0 4px;
 }
 
 .infinia3 #zones {
@@ -1453,12 +1225,6 @@
     padding-top: 23px;
     margin-top: 26px;
   }
-  .infinia3 #os .files button {
-    padding: 11px 0;
-  }
-  .infinia3 #os .osfoot button {
-    padding: 0 4px;
-  }
 
   .infinia3 #start header .quick {
     top: 50%;
@@ -1483,13 +1249,6 @@
   }
 }
 @media (max-height: 580px) {
-  .infinia3 #os .term {
-    min-height: 88px;
-    padding: 12px;
-  }
-  .infinia3 #os .files button {
-    padding: 5px 0;
-  }
   .infinia3 #board {
     max-width: 155px;
   }
@@ -1501,25 +1260,6 @@
   }
   .infinia3 #room p {
     margin: 6px 0;
-  }
-}
-
-@media (max-width: 760px) {
-  .infinia3 #os .term canvas {
-    display: block;
-    width: 46px;
-  }
-  .infinia3 #os .term h3 {
-    font-size: 17px;
-  }
-  .infinia3 #os .term p {
-    font-size: 12px;
-  }
-  .infinia3 #os .term {
-    min-height: 105px;
-  }
-  .infinia3 #labpreview {
-    font-size: 12px;
   }
 }
 
@@ -1924,21 +1664,7 @@ html:has(.infinia3 dialog[open]) {
   background: var(--accent);
   color: var(--space);
   font-weight: 500;
-  --n: 5px;
-  clip-path: polygon(
-    0 var(--n),
-    var(--n) var(--n),
-    var(--n) 0,
-    calc(100% - var(--n)) 0,
-    calc(100% - var(--n)) var(--n),
-    100% var(--n),
-    100% calc(100% - var(--n)),
-    calc(100% - var(--n)) calc(100% - var(--n)),
-    calc(100% - var(--n)) 100%,
-    var(--n) 100%,
-    var(--n) calc(100% - var(--n)),
-    0 calc(100% - var(--n))
-  );
+  clip-path: var(--festival-cut);
 }
 .infinia3 .go {
   padding: 0 23px;
@@ -1985,39 +1711,9 @@ html:has(.infinia3 dialog[open]) {
 .infinia3 .routeControl .eyebrow {
   font-size: clamp(0.8125rem, 1vw, 1rem);
 }
-
-.infinia3 #enlarge .swap {
-  color: var(--accent);
-}
-.infinia3 #os .bar {
-  background: var(--surface);
-}
-.infinia3 #os .files button:is(:hover, [aria-pressed="true"]) {
-  color: var(--space);
-}
-.infinia3 #os .files button[aria-pressed="true"]:after {
-  background: var(--space);
-}
-.infinia3 #os .files button,
-.infinia3 #os .term p,
-.infinia3 #labpreview,
 .infinia3 .osfoot span,
 .infinia3 .osfoot button {
   font-size: 14px;
-}
-.infinia3 #labpreview {
-  line-height: 1.5;
-}
-.infinia3 #os {
-  border: 2px solid var(--plum);
-  box-shadow: 5px 5px var(--plum);
-}
-.infinia3 #os .files {
-  gap: 10px;
-  margin-top: 14px;
-}
-.infinia3 #os .files button:focus-visible {
-  outline-offset: 2px;
 }
 .infinia3 #days {
   background: var(--space);
@@ -2189,21 +1885,8 @@ html:has(.infinia3 dialog[open]) {
   .infinia3 #workshop #decode {
     font-size: 8.8vw;
   }
-  .infinia3 #os .files button,
-  .infinia3 #labpreview,
-  .infinia3 #os .term p,
   .infinia3 .osfoot button {
     font-size: 13px;
-  }
-  .infinia3 #os .osfoot span {
-    font-size: 12px;
-    letter-spacing: 0;
-  }
-  .infinia3 #os .files {
-    gap: 6px;
-  }
-  .infinia3 #os .term {
-    padding: 12px 9px;
   }
 
   .infinia3 #post {
@@ -2446,14 +2129,14 @@ html:has(.infinia3 dialog[open]) {
   display: none;
 }
 .infinia3.quiet #decode:before {
-  content: "Hands-on workshops.";
+  content: attr(aria-label);
 }
 @media (prefers-reduced-motion: reduce) {
   .infinia3 #decode > span {
     display: none;
   }
   .infinia3 #decode:has(> span):before {
-    content: "Hands-on workshops.";
+    content: attr(aria-label);
   }
 }
 @media (max-width: 760px) {
@@ -2481,7 +2164,6 @@ html:has(.infinia3 dialog[open]) {
 }
 @media (prefers-reduced-motion: reduce) {
   .infinia3 .go:hover svg,
-  .infinia3 #enlarge:is(:hover, :focus-visible) #machine,
   .infinia3 footer nav :is(a, button):hover {
     transform: none;
     translate: none;
@@ -2523,34 +2205,6 @@ html:has(.infinia3 dialog[open]) {
   justify-content: center;
   row-gap: 7px;
 }
-.infinia3 #enlarge {
-  gap: 10px;
-}
-.infinia3 #enlarge .swap {
-  height: 44px;
-  background: var(--accent);
-  padding-inline: 22px;
-  color: var(--space);
-  clip-path: polygon(
-    0 5px,
-    5px 5px,
-    5px 0,
-    calc(100% - 5px) 0,
-    calc(100% - 5px) 5px,
-    100% 5px,
-    100% calc(100% - 5px),
-    calc(100% - 5px) calc(100% - 5px),
-    calc(100% - 5px) 100%,
-    5px 100%,
-    5px calc(100% - 5px),
-    0 calc(100% - 5px)
-  );
-}
-.infinia3 #enlarge .swap b {
-  line-height: 44px;
-  font-size: 15px;
-  font-weight: 500;
-}
 .infinia3 #lab {
   height: clamp(300px, 25vw, 460px);
 }
@@ -2560,30 +2214,6 @@ html:has(.infinia3 dialog[open]) {
   line-height: 1.45;
   max-width: min(45ch, 88vw);
   margin: 0 auto;
-}
-.infinia3 #os #saveLab {
-  margin-left: auto;
-  padding: 0 14px;
-  background: var(--accent);
-  color: var(--space);
-  font-weight: 500;
-}
-.infinia3 #os .osfoot {
-  margin-top: 10px;
-  gap: 10px;
-}
-.infinia3 #os #saveLab[aria-pressed="true"] {
-  background: var(--plum);
-  color: var(--text);
-}
-.infinia3 #os .term {
-  min-height: 146px;
-}
-.infinia3 #os .term p {
-  max-width: 42ch;
-}
-.infinia3 #os #desk {
-  width: 74px;
 }
 .infinia3 #arcade .controls #minus,
 .infinia3 #arcade .controls #plus {
@@ -2940,16 +2570,6 @@ html:has(.infinia3 dialog[open]) {
   .infinia3 #lab {
     height: clamp(220px, 56vw, 300px);
   }
-  .infinia3 #os .term {
-    flex-direction: row;
-    gap: 8px;
-  }
-  .infinia3 #os #desk {
-    width: 50px;
-  }
-  .infinia3 #os .osfoot span {
-    max-width: 12ch;
-  }
 }
 @media (max-width: 370px) {
   .infinia3 #days .switch button {
@@ -2972,10 +2592,6 @@ html:has(.infinia3 dialog[open]) {
   .infinia3 #workshop .when {
     font-size: 12px;
     gap: 5px;
-  }
-  .infinia3 #os #saveLab {
-    font-size: 12px;
-    padding: 0 10px;
   }
 }
 .infinia3 .sessionHead {
@@ -3098,14 +2714,12 @@ html:has(.infinia3 dialog[open]) {
   min-height: 1.2em;
 }
 .infinia3 .session h3,
-.infinia3 #zones h3,
-.infinia3 #os .term h3 {
+.infinia3 #zones h3 {
   letter-spacing: -0.02em;
   line-height: 1.06;
 }
 .infinia3 .session h3,
-.infinia3 #zones h3,
-.infinia3 #os .term h3 {
+.infinia3 #zones h3 {
   font-weight: 500;
 }
 .infinia3 .session small,
@@ -3133,20 +2747,12 @@ html:has(.infinia3 dialog[open]) {
 .infinia3 #pick,
 .infinia3 #advice,
 .infinia3 .session button,
-.infinia3 #os .term p,
 .infinia3 .routeControl label,
 .infinia3 #post label {
   letter-spacing: -0.01em;
 }
-.infinia3 #os .term h3 {
-  font-size: 21px;
-}
-.infinia3 #os .files button,
 .infinia3 #agenda .keep {
   line-height: 1.25;
-}
-.infinia3 #lab #enlarge .swap b {
-  line-height: 44px;
 }
 .infinia3 #post .buttons {
   column-gap: 16px;
@@ -3190,9 +2796,6 @@ html:has(.infinia3 dialog[open]) {
   .infinia3 #post h3 {
     font-size: clamp(39px, 9.6vw, 68px);
   }
-  .infinia3 #os .term h3 {
-    font-size: 18px;
-  }
   .infinia3 #live h2 {
     font-size: 9.25vw;
   }
@@ -3227,9 +2830,6 @@ html:has(.infinia3 dialog[open]) {
   }
   .infinia3 #start header nav #myroute,
   .infinia3 #start header nav .quick {
-    font-size: 12px;
-  }
-  .infinia3 #os .osfoot button {
     font-size: 12px;
   }
   .infinia3 #center b {
@@ -3373,23 +2973,6 @@ html:has(.infinia3 dialog[open]) {
 .infinia3 #lab {
   height: clamp(280px, 24vw, 430px);
 }
-.infinia3 #lab #enlarge .swap {
-  height: 48px;
-}
-.infinia3 #lab #enlarge .swap b {
-  line-height: 48px;
-  font-size: 1rem;
-}
-.infinia3 #lab #enlarge:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 6px;
-}
-.infinia3 #enlarge:is(:hover, :focus-visible) b {
-  transform: none;
-}
-.infinia3 #lab #enlarge:is(:hover, :focus-visible) .swap {
-  background: var(--highlight);
-}
 .infinia3 .labNote,
 .infinia3 .session p,
 .infinia3 #zones p,
@@ -3401,9 +2984,7 @@ html:has(.infinia3 dialog[open]) {
 .infinia3 footer p,
 .infinia3 .routeControl .routeNote,
 .infinia3 #savedPicks p,
-.infinia3 #room p,
-.infinia3 #os .term p,
-.infinia3 #labpreview {
+.infinia3 #room p {
   font-size: var(--reading);
   line-height: 1.55;
   text-wrap: pretty;
@@ -3436,16 +3017,13 @@ html:has(.infinia3 dialog[open]) {
 .infinia3 #pick,
 .infinia3 #live .switch button,
 .infinia3 #lights,
-.infinia3 #os .files button,
 .infinia3 .osfoot button,
-.infinia3 #os #saveLab,
 .infinia3 #arcade .controls button,
 .infinia3 #download,
 .infinia3 #post .buttons button,
 .infinia3 #post label,
 .infinia3 .routeControl label,
 .infinia3 .routeControl .routeBottom button,
-.infinia3 #os .osfoot span,
 .infinia3 #savedPicks .picked {
   font-size: var(--action);
 }
@@ -3561,16 +3139,6 @@ html:has(.infinia3 dialog[open]) {
 .infinia3 .routeControl h2 {
   font-size: clamp(2rem, 1.8rem + 0.9vw, 3rem);
 }
-.infinia3 #os .osfoot span {
-  font-size: 0.875rem;
-}
-.infinia3 #os .osfoot {
-  align-items: center;
-}
-.infinia3 #os .osfoot button {
-  line-height: 1.3;
-  min-height: 46px;
-}
 .infinia3 #savedPicks .picked {
   padding-block: 0.15rem;
 }
@@ -3593,7 +3161,6 @@ html:has(.infinia3 dialog[open]) {
   outline-offset: 3px;
 }
 .infinia3 #savedPicks button:focus-visible,
-.infinia3 #os #quit:focus-visible,
 .infinia3 .routeTop button:focus-visible {
   outline-offset: -3px;
 }
@@ -3692,9 +3259,6 @@ html:has(.infinia3 dialog[open]) {
   .infinia3 #lab {
     height: clamp(230px, 56vw, 300px);
   }
-  .infinia3 #lab #enlarge .swap {
-    padding-inline: 1rem;
-  }
   .infinia3 #days .tools {
     gap: 0.875rem 0.7rem;
     grid-template-columns: auto 1fr;
@@ -3765,29 +3329,6 @@ html:has(.infinia3 dialog[open]) {
   .infinia3 #end h3 {
     font-size: min(10vw, 4rem);
   }
-  .infinia3 #os .osfoot span {
-    max-width: 9ch;
-    font: 500 0.88rem/1.4 var(--sans);
-  }
-  .infinia3 #os .files button {
-    font-size: 0.9375rem;
-  }
-  .infinia3 #os .term p,
-  .infinia3 #labpreview {
-    font-size: 1rem;
-  }
-  .infinia3 #os .term {
-    align-items: flex-start;
-  }
-  .infinia3 #os .term #desk {
-    width: 42px;
-  }
-  .infinia3 #os .osfoot button {
-    padding-inline: 10px;
-  }
-  .infinia3 #os #saveLab {
-    padding-inline: 0.625rem;
-  }
   .infinia3 .utilities {
     gap: 0 1rem;
     flex-wrap: wrap;
@@ -3837,12 +3378,6 @@ html:has(.infinia3 dialog[open]) {
   .infinia3 #workshop .when {
     display: grid;
     grid-template-columns: auto auto auto;
-  }
-  .infinia3 #workshop .when i:last-of-type {
-    display: none;
-  }
-  .infinia3 #workshop .when .hours {
-    grid-column: 1/-1;
   }
   .infinia3 #days .tools {
     column-gap: 0.5rem;
@@ -3906,11 +3441,6 @@ html:has(.infinia3 dialog[open]) {
 .infinia3 main > section:focus {
   outline: none;
 }
-.infinia3 #os .osfoot span {
-  max-width: none;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
 .infinia3 #lights {
   min-height: 48px;
 }
@@ -3924,12 +3454,6 @@ html:has(.infinia3 dialog[open]) {
   outline: 2px solid var(--space);
   outline-offset: 3px;
   clip-path: none;
-}
-.infinia3 #enlarge .swap b {
-  white-space: nowrap;
-}
-.infinia3 #os .files button:is(:hover, [aria-pressed="true"]) {
-  color: var(--space);
 }
 .infinia3 #days #advice {
   min-height: 2.8em;
@@ -3951,9 +3475,6 @@ html:has(.infinia3 dialog[open]) {
 .infinia3 #post .buttons button {
   padding-block: 6px;
 }
-.infinia3 #os .bar {
-  font-size: var(--label);
-}
 .infinia3 #sign {
   min-height: 48px;
 }
@@ -3962,12 +3483,6 @@ html:has(.infinia3 dialog[open]) {
     display: grid;
     grid-template-columns: auto auto auto;
     font-size: 0.9375rem;
-  }
-  .infinia3 #workshop .when i:last-of-type {
-    display: none;
-  }
-  .infinia3 #workshop .when .hours {
-    grid-column: 1/-1;
   }
   .infinia3 #days .eyebrow {
     font-size: 0.8125rem;
@@ -3992,9 +3507,6 @@ html:has(.infinia3 dialog[open]) {
   }
   .infinia3 #days .tools .pickLabel {
     letter-spacing: 0.02em;
-  }
-  .infinia3 #os .osfoot button {
-    font-size: 0.875rem;
   }
   .infinia3 #agenda .pickLabel {
     letter-spacing: 0.03em;
@@ -4421,6 +3933,9 @@ html:has(.infinia3 dialog[open]) {
   top: 44%;
 }
 @media (min-width: 768px) {
+  .infinia3 #arcade {
+    scroll-margin-top: 38px;
+  }
   /* Match the branch dock's top-6 and 44px tab row. Keep the centre clear at tablet widths. */
   .infinia3 #start header {
     --edge: clamp(1rem, 12vw - 5rem, var(--margin));
@@ -4455,7 +3970,6 @@ html:has(.infinia3 dialog[open]) {
   }
   .infinia3 #workshop,
   .infinia3 #live,
-  .infinia3 #arcade,
   .infinia3 #post,
   .infinia3 #ask {
     scroll-margin-top: 76px;
@@ -4497,7 +4011,7 @@ html:has(.infinia3 dialog[open]) {
 /* Keep the programme legible and the in-page links usable before enhancement. */
 .infinia3:not(.enhanced)
   :is(
-    #enlarge,
+    .labPlan,
     .tools,
     #myroute,
     #lights,
@@ -4561,7 +4075,7 @@ html:has(.infinia3 dialog[open]) {
   }
 }
 
-/* Workshop photo strip, kept separate from the proposed 3.0 sessions. */
+/* Workshop photo strip, kept separate from the 3.0 teaser. */
 .infinia3 .film {
   width: min(90vw, 1140px);
   margin-top: clamp(36px, 4.6vw, 70px);
@@ -4721,36 +4235,81 @@ html:has(.infinia3 dialog[open]) {
   }
 }
 
-/* The sticky wrapper occupies no layout space: the logos and primary dock
-   share a baseline. Keep the shortcut over the landscape, not the links. */
-.festival-shortcut {
-  position: sticky;
-  top: calc(100svh - 76px - env(safe-area-inset-bottom, 0px));
-  z-index: 10;
+/* Three static teasers. Keep the wording with the page, not in a settings panel. */
+.infinia3 #workshop .labPlan {
+  display: grid;
+  justify-items: center;
+  gap: 0.8rem;
+}
+.infinia3:not(.enhanced) .labPlan {
+  display: none;
+}
+.infinia3 #lab #machine {
+  position: relative;
+  width: clamp(142px, 16vw, 270px);
+}
+.infinia3 #workshop #saveLab {
+  min-height: 44px;
+  font-size: var(--action);
+  color: var(--accent);
+  border-block-end: 2px solid var(--violet);
+}
+.infinia3 #saveLab::before {
+  content: '+';
+  display: inline-block;
+  margin-inline-end: 0.5em;
+  font: 1.25em var(--mono);
+}
+.infinia3 #saveLab[aria-pressed='true']::before {
+  content: '−';
+}
+.infinia3 #lab + .labPlan .labNote {
+  font-size: var(--reading);
+  color: var(--muted);
+}
+.infinia3 #end .passArt {
+  display: block;
+  width: clamp(80px, 7.5vw, 120px);
+  margin: 0 auto 1.6rem;
+  color: var(--accent);
+  transform: rotate(-9deg);
+}
+.infinia3 #end .eyebrow {
+  color: var(--accent);
+  font: 500 var(--label) var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+}
+.infinia3 #end h3 {
+  text-wrap: balance;
+}
+.infinia3 #end .passLinks {
   display: flex;
-  height: 0;
-  justify-content: flex-end;
-  align-items: flex-start;
-  padding-inline: clamp(1rem, 3vw, 3rem);
-  pointer-events: none;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 2rem;
+  margin-top: 1.5rem;
 }
-.festival-shortcut a {
-  pointer-events: auto;
-  box-shadow: 0 0 0 1px #e6d5ff59, 0 6px 24px #09061666;
+.infinia3 #end .passLinks a:first-child {
+  min-height: 50px;
+  padding: 0.65em 1.15em;
+  clip-path: var(--festival-cut);
+  background: var(--accent);
+  color: var(--space);
+  font-weight: 550;
 }
-.festival-shortcut:has(+ .infinia3.intro) { visibility: hidden; }
-@media (max-width: 767px) {
-  .festival-shortcut {
-    justify-content: center;
-    top: calc(100svh - 144px - env(safe-area-inset-bottom, 0px));
+.infinia3 #end .passLinks a:first-child:hover {
+  background: var(--highlight);
+}
+.infinia3 #end .passLinks a:first-child:focus-visible {
+  box-shadow: inset 0 0 0 3px var(--violet);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .infinia3:not(.quiet) #end .passArt {
+    animation: pass-drift 4s ease-in-out infinite alternate;
   }
 }
-/* In short landscape layouts keep the centre free for the main hero link. */
-@media (max-height: 580px) and (max-width: 767px) {
-  .festival-shortcut { justify-content: flex-end; padding-inline: 12px; }
-  .festival-shortcut a { max-width: 145px; font-size: 12px; padding: 6px 10px; gap: 4px; }
-}
-#festival-news { scroll-margin-top: 5rem; padding-bottom: calc(11rem + env(safe-area-inset-bottom, 0px)); }
-@media (max-height: 480px) and (max-width: 767px) {
-  .festival-shortcut { top: 106px; }
+@keyframes pass-drift {
+  to { transform: translateY(-9px) rotate(4deg); }
 }

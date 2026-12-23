@@ -1,0 +1,167 @@
+@import "./pixel-action.css";
+.infinia-pass {
+  min-height: 100dvh;
+  padding: clamp(112px, 16svh, 180px) 5vw
+    calc(88px + env(safe-area-inset-bottom));
+  background:
+    radial-gradient(ellipse at 80% 0%, #211832, transparent 54%), #08070d;
+  color: #f5f2fa;
+  font:
+    400 1rem/1.5 Sneak,
+    "Space Grotesk",
+    sans-serif;
+  overflow-wrap: anywhere;
+  scroll-padding-bottom: 100px;
+}
+.pass-inner {
+  max-width: 54rem;
+  margin: auto;
+}
+.pass-inner > * + * {
+  margin-top: 2rem;
+}
+.pass-head {
+  position: relative;
+}
+.pass-head::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  mix-blend-mode: screen;
+  pointer-events: none;
+  background: url("/media/infinia/saturn.webp") no-repeat right center / auto
+    80%;
+}
+.pass-head img {
+  width: clamp(116px, 13vw, 166px);
+}
+.pass-head h1 {
+  font-size: clamp(2.75rem, 7.5vw, 6.5rem);
+  letter-spacing: -0.06em;
+  line-height: 1.08;
+  margin-top: 1.4rem;
+}
+.pass-head span,
+.pass-label,
+.pass-links a,
+.pass-foot a {
+  color: #d6c3ff;
+}
+.pass-label {
+  font:
+    500 0.82rem/1.4 ui-monospace,
+    monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+}
+.pass-summary .pass-label:before {
+  content: "";
+  display: inline-block;
+  background: #d6c3ff;
+  width: 7px;
+  height: 7px;
+  margin-right: 0.7rem;
+}
+.pass-slip {
+  display: flex;
+  clip-path: var(--festival-cut);
+  background: #211832;
+}
+.pass-summary {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 1.4rem;
+  padding: clamp(24px, 4vw, 48px);
+}
+.pass-event {
+  font-size: clamp(1.6rem, 3vw, 2.5rem);
+  letter-spacing: -0.045em;
+  line-height: 1.1;
+  margin-bottom: 0.75rem;
+}
+.pass-stub {
+  display: flex;
+  flex-flow: column;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 18rem;
+  background: #fff;
+  padding: 22px;
+  color: #08070d;
+  text-align: center;
+  border-left: 2px dashed #ad99ca;
+}
+.pass-stub .pass-label {
+  color: #645776;
+  font-size: 0.72rem;
+}
+.pass-foot,
+.pass-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+}
+.pass-foot {
+  justify-content: space-between;
+  border-top: 1px solid #38264f;
+  padding-top: 1rem;
+}
+.infinia-pass a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+  scroll-margin-block: 110px;
+}
+.infinia-pass a:not(.festival-action):hover {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.infinia-pass :focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+.pass-ticket {
+  font-size: 0.9rem;
+  color: #38264f;
+}
+@media (max-width: 767px) {
+  .infinia-pass {
+    padding-top: 30px;
+    padding-bottom: calc(126px + env(safe-area-inset-bottom));
+  }
+  .pass-inner {
+    max-width: 27rem;
+  }
+  .pass-head::after {
+    background-size: auto 52%;
+    background-position: right top;
+  }
+  .pass-head h1 {
+    margin-top: 0.6rem;
+  }
+  .pass-slip {
+    flex-direction: column;
+  }
+  .pass-inner > * + * {
+    margin-top: 1.25rem;
+  }
+  .pass-summary {
+    gap: 0.55rem;
+    padding: 16px 20px;
+  }
+  .pass-stub {
+    border-left: 0;
+    border-top: 2px dashed #ad99ca;
+    padding: 16px;
+  }
+  .pass-stub img {
+    width: clamp(150px, 22svh, 184px);
+  }
+  .pass-foot {
+    font-size: 0.92rem;
+  }
+}

@@ -1,6 +1,8 @@
 import { index, layout, route, type RouteConfig } from "@react-router/dev/routes";
 
 export default [
+  route("install", "routes/install.tsx"),
+  route("search-index.json", "routes/search-index.ts"),
   route("healthz", "routes/healthz.ts"),
   // Sign-in. These three modules existed but were never mounted, so every
   // `requireUser` redirect to /auth/google answered 404 — sign-in was broken.

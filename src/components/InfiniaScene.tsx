@@ -130,7 +130,7 @@ function VideoChapter({ chapter }: { chapter: typeof CHAPTERS[number] }) {
   const scene = useInfiniaScene();
   return <section ref={scene.section} id={chapter.id} className={`infinia-video-chapter infinia-scene-${chapter.theme}`} data-enhanced={scene.allowed} data-active={scene.active} aria-labelledby={`${chapter.id}-heading`}>
     <div ref={scene.stage} className="infinia-scene-stage">
-      <div className="infinia-scene-top"><span>{chapter.number} / 02 — {chapter.tag}</span><span>TechX Infinia · 2024</span></div>
+      <div className="infinia-scene-top"><span>{chapter.tag}</span><span>TechX Infinia · 2024</span></div>
       <motion.div className="infinia-scene-frame" style={scene.canReveal && !scene.paused ? { clipPath: scene.reveal } : undefined}>
         <SceneMedia scene={scene} file={chapter.file} landscape={chapter.landscape} label={chapter.label} />
       </motion.div>
@@ -138,7 +138,7 @@ function VideoChapter({ chapter }: { chapter: typeof CHAPTERS[number] }) {
         <div className="infinia-scene-copy"><p className="infinia-eyebrow">{chapter.date}</p><h2 id={`${chapter.id}-heading`}>{chapter.title}</h2><p>{chapter.text}</p><a href={`#${chapter.next}`} className="infinia-link">{chapter.nextLabel}<ArrowDown size={18} aria-hidden="true" /></a></div>
       </div>
       <div className="infinia-scene-caption"><span>{chapter.tag} · TechX Infinia, 2024</span><SceneControl scene={scene} name={`${chapter.tag.toLowerCase()} film`} /></div>
-      <div className="infinia-scene-bottom" aria-hidden="true"><span>Scroll to continue</span><div className="infinia-scene-progress"><motion.span style={scene.allowed && !scene.paused ? { scaleX: scene.progress } : { scaleX: 0 }} /></div><span>{chapter.number} / 02</span></div>
+      <div className="infinia-scene-bottom" aria-hidden="true"><span>Scroll to continue</span><div className="infinia-scene-progress"><motion.span style={scene.allowed && !scene.paused ? { scaleX: scene.progress } : { scaleX: 0 }} /></div><span>{chapter.number} of 02</span></div>
     </div>
   </section>;
 }

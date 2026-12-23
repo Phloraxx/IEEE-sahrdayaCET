@@ -1,3 +1,5 @@
+import { BUSINESS_INFO } from "@/lib/business-info";
+import "@/features/ticket/journey.css";
 import { publicMeta } from "@/lib/public-meta";
 import { isPastEvent } from "@/lib/event-lifecycle";
 import { useEffect, useState } from "react";
@@ -395,23 +397,23 @@ function EventDetailPage() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: schemaJson }} />
       <Navbar />
 
-      <main className="min-h-screen bg-[#f4f2ed] text-[#111315] selection:bg-[#00629B] selection:text-white">
+      <main className="min-h-screen journey-paper selection:bg-[#00629B] selection:text-white">
 
-      <section data-testid="event-programme-hero" className="relative overflow-hidden bg-[#f4f2ed] text-[#111315]">
+      <section data-testid="event-programme-hero" className="relative overflow-hidden text-[#111315]">
         <div className="relative mx-auto max-w-[1180px] px-5 pb-6 pt-16 sm:px-8 sm:pb-8 sm:pt-20 md:pt-24 lg:pt-28">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <Link to={backHref} className="group inline-flex min-h-11 items-center gap-2 text-[11px] font-bold uppercase tracking-[0.18em] text-black/58 transition hover:text-[#00629B]">
+            <Link viewTransition to={backHref} className="group inline-flex min-h-11 items-center gap-2 text-[11px] font-bold uppercase tracking-[0.18em] text-black/58 transition hover:text-[#00629B]">
               <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" /> {backLabel}
             </Link>
-            <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-black/58">{eventEnded ? "Archive" : "Programme"} / {formatYear(event.date)}</span>
+            <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-black/58">{eventEnded ? "Archive" : "Programme"} {formatYear(event.date)}</span>
           </div>
 
-          <div className="mt-7 overflow-hidden rounded-[28px] bg-[#fffaf0] shadow-[0_34px_70px_-38px_rgba(6,17,29,0.5)] ring-1 ring-black/[0.06]">
+          <div className="mt-7 overflow-hidden rounded-[28px] border-t-[6px] border-[#00629b] bg-white shadow-[0_34px_70px_-38px_rgba(6,17,29,0.5)] ring-1 ring-black/[0.06]">
             <div className="p-6 sm:p-9">
               <div className="flex items-start justify-between gap-6">
                 <div className="min-w-0">
                   {event.society ? (
-                    <Link to={`/societies/${event.society.slug}`} className="inline-flex min-h-6 items-center font-mono text-[9px] font-bold uppercase tracking-[0.2em] text-[#00629B] transition hover:text-[#111315]">
+                    <Link viewTransition to={`/societies/${event.society.slug}`} className="inline-flex min-h-6 items-center font-mono text-[9px] font-bold uppercase tracking-[0.2em] text-[#00629B] transition hover:text-[#111315]">
                       {event.society.name}
                     </Link>
                   ) : (
@@ -450,10 +452,10 @@ function EventDetailPage() {
             </div>
 
             <div className="relative flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-t border-dashed border-black/20 px-6 py-4 sm:px-9">
-              <span aria-hidden="true" className="absolute -left-3 -top-3 h-6 w-6 rounded-full bg-[#f4f2ed] shadow-[inset_0_2px_6px_rgba(6,17,29,0.3)]" />
-              <span aria-hidden="true" className="absolute -right-3 -top-3 h-6 w-6 rounded-full bg-[#f4f2ed] shadow-[inset_0_2px_6px_rgba(6,17,29,0.3)]" />
-              <span className="font-mono text-[9px] font-bold uppercase tracking-[0.3em] text-black/58">{eventEnded ? "Historical fee" : "Registration fee"}</span>
-              <span className="font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-black/58">
+              <span aria-hidden="true" className="absolute -left-3 -top-3 h-6 w-6 rounded-full bg-[#f7fbff] shadow-[inset_0_2px_6px_rgba(6,17,29,0.3)]" />
+              <span aria-hidden="true" className="absolute -right-3 -top-3 h-6 w-6 rounded-full bg-[#f7fbff] shadow-[inset_0_2px_6px_rgba(6,17,29,0.3)]" />
+              <span className="font-mono text-[11px] font-bold uppercase tracking-[0.15em] text-black/58">{eventEnded ? "Historical fee" : "Registration fee"}</span>
+              <span className="font-mono text-sm font-bold text-ieee-blue">
                 {event.price > 0 ? `₹${event.price}` : "Free"} · {eventEnded ? "Event completed" : availability.label}
               </span>
               <div aria-hidden="true" className="flex h-7 items-end gap-[1.5px]">
@@ -463,11 +465,19 @@ function EventDetailPage() {
               </div>
             </div>
           </div>
+          <nav aria-label="Event shortcuts" className="mt-4 flex flex-wrap items-center gap-x-6 text-sm font-semibold text-ieee-blue">
+            <a className="inline-flex min-h-11 items-center" href="#programme">About the event ↓</a>
+            {!eventEnded && (<a href={`/events/${event.slug}/calendar.ics`} className="group inline-flex min-h-11 items-center gap-2 text-sm font-bold text-[#00629B]">
+                Add to calendar <CalendarPlus className="h-4 w-4 transition-transform group-hover:-translate-y-0.5" />
+              </a>)}
+            {!eventEnded && event.attendanceMode !== "online" && /sahrdaya college/i.test(`${event.venue} ${event.locationAddress}`) && <a className="inline-flex min-h-11 items-center" href={BUSINESS_INFO.mapUrl} target="_blank" rel="noopener noreferrer">Campus directions ↗</a>}
+            <Link className="inline-flex min-h-11 items-center" viewTransition to="/my-events">My Events</Link>
+          </nav>
         </div>
       </section>
 
-      <article className="mx-auto max-w-[1440px] px-5 pb-36 sm:px-8 lg:px-12 lg:pb-28">
-        <div className="grid gap-14 py-12 md:py-16 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-20 lg:py-20">
+      <article id="programme" className="mx-auto scroll-mt-24 max-w-[1180px] px-5 pb-36 sm:px-8 lg:pb-28">
+        <div className="grid gap-10 py-6 md:py-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-16 lg:py-10">
           <div className="min-w-0">
             <h2 className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#00629B]">About the event</h2>
             <div className="mt-4 space-y-1 break-words text-sm leading-6 text-slate-700">
@@ -486,7 +496,7 @@ function EventDetailPage() {
             )}
 
             {(audienceRestricted || requirements.length > 0 || attendeeNote || ieeeMemberPrice !== null) && (
-              <section data-testid="event-attendee-guidance" className="mt-10 rounded-[24px] bg-[#fbf9f4] px-5 py-7 ring-1 ring-black/[0.05] sm:px-7">
+              <section data-testid="event-attendee-guidance" className="mt-10 rounded-[24px] bg-white px-5 py-7 ring-1 ring-black/[0.05] sm:px-7">
                 <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-[#00629B]">Plan your attendance</p>
                 <div className="mt-6 grid gap-8 md:grid-cols-2">
                   {audienceRestricted && <div><p className="text-xs font-bold uppercase tracking-[0.14em] text-black/58">Who can attend</p><h2 className="mt-2 text-2xl font-semibold tracking-[-0.04em]">Eligibility</h2><div className="mt-4 space-y-2 text-sm leading-6 text-black/58">{(event.eligibleSemesters?.length || 0) > 0 && <p><span className="font-semibold text-black/75">Semesters:</span> {event.eligibleSemesters?.join(", ")}</p>}{eligibleProgrammeLabels.length > 0 && <p><span className="font-semibold text-black/75">Programmes:</span> {eligibleProgrammeLabels.join(", ")}</p>}</div></div>}
@@ -497,9 +507,6 @@ function EventDetailPage() {
             )}
 
             <div className="mt-8 flex flex-wrap items-center gap-5">
-              <a href={`/events/${event.slug}/calendar.ics`} className="group inline-flex min-h-11 items-center gap-2 text-sm font-bold text-[#00629B]">
-                Add to calendar <CalendarPlus className="h-4 w-4 transition-transform group-hover:-translate-y-0.5" />
-              </a>
               {event.externalLink && (
                 <a href={event.externalLink} target="_blank" rel="noopener noreferrer" className="group inline-flex min-h-11 items-center gap-2 text-sm font-bold text-[#00629B]">
                   Open event link <ExternalLink className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
@@ -508,7 +515,7 @@ function EventDetailPage() {
             </div>
           </div>
 
-          <aside className="h-fit rounded-[24px] bg-[#fbf9f4] p-5 ring-1 ring-black/[0.05] sm:p-6 lg:sticky lg:top-28">
+          <aside className="h-fit rounded-[24px] bg-white p-5 ring-1 ring-black/[0.05] sm:p-6 lg:sticky lg:top-28">
             {myRegistrationLoading ? (
               <div className="py-8 text-sm font-semibold text-black/58">Checking your registration…</div>
             ) : myRegistration?.found ? (
@@ -524,7 +531,7 @@ function EventDetailPage() {
                   <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-[#00629B]">Your registration</p>
                   <h2 className="mt-3 text-4xl font-semibold tracking-[-0.055em]">Almost there.</h2>
                   <p className="mt-3 text-sm leading-6 text-black/58">Your details are saved. Payment is the only step left.</p>
-                  <Link to={`/payment/${myRegistration.registrationId}`} className="mt-7 hidden w-full items-center justify-center gap-2 rounded-full bg-[#00629B] px-5 py-3.5 text-sm font-bold text-white transition-colors hover:bg-[#111315] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00629B] lg:flex">
+                  <Link viewTransition to={`/payment/${myRegistration.registrationId}`} className="mt-7 hidden w-full items-center justify-center gap-2 rounded-full bg-[#00629B] px-5 py-3.5 text-sm font-bold text-white transition-colors hover:bg-[#111315] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00629B] lg:flex">
                     Continue payment <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                   </Link>
                 </>
@@ -533,7 +540,7 @@ function EventDetailPage() {
                   <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-emerald-700">Your registration</p>
                   <div className="mt-5 flex items-center gap-2 text-sm font-bold text-emerald-700"><CheckCircle2 className="h-5 w-5" /> You&apos;re registered</div>
                   <h2 className="mt-4 text-4xl font-semibold tracking-[-0.055em]">Your place is confirmed.</h2>
-                  <Link to={`/ticket/${myRegistration.ticketId}`} className="mt-7 hidden w-full items-center justify-center gap-2 rounded-full bg-[#00629B] px-5 py-3.5 text-sm font-bold text-white transition-colors hover:bg-[#111315] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00629B] lg:flex">
+                  <Link viewTransition to={`/ticket/${myRegistration.ticketId}`} className="mt-7 hidden w-full items-center justify-center gap-2 rounded-full bg-[#00629B] px-5 py-3.5 text-sm font-bold text-white transition-colors hover:bg-[#111315] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00629B] lg:flex">
                     View ticket <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                   </Link>
                   {myRegistration.receiptAvailable && <a href={`/registrations/${myRegistration.registrationId}/receipt.pdf`} download className="mt-4 inline-flex items-center gap-2 text-xs font-bold text-black/58 hover:text-[#00629B]"><ReceiptText className="h-4 w-4" /> Payment receipt</a>}
@@ -563,7 +570,7 @@ function EventDetailPage() {
                   event.externalFormUrl ? (
                     <a href={registerUrl} target="_blank" rel="noopener noreferrer" className="mt-7 hidden w-full items-center justify-center gap-2 rounded-full bg-[#00629B] px-5 py-3.5 text-sm font-bold text-white transition-colors hover:bg-[#111315] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00629B] lg:flex">Register externally <ExternalLink className="h-4 w-4" /></a>
                   ) : (
-                    <Link to={registerUrl} className="mt-7 hidden w-full items-center justify-center gap-2 rounded-full bg-[#00629B] px-5 py-4 text-base font-bold text-white transition-colors hover:bg-[#111315] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00629B] lg:flex">Reserve your place <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" /></Link>
+                    <Link viewTransition to={registerUrl} className="mt-7 hidden w-full items-center justify-center gap-2 rounded-full bg-[#00629B] px-5 py-4 text-base font-bold text-white transition-colors hover:bg-[#111315] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00629B] lg:flex">Reserve your place <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" /></Link>
                   )
                 ) : waitlistEligible ? (
                   authStatus === "authenticated" && waitlistLoading ? (
@@ -572,7 +579,7 @@ function EventDetailPage() {
                     <div className="mt-7 border-y border-emerald-600/30 py-4">
                       <p className="text-sm font-bold text-emerald-800">A seat is reserved for you.</p>
                       {waitlistEntry.offerExpiresAt && <p className="mt-1 text-xs text-emerald-800/70">Complete registration before the offer expires.</p>}
-                      <Link to={registerUrl} className="group mt-4 flex items-center justify-between font-bold text-[#00629B]">Claim reserved seat <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></Link>
+                      <Link viewTransition to={registerUrl} className="group mt-4 flex items-center justify-between font-bold text-[#00629B]">Claim reserved seat <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></Link>
                     </div>
                   ) : waitlistEntry?.status === "waiting" ? (
                     <div className="mt-7 border-y border-[#00629B]/25 py-4">
@@ -584,10 +591,10 @@ function EventDetailPage() {
                     <div className="mt-7 border-y border-black/12 py-4">
                       <p className="text-sm font-bold text-black/55">All seats are reserved.</p>
                       <p className="mt-1 text-xs leading-5 text-black/58">{audienceRestricted ? "Confirm your programme and semester before joining this restricted waitlist." : "Join the waitlist and a released seat will be held for you before anyone else can register into it."}</p>
-                      {audienceRestricted ? <Link to={registerUrl} className="group mt-4 flex w-full items-center justify-between font-bold text-[#00629B]">Continue to waitlist <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></Link> : <button type="button" disabled={waitlistBusy} onClick={joinWaitlistAction} className="group mt-4 flex w-full items-center justify-between font-bold text-[#00629B] disabled:opacity-40">{waitlistBusy ? "Joining…" : "Join waitlist"}{!waitlistBusy && <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />}</button>}
+                      {audienceRestricted ? <Link viewTransition to={registerUrl} className="group mt-4 flex w-full items-center justify-between font-bold text-[#00629B]">Continue to waitlist <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></Link> : <button type="button" disabled={waitlistBusy} onClick={joinWaitlistAction} className="group mt-4 flex w-full items-center justify-between font-bold text-[#00629B] disabled:opacity-40">{waitlistBusy ? "Joining…" : "Join waitlist"}{!waitlistBusy && <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />}</button>}
                     </div>
                   ) : (
-                    <Link to={registerUrl} className="group mt-7 flex w-full items-center justify-between border-y border-[#00629B] py-4 font-bold text-[#00629B]">Sign in to join waitlist <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></Link>
+                    <Link viewTransition to={registerUrl} className="group mt-7 flex w-full items-center justify-between border-y border-[#00629B] py-4 font-bold text-[#00629B]">Sign in to join waitlist <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></Link>
                   )
                 ) : <div className="mt-7 border-y border-black/12 py-4 text-sm font-bold text-black/58">{unavailableRegistrationLabel}</div>}
                 <p className="mt-5 text-xs leading-5 text-black/58">{waitlistEligible ? "Waitlist offers reserve capacity for one attendee at a time." : event.price > 0 ? "Your place is confirmed only after payment is captured." : "Free registration creates your ticket immediately."}</p>
@@ -600,7 +607,7 @@ function EventDetailPage() {
 
       {actionHref && actionLabel && !myRegistration?.manualReview && (
         <div
-          className={`fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] z-50 border-t border-black/10 bg-[#f4f2ed]/95 pl-[calc(1.25rem+env(safe-area-inset-left,0px))] pr-[calc(1.25rem+env(safe-area-inset-right,0px))] backdrop-blur-xl md:bottom-0 lg:hidden ${compactMobileAction ? "py-2" : "py-3"}`}
+          className={`fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] z-50 border-t border-black/10 bg-[#f7fbff]/95 pl-[calc(1.25rem+env(safe-area-inset-left,0px))] pr-[calc(1.25rem+env(safe-area-inset-right,0px))] backdrop-blur-xl md:bottom-0 lg:hidden ${compactMobileAction ? "py-2" : "py-3"}`}
         >
           <div className="mx-auto flex max-w-lg items-center gap-4">
             {!myRegistration?.found && !compactMobileAction && (
@@ -611,7 +618,7 @@ function EventDetailPage() {
             {event.externalFormUrl && !myRegistration?.found ? (
               <a href={actionHref} target="_blank" rel="noopener noreferrer" className="flex flex-1 items-center justify-center gap-2 rounded-full bg-[#00629B] px-5 py-3.5 text-sm font-bold text-white">{actionLabel}<ExternalLink className="h-4 w-4" /></a>
             ) : (
-              <Link to={actionHref} className="flex flex-1 items-center justify-center gap-2 rounded-full bg-[#00629B] px-5 py-3.5 text-sm font-bold text-white">{actionLabel}<ArrowRight className="h-4 w-4" /></Link>
+              <Link viewTransition to={actionHref} className="flex flex-1 items-center justify-center gap-2 rounded-full bg-[#00629B] px-5 py-3.5 text-sm font-bold text-white">{actionLabel}<ArrowRight className="h-4 w-4" /></Link>
             )}
           </div>
         </div>

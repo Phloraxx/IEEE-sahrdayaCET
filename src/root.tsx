@@ -1,5 +1,7 @@
+import { Shortcuts } from "@/features/discovery/Shortcuts";
 import { useEffect } from "react";
 import {
+  useLocation,
   isRouteErrorResponse,
   Link,
   Links,
@@ -8,7 +10,6 @@ import {
   Scripts,
   ScrollRestoration,
 } from "react-router";
-import {CampaignProvider} from "@/features/infinia/Action";
 import { AuthProvider } from "@/lib/auth-context";
 import { allow, clientKey, ruleFor } from "@/server/http/rate-limit";
 import {
@@ -103,9 +104,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Links />
         {/* Exactly how the pre-rewrite site shipped the icon: one transparent
             SVG that paints the mark white and inverts itself to black under
-            prefers-color-scheme: light. No .ico, no raster apple icon. */}
+            prefers-color-scheme: light. Use a separate solid raster icon for installation. */}
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-        <link rel="apple-touch-icon" href="/favicon.svg" />
+        <link rel="apple-touch-icon" href="/app-180.png" />
         <link rel="manifest" href="/site.webmanifest" />
         <script
           type="application/ld+json"
@@ -115,10 +116,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteSchema).replace(/</g, "\\u003c") }}
         />
+        {/* Pinned startup script: theme and the Chrome prompt can both precede hydration. */}
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "(function(){try{var s=localStorage.getItem('ieee-theme');var a=location.pathname.indexOf('/admin')===0;if(!a&&s==='dark')document.documentElement.classList.add('dark');}catch(e){}})()",
+              "(function(){try{var s=localStorage.getItem('ieee-theme');var a=location.pathname.indexOf('/admin')===0;if(!a&&s==='dark')document.documentElement.classList.add('dark');}catch(e){}})();window.addEventListener('beforeinstallprompt',window.__holdInstall=function(e){e.preventDefault();window.__pendingInstall=e},{once:true})",
           }}
         />
       </head>
@@ -230,7 +232,7 @@ async function publicCacheMiddleware(
 	next: () => Promise<Response>,
 ): Promise<Response> {
 	const response = await next();
-    if (/^\/(?:my-infinia|register|infinia|admin\/infinia)(?:\.data|$|\/)/.test(new URL(request.url).pathname)) {
+    if (/^\/(?:my-infinia|register|admin\/infinia)(?:\.data|$|\/)/.test(new URL(request.url).pathname)) {
       response.headers.set('Cache-Control','private, no-store');
       return response;
     }
@@ -307,27 +309,37 @@ export default function App() {
   // page that ships them pays for features it never runs.
   return (
     <AuthProvider>
-      <CampaignProvider><Outlet /></CampaignProvider>
+      <Shortcuts />
+      <Outlet />
     </AuthProvider>
   );
 }
 
 export function ErrorBoundary({ error }: { error: unknown }) {
+  const location=useLocation();
   const status = isRouteErrorResponse(error) ? error.status : 500;
-  const is404 = status === 404;
-  const forbidden = status === 403;
-  return (
-    <main data-page-content tabIndex={-1} className="flex min-h-screen items-center justify-center bg-white px-5 text-center">
-      <div className="max-w-md">
-        <p className="mb-4 font-pixel text-5xl text-ieee-blue">{is404 ? '404' : forbidden ? '403' : '!'}</p>
-        <h1 className="mb-3 text-2xl font-bold text-gray-900">{is404 ? 'Page not found' : forbidden ? 'Access unavailable' : 'Content temporarily unavailable'}</h1>
-        <p className="mb-6 text-sm leading-6 text-gray-600">{is404 ? 'This page may have moved or is no longer published.' : forbidden ? 'Sign in with an account that has access, or contact the branch for help.' : 'We could not load this page. Please try again in a moment.'}</p>
-        <div className="flex flex-wrap justify-center gap-3">
-          {!is404 && !forbidden && <button type="button" onClick={() => window.location.reload()} className="min-h-11 rounded-full bg-ieee-blue px-6 text-sm font-semibold text-white">Try again</button>}
-          <Link to="/" className="inline-flex min-h-11 items-center rounded-full border border-gray-300 px-6 text-sm font-semibold text-gray-700">Go home</Link>
-          <Link to="/contact" className="inline-flex min-h-11 items-center px-3 text-sm font-semibold text-ieee-blue">Contact the branch</Link>
-        </div>
-      </div>
-    </main>
-  );
+  const [title,copy] = ({
+    401:["Sign in again", "Your session may have ended. Open My Events to sign in again."],
+    403:["Access unavailable", "Use an account with access, or contact the branch for help."],
+    404:["Page not found", "This page may have moved or is no longer published."],
+    410:["This page has retired", "Browse current events or contact us for help finding an older programme."],
+    429:["Take a short break", "There have been too many requests. Wait a minute before trying again."]
+  } as Record<number,string[]>)[status] ?? ["Content temporarily unavailable", "Please try again in a moment. If you already paid, check My Events before making another payment."];
+  const discovery = status===404 || status===410;
+  return <main data-page-content tabIndex={-1} className="branch-error">
+    <header>
+      <Link to="/" aria-label="IEEE Sahrdaya home"><img src="/Ieee.svg" width="127" height="38" alt="IEEE Sahrdaya" /></Link>
+      <Link to="/contact">Contact the branch <span aria-hidden="true">↗</span></Link>
+    </header>
+    <div className="relay-message">
+      <p className="font-pixel relay-code">{status}</p>
+      <h1>{title}</h1>
+      <p className="relay-detail">{copy}</p>
+      <nav aria-label="Page recovery">
+        {status>=500 ? <Link reloadDocument to={location}>Try again</Link> : <Link to="/"><span aria-hidden="true">←</span> Go home</Link>}
+        <Link to={discovery?"/events":"/my-events"}>{discovery?"Browse events":"My Events"} <span aria-hidden="true">↗</span></Link>
+      </nav>
+    </div>
+    <div className="relay-sky" aria-hidden="true"><i /><i /><i /></div>
+  </main>;
 }

@@ -112,12 +112,13 @@ export async function personalSchedule(user: string) {
     ? (
         await query<{
           title: string;
+          time_tbc: number;
           date: string;
           end_date: string;
           venue: string;
           updated_at: string;
         }>(
-          `SELECT title,date,end_date,venue,updated_at FROM events WHERE id=? AND status='published' AND is_deleted=0`,
+          `SELECT title,time_tbc,date,end_date,venue,updated_at FROM events WHERE id=? AND status='published' AND is_deleted=0`,
           [e?.event_id],
         )
       ).rows[0]

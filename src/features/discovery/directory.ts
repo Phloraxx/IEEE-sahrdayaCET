@@ -1,0 +1,129 @@
+export type Destination = {
+  title: string;
+  href: string;
+  section: string;
+  aliases?: string;
+};
+export const commands: Destination[] = [
+  {
+    title: "My Events",
+    href: "/my-events",
+    section: "Account",
+    aliases: "tickets bookings payments receipts waitlist QR",
+  },
+  {
+    title: "Explore events",
+    href: "/events",
+    section: "Programme",
+    aliases: "register workshops archive",
+  },
+  {
+    title: "INFINIA 3.0",
+    href: "/infinia",
+    section: "Tech fest",
+    aliases: "festival artists speakers",
+  },
+  {
+    title: "My INFINIA",
+    href: "/my-infinia",
+    section: "Account",
+    aliases: "pass schedule workshop",
+  },
+  { title: "Verify a certificate", href: "/verify", section: "Credentials" },
+  {
+    title: "Societies",
+    href: "/societies",
+    section: "Branch",
+    aliases: "chapters clubs affinity groups",
+  },
+  {
+    title: "Join IEEE",
+    href: "/about#membership",
+    section: "Branch",
+    aliases: "membership student",
+  },
+  {
+    title: "Campus directions",
+    href: "/about#campus",
+    section: "Branch",
+    aliases: "map address Kodakara college",
+  },
+  {
+    title: "Contact the branch",
+    href: "/contact",
+    section: "Help",
+    aliases: "support phone email",
+  },
+  {
+    title: "Install IEEE Sahrdaya",
+    href: "/install",
+    section: "Tools",
+    aliases: "pwa application home screen offline",
+  },
+  {
+    title: "ExeCom · Core team",
+    href: "/societies#core-team",
+    section: "Branch",
+    aliases: "student leadership executive committee team",
+  },
+  { title: "Flagships", href: "/flagships", section: "Programme" },
+  { title: "Fees and pricing", href: "/pricing", section: "Help" },
+  {
+    title: "Refund and cancellation policy",
+    href: "/refund-and-cancellation-policy",
+    section: "Help",
+  },
+  {
+    title: "Terms and conditions",
+    href: "/terms-and-conditions",
+    section: "Help",
+  },
+  {
+    title: "Delivery policy",
+    href: "/shipping-and-delivery-policy",
+    section: "Help",
+  },
+  { title: "Privacy policy", href: "/privacy-policy", section: "Help" },
+  { title: "About the branch", href: "/about", section: "Branch" },
+  { title: "Home", href: "/", section: "Branch" },
+];
+function fold(s: string) {
+  return s
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+export function search(items: Destination[], input: string) {
+  const query = fold(input);
+  if (!query) return items;
+  const terms = query.split(" ");
+  return items
+    .flatMap((item) => {
+      const title = fold(item.title),
+        text = `${title} ${fold(`${item.section} ${item.aliases || ""}`)}`;
+      if (!terms.every((word) => text.includes(word))) return [];
+      return [
+        {
+          item,
+          score:
+            title === query
+              ? 0
+              : item.section === "Society" &&
+                  fold(item.href.split("/").pop() || "").replace(
+                    /^ieee /,
+                    "",
+                  ) === query
+                ? 0
+                : title.startsWith(query)
+                  ? 1
+                  : title.includes(query)
+                    ? 2
+                    : 3,
+        },
+      ];
+    })
+    .sort((a, b) => a.score - b.score)
+    .map((r) => r.item);
+}

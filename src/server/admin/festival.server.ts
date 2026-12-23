@@ -1,12 +1,5 @@
 import { query, withTransaction } from "@/lib/db.server";
-import {
-  edition,
-  instant,
-  modes,
-  sections,
-  states,
-  type Transition,
-} from "@/lib/festival";
+import { edition, instant, modes, type Transition } from "@/lib/festival";
 import {
   clock,
   getEdition,
@@ -16,20 +9,6 @@ import {
 } from "@/server/festival/edition.server";
 import { fail } from "@/server/http/errors";
 
-type Entry = {
-  id: string;
-  section: string;
-  editor: string;
-  source: string;
-  state: string;
-  approved_by: string | null;
-  publish_at: string | null;
-  visibility: string;
-  copy: string;
-  rights: string;
-  fallback: string;
-  updated_at: string;
-};
 const empty: Edition = {
   id: edition,
   event_id: null,
@@ -45,25 +24,7 @@ const empty: Edition = {
 };
 export async function dashboard(now = Date.now()) {
   const e = (await getEdition()) ?? empty;
-  const { event, missing, open, released, capacity, occupied } =
-    await readiness(e, now);
-  const events = (
-    await query<{ id: string; title: string; slug: string }>(
-      `SELECT id,title,slug FROM events WHERE is_deleted=0 AND status IN ('draft','published') ORDER BY date DESC`,
-    )
-  ).rows;
-  const sessions = (
-    await query<{ id: string; title: string }>(
-      `SELECT id,title FROM event_sessions WHERE event_id=? ORDER BY starts_at`,
-      [e.event_id],
-    )
-  ).rows;
-  const content = (
-    await query<Entry>(
-      "SELECT * FROM festival_content WHERE edition=? ORDER BY updated_at DESC",
-      [edition],
-    )
-  ).rows;
+  const { event, missing, open, capacity, occupied } = await readiness(e, now);
   const history = (
     await query<{
       action: string;
@@ -77,6 +38,8 @@ export async function dashboard(now = Date.now()) {
   ).rows;
   const stats = (
     await query<{
+      confirmed: number;
+      checked: number;
       waiting: number;
       pending: number;
       collected: number;
@@ -85,25 +48,23 @@ export async function dashboard(now = Date.now()) {
       review: number;
     }>(
       `SELECT
+    (SELECT count(*) FROM registrations WHERE event_id=? AND registration_status='confirmed') confirmed,
+    (SELECT count(*) FROM registrations WHERE event_id=? AND registration_status='confirmed' AND checked_in=1) checked,
     (SELECT count(*) FROM event_waitlist WHERE event_id=? AND status IN ('offered','waiting')) waiting,
     (SELECT count(*) FROM registrations WHERE event_id=? AND registration_status='pending') pending,
     (SELECT count(*) FROM notification_outbox WHERE event_id=? AND status IN ('pending','sending','failed')) queued,
     coalesce(sum(collected_paise),0) collected,coalesce(sum(refunded_paise),0) refunded,coalesce(sum(manual_review),0) review FROM payments WHERE event_id=?`,
-      Array(4).fill(e.event_id),
+      Array(6).fill(e.event_id),
     )
   ).rows[0]!;
   return {
     e,
     event,
-    events,
     missing,
     capacity,
     occupied,
     open,
-    content,
     history,
-    released,
-    sessions,
     stats,
     tracks: await tracks(edition),
     ...clock(e, now),
@@ -262,53 +223,6 @@ export async function editFestival(actor: string, form: FormData) {
         prior = current;
         detail = { id, instructor, prerequisites, cap, released };
         note = `${session.title} · ${cap} seats`;
-        break;
-      }
-      case "content": {
-        const id = value("id") || crypto.randomUUID();
-        const existing = (
-          await query<Entry>(
-            "SELECT * FROM festival_content WHERE edition=? AND id=?",
-            [edition, id],
-          )
-        ).rows[0];
-        if (value("id") && !existing) reject("Unknown content item.");
-        const section = sections.find((s) => s === value("section")),
-          state = states.find((s) => s === value("state"));
-        if (!state || !section) reject("Check section and release state.");
-        const live = state === "published" || state === "scheduled";
-        if (live && value("approve") !== "yes")
-          reject("Confirm approval and rights before release.");
-        const at = state === "scheduled" ? date("publish") : null;
-        if (at && at <= iso) reject("Use a future release time.");
-        const fields = [
-          section,
-          required("editor"),
-          required("source", 500),
-          state,
-          live ? actor : null,
-          at,
-          live ? "public" : "internal",
-          required("copy", 2000),
-          required("rights"),
-          required("fallback"),
-          iso,
-        ];
-        if (existing)
-          await query(
-            "UPDATE festival_content SET section=?,editor=?,source=?,state=?,approved_by=?,publish_at=?,visibility=?,copy=?,rights=?,fallback=?,updated_at=? WHERE id=? AND edition=?",
-            [...fields, id, edition],
-          );
-        else
-          await query(
-            "INSERT INTO festival_content(id,edition,section,editor,source,state,approved_by,publish_at,visibility,copy,rights,fallback,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
-            [id, edition, ...fields],
-          );
-        prior = existing;
-        detail = (
-          await query<Entry>("SELECT * FROM festival_content WHERE id=?", [id])
-        ).rows[0];
-        note = `${section} · ${state}`;
         break;
       }
       default:

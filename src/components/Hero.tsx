@@ -118,7 +118,7 @@ export const Hero: React.FC = () => {
             <div className="hero-rule h-px bg-gray-400 w-12 md:w-32 hidden sm:block" />
           </div>
         </div>
-        <FestivalAction placement="hero" />
+        <FestivalAction />
       </div>
     </section>
   );

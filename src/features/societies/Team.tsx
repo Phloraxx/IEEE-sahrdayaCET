@@ -1,3 +1,4 @@
+import { useLocation } from "react-router";
 import { Portrait } from "./Portrait";
 import { Mail, Phone, Globe2 } from "lucide-react";
 import { Instagram, Linkedin } from "@/components/icons";
@@ -18,7 +19,10 @@ export function MemberCard({
 }) {
   const tabIndex = duplicate ? -1 : undefined;
   return (
-    <figure>
+    <figure
+      id={duplicate ? undefined : `member-${encodeURIComponent(m.id)}`}
+      tabIndex={duplicate ? undefined : -1}
+    >
       <div>
         {core && m.position && <span className="sb-badge">{m.position}</span>}
         <Portrait
@@ -90,6 +94,16 @@ export function MemberCard({
   );
 }
 export function CoreTeam({ members }: { members: Members }) {
+  const { hash } = useLocation();
+  // A permalink should not move out of view with the auto-scrolling carousel.
+  if (members.some((m) => hash === `#member-${encodeURIComponent(m.id)}`))
+    return (
+      <div className="sb-roster sb-linked-team">
+        {members.map((m) => (
+          <MemberCard member={m} key={m.id} core />
+        ))}
+      </div>
+    );
   return (
     <div className="sb-roster">
       <DragCarousel

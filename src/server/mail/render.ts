@@ -9,7 +9,7 @@
  */
 
 import { query } from "@/lib/db.server";
-import { htmlEscape } from "./templates/shared";
+import { htmlEscape, siteUrl } from "./templates/shared";
 import { certificateEmail } from "./templates/certificate";
 import { receiptAttachment, receiptEmail } from "./templates/receipt";
 import { ticketEmail } from "./templates/ticket";
@@ -20,6 +20,8 @@ interface RegistrationEventRow extends TicketRegistration {
 	registration_status: string | null;
 	event_title: string | null;
 	event_date: string | null;
+ event_time_tbc:number;
+ event_check_in_enabled:number;
 	event_venue: string | null;
 	event_requirements: string | null;
 	event_end_date: string | null;
@@ -31,7 +33,7 @@ interface RegistrationEventRow extends TicketRegistration {
 const REGISTRATION_SELECT = `
 	SELECT r.id, r.user_name, r.user_email, r.ticket_id, r.final_fee_paise,
 	       r.payment_status, r.payment_data, r.registration_status,
-	       e.id AS event_id, e.title AS event_title, e.date AS event_date,
+	       e.id AS event_id, e.title AS event_title, e.date AS event_date, e.time_tbc AS event_time_tbc, e.check_in_enabled AS event_check_in_enabled,
 	       e.venue AS event_venue, e.requirements AS event_requirements,
 	       e.end_date AS event_end_date, e.status AS event_status,
 	       e.is_deleted AS event_is_deleted
@@ -44,6 +46,8 @@ function toEvent(row: RegistrationEventRow): TicketEvent | null {
 	return {
 		title: row.event_title,
 		date: row.event_date,
+  timeTbc:row.event_time_tbc===1,
+  qrEnabled:row.event_check_in_enabled===1,
 		venue: row.event_venue,
 		requirements: row.event_requirements,
 	};
@@ -181,7 +185,8 @@ async function renderEventCancellation(eventId: string | null | undefined): Prom
 	const title = row.title.replace(/[\r\n]+/g, " ").trim();
 	const subject = `${title} has been cancelled`;
 	const message = "Your place or waitlist offer has been released. If you already paid, please keep your payment reference and contact the event organizer for the refund review.";
-	return { template: { subject, text: `${subject}\n\n${message}`, html: `<p>${htmlEscape(subject)}</p><p>${message}</p>` }, attachments: [] };
+	const help = `${siteUrl()}/contact`;
+ return {template:{subject,text:`IEEE Sahrdaya\n${subject}\n\n${message}\n\nContact the branch: ${help}`,html:`<div style="font:16px/1.6 Arial;color:#0c1522;max-width:540px;margin:auto;border-top:6px solid #00629b;padding:24px"><strong>IEEE Sahrdaya</strong><h1 style="font-size:24px">${htmlEscape(subject)}</h1><p>${htmlEscape(message)}</p><a style="color:#00629b" href="${htmlEscape(help)}">Contact the branch</a></div>`},attachments:[]};
 }
 
 export async function renderOutboxRow(row: OutboxRow): Promise<RenderedMail> {

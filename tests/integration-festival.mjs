@@ -43,8 +43,6 @@ const { reconcileExpiredRegistrations } =
   await import("../src/server/payments/reconcile.ts");
 const { action } = await import("../src/routes/api.webhooks.paygate.ts");
 const { runOutboxPass } = await import("../src/server/mail/worker.ts");
-const { festivalPublic } =
-  await import("../src/server/public/festival.server.ts");
 const now = Date.now(),
   iso = (n) => new Date(now + n * 60000).toISOString();
 const form = (obj) => {
@@ -95,23 +93,14 @@ try {
   await edit("link", { event: "test" });
   await query(`UPDATE events SET status='published',registration_open=1`);
   await assert.rejects(edit("sales", { enable: "yes" }));
-  const entry = {
-    editor: "Fixture",
-    source: "Test",
-    rights: "Text only",
-    fallback: "Explore",
-    state: "published",
-    approve: "yes",
-  };
-  for (const section of ["Pass terms", "Eligibility"])
-    await edit("content", { ...entry, section, copy: section });
-  await edit("content", {
-    ...entry,
-    section: "Speakers",
-    copy: "NOT_RELEASED",
-    state: "draft",
-  });
-  assert(!JSON.stringify(await festivalPublic()).includes("NOT_RELEASED"));
+  // Only a synthetic booking policy, never a website content editor.
+  await assert.rejects(edit("content", { section: "Speakers" }));
+  for (const section of ["Pass terms", "Eligibility"]) {
+    await query(
+      `INSERT INTO festival_content(id,edition,section,editor,source,state,approved_by,visibility,copy,rights,fallback,updated_at) VALUES(?, 'infinia-3', ?, 'fixture','test','published','test-admin','public',?,'fixture','test',?)`,
+      [section, section, section, iso(0)],
+    );
+  }
   await edit("policy", {
     selection: "required",
     cutoff: istInput(iso(90)),

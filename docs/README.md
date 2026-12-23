@@ -6,6 +6,9 @@ history — see [`archive/`](./archive/).
 
 ## Current
 
+Local work: [participant journey plan](participant-experience.md) · [acceptance log](participant-checks.md).
+
+
 | Document | What it answers |
 |---|---|
 | [architecture.md](./architecture.md) | How the single runtime is put together: request ownership, data layer, rendering, caching. |

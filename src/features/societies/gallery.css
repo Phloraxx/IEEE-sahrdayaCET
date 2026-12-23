@@ -663,3 +663,6 @@
     transition: none;
   }
 }
+.sb-core .sb-linked-team {display:flex;overflow-x:auto;gap:20px;padding:12px;scroll-snap-type:x mandatory}
+.sb-linked-team figure {flex:0 0 clamp(200px,50vw,270px);scroll-snap-align:center}
+.sb-roster figure:target, .sb-roster figure:focus {outline:3px solid currentColor;outline-offset:6px;border-radius:12px}

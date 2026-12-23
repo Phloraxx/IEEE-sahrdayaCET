@@ -8,7 +8,7 @@
  */
 
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
-import { formatDate, htmlEscape, parseJsonObject } from "./shared";
+import { formatDate, htmlEscape, parseJsonObject, siteUrl } from "./shared";
 import { paidAmountPaise, type TicketEvent, type TicketRegistration } from "./ticket";
 import type { MailTemplate } from "../policy";
 
@@ -25,7 +25,7 @@ export function receiptNumber(registrationId: string): string {
 function paidAt(registration: TicketRegistration): string {
 	const data = parseJsonObject(registration.payment_data);
 	const value = data.paidAt;
-	return typeof value === "string" && value ? value : new Date().toISOString();
+	return typeof value === "string" && value ? value : "";
 }
 
 function amountText(registration: TicketRegistration): string {
@@ -39,6 +39,9 @@ export function receiptEmail(registration: TicketRegistration, event: TicketEven
 	const receipt = receiptNumber(registration.id);
 	const ticketId = htmlEscape(registration.ticket_id || "");
 	const paid = formatDate(paidAt(registration));
+ const account = `${siteUrl()}/my-events`;
+ const refunded = Number(parseJsonObject(registration.payment_data).amountRefundedPaise);
+ const refundNote = Number.isSafeInteger(refunded) && refunded > 0 ? `Refunded: INR ${(refunded/100).toFixed(2)}` : registration.payment_status === 'refunded' ? 'Payment status: refunded' : '';
 
 	const html =
 		'<!doctype html><html><body style="margin:0;background:#f4f6f8;font-family:Arial,Helvetica,sans-serif;color:#111827">' +
@@ -49,6 +52,7 @@ export function receiptEmail(registration: TicketRegistration, event: TicketEven
 		'<div style="font-size:13px;color:#64748b">Amount received</div>' +
 		`<div style="font-size:34px;font-weight:800;margin:4px 0 18px">₹${htmlEscape(amount)}</div>` +
 		`<div style="font-size:14px;line-height:1.9;color:#475569"><strong>Receipt:</strong> ${htmlEscape(receipt)}<br><strong>Paid:</strong> ${htmlEscape(paid)}<br><strong>Registration:</strong> <span style="font-family:monospace">${htmlEscape(registration.id)}</span><br><strong>Ticket:</strong> <span style="font-family:monospace">${ticketId}</span></div></div>` +
+    `<p style="color:#475569">${htmlEscape(refundNote)}</p><a href="${htmlEscape(account)}" style="display:inline-block;background:#00629b;color:#fff;padding:14px 18px;border-radius:10px;text-decoration:none;font-weight:bold">View My Events</a>` +
 		'<p style="margin:20px 0 0;font-size:13px;color:#64748b;line-height:1.6">A PDF copy of this receipt is attached for your records.</p></div></div></div></body></html>';
 
 	return {
@@ -57,7 +61,7 @@ export function receiptEmail(registration: TicketRegistration, event: TicketEven
 		text:
 			`Payment receipt\n\nEvent: ${event?.title || "IEEE Sahrdaya event"}\n` +
 			`Amount received: INR ${amount}\nReceipt: ${receipt}\nPaid: ${paid}\n` +
-			`Registration: ${registration.id}\nTicket: ${registration.ticket_id || ""}`,
+			`Registration: ${registration.id}\nTicket: ${registration.ticket_id || ""}\n${refundNote}\n\nPDF receipt attached. View My Events: ${account}`,
 	};
 }
 

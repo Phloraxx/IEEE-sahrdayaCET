@@ -1,3 +1,4 @@
+import { getEdition } from "@/server/festival/edition.server";
 /**
  * `/ticket/:ticketId` — read on the server.
  *
@@ -48,13 +49,13 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     }
   }
 
-  return { data, joinDetails, joinError };
+  return { data, joinDetails, joinError, festival: !!data.event?.id && data.event.id === (await getEdition())?.event_id };
 }
 
 export const meta = () => transactionalMeta("Ticket | IEEE Sahrdaya");
 export const headers = transactionalHeaders;
 
 export default function RouteTicket() {
-  const { data, joinDetails, joinError } = useLoaderData<typeof loader>();
-  return <TicketPage ticketData={data} joinDetails={joinDetails} joinError={joinError} />;
+  const { data, joinDetails, joinError, festival } = useLoaderData<typeof loader>();
+  return <TicketPage key={data.ticket?.id} festival={festival} ticketData={data} joinDetails={joinDetails} joinError={joinError} />;
 }

@@ -16,10 +16,11 @@ test.describe("pending PayGate checkout", () => {
     await signInAs(page.context(), registration.email);
     await page.goto(`/payment/${fixture.registrationId}`);
 
-    await expect(page.getByText("Registration / Payment")).toBeVisible();
+    await expect(page.getByText("Registration payment")).toBeVisible();
     await expect(page.getByRole("heading", { name: fixture.eventTitle })).toBeVisible();
     await expect(page.getByText("UPI payment", { exact: true })).toBeVisible();
     await expect(page.getByText(`₹${fixture.payable}`, { exact: true })).toBeVisible();
+    await expect(page.getByText("₹160.00 fee + ₹0.37 matching adjustment")).toBeVisible();
     await expect(page.getByText(/Pay the exact amount shown/)).toBeVisible();
     await expect(page.getByRole("img", { name: "UPI payment QR code" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Check payment" })).toBeVisible();
