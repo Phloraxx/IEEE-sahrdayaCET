@@ -486,6 +486,112 @@ try {
   console.log(
     "PASS: block waitlist, reserved offer claim, competing switches, single-use coupon, late payment after reuse",
   );
+  const { attendanceCheckIn, correctAttendance } =
+    await import("../src/server/attendance/service.ts");
+  const operator = { id: "test-admin", role: "admin" };
+  await query(
+    `UPDATE event_sessions SET attendance_enabled=1,check_in_enabled=1`,
+  );
+  const tickets = (
+    await query(
+      `SELECT r.id,r.ticket_id ticketId,a.session_id sessionId FROM registrations r JOIN festival_assignments a ON a.registration_id=r.id WHERE r.registration_status='confirmed' ORDER BY r.user_id`,
+    )
+  ).rows;
+  assert.equal(tickets.length, 500);
+  const { createAssignment } =
+    await import("../src/server/workspace/service.ts");
+  const gates = {};
+  for (let i = 0; i < 9; i++) {
+    const id = `operator-${i}`;
+    await query("INSERT INTO users(id,email) VALUES(?,?)", [
+      id,
+      `${id}@example.invalid`,
+    ]);
+    await createAssignment(operator, {
+      userId: id,
+      roleCode: "event_checkin",
+      scopeType: "event",
+      eventId: "test",
+      startsAt: iso(-30),
+      endsAt: iso(i === 8 ? -1 : 30),
+    });
+    gates["gate" + i] = { id, role: "user" };
+  }
+  const scan = (i, deviceId, sessionId = tickets[i].sessionId) =>
+    attendanceCheckIn(gates[deviceId] ?? operator, {
+      eventId: "test",
+      sessionId,
+      deviceId,
+      ticketId: tickets[i].ticketId,
+      idempotencyKey: `device-${deviceId}-${i}-${sessionId}`,
+    });
+  await assert.rejects(scan(0, "gate8"), { code: "FORBIDDEN" });
+  await assert.rejects(
+    correctAttendance(gates.gate0, {
+      registrationId: tickets[0].id,
+      sessionId: tickets[0].sessionId,
+      action: "manual_add",
+      note: "Not authorised",
+    }),
+    { code: "FORBIDDEN" },
+  );
+  const wrong = tickets[0].sessionId === "0" ? "1" : "0";
+  await assert.rejects(scan(0, "gate0", wrong), { code: "WRONG_WORKSHOP" });
+  await assert.rejects(
+    correctAttendance(operator, {
+      registrationId: tickets[0].id,
+      sessionId: wrong,
+      action: "manual_add",
+      note: "Fixture correction",
+    }),
+    { code: "WRONG_WORKSHOP" },
+  );
+  await query(`UPDATE events SET attendance_qualification_locked=1`);
+  await assert.rejects(scan(0, "desk"), {
+    code: "ATTENDANCE_QUALIFICATION_LOCKED",
+  });
+  await query(`UPDATE events SET attendance_qualification_locked=0`);
+  await edit("pause", { desk: "reservation", reason: "Admission rehearsal" });
+  const race = await Promise.allSettled(
+    Array.from({ length: 8 }, (_, i) => scan(0, "gate" + i)),
+  );
+  assert.equal(
+    race.filter((x) => x.status === "fulfilled").length,
+    1,
+    JSON.stringify(race.map((x) => x.reason?.code)),
+  );
+  assert.equal(
+    race.filter((x) => x.reason?.code === "ALREADY_PRESENT").length,
+    7,
+  );
+  assert(
+    (await scan(0, "gate" + race.findIndex((x) => x.status === "fulfilled")))
+      .replayed,
+  );
+  await burst("workshop check-in", 499, (i) => scan(i + 1, "gate" + (i % 8)));
+  assert.equal((await row(`SELECT count(*) n FROM attendance_records`)).n, 500);
+  assert.equal(
+    (
+      await row(
+        `SELECT count(DISTINCT registration_id) n FROM attendance_records`,
+      )
+    ).n,
+    500,
+  );
+  assert.equal(
+    (await row(`SELECT checked_in_count FROM events`)).checked_in_count,
+    500,
+  );
+  assert.equal(
+    (await row("SELECT count(DISTINCT operator_id) n FROM attendance_records"))
+      .n,
+    8,
+  );
+  await edit("resume", { desk: "reservation" });
+  await assert.rejects(switchTrack("u0", "1"), { code: "INELIGIBLE" });
+  console.log(
+    "PASS: expired shift and volunteer correction denied, wrong workshop denied, manual credit denied, attendance lock, eight-way duplicate race, replay, 500 distinct admissions, checked-in switch blocked",
+  );
 } finally {
   closeDatabase();
   rmSync(dir, { recursive: true, force: true });

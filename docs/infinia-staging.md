@@ -12,6 +12,8 @@
 6. My INFINIA uses the existing session, registrations and credentials. Calendar download is a snapshot; re-import after changes. Drafts keep only academic details and workshop choice, expire after seven days and are pruned on the next save. No draft holds inventory. Submitted price and terms are checked again. Pending or ambiguous: ask for the support reference privately, **never suggest paying twice**, escalate to finance. A mailed QR is not proof of current eligibility. Disabled or ended scanning keeps the confirmed booking and support ID visible without a QR. The support ID alone is not authorisation to admit someone.
 7. For required selection the effective ceiling is the lower of event capacity and total capacity across released, ready, upcoming tracks. An unexpired offer reserves one pass, not a specific workshop. Capacity edits cannot displace existing assignments or active offers. The canonical waitlist promotes in order when reconciled. No separate track waitlist is enabled. Before opening, verify both total occupancy and each individual session on the dashboard.
 
+8. Assign **event check-in** with explicit shift times. General entry and workshop must be separate sessions. A linked workshop requires a released track and the attendee’s current assignment. The scanner and admin manual credits both check this. Do not grant admin for scanner access. Escalate wrong-workshop, payment review or locked attendance to the lead; correcting an attendance mistake does not reassign the pass. A replay does not grant another admission. A shift is scoped to the event, not to an individual room.
+
 ## Content and launch register
 
 | Required decision | Owner to assign | Current fallback / gate |
