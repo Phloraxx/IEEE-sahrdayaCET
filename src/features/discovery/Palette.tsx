@@ -73,8 +73,14 @@ export default function Palette({ close }: { close: () => void }) {
       .getElementById(`find-${active}`)
       ?.scrollIntoView({ block: "nearest" });
   }, [active, query]);
-  function go(item: Destination) {
+  function dismiss() {
+    // Native close restores focus immediately, but queues its close event.
+    // Clear the mounted palette now so the next shortcut can reopen it.
     ref.current?.close();
+    close();
+  }
+  function go(item: Destination) {
+    dismiss();
     void navigate(item.href, { viewTransition: true });
   }
   return (
@@ -82,6 +88,10 @@ export default function Palette({ close }: { close: () => void }) {
       ref={ref}
       className="branch-find"
       aria-label="Search IEEE Sahrdaya"
+      onCancel={(e) => {
+        e.preventDefault();
+        dismiss();
+      }}
       onClose={(e) => {
         if (!e.currentTarget.open) close();
       }}
@@ -123,7 +133,7 @@ export default function Palette({ close }: { close: () => void }) {
         <button
           type="button"
           aria-label="Close search"
-          onClick={() => ref.current?.close()}
+          onClick={dismiss}
         >
           ×
         </button>
