@@ -1,3 +1,4 @@
+import { getEdition } from "@/server/festival/edition.server";
 /** Manual (staff-created) event registrations. */
 
 import { logError } from "@/lib/logger";
@@ -126,6 +127,8 @@ export async function createManualRegistration(
 		if (num(currentEvent.is_deleted) === 1 || str(currentEvent.status) === "cancelled") {
 			fail(409, "EVENT_FINAL", "Cancelled or archived events cannot receive new registrations");
 		}
+
+		if(await getEdition(eventId)) fail(409,"FESTIVAL_MANUAL","Use the attendee flow to verify festival terms and workshop inventory.");
 
 		// Required fields from the event's own form template.
 		const requiredCheck = validateRequiredFormFields(currentEvent.form_template, responses);

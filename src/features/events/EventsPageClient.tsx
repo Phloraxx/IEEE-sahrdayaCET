@@ -1,3 +1,4 @@
+import {FestivalAction} from "@/features/infinia/Action";
 import { useEffect, useRef, useState } from "react";
 import { Link, useRevalidator, useSearchParams } from "react-router";
 import {
@@ -340,6 +341,7 @@ export default function EventsPageClient({
           <Signal />
           <Explore upcoming={next.length > 0} />
         </div>
+        <FestivalAction placement="events"/>
         <div className="ev-wrap">
           {next.length > 0 && (
             <section className="ev-section" id="upcoming">

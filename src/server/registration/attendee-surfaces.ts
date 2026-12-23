@@ -1,3 +1,4 @@
+import { reservationsBlocked } from "@/server/festival/edition.server";
 /**
  * Attendee-facing surfaces that the browser calls but the port had not grown:
  * the public ticket lookup, the join details behind a confirmed registration,
@@ -382,7 +383,7 @@ export async function joinWaitlist(actor: Actor, eventId: string, input: Record<
 			failure = { status: 409, code: "WAITLIST_DISABLED", error: "This event does not use a waitlist" };
 			return;
 		}
-		if (!registrationWindowOpen(live, nowMs)) {
+		if (!registrationWindowOpen(live, nowMs) || await reservationsBlocked(eventId,nowMs)) {
 			failure = { status: 409, code: "REGISTRATION_CLOSED", error: "Registration is not currently open" };
 			return;
 		}

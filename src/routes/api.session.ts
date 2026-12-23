@@ -9,6 +9,7 @@
  * should open — so the shell does not need a second request for them.
  */
 
+import {account} from "@/server/festival/account.server";
 import type { LoaderFunctionArgs } from "react-router";
 import { getSessionUser } from "@/server/auth/session.server";
 import { getWorkspaceMe } from "@/server/workspace/service";
@@ -17,6 +18,10 @@ import { preferredWorkspacePath } from "@/server/admin/guard";
 
 export async function loader({ request }: LoaderFunctionArgs) {
 	const context = await getSessionUser(request);
+	if(new URL(request.url).searchParams.get('festival')==='3') {
+        const {action,mode}=await account(context?.user.id);
+        return Response.json({action,mode,owner:context?.user.id??'unauthenticated'},{headers:{'Cache-Control':'private, no-store'}});
+    }
 	if (!context) {
 		// Anonymous documents stay minimal: the shell already treats a missing
 		// workspace as "not signed in", and there is nothing to disclose.

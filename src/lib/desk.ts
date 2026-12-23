@@ -18,6 +18,7 @@ export function destinations(w: WorkspaceMe) {
       has("registrations.manage") ||
         (!has("events.view") && !has("checkin.manage")),
     ],
+    ["INFINIA", "/admin/infinia", admin && wide("events.publish")],
     ["Events", "/admin/events", has("events.view")],
     ["Registrations", "/admin/events/registrations", has("registrations.view")],
     ["Schedule", "/admin/schedule", w.legacyRole === "execom"],

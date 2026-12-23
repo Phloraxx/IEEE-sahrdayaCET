@@ -33,3 +33,5 @@ remains in git history at `ebf9513f`; see [`archive/README.md`](./archive/README
 
 If you need the history, read it there. If an archived document contradicts
 a current one, the current one wins.
+
+- [INFINIA staging controls, launch register and rollback](infinia-staging.md)
