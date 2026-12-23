@@ -68,9 +68,14 @@ export function FestivalAction({
   const button = (
     <Link
       to={jump ? "#festival-news" : action.href}
+      aria-label={
+        !jump && action.label.includes("Do not pay twice")
+          ? action.label
+          : undefined
+      }
       className="inline-flex min-h-11 max-w-full items-center justify-center gap-3 rounded-full bg-[#4e28ae] px-5 py-3 text-center text-sm font-bold text-white shadow-sm hover:bg-[#331777] focus-visible:outline-2 focus-visible:outline-offset-4"
     >
-      {jump ? "Festival updates" : action.label}
+      {jump ? "Festival updates" : action.label.split(" • ")[0]}
       <span aria-hidden>↗</span>
     </Link>
   );
@@ -81,11 +86,7 @@ export function FestivalAction({
       </div>
     );
   if (placement === "page")
-    return (
-      <div className="sticky top-3 z-10 flex h-0 items-start justify-center px-3 md:top-24">
-        {button}
-      </div>
-    );
+    return <div className="festival-shortcut">{button}</div>;
   return (
     <aside className="ev-wrap my-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#4e28ae]/20 bg-[#f5f1ff] p-6">
       <Link className="font-bold text-[#331777]" to="/infinia">

@@ -206,11 +206,11 @@ export async function createRegistration(input: CreateInput): Promise<CreateResu
 			}
 
 			const edition = await getEdition(input.eventId);
-			let acceptedTerms:string[]|undefined;
-			if (edition) {
-				const problem = await verifyBooking(edition,nowMs,input.userId,responses);
+			const festival = edition ? await festivalOffer(edition,nowMs) : null;
+			const acceptedTerms = festival?.terms;
+			if (festival) {
+				const problem = await verifyBooking(festival,event.form_template,input.userId,responses);
 				if (problem) return fail(409,'FESTIVAL_UNAVAILABLE',problem);
-				acceptedTerms=(await festivalOffer(edition,nowMs)).terms;
 			}
 
 			// Eligibility, before capacity or a coupon can be consumed.
@@ -238,7 +238,7 @@ export async function createRegistration(input: CreateInput): Promise<CreateResu
 			// Reconcile waitlist and enforce capacity atomically inside the transaction.
 			const capacityCheck = await reserveEventCapacity(
 				input.eventId,
-				Number(event.max_capacity) || 0,
+				festival?.capacity ?? (Number(event.max_capacity) || 0),
 				input.userId,
 				nowMs,
 				nowIsoValue,

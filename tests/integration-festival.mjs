@@ -36,6 +36,7 @@ const { offer, switchTrack } =
   await import("../src/server/festival/booking.server.ts");
 const { saveDraft, readDraft } =
   await import("../src/server/festival/draft.server.ts");
+const { istInput } = await import("../src/lib/festival.ts");
 const { account } = await import("../src/server/festival/account.server.ts");
 const { startPayment } = await import("../src/server/payments/initiate.ts");
 const { reconcileExpiredRegistrations } =
@@ -113,7 +114,7 @@ try {
   assert(!JSON.stringify(await festivalPublic()).includes("NOT_RELEASED"));
   await edit("policy", {
     selection: "required",
-    cutoff: iso(90).slice(0, 16),
+    cutoff: istInput(iso(90)),
   }).catch(() => {
     throw Error("Policy failed");
   });
@@ -230,15 +231,15 @@ try {
     assert.equal(out.released, 0);
   }
   await edit("pause", { desk: "reservation", reason: "Test" });
-  async function notify(i) {
+  async function notify(i, state = "paid") {
     const body = {
-      id: `event-${i}`,
-      type: "payment.paid",
+      id: `event-${i}-${state}`,
+      type: `payment.${state}`,
       data: {
         payment: {
           ...payments[i],
-          status: "paid",
-          paid_at: new Date().toISOString(),
+          status: state,
+          paid_at: state === "paid" ? new Date().toISOString() : "",
         },
       },
     };
@@ -263,9 +264,23 @@ try {
   }
   await burst("signed fake payments", 500, notify);
   await burst("replays", 500, notify);
-  assert((await account("u0")).ticket);
+  await query(
+    `UPDATE festival_editions SET override_mode='live',override_until=?`,
+    [iso(400)],
+  );
+  await query(`UPDATE events SET check_in_enabled=0`);
+  const confirmed = await account("u0");
+  assert(confirmed.ticket);
+  assert.equal(confirmed.qrState, "disabled");
+  assert.equal(confirmed.action.label, "My INFINIA");
+  await query(`UPDATE events SET check_in_enabled=1`);
+  assert.equal((await account("u0")).action.label, "Show my ticket");
+  assert.equal((await account("u0", Date.parse(iso(350)))).qrState, "past");
+  await query(
+    `UPDATE festival_editions SET override_mode=NULL,override_until=NULL`,
+  );
   await edit("resume", { desk: "reservation" });
-  await assert.rejects(switchTrack("u0", "1"));
+  await assert.rejects(switchTrack("u0", "1"), { code: "UNAVAILABLE" });
   assert.equal(
     (
       await row(
@@ -312,6 +327,164 @@ try {
       )
     ).n,
     0,
+  );
+  // Event limit above workshop limit: capacity is determined by the block.
+  const { joinWaitlist, getWaitlistState } =
+    await import("../src/server/registration/attendee-surfaces.ts");
+  const { reconcileEventWaitlist } =
+    await import("../src/server/registration/waitlist.ts");
+  const { campaign } = await import("../src/server/public/festival.server.ts");
+  await query(
+    `UPDATE events SET max_capacity=510,waitlist_enabled=1,check_in_enabled=1`,
+  );
+  assert.equal((await campaign()).full, true);
+  assert.equal((await account("u500")).action.label, "Join waitlist");
+  const actor = { id: "u500", role: "user", email: "u500@example.invalid" };
+  assert.equal((await getWaitlistState(actor, "test")).capacity, 500);
+  await joinWaitlist(actor, "test", {});
+  await reconcileEventWaitlist("test", new Date().toISOString());
+  assert.equal((await getWaitlistState(actor, "test")).state.status, "waiting");
+  const track = {
+    session: "0",
+    capacity: "85",
+    release: "yes",
+    prerequisites: "None",
+    instructor: "Synthetic",
+  };
+  await edit("track", track);
+  await reconcileEventWaitlist("test", new Date().toISOString());
+  assert.equal(
+    (await account("u500")).action.label,
+    "Claim seat before expiry",
+  );
+  await assert.rejects(edit("track", { ...track, capacity: "84" }));
+  const claim = (i, workshop = "0") => ({
+    ...input(i),
+    formResponses: { ...input(i).formResponses, workshop },
+  });
+  const competing = await Promise.all([
+    createRegistration(claim(501)),
+    createRegistration(claim(500)),
+  ]);
+  assert(!competing[0].ok);
+  assert(competing[1].ok, JSON.stringify(competing[1]));
+  await edit("track", { ...track, capacity: "86" });
+  const swaps = await Promise.allSettled([
+    switchTrack("u1", "0"),
+    switchTrack("u2", "0"),
+  ]);
+  assert.equal(
+    swaps.filter((x) => x.status === "fulfilled").length,
+    1,
+    JSON.stringify(swaps),
+  );
+  assert.equal(
+    (
+      await row(
+        `SELECT count(*) n FROM festival_assignments WHERE session_id='0'`,
+      )
+    ).n,
+    86,
+  );
+  await edit("track", { ...track, capacity: "88" });
+  await query(
+    `INSERT INTO societies(id,name,slug) VALUES('test','Test','test')`,
+  );
+  await query(
+    `INSERT INTO coupons(id,event_id,society_id,code,discount_percent,max_uses,is_active) VALUES('test','test','test','ONLYONE',10,1,1)`,
+  );
+  const discounted = await Promise.all(
+    [501, 502].map((i) =>
+      createRegistration({
+        ...claim(i),
+        couponCode: "ONLYONE",
+        formResponses: { ...claim(i).formResponses, quotePaise: 45000 },
+      }),
+    ),
+  );
+  assert.equal(
+    discounted.filter((x) => x.ok).length,
+    1,
+    JSON.stringify(discounted),
+  );
+  assert.equal((await row("SELECT used_count FROM coupons")).used_count, 1);
+  const delayed = await createRegistration(claim(503));
+  assert(delayed.ok);
+  const late = await startPayment(
+    delayed.registrationId,
+    "u503",
+    async (_, req) => {
+      const body = JSON.parse(req.body);
+      payments[503] = {
+        ...payments[0],
+        id: "late-503",
+        transaction_note: "PayGate late-503",
+        created_at: new Date().toISOString(),
+        external_id: body.external_id,
+        metadata: body.metadata,
+        payable_amount: "505.99",
+        upi_uri: "upi://pay?pa=fixture@invalid&am=505.99&tr=late-503",
+      };
+      return Response.json(payments[503], { status: 201 });
+    },
+  );
+  assert(late.ok, JSON.stringify(late));
+  await notify(503, "cancelled");
+  assert.equal(
+    (
+      await row(
+        `SELECT registration_status FROM registrations WHERE user_id='u503'`,
+      )
+    ).registration_status,
+    "cancelled",
+  );
+  assert((await createRegistration(claim(504))).ok);
+  await notify(503);
+  const review = await row(
+    `SELECT registration_status,ticket_id,json_extract(payment_data,'$.manualReview') review FROM registrations WHERE user_id='u503'`,
+  );
+  assert.equal(review.registration_status, "cancelled");
+  assert(!review.ticket_id);
+  assert.equal(review.review, 1);
+  assert.equal(
+    (
+      await row(
+        `SELECT count(*) n FROM festival_assignments a JOIN registrations r ON r.id=a.registration_id WHERE a.session_id='0' AND r.registration_status<>'cancelled'`,
+      )
+    ).n,
+    88,
+  );
+  // The winning switch released its old workshop. Fill that seat too.
+  const vacated = swaps[0].status === "fulfilled" ? "1" : "2";
+  assert((await createRegistration(claim(507, vacated))).ok);
+  assert((await campaign()).full);
+  const queueUser = (i) => ({
+    id: "u" + i,
+    role: "user",
+    email: `u${i}@example.invalid`,
+  });
+  await joinWaitlist(queueUser(505), "test", {});
+  await joinWaitlist(queueUser(506), "test", {});
+  await query(`UPDATE event_waitlist SET joined_at=? WHERE user_id='u505'`, [
+    iso(-2),
+  ]);
+  await edit("track", { ...track, capacity: "89" });
+  await reconcileEventWaitlist("test", new Date().toISOString());
+  assert((await account("u505")).wait);
+  const boundary = new Date().toISOString();
+  await query(
+    `UPDATE event_waitlist SET offer_expires_at=? WHERE user_id='u505'`,
+    [boundary],
+  );
+  assert.equal((await account("u505", Date.parse(boundary))).wait, null);
+  const promotion = await reconcileEventWaitlist("test", boundary);
+  assert.equal(promotion.expired, 1);
+  assert.equal(promotion.offered, 1);
+  assert((await account("u506")).wait);
+  assert(!(await createRegistration(claim(505))).ok);
+  console.log("PASS: QR state under pause, offer expiry and next promotion");
+  console.log(
+    "PASS: block waitlist, reserved offer claim, competing switches, single-use coupon, late payment after reuse",
   );
 } finally {
   closeDatabase();

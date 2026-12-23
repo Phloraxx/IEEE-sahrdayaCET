@@ -11,7 +11,8 @@ import { fail } from "@/server/http/errors";
 import { createHash } from "node:crypto";
 
 export async function offer(e: Edition, now: number) {
-  const { open, event, released, available } = await readiness(e, now);
+  const { open, event, released, available, full, capacity, occupied } =
+    await readiness(e, now);
   const terms = released
     .filter((x) => ["Eligibility", "Pass terms"].includes(x.section))
     .map((x) => x.copy);
@@ -23,12 +24,41 @@ export async function offer(e: Edition, now: number) {
         e.selection,
         event?.base_fee_paise,
         event?.date,
+        event?.venue,
+        event?.end_date,
+        event?.eligible_programmes,
+        event?.eligible_semesters,
+        event?.form_template,
+        e.selection === "required"
+          ? available.map(
+              ({
+                session_id,
+                title,
+                venue,
+                starts_at,
+                ends_at,
+                instructor,
+                prerequisites,
+              }) => ({
+                session_id,
+                title,
+                venue,
+                starts_at,
+                ends_at,
+                instructor,
+                prerequisites,
+              }),
+            )
+          : [],
         event?.registration_deadline,
       ]),
     )
     .digest("hex");
   return {
     open,
+    full,
+    capacity,
+    occupied,
     terms,
     revision,
     deferred: e.selection === "deferred",
@@ -36,12 +66,11 @@ export async function offer(e: Edition, now: number) {
   };
 }
 export async function verifyBooking(
-  e: Edition,
-  now: number,
+  details: Awaited<ReturnType<typeof offer>>,
+  template: string | null,
   user: string,
   responses: Record<string, unknown>,
 ) {
-  const details = await offer(e, now);
   if (!details.open)
     return "Reservations are closed. Existing tickets remain available.";
   if (responses.termsRevision !== details.revision)
@@ -60,13 +89,7 @@ export async function verifyBooking(
     !/^\d{10,15}$/.test(responses.phone.replace(/\D/g, ""))
   )
     return "Check your account email, name and phone.";
-  const template = (
-    await query<{ form_template: string }>(
-      "SELECT form_template FROM events WHERE id=?",
-      [e.event_id],
-    )
-  ).rows[0];
-  for (const field of parseFormFields(template?.form_template ?? null)) {
+  for (const field of parseFormFields(template)) {
     const answer = responses[field.id];
     if (!field.required && (answer === undefined || answer === "")) continue;
     if (

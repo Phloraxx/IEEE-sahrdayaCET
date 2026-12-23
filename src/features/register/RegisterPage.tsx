@@ -323,7 +323,7 @@ export default function RegisterPage({ festival,draft:remoteDraft,owner,eventId,
 
   const email = user?.email || "";
   const occupiedSeats = (event?.registeredCount || 0) + (event?.waitlistReservedCount || 0);
-  const capacityFull = !!event?.maxCapacity && occupiedSeats >= event.maxCapacity;
+  const capacityFull = festival?.full ?? (!!event?.maxCapacity && occupiedSeats >= event.maxCapacity);
   const hasWaitlistOffer = waitlistState?.state?.status === "offered";
   const action = useMemo(
     () => registrationAction(registrationState, !!event?.registrationOpen && (!capacityFull || hasWaitlistOffer)),
@@ -544,7 +544,9 @@ export default function RegisterPage({ festival,draft:remoteDraft,owner,eventId,
   }
 
   const eventHref = event.slug ? `/events/${event.slug}` : "/events";
-  const seatsLeft = event.maxCapacity > 0 ? Math.max(0, event.maxCapacity - occupiedSeats) : null;
+  const seatsLeft = festival
+    ? festival.open && !hasWaitlistOffer ? Math.max(0, festival.capacity - festival.occupied) : null
+    : event.maxCapacity > 0 ? Math.max(0, event.maxCapacity - occupiedSeats) : null;
   const effectiveAmount = pricingPreview?.amount ?? event.price;
   const effectivePaid = effectiveAmount > 0;
 
@@ -647,7 +649,7 @@ export default function RegisterPage({ festival,draft:remoteDraft,owner,eventId,
                   <div className="mb-8 border-y border-emerald-600/30 bg-emerald-50/60 py-5 text-emerald-900">
                     <p className="text-[9px] font-bold uppercase tracking-[0.18em]">Reserved waitlist place</p>
                     <h2 className="mt-2 text-2xl font-semibold tracking-[-0.04em]">A seat is held for you.</h2>
-                    <p className="mt-2 max-w-xl text-sm leading-6">Complete this registration before {waitlistState.state.offerExpiresAt ? new Date(waitlistState.state.offerExpiresAt).toLocaleString("en-IN") : "the offer expires"}. Other registrations cannot take this reserved place.</p>
+                    <p className="mt-2 max-w-xl text-sm leading-6">Complete this registration before {waitlistState.state.offerExpiresAt ? `${istInput(waitlistState.state.offerExpiresAt).replace("T"," ")} IST` : "the offer expires"}. Other registrations cannot take this reserved place.</p>
                   </div>
                 )}
                 {Object.keys(errors).length > 0 && <div id="registration-errors" tabIndex={-1} role="alert" className="my-6 border-l-2 border-rose-600 bg-rose-50 p-5 text-sm text-rose-800"><h2 className="font-semibold">Please check your registration details</h2><ul className="mt-2 list-disc space-y-1 pl-5">{Object.entries(errors).map(([key, message]) => <li key={key}>{message}</li>)}</ul></div>}
@@ -747,7 +749,7 @@ export default function RegisterPage({ festival,draft:remoteDraft,owner,eventId,
                       {memoryReady&&user&&<FestivalDraft key={`${user.id}:${event.id}`} draft={remoteDraft??null} owner={user.id} eventId={event.id} answers={{college,branch:programmeCode && programmeCode!=="OTHER"?programmeLabel(programmeCode):branch,semester,workshop}}/>}
                       <h3 className="font-bold">INFINIA pass</h3>
                       {festival.terms.map((text,i)=><p className="whitespace-pre-line text-sm" key={i}>{text}</p>)}
-                      {festival.deferred?<p>Workshop selection comes later. This pass does not guarantee a particular workshop.</p>:<fieldset><legend className="font-bold">Choose one workshop</legend>{festival.choices.map(t=><label key={t.session_id} className="my-3 block rounded-xl border p-4"><input type="radio" name="workshop" checked={workshop===t.session_id} onChange={()=>choose(t.session_id)} disabled={t.used>=t.capacity}/> {t.title} • {t.used>=t.capacity?'Full':`${t.capacity-t.used} left`}<span className="block text-sm">{istInput(t.starts_at)} IST · {t.venue} · {t.instructor} · {t.prerequisites}</span></label>)}</fieldset>}
+                      {festival.deferred?<p>Workshop selection comes later. This pass does not guarantee a particular workshop.</p>:<fieldset><legend className="font-bold">Choose one workshop</legend>{festival.choices.map(t=><label key={t.session_id} className="my-3 block rounded-xl border p-4"><input type="radio" name="workshop" checked={workshop===t.session_id} onChange={()=>choose(t.session_id)} disabled={t.used>=t.capacity}/> {t.title} • {t.used>=t.capacity?'Full':`${t.capacity-t.used} left`}<span className="block text-sm">{istInput(t.starts_at).replace('T',' ')} IST · {t.venue} · {t.instructor} · {t.prerequisites}</span></label>)}</fieldset>}
                       </section>}
                       <RegistrationPolicies refundPolicy={event.refundPolicy} />
                       <label className="flex cursor-pointer items-start gap-3"><input type="checkbox" checked={acceptedTerms} onChange={(e) => setAcceptedTerms(e.target.checked)} className="mt-1 h-4 w-4 accent-[#00629B]" /><span className="text-sm leading-6 text-black/70">I confirm that the information above is accurate and agree to the event terms.</span></label>

@@ -72,6 +72,7 @@ export type Campaign = {
 };
 export type Participant = {
   admitted?: boolean;
+  qrUnavailable?: boolean;
   certificate?: boolean;
   pending?: boolean;
   uncertain?: boolean;
@@ -90,7 +91,7 @@ export function festivalAction(c: Campaign, p: Participant = {}) {
   });
   const completed = c.mode === "post-event" || c.mode === "archived";
   if (p.admitted) {
-    if (c.mode === "live") return account("Show my ticket");
+    if (c.mode === "live" && !p.qrUnavailable) return account("Show my ticket");
     if (completed)
       return account(
         p.certificate ? "View certificates" : "View recap and status",

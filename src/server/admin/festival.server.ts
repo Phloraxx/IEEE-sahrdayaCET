@@ -45,7 +45,8 @@ const empty: Edition = {
 };
 export async function dashboard(now = Date.now()) {
   const e = (await getEdition()) ?? empty;
-  const { event, missing, open, released } = await readiness(e, now);
+  const { event, missing, open, released, capacity, occupied } =
+    await readiness(e, now);
   const events = (
     await query<{ id: string; title: string; slug: string }>(
       `SELECT id,title,slug FROM events WHERE is_deleted=0 AND status IN ('draft','published') ORDER BY date DESC`,
@@ -96,6 +97,8 @@ export async function dashboard(now = Date.now()) {
     event,
     events,
     missing,
+    capacity,
+    occupied,
     open,
     content,
     history,
@@ -239,12 +242,23 @@ export async function editFestival(actor: string, form: FormData) {
         if (!Number.isSafeInteger(cap) || cap < 1 || cap < (current?.used ?? 0))
           reject("Capacity must cover existing assignments.");
         const released = Number(value("release") === "yes");
+        if (current?.used && !released)
+          reject(
+            "An occupied workshop cannot be withdrawn. Reassign attendees first.",
+          );
         const instructor = required("instructor"),
           prerequisites = required("prerequisites", 500);
         await query(
           `INSERT INTO festival_tracks(edition,session_id,instructor,prerequisites,capacity,released) VALUES(?,?,?,?,?,?) ON CONFLICT(session_id) DO UPDATE SET instructor=excluded.instructor, prerequisites=excluded.prerequisites,capacity=excluded.capacity,released=excluded.released WHERE festival_tracks.edition=excluded.edition`,
           [edition, id, instructor, prerequisites, cap, released],
         );
+        if (current && (cap < current.capacity || !released)) {
+          const { capacity, occupied } = await readiness(before, now);
+          if (capacity < occupied)
+            reject(
+              "Existing passes and active offers need more workshop places.",
+            );
+        }
         prior = current;
         detail = { id, instructor, prerequisites, cap, released };
         note = `${session.title} · ${cap} seats`;

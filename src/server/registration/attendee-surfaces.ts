@@ -1,4 +1,4 @@
-import { reservationsBlocked } from "@/server/festival/edition.server";
+import { registrationLimit, reservationsBlocked } from "@/server/festival/edition.server";
 /**
  * Attendee-facing surfaces that the browser calls but the port had not grown:
  * the public ticket lookup, the join details behind a confirmed registration,
@@ -355,12 +355,12 @@ async function waitlistSnapshot(event: EventRow, userId: string, nowMs: number) 
 export async function getWaitlistState(actor: Actor, eventId: string) {
 	const event = await loadEvent(eventId);
 	const nowMs = Date.now();
-	const capacity = Number(event.max_capacity ?? 0);
+	const capacity = await registrationLimit(event,nowMs);
 	const active = await activeRegistrations(eventId);
 	const reserved = await activeOffers(eventId, nowMs);
 	return {
 		enabled: event.waitlist_enabled === 1 && capacity > 0,
-		registrationOpen: registrationWindowOpen(event, nowMs),
+		registrationOpen: registrationWindowOpen(event, nowMs) && !(await reservationsBlocked(eventId,nowMs)),
 		full: capacity > 0 && active.length + reserved.length >= capacity,
 		capacity,
 		occupied: active.length + reserved.length,
@@ -428,7 +428,7 @@ export async function joinWaitlist(actor: Actor, eventId: string, input: Record<
 
 		const active = await activeRegistrations(eventId);
 		const reserved = await activeOffers(eventId, nowMs);
-		if (active.length + reserved.length < Number(live.max_capacity ?? 0)) {
+		if (active.length + reserved.length < await registrationLimit(live,nowMs)) {
 			failure = {
 				status: 409,
 				code: "REGISTRATION_AVAILABLE",

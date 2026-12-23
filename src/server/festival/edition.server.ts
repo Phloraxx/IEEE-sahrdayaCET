@@ -127,7 +127,35 @@ export async function readiness(e: Edition, now: number) {
     if (!released.some((item) => item.section === section))
       missing.push(`Publish ${section}`);
   if (e.selection === "unresolved") missing.push("Workshop selection policy");
-  const available = (await tracks(e.id)).filter(readyTrack);
+  const configured = await tracks(e.id);
+  const available = configured.filter(
+    (t) => readyTrack(t) && Date.parse(t.starts_at) > now,
+  );
+  const capacity = blockLimit(
+    Number(event?.max_capacity) || 0,
+    e.selection,
+    available,
+  );
+  const counts = (
+    await query<{ active: number; held: number }>(
+      `SELECT
+    (SELECT count(*) FROM registrations WHERE event_id=? AND registration_status IN ('pending','confirmed')) active,
+    (SELECT count(*) FROM event_waitlist WHERE event_id=? AND status='offered' AND julianday(offer_expires_at)>julianday(?)) held`,
+      [e.event_id, e.event_id, new Date(now).toISOString()],
+    )
+  ).rows[0]!;
+  const occupied = counts.active + counts.held;
+  if (
+    e.selection === "required" &&
+    available.some(
+      (t) =>
+        Date.parse(t.starts_at) < Date.parse(event?.date ?? "") ||
+        Date.parse(t.ends_at) > Date.parse(event?.end_date ?? ""),
+    )
+  )
+    missing.push("Workshop times within event");
+  if (capacity < occupied)
+    missing.push("Capacity to cover existing bookings and offers");
   if (e.selection === "required" && !available.length)
     missing.push("Released workshop sessions");
   const open = Boolean(
@@ -139,7 +167,16 @@ export async function readiness(e: Edition, now: number) {
     Date.parse(event.registration_start!) <= now &&
     now < Date.parse(event.registration_deadline!),
   );
-  return { event, missing, open, available, released };
+  return {
+    event,
+    missing,
+    open,
+    available,
+    released,
+    capacity,
+    occupied,
+    full: capacity > 0 && occupied >= capacity,
+  };
 }
 export async function reservationsBlocked(eventId: string, now: number) {
   const e = await getEdition(eventId);
@@ -155,4 +192,28 @@ export function clock(e: Edition, now: number) {
     e.override_until,
     now,
   );
+}
+
+/** For one required parallel choice, a pass and a place in the block are
+ * inseparable. Active offers reserve a place in the block, not a track. */
+export function blockLimit(
+  eventLimit: number,
+  selection: Edition["selection"],
+  available: Track[],
+) {
+  if (selection !== "required") return eventLimit;
+  return Math.min(
+    eventLimit,
+    available.reduce((n, t) => n + t.capacity, 0),
+  );
+}
+
+export async function registrationLimit(event: EventRow, now: number) {
+  const limit = Number(event.max_capacity) || 0;
+  const e = await getEdition(event.id);
+  if (e?.selection !== "required") return limit;
+  const available = (await tracks(e.id)).filter(
+    (t) => readyTrack(t) && Date.parse(t.starts_at) > now,
+  );
+  return blockLimit(limit, e.selection, available);
 }
