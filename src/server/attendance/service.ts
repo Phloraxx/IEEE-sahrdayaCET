@@ -528,6 +528,34 @@ export interface CheckInInput {
 	deviceId?: unknown;
 }
 
+/** Called under the same writer lock as each new attendance credit. General
+ * entry sessions don't require a track. A booking pause never revokes a pass. */
+async function requireFestivalCredit(actor: Actor, eventId: string, sessionId: string, registrationId: string) {
+	const result = await query<{
+		locked: number; valid: number; track: string | null; released: number | null; assignment: string | null;
+	}>(
+		`SELECT ev.attendance_qualification_locked locked,
+		        (ev.is_deleted = 0 AND r.payment_status IN ('paid','not_required')
+		         AND COALESCE(json_extract(r.payment_data, '$.manualReview'), 0) = 0) valid,
+		        t.session_id track, t.released, a.session_id assignment
+		   FROM festival_editions e JOIN events ev ON ev.id = e.event_id
+		   JOIN registrations r ON r.event_id = ev.id AND r.id = ?
+		   LEFT JOIN festival_tracks t ON t.edition = e.id AND t.session_id = ?
+		   LEFT JOIN festival_assignments a ON a.registration_id = r.id
+		  WHERE e.event_id = ?`,
+		[registrationId, sessionId, eventId],
+	);
+	const row = result.rows[0];
+	if (!row) return;
+	// A shift may have ended while this scanner was queued for the writer lock.
+	await requireEventCapability(actor, "checkin.manage", await loadEvent(eventId));
+	if (row.locked) fail(409, "ATTENDANCE_QUALIFICATION_LOCKED", "Attendance is locked. Contact the event lead.");
+	if (!row.valid) fail(409, "ADMISSION_UNAVAILABLE", "Admission unavailable. Ask the help desk to review the pass.");
+	if (row.track !== null && (row.released !== 1 || row.assignment !== sessionId)) {
+		fail(409, "WRONG_WORKSHOP", "This pass has no confirmed place in this workshop. Check My INFINIA.");
+	}
+}
+
 export async function attendanceCheckIn(actor: Actor, input: CheckInInput) {
 	const ticketId = clip(input.ticketId, 120);
 	const eventId = clip(input.eventId, 80);
@@ -620,6 +648,7 @@ export async function attendanceCheckIn(actor: Actor, input: CheckInInput) {
 			fail(409, "SESSION_CHECKIN_DISABLED", "Check-in is disabled for this session");
 		}
 
+		await requireFestivalCredit(actor, eventId, session.id, registration.id);
 		const state = await registrationSessionState(session.id, registration.id);
 		if (state.present) {
 			fail(409, "ALREADY_PRESENT", "Attendee is already present for this session");
@@ -741,6 +770,7 @@ export async function correctAttendance(actor: Actor, input: CorrectInput) {
 		);
 		if (!live.rows[0]) fail(409, "NOT_CONFIRMED", "Only confirmed registrations can receive attendance credit");
 
+		if (action === "manual_add") await requireFestivalCredit(actor, event.id, session.id, registration.id);
 		const state = await registrationSessionState(session.id, registration.id);
 		if (action === "manual_add" && state.present) {
 			fail(409, "ALREADY_PRESENT", "Attendee is already present for this session");

@@ -1,0 +1,87 @@
+.desk .festival-control {
+  max-width: 68rem;
+  margin: auto;
+  overflow-wrap: anywhere;
+}
+.festival-control :is(h2, details, form, .fest-overview) {
+  margin: 1rem 0;
+}
+.festival-control details {
+  border-top: 1px solid #94a3b880;
+  padding-top: 0.8rem;
+}
+.festival-control summary {
+  cursor: pointer;
+  min-height: 44px;
+  font-weight: 650;
+}
+.festival-control .fest-overview {
+  background: #301667;
+  color: white;
+  border-radius: 16px;
+  padding: 1.3rem;
+}
+.festival-control .fest-overview strong {
+  font-size: 1.6rem;
+  text-transform: capitalize;
+}
+.festival-control .fest-overview :is(p, a) {
+  color: white;
+}
+.festival-control a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.festival-control .fest-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 12px;
+  margin: 1rem 0;
+}
+.festival-control .fest-metrics > div,
+.festival-control form {
+  border: 1px solid #94a3b860;
+  border-radius: 12px;
+  padding: 1rem;
+  min-width: 0;
+}
+.festival-control b {
+  display: block;
+  font-size: 1.4rem;
+}
+.festival-control label {
+  display: block;
+  margin: 0.7rem 0;
+  text-transform: capitalize;
+  min-width: 0;
+}
+.festival-control :is(input:not([type="checkbox"]), select, textarea) {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid #94a3b8;
+  background: transparent;
+  border-radius: 8px;
+  padding: 0.5rem;
+  font-size: 1rem;
+}
+.festival-control textarea {
+  min-height: 8rem;
+}
+.festival-control button {
+  cursor: pointer;
+  text-decoration: underline;
+}
+.festival-control form button {
+  min-height: 44px;
+  border-radius: 8px;
+  background: #075988;
+  color: white;
+  padding: 0.55rem 0.9rem;
+  margin: 4px;
+  text-decoration: none;
+}
+.festival-control button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}

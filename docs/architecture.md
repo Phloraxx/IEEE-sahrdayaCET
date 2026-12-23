@@ -346,3 +346,7 @@ The staging audit measured the homepage at ~4.1 MB on a phone, 3.4 MB of it imag
 - The seven curated gallery photographs carry two checked-in derivatives each (`public/Events/<name>-320w.webp`, `-480w.webp`; 4:3 for their 166px/260px cards, 14 files, ~200 KB), generated and verified by `scripts/generate-gallery-derivatives.mjs` (`--check` validates presence, WebP signature and dimensions without requiring byte-identical encoders). Originals remain the `src`. No other static media has checked-in derivatives.
 
 No server route, loader contract, collection policy, schema or deployment path changed.
+
+## Festival boundary
+
+The [INFINIA staging controls](infinia-staging.md) extend events, registrations and event sessions with edition scheduling, inventory and publishing. Shared pages use neutral discovery markup. Personal actions load through the no-store session endpoint; the uncached festival loader only projects released text. Sales checks run in the reservation transaction. No scheduled job is needed to switch editorial modes.

@@ -25,3 +25,5 @@ Four retired article addresses redirect permanently to the corresponding branch 
 PayGate assigns one of six consecutive rupee ranges above the whole-rupee fee, each with paise 01 through 99. The website accepts adjustments of 1 through 599 paise excluding whole rupees. For a known checkout, confirmation must match the stored payable amount. Webhooks normally confirm payments. The scheduled fallback starts up to 20 due reads per minute within a 15-second budget, prioritising the least recently polled sessions. Uncertain responses retain the seat.
 
 For personal cancellations the default is an organiser-approved swap or transfer with another eligible attendee. Participants request this by email. This is a manual review process, with discretionary refunds and separate provisions for organiser cancellation, payment errors and statutory rights. Do not share a QR code as a substitute for changing the registration.
+
+See [INFINIA staging](infinia-staging.md) for edition controls, approved content rules and the outstanding launch decisions.
