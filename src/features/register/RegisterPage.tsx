@@ -1,3 +1,7 @@
+import {FestivalDraft} from './FestivalDraft';
+import type {readDraft} from '@/server/festival/draft.server';
+import type {offer} from '@/server/festival/booking.server';
+import {istInput} from '@/lib/festival';
 import { RegistrationPolicies } from "@/components/legal/RegistrationPolicies";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useFetcher, useNavigate, useRevalidator } from "react-router";
@@ -35,6 +39,9 @@ import { registrationAction, type MyEventRegistration } from "@/lib/registration
 import type { FormField } from "@/types";
 
 interface PageProps {
+  festival?:Awaited<ReturnType<typeof offer>>|null;
+  draft?:Awaited<ReturnType<typeof readDraft>>;
+  owner?:string;
   eventId: string;
   initialEvent?: PublicRegistrationEvent | null;
   initialRegistrationState: MyEventRegistration | null;
@@ -216,7 +223,7 @@ function StatusCard({ event, state }: {
   );
 }
 
-export default function RegisterPage({ eventId, initialEvent, initialRegistrationState, initialWaitlist, registrationMemory }: PageProps) {
+export default function RegisterPage({ festival,draft:remoteDraft,owner,eventId, initialEvent, initialRegistrationState, initialWaitlist, registrationMemory }: PageProps) {
   const navigate = useNavigate();
   const revalidator = useRevalidator();
   const reduceMotion = Boolean(useReducedMotion());
@@ -243,6 +250,7 @@ export default function RegisterPage({ eventId, initialEvent, initialRegistratio
   const [isIeeeMember, setIsIeeeMember] = useState(false);
   const [ieeeMembershipId, setIeeeMembershipId] = useState("");
   const [customFields, setCustomFields] = useState<Record<string, string>>({});
+  const [workshop,choose]=useState(remoteDraft?.answers.workshop??'');
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [couponCode, setCouponCode] = useState("");
   const [appliedCouponCode, setAppliedCouponCode] = useState("");
@@ -275,11 +283,11 @@ export default function RegisterPage({ eventId, initialEvent, initialRegistratio
     memoryAppliedRef.current = true;
     let active = true;
     const localProfile = loadRegistrationProfile(user.id);
-    const draft = loadRegistrationDraft(user.id, event.id);
+    const draft = festival?null:loadRegistrationDraft(user.id, event.id);
 
     const apply = (profile: RegistrationProfileMemory) => {
       if (!active) return;
-      const source = draft || profile;
+      const source = remoteDraft?{...profile,...remoteDraft.answers}:draft || profile;
       setName(source.name || user.name || "");
       setPhone(source.phone);
       setCollege(source.college);
@@ -296,17 +304,17 @@ export default function RegisterPage({ eventId, initialEvent, initialRegistratio
     apply(registrationMemory?.found ? registrationMemory.profile : localProfile);
 
     return () => { active = false; };
-  }, [event, user?.id, user?.name, registrationMemory]);
+  }, [event, user?.id, user?.name, registrationMemory,festival, remoteDraft]);
 
   useEffect(() => {
-    if (!memoryReady || !user?.id || !event) return;
+    if (festival || !memoryReady || !user?.id || !event) return;
     const timer = window.setTimeout(() => {
       const profile: RegistrationProfileMemory = { name, phone, college, branch: programmeCode && programmeCode !== "OTHER" ? programmeLabel(programmeCode) : branch, semester: normalizeSemester(semester) || semester, isIeeeMember, ieeeMembershipId };
       saveRegistrationProfile(user.id, profile);
       saveRegistrationDraft(user.id, event.id, { ...profile, customFields });
     }, 400);
     return () => window.clearTimeout(timer);
-  }, [branch, college, customFields, event, ieeeMembershipId, isIeeeMember, memoryReady, name, phone, programmeCode, semester, user?.id]);
+  }, [festival,branch, college, customFields, event, ieeeMembershipId, isIeeeMember, memoryReady, name, phone, programmeCode, semester, user?.id]);
 
   // Keep local copies in step with the loader after revalidation (a waitlist
   // command revalidates this route; the new props carry the new state).
@@ -315,7 +323,7 @@ export default function RegisterPage({ eventId, initialEvent, initialRegistratio
 
   const email = user?.email || "";
   const occupiedSeats = (event?.registeredCount || 0) + (event?.waitlistReservedCount || 0);
-  const capacityFull = !!event?.maxCapacity && occupiedSeats >= event.maxCapacity;
+  const capacityFull = festival?.full ?? (!!event?.maxCapacity && occupiedSeats >= event.maxCapacity);
   const hasWaitlistOffer = waitlistState?.state?.status === "offered";
   const action = useMemo(
     () => registrationAction(registrationState, !!event?.registrationOpen && (!capacityFull || hasWaitlistOffer)),
@@ -456,6 +464,7 @@ export default function RegisterPage({ eventId, initialEvent, initialRegistratio
       if (!value || (field.type === "checkbox" && value !== "true")) next[field.id] = `${field.label} is required`;
     }
     if (event?.isPaid && couponCode.trim() && appliedCouponCode !== couponCode.trim().toUpperCase()) next.coupon = "Apply or clear the coupon code before continuing";
+    if(festival&&!festival.deferred&&!festival.choices.some(t=>t.session_id===workshop&&t.used<t.capacity))next.workshop='Choose an available workshop';
     if (!acceptedTerms) next.terms = "Please confirm the information before continuing";
     setErrors(next);
     if (Object.keys(next).length) window.requestAnimationFrame(() => document.getElementById('registration-errors')?.focus());
@@ -476,7 +485,7 @@ export default function RegisterPage({ eventId, initialEvent, initialRegistratio
       window.requestAnimationFrame(() => document.getElementById("registration-submit-error")?.focus());
       return;
     }
-    if (user?.id && event) {
+    if (!festival && user?.id && event) {
       saveRegistrationProfile(user.id, { name: name.trim(), phone: phone.trim(), college: college.trim(), branch: programmeCode && programmeCode !== "OTHER" ? programmeLabel(programmeCode) : branch.trim(), semester: normalizeSemester(semester) || semester.trim(), isIeeeMember, ieeeMembershipId: ieeeMembershipId.trim() });
       clearRegistrationDraft(user.id, event.id);
     }
@@ -512,10 +521,12 @@ export default function RegisterPage({ eventId, initialEvent, initialRegistratio
       isIeeeMember,
       ieeeMembershipId: ieeeMembershipId.trim() || undefined,
       ...customFields,
+      ...(festival?{workshop:festival.deferred?'':workshop,termsRevision:acceptedTerms?festival.revision:'',quotePaise:pricingPreview?.finalFeePaise??Math.round(event.price*100)}:{}),
     }));
     registerFetcher.submit(body, { method: "post" });
   };
 
+  if(festival&&authStatus!=='loading'&&owner!==user?.id)return <main className="p-20"><a href={`/register/${eventId}`}>Your session changed. Reload registration.</a></main>;
   if (loading) {
     return <div className="grid min-h-dvh place-items-center bg-[#f4f2ed]"><Loader2 className="h-8 w-8 animate-spin text-[#00629B]" /></div>;
   }
@@ -533,7 +544,9 @@ export default function RegisterPage({ eventId, initialEvent, initialRegistratio
   }
 
   const eventHref = event.slug ? `/events/${event.slug}` : "/events";
-  const seatsLeft = event.maxCapacity > 0 ? Math.max(0, event.maxCapacity - occupiedSeats) : null;
+  const seatsLeft = festival
+    ? festival.open && !hasWaitlistOffer ? Math.max(0, festival.capacity - festival.occupied) : null
+    : event.maxCapacity > 0 ? Math.max(0, event.maxCapacity - occupiedSeats) : null;
   const effectiveAmount = pricingPreview?.amount ?? event.price;
   const effectivePaid = effectiveAmount > 0;
 
@@ -599,7 +612,7 @@ export default function RegisterPage({ eventId, initialEvent, initialRegistratio
                 <h2 className="mt-3 text-4xl font-semibold tracking-[-0.055em]">Sign in once.</h2>
                 <p className="mt-3 max-w-xl text-sm leading-6 text-black/58">Your account keeps the registration, payment and ticket tied to you and prevents duplicate registrations.</p>
                 <RegistrationPolicies refundPolicy={event.refundPolicy} />
-                <button type="button" onClick={signIn} className="group mt-7 inline-flex items-center gap-3 border-y border-[#00629B] py-4 text-lg font-bold text-[#00629B]">Sign in with Google <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" /></button>
+                <button type="button" onClick={()=>{if(festival)window.location.assign(`/auth/google?next=${encodeURIComponent(`/register/${eventId}`)}`);else void signIn();}} className="group mt-7 inline-flex items-center gap-3 border-y border-[#00629B] py-4 text-lg font-bold text-[#00629B]">Sign in with Google <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" /></button>
               </motion.div>
             ) : registrationState?.found ? (
               <StatusCard event={event} state={registrationState} />
@@ -636,7 +649,7 @@ export default function RegisterPage({ eventId, initialEvent, initialRegistratio
                   <div className="mb-8 border-y border-emerald-600/30 bg-emerald-50/60 py-5 text-emerald-900">
                     <p className="text-[9px] font-bold uppercase tracking-[0.18em]">Reserved waitlist place</p>
                     <h2 className="mt-2 text-2xl font-semibold tracking-[-0.04em]">A seat is held for you.</h2>
-                    <p className="mt-2 max-w-xl text-sm leading-6">Complete this registration before {waitlistState.state.offerExpiresAt ? new Date(waitlistState.state.offerExpiresAt).toLocaleString("en-IN") : "the offer expires"}. Other registrations cannot take this reserved place.</p>
+                    <p className="mt-2 max-w-xl text-sm leading-6">Complete this registration before {waitlistState.state.offerExpiresAt ? `${istInput(waitlistState.state.offerExpiresAt).replace("T"," ")} IST` : "the offer expires"}. Other registrations cannot take this reserved place.</p>
                   </div>
                 )}
                 {Object.keys(errors).length > 0 && <div id="registration-errors" tabIndex={-1} role="alert" className="my-6 border-l-2 border-rose-600 bg-rose-50 p-5 text-sm text-rose-800"><h2 className="font-semibold">Please check your registration details</h2><ul className="mt-2 list-disc space-y-1 pl-5">{Object.entries(errors).map(([key, message]) => <li key={key}>{message}</li>)}</ul></div>}
@@ -732,6 +745,12 @@ export default function RegisterPage({ eventId, initialEvent, initialRegistratio
                           )}
                         </div>
                       )}
+                      {festival&&<section className="mb-6 space-y-4">
+                      {memoryReady&&user&&<FestivalDraft key={`${user.id}:${event.id}`} draft={remoteDraft??null} owner={user.id} eventId={event.id} answers={{college,branch:programmeCode && programmeCode!=="OTHER"?programmeLabel(programmeCode):branch,semester,workshop}}/>}
+                      <h3 className="font-bold">INFINIA pass</h3>
+                      {festival.terms.map((text,i)=><p className="whitespace-pre-line text-sm" key={i}>{text}</p>)}
+                      {festival.deferred?<p>Workshop selection comes later. This pass does not guarantee a particular workshop.</p>:<fieldset><legend className="font-bold">Choose one workshop</legend>{festival.choices.map(t=><label key={t.session_id} className="my-3 block rounded-xl border p-4"><input type="radio" name="workshop" checked={workshop===t.session_id} onChange={()=>choose(t.session_id)} disabled={t.used>=t.capacity}/> {t.title} • {t.used>=t.capacity?'Full':`${t.capacity-t.used} left`}<span className="block text-sm">{istInput(t.starts_at).replace('T',' ')} IST · {t.venue} · {t.instructor} · {t.prerequisites}</span></label>)}</fieldset>}
+                      </section>}
                       <RegistrationPolicies refundPolicy={event.refundPolicy} />
                       <label className="flex cursor-pointer items-start gap-3"><input type="checkbox" checked={acceptedTerms} onChange={(e) => setAcceptedTerms(e.target.checked)} className="mt-1 h-4 w-4 accent-[#00629B]" /><span className="text-sm leading-6 text-black/70">I confirm that the information above is accurate and agree to the event terms.</span></label>
                       {errors.terms && <p className="mt-2 text-xs text-rose-600">{errors.terms}</p>}

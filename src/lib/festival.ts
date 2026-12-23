@@ -1,0 +1,114 @@
+export const edition = "infinia-3";
+export const modes = [
+  "teaser",
+  "announcement",
+  "registration",
+  "sold out",
+  "pre-event",
+  "live",
+  "post-event",
+  "archived",
+] as const;
+export type Mode = (typeof modes)[number];
+export const sections = [
+  "Pass terms",
+  "Eligibility",
+  "Speakers",
+  "Artists",
+  "Workshops",
+  "Sponsors",
+  "Programme",
+  "Directions",
+  "Food",
+  "Travel",
+  "Accommodation",
+  "Updates",
+  "Feedback",
+  "Recap",
+  "Certificates",
+] as const;
+export const states = [
+  "draft",
+  "coming soon",
+  "scheduled",
+  "published",
+  "changed",
+  "withdrawn",
+] as const;
+export type Transition = { mode: Mode; at: string };
+export function istInput(iso?: string | null) {
+  return iso
+    ? new Date(Date.parse(iso) + 19800000).toISOString().slice(0, 16)
+    : "";
+}
+export function instant(local: string) {
+  if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(local)) return null;
+  const time = Date.parse(`${local}+05:30`);
+  if (!Number.isFinite(time)) return null;
+  const iso = new Date(time).toISOString();
+  return istInput(iso) === local ? iso : null;
+}
+export function timeline(
+  schedule: Transition[],
+  override: Mode | null,
+  until: string | null,
+  now: number,
+) {
+  const ordered = [...schedule].sort((a, b) => a.at.localeCompare(b.at));
+  if (override && until && Date.parse(until) > now)
+    return { mode: override, next: until };
+  return {
+    mode:
+      ordered.filter((t) => Date.parse(t.at) <= now).at(-1)?.mode ?? "teaser",
+    next: ordered.find((t) => Date.parse(t.at) > now)?.at ?? null,
+  };
+}
+export type Campaign = {
+  mode: Mode;
+  open: boolean;
+  full: boolean;
+  waitlist: boolean;
+  eventId?: string;
+};
+export type Participant = {
+  admitted?: boolean;
+  qrUnavailable?: boolean;
+  certificate?: boolean;
+  pending?: boolean;
+  uncertain?: boolean;
+  waiting?: boolean;
+  offered?: boolean;
+  draft?: boolean;
+  invalid?: boolean;
+  restricted?: boolean;
+};
+export const explore = { label: "Explore INFINIA 3.0", href: "/infinia" };
+export function festivalAction(c: Campaign, p: Participant = {}) {
+  const account = (label: string) => ({ label, href: "/my-infinia" });
+  const register = (label: string) => ({
+    label,
+    href: `/register/${encodeURIComponent(c.eventId!)}`,
+  });
+  const completed = c.mode === "post-event" || c.mode === "archived";
+  if (p.admitted) {
+    if (c.mode === "live" && !p.qrUnavailable) return account("Show my ticket");
+    if (completed)
+      return account(
+        p.certificate ? "View certificates" : "View recap and status",
+      );
+    return account("My INFINIA");
+  }
+  if (p.uncertain) return account("Check payment status • Do not pay twice");
+  if (p.invalid) return account("View status and support");
+  if (p.pending) return account("Complete payment");
+  if (p.waiting || p.offered)
+    return p.offered && c.open && c.waitlist && c.eventId && !p.restricted
+      ? register("Claim seat before expiry")
+      : account("View waitlist status");
+  if (!c.open || !c.eventId || p.restricted) return explore;
+  if (c.full)
+    return c.waitlist
+      ? register("Join waitlist")
+      : { label: "Sold out • Explore INFINIA", href: "/infinia" };
+  return register(p.draft ? "Continue registration" : "Register for INFINIA");
+}
