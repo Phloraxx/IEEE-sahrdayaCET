@@ -4,7 +4,7 @@
  * The parts that matter and are ported verbatim:
  *   - **Signature**: HMAC-SHA256 over `timestamp + "." + rawBody`, hex, compared
  *     in constant time. A timestamp outside the tolerance window is refused.
- *   - **Amount fingerprint**: PayGate adds 1–99 (or 101–199) paise to the
+ *   - **Amount fingerprint**: PayGate adds 1–599 paise (excluding whole rupees) to the
  *     requested amount so a bank credit can be matched to a session. The
  *     requested amount must equal the registration's fee exactly, and the
  *     payable amount must carry a valid fingerprint.
@@ -382,7 +382,8 @@ export function validateProviderPayment(
 	// The fingerprint is the whole point: it is what lets a bank credit be
 	// matched to this session.
 	const delta = payment.payableAmountPaise - payment.requestedAmountPaise;
-	const validFingerprint = (delta >= 1 && delta <= 99) || (delta >= 101 && delta <= 199);
+	// Six consecutive buckets, each with 99 non-whole-rupee values.
+	const validFingerprint = delta >= 1 && delta <= 599 && delta % 100 !== 0;
 	if (!Number.isSafeInteger(payment.payableAmountPaise) || !validFingerprint) {
 		return { ok: false, error: "PayGate returned an invalid verification amount" };
 	}

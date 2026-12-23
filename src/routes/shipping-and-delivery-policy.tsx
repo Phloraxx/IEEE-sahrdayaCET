@@ -21,7 +21,7 @@ const sections = [
     heading: "Registration Confirmation & Admission",
     paragraphs: [
       "Free registrations do not require payment. Once confirmed, sign in to My events to open your digital ticket and show its QR code at check-in. A ticket email is also queued for your registration address.",
-      "For paid events, confirmation and ticket access are provided after the payment is successfully verified against the registration. Payment-provider or network delays can delay this confirmation.",
+      "For paid events, confirmation and ticket access are provided after the payment is successfully verified against the registration. If money has left your account and confirmation is pending, check My Events before taking any further action. Do not pay again. Contact us if the status does not update.",
     ],
   },
   {
@@ -35,6 +35,7 @@ const sections = [
     heading: "Delivery issues",
     paragraphs: [
       `If your payment is successful but your registration or ticket is not available, contact ${BUSINESS_INFO.email} with the event name and payment reference. Do not share card PINs, UPI PINs, OTPs or banking passwords.`,
+      "If your confirmation email is missing, check your spam folder and sign in with the account you used to register. Only the registered attendee may use the ticket. A swap or transfer requires organiser approval.",
       "No courier or postal shipping charges apply to event registrations purchased through this website.",
     ],
   },
