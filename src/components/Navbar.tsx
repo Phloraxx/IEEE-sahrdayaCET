@@ -1,4 +1,3 @@
-import {useCampaign} from "@/features/infinia/Action";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigation } from "react-router";
 import {
@@ -71,7 +70,6 @@ export default function Navbar() {
   const { pathname, hash } = useLocation();
   const [navHidden, setNavHidden] = useState(false);
   const { user, status, hasWorkspace, workspacePath, signOut } = useAuth();
-  const {action:festival}=useCampaign();
   const authenticatedUser = status === "authenticated" ? user : null;
   const loading = status === "loading";
 
@@ -214,11 +212,11 @@ export default function Navbar() {
         onPointerLeave={() => setHovered(null)}
         className={`branch-nav fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] z-[101] mx-auto flex max-w-md drop-shadow-[0_4px_12px_rgba(0,26,48,0.15)] md:top-6 md:bottom-auto md:w-fit md:max-w-none ${navHidden ? "md:-translate-y-[160%] md:opacity-0 md:focus-within:translate-y-0 md:focus-within:opacity-100" : ""}`}>
         {navItems.map(({ label, href, Glyph }, index) => (
-          <Link key={href} {...tabProps(index)} to={href==="/infinia" ? festival.href : href} viewTransition={pathname !== href} prefetch={href==="/infinia"?"none":"viewport"} title={label==="INFINIA"?festival.label:undefined}
-            aria-label={label==="INFINIA"&&festival.href!==href?`INFINIA · ${festival.label}`:label[0] + label.slice(1).toLowerCase()}
+          <Link key={href} {...tabProps(index)} to={href} viewTransition={pathname !== href} prefetch="viewport"
+            aria-label={label[0] + label.slice(1).toLowerCase()}
             onClick={(event) => {
               if (event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return;
-              if (href === "/infinia" && festival.href===href && pathname === href) {
+              if (href === "/infinia" && pathname === href) {
                 // Avoid a second router reset cutting off the active-tab scroll.
                 event.preventDefault();
                 history.replaceState(history.state, "", pathname + window.location.search);

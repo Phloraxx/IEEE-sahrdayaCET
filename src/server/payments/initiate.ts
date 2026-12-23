@@ -1,4 +1,3 @@
-import { checkoutBlocked } from "@/server/festival/edition.server";
 /**
  * Payment initiation — port of `createPaymentForRegistration` and
  * `paymentSession` from the legacy helper, corrected against the
@@ -239,7 +238,6 @@ async function createAtProvider(
 	body: Record<string, unknown>,
 	options: { idempotencyKey: string; fetchImpl: typeof fetch },
 ): Promise<CreateOutcome | null> {
-	if(await checkoutBlocked(registration.event_id)) return null;
 	const config = getConfig();
 	const fetchImpl = options.fetchImpl;
 	const response = await callProvider(() =>
@@ -399,7 +397,6 @@ export async function startPayment(
 		return paymentNoLongerAvailable();
 	}
 
-	if(await checkoutBlocked(registration.event_id)) return {ok:false,status:409,code:'CHECKOUT_PAUSED',error:'Checkout paused. If you sent payment, do not pay again. Check payment status.'};
 	const finalPaise = finalFeePaise(registration);
 	if (finalPaise <= 0) {
 		return {
@@ -886,7 +883,7 @@ export async function getPaymentStatus(
 	// pending UPI payment (with a usable `upiUri`) for a flow it refuses to
 	// start or apply. When PayGate is not active here, a pending payment is
 	// reported as unavailable rather than actionable.
-	const paygate = paygateActive() && !await checkoutBlocked(registration.event_id);
+	const paygate = paygateActive();
 	const pendingHere = status === "pending" && paymentStatus === "pending" && amount > 0;
 
 	const session = sessionFrom(registration, data, {

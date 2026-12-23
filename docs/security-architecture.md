@@ -303,7 +303,3 @@ Before production, complete the security-relevant items in
 - a fresh database + uploads backup with `scripts/ieee-backup-export.sh`, and a
   confirmed restore;
 - post-deploy login and safe authenticated verification.
-
-## Festival access
-
-[INFINIA controls](infinia-staging.md) require branch-wide event publication capability and the admin role on reads and writes. Draft saves compare session owner and version; attendee access is session scoped. Only explicitly released text is public. Workshop assignment does not grant entry.

@@ -1,6 +1,3 @@
-import {getEdition} from '@/server/festival/edition.server';
-import {readDraft} from '@/server/festival/draft.server';
-import {offer} from '@/server/festival/booking.server';
 /**
  * `/register/:eventId` — the attendee registration form, server-first.
  *
@@ -46,12 +43,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     publicDataUnavailable("register-loader", error);
   }
 
-  const edition=await getEdition(event.id);
-  const festival=edition?await offer(edition,Date.now()):null;
-  if(festival&&!festival.open)event={...event,registrationOpen:false,waitlistEnabled:false};
   const context = await getSessionUser(request);
   if (!context) {
-    return { event,festival,draft:null, user: null, myRegistration: null, waitlist: null, memory: null };
+    return { event, user: null, myRegistration: null, waitlist: null, memory: null };
   }
 
   const user = { id: context.user.id, email: context.user.email, name: context.user.name ?? context.user.display_name ?? "" };
@@ -67,17 +61,16 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     waitlist = await getWaitlistState({ id: user.id, role: context.user.role }, event.id).catch(() => null);
   }
 
-  return { event,festival,draft:edition?await readDraft(user.id):null, user, myRegistration, waitlist, memory };
+  return { event, user, myRegistration, waitlist, memory };
 }
 
-export async function action({ request, params }: ActionFunctionArgs) {
+export async function action({ request }: ActionFunctionArgs) {
   const context = await getSessionUser(request);
   if (!context) return { ok: false, error: "Sign in required", code: "UNAUTHORIZED", status: 401 };
   const actor = { id: context.user.id, role: context.user.role };
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "");
   const eventId = String(form.get("eventId") ?? "");
-  if(params.eventId&&eventId!==params.eventId)return {ok:false,error:'Event changed. Reload to continue.'};
 
   try {
     if (intent === "pricing-preview") {
@@ -194,8 +187,6 @@ export default function RouteRegister() {
     <>
       <RegisterPage
         eventId={eventId}
-        key={`${eventId}:${data.user?.id}:${data.festival?.revision}`}
-        festival={data.festival} draft={data.draft} owner={data.user?.id}
         initialEvent={data.event}
         initialRegistrationState={data.myRegistration}
         initialWaitlist={data.waitlist}

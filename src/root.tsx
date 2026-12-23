@@ -8,7 +8,6 @@ import {
   Scripts,
   ScrollRestoration,
 } from "react-router";
-import {CampaignProvider} from "@/features/infinia/Action";
 import { AuthProvider } from "@/lib/auth-context";
 import { allow, clientKey, ruleFor } from "@/server/http/rate-limit";
 import {
@@ -230,10 +229,6 @@ async function publicCacheMiddleware(
 	next: () => Promise<Response>,
 ): Promise<Response> {
 	const response = await next();
-    if (/^\/(?:my-infinia|register|infinia|admin\/infinia)(?:\.data|$|\/)/.test(new URL(request.url).pathname)) {
-      response.headers.set('Cache-Control','private, no-store');
-      return response;
-    }
 
 	// Only a successful, complete document is worth caching. A 3xx, a 4xx from
 	// an error boundary, or a 5xx must never be pinned in a shared cache.
@@ -307,7 +302,7 @@ export default function App() {
   // page that ships them pays for features it never runs.
   return (
     <AuthProvider>
-      <CampaignProvider><Outlet /></CampaignProvider>
+      <Outlet />
     </AuthProvider>
   );
 }

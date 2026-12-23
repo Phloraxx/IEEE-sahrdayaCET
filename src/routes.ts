@@ -26,7 +26,6 @@ export default [
 
   // Workspace surface (phase 4). Same authorization calls the legacy hooks
   // made, so the rules did not drift.
-  route("api/festival-draft", "routes/api.festival-draft.ts"),
   route("api/session", "routes/api.session.ts"),
   route("api/workspace/me", "routes/api.workspace.me.ts"),
   route("api/workspace/assignments", "routes/api.workspace.assignments.ts"),
@@ -93,8 +92,6 @@ export default [
   // chunk must only ship for this slug, not for every event detail.
   route("events/sustainx", "routes/events_.sustainx.tsx"),
   route("events/:slug", "routes/events.$slug.tsx"),
-  route("my-infinia", "routes/my-infinia.tsx"),
-  route("my-infinia/calendar.ics", "routes/my-infinia-calendar.ts"),
   route("my-events", "routes/my-events.tsx"),
   route("societies/wie", "routes/societies_.wie.tsx"),
   route("societies/:slug", "routes/societies_.$slug.tsx"),
@@ -119,7 +116,6 @@ export default [
 
   route("admin", "routes/admin.tsx", [
     index("routes/admin.dashboard.tsx"),
-    route("infinia", "routes/admin.infinia.tsx"),
     route("find", "routes/admin.find.ts"),
     route("dashboard", "routes/admin.dashboard-redirect.ts"),
     // Seven principal destinations. Everything a page used to do on its own is a
