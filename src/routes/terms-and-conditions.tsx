@@ -23,14 +23,14 @@ const sections = [
     items: [
       "You must provide accurate registration and contact information. Event eligibility requirements, capacity limits and registration deadlines shown on the event page form part of that event's registration terms.",
       "A registration is confirmed only when the website records it as confirmed. Paid registrations here require successful payment verification. For external registration forms, follow the linked organizer’s instructions.",
-      "Event tickets or registration references are intended for the registered attendee unless the event page expressly permits transfer.",
+      "Only the registered attendee may use a ticket. If you cannot attend, request a swap or transfer to an eligible participant under the Refund & Cancellation Policy. Organisers must approve the change before anyone else can use the ticket. Refunds for personal cancellations are discretionary.",
     ],
   },
   {
     heading: "Registration fees and payment",
     items: [
       "Programme fees are shown in Indian Rupees (INR) on the website. A listing marked Free has no registration fee.",
-      "Where a coupon or approved discount applies, the payable amount is calculated before payment confirmation.",
+      "We apply eligible discounts before checkout. For PayGate UPI payments, a verification adjustment of ₹0.01 to ₹5.99 is added to the fee. Review the exact total before paying and pay that amount once.",
       "Payments may be processed by third-party payment providers. We do not ask you to disclose an OTP, UPI PIN, card PIN or banking password to IEEE Sahrdaya support.",
     ],
   },
@@ -58,7 +58,7 @@ const sections = [
     heading: "Contact and governing law",
     paragraphs: [
       `Questions about these terms may be sent to ${BUSINESS_INFO.email} or to ${BUSINESS_INFO.address}.`,
-      "These terms are governed by the laws applicable in India. Any dispute that cannot be resolved through support will be subject to the competent courts having jurisdiction in Thrissur, Kerala.",
+      "These terms are governed by the laws applicable in India. You may use any dispute resolution forum available to you under applicable law.",
     ],
   },
 ];

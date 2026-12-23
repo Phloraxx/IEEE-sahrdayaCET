@@ -480,7 +480,7 @@ describe("webhook parity with the provider's delivery", () => {
 		};
 	}
 
-	async function seed() {
+	async function seed(delta = FINGERPRINT_PAISE) {
 		const registration = await createRegistration();
 		await query(
 			`UPDATE registrations SET payment_data = ? WHERE id = ?`,
@@ -490,13 +490,35 @@ describe("webhook parity with the provider's delivery", () => {
 					paymentId: "pay_01J",
 					providerStatus: "pending",
 					requestedAmountPaise: FEE_PAISE,
-					payableAmountPaise: FEE_PAISE + FINGERPRINT_PAISE,
+					payableAmountPaise: FEE_PAISE + delta,
 				}),
 				registration.id,
 			],
 		);
 		return registration;
 	}
+
+	it.each([201, 399, 401, 599])("confirms the assigned overflow adjustment of %i paise", async (delta) => {
+		const registration = await seed(delta);
+		const response = await webhookAction({
+			request: signedDelivery(delivery("payment.paid", registration.id, {
+				payable_amount: ((FEE_PAISE + delta) / 100).toFixed(2),
+			})), params: {}, context: {},
+		} as never);
+		expect(response.status).toBe(200);
+		expect((await paymentData(registration.id)).registration_status).toBe("confirmed");
+	});
+
+	it("rejects a different valid adjustment for the same checkout", async () => {
+		const registration = await seed();
+		const response = await webhookAction({
+			request: signedDelivery(delivery("payment.paid", registration.id, {
+				payable_amount: ((FEE_PAISE + 599) / 100).toFixed(2),
+			})), params: {}, context: {},
+		} as never);
+		expect(response.status).toBe(409);
+		expect((await paymentData(registration.id)).registration_status).toBe("pending");
+	});
 
 	it("accepts the provider's exact headers and envelope", async () => {
 		const registration = await seed();

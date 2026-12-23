@@ -18,10 +18,17 @@ const intro = [
 
 const sections = [
   {
-    heading: "Participant cancellation",
+    heading: "If you cannot attend",
     paragraphs: [
-      "Unless an event page states a different cancellation rule, a paid registration may be cancelled by contacting us within 2 calendar days of payment and before the event has started, whichever occurs first.",
-      "Requests received after the applicable cancellation window, after the event begins, or for non-attendance/no-show are normally non-refundable because the registration reserves access or capacity for that event.",
+      "Paid tickets are normally non-refundable if your plans change or you miss the event. Please arrange a swap or transfer with another eligible participant. Refunds for personal cancellations are at the discretion of the organising team. A request does not guarantee a refund.",
+      "This policy does not limit any rights or remedies available under applicable law. The terms shown when you registered continue to apply to your booking.",
+    ],
+  },
+  {
+    heading: "How to request a swap or transfer",
+    paragraphs: [
+      `Before the event, email ${BUSINESS_INFO.email} from your registered address with the event name and ticket ID. Ask the other participant to email us separately to confirm their agreement. For a swap, each person should include their own ticket ID.`,
+      "The organisers will check eligibility and any event restrictions. Wait for written approval and updated registration details before using a transferred ticket. Forwarding a QR code does not transfer a registration.",
     ],
   },
   {
@@ -41,7 +48,7 @@ const sections = [
     heading: "Refund timeline",
     paragraphs: [
       "Approved refunds are initiated within 7 working days. After initiation, the bank, card network, UPI app or payment provider may require additional processing time before the credit appears in the payer's account.",
-      `To request a cancellation or refund review, contact ${BUSINESS_INFO.email} with the event name, registration email or ticket ID, and payment reference. Never share an OTP, UPI PIN, card PIN or banking password.`,
+      `To request a refund review, contact ${BUSINESS_INFO.email} with the event name, registration email or ticket ID, and payment reference. Never share an OTP, UPI PIN, card PIN or banking password.`,
     ],
   },
 ];

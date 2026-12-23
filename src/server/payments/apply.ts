@@ -242,6 +242,11 @@ export async function applyProviderPaymentToRegistration(input: {
 			return { action: "", reason: "amount_not_payable" };
 		}
 
+		// A different valid adjustment still belongs to a different checkout.
+		if (livePaymentId && Number(live.payableAmountPaise) > 0 &&
+			Number(live.payableAmountPaise) !== input.payment.payableAmountPaise) {
+			return { action: "error", error: "PayGate payable amount differs from the saved checkout" };
+		}
 		if (input.revalidate !== false) {
 			const validated = validateProviderPayment(input.payment, finalPaise / 100, {
 				paymentId: input.payment.id,

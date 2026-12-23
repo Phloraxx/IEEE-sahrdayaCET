@@ -20,6 +20,7 @@ const sections = [
   {
     heading: "Information we collect",
     paragraphs: [
+      "When you sign in with Google, we use your account identifier and email to recognise your account. A session cookie keeps you signed in. INFINIA saves your programme choices in this browser. Clearing site data removes the local plan and does not cancel a registration.",
       "Depending on the event or website feature, we may collect your name, email address, phone number, college or academic details, IEEE membership information when requested, registration responses, ticket identifiers, attendance/check-in records and certificate records.",
       "For paid registrations, we may store payment references, amount and payment status received from the payment provider. We do not request or store your card PIN, UPI PIN, OTP or online-banking password.",
     ],
@@ -28,7 +29,7 @@ const sections = [
     heading: "How we use information",
     items: [
       "To create and manage event registrations, tickets, attendance records and certificates where applicable.",
-      "To verify payment status, reconcile payment-related issues and process approved refunds.",
+      "To verify payments, resolve discrepancies and process approved refunds. For a swap or transfer, we use the participants’ contact details and ticket references to confirm consent, check eligibility and update the attendee record. Please do not send another person’s banking details or sign-in credentials.",
       "To communicate event information, answer support requests and maintain operational records.",
       "To protect the website, prevent fraud or abuse, enforce event rules and investigate technical problems.",
       "To comply with applicable legal, accounting, audit or regulatory requirements.",

@@ -41,7 +41,7 @@ import {
 	expectedRequestedPaise,
 	getConfig,
 	idempotencyKeyForRegistration,
-	normalizeProviderPayment,
+	validateProviderPayment,
 	paymentConfigured,
 	paygateActive,
 } from "./paygate";
@@ -262,15 +262,20 @@ async function createAtProvider(
 		operation: "PayGate create",
 		acceptStatus: (status) => status === 200 || status === 201,
 	});
-	const payment = normalizeProviderPayment(raw);
-	if (!payment || !payment.id) {
+	const checked = validateProviderPayment(raw, Number(body.amount), {
+		externalId: registration.event_id,
+		registrationId: registration.id,
+		environment: deploymentNamespace(),
+	});
+	if (!checked.ok) {
 		throw new ProviderHttpError({
 			kind: "ambiguous",
 			status: 0,
 			code: "unexpected_create_payment",
-			detail: "PayGate returned a payment without a usable identity",
+			detail: checked.error,
 		});
 	}
+	const payment = checked.payment;
 	if (payment.status === "expired" || payment.status === "cancelled") {
 		// A replay of a session we are allowed to replace. Nothing is persisted
 		// here: the caller records the terminal identity in its own write, so a
@@ -482,6 +487,9 @@ async function rememberTerminalSession(
 		providerStatus: "not_initialized",
 		previousPaymentId: paymentId,
 		paymentId: undefined,
+		payableAmountPaise: undefined,
+		payableAmount: undefined,
+		upiUri: undefined,
 		createAttempt: undefined,
 		attemptReview: undefined,
 		sessionUnverified: false,
@@ -691,11 +699,23 @@ async function verifyKnownSession(
 		throw error;
 	}
 
-	const status = String(raw.status ?? "").toLowerCase();
+	const checked = validateProviderPayment(raw, finalFeePaise(registration) / 100, {
+		paymentId,
+		externalId: registration.event_id,
+		registrationId: registration.id,
+		environment: deploymentNamespace(),
+	});
+	if (!checked.ok || (Number(data.payableAmountPaise) > 0 &&
+		Number(data.payableAmountPaise) !== checked.payment.payableAmountPaise)) {
+		return retryPending(registration, data, attempt, "identity_unconfirmed");
+	}
+	const status = checked.payment.status;
 	if (status === "pending") {
 		const merged = {
 			...data,
 			providerStatus: "pending",
+			payableAmountPaise: checked.payment.payableAmountPaise,
+			payableAmount: checked.payment.payableAmount,
 			upiUri: String(raw.upi_uri ?? data.upiUri ?? ""),
 			expiresAt: String(raw.expires_at ?? data.expiresAt ?? ""),
 			createAttempt: undefined,
