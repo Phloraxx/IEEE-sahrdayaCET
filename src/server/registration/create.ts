@@ -1,3 +1,5 @@
+import {getEdition} from '@/server/festival/edition.server';
+import {verifyBooking,recordBooking,offer as festivalOffer} from '@/server/festival/booking.server';
 /**
  * The registration create command.
  *
@@ -100,14 +102,16 @@ function fail(status: number, code: string, error: string): CreateFailure {
  * status code without a try/catch ladder.
  */
 export async function createRegistration(input: CreateInput): Promise<CreateResult> {
-	const now = input.now ?? new Date();
-	const nowMs = now.getTime();
-	const nowIsoValue = now.toISOString();
+	const requestedTime = input.now;
+
 	const responses = input.formResponses ?? {};
 	const couponCode = String(input.couponCode ?? "").trim().toUpperCase();
 
 	try {
 		return await withTransaction(async (): Promise<CreateResult> => {
+			const now = requestedTime ?? new Date();
+			const nowMs = now.getTime();
+			const nowIsoValue = now.toISOString();
 			const found = await query<EventRow>("SELECT * FROM events WHERE id = ?", [input.eventId]);
 			const event = found.rows[0];
 			if (!event) return fail(404, "EVENT_NOT_FOUND", "Event not found");
@@ -197,8 +201,16 @@ export async function createRegistration(input: CreateInput): Promise<CreateResu
 				return fail(400, "REGISTRATION_NOT_OPEN", "Registration has not opened yet");
 			}
 			const deadlineMs = dateMs(event.registration_deadline);
-			if (deadlineMs && deadlineMs < nowMs) {
+			if (deadlineMs && deadlineMs <= nowMs) {
 				return fail(400, "REGISTRATION_CLOSED", "Registration deadline has passed");
+			}
+
+			const edition = await getEdition(input.eventId);
+			let acceptedTerms:string[]|undefined;
+			if (edition) {
+				const problem = await verifyBooking(edition,nowMs,input.userId,responses);
+				if (problem) return fail(409,'FESTIVAL_UNAVAILABLE',problem);
+				acceptedTerms=(await festivalOffer(edition,nowMs)).terms;
 			}
 
 			// Eligibility, before capacity or a coupon can be consumed.
@@ -258,6 +270,7 @@ export async function createRegistration(input: CreateInput): Promise<CreateResu
 			);
 			if (!pricing.ok) return fail(pricing.status, pricing.code, pricing.error);
 
+			if (edition && pricing.finalFeePaise !== responses.quotePaise) return fail(409,'PRICE_CHANGED','Review the current price before continuing.');
 			const needsPayment = pricing.finalFeePaise > 0;
 			const registrationId = crypto.randomUUID();
 			// NULL, not "": the unique index on ticket_id is partial
@@ -289,11 +302,13 @@ export async function createRegistration(input: CreateInput): Promise<CreateResu
 				ticketId,
 				paymentTicketId,
 				paymentData: needsPayment
-					? JSON.stringify({ provider: "paygate", providerStatus: "not_initialized", refundPolicyText: currentEvent.refund_policy ?? "", refundDeadline: cancellationDeadline(currentEvent, true) })
-					: null,
+					? JSON.stringify({ provider: "paygate", providerStatus: "not_initialized", ...(edition ? {acceptedTerms} : {}), refundPolicyText: currentEvent.refund_policy ?? "", refundDeadline: cancellationDeadline(currentEvent, true) })
+					: edition ? JSON.stringify({acceptedTerms}) : null,
 				registrationSource: "self_service",
 				nowIso: nowIsoValue,
 			});
+
+			if (edition) await recordBooking(edition,registrationId,input.userId,responses,nowIsoValue);
 
 			if (offer) {
 				await finalizeAcceptedOffer(offer.id, registrationId, nowIsoValue);

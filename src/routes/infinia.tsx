@@ -1,3 +1,6 @@
+import {FestivalAction} from "@/features/infinia/Action";
+import {useLoaderData, Link} from "react-router";
+import {festivalPublic} from "@/server/public/festival.server";
 import { publicMeta } from "@/lib/public-meta";
 import { memo, useEffect, useRef } from "react";
 import { CanonicalLink } from "@/components/CanonicalLink";
@@ -47,11 +50,20 @@ const Festival = memo(function Festival() {
   }, []);
   return <div className="infinia3" ref={page} dangerouslySetInnerHTML={{ __html: markup }} />;
 });
+export const loader=()=>festivalPublic();
 export default function InfiniaPage() {
+ const {entries,mode}=useLoaderData<typeof loader>();
   return (
     <>
       <CanonicalLink path="/infinia" />
-      <Festival />
+      <div className="bg-[#150d33]"><FestivalAction placement="page"/><Festival />
+      <section id="festival-news" className="mx-auto max-w-3xl space-y-6 px-6 pt-16 pb-36 text-white">
+      <span className="text-sm font-bold uppercase tracking-widest text-violet-200">INFINIA 3.0 / {mode}</span>
+      <h2 className="text-4xl font-semibold">Festival updates</h2>
+      {!entries.some(x=>x.section==='Pass terms')&&<p>Pass details coming soon. Saving a plan does not reserve a seat.</p>}
+      {!entries.some(x=>x.section==='Speakers')&&<p>Speaker lineup coming soon.</p>}
+      {entries.map((x,i)=><article key={i} className="border-t border-violet-300/30 pt-5"><h3 className="mb-2 font-bold text-violet-200">{x.section}</h3><p className="whitespace-pre-wrap wrap-anywhere">{x.copy}</p></article>)}
+      <Link className="inline-block underline" to="/contact">Contact organisers ↗</Link></section></div>
     </>
   );
 }
