@@ -1,10 +1,10 @@
 import { memo } from "react";
 
-// Round coordinates so server and browser produce identical SVG attributes.
+// Whole units keep the 132 decorative paths compact in SSR and match on hydration.
 function polar(angle: number, radius: number) {
   return [
-    +(Math.cos(angle) * radius).toFixed(2),
-    +(Math.sin(angle) * radius).toFixed(2),
+    Math.round(Math.cos(angle) * radius),
+    Math.round(Math.sin(angle) * radius),
   ] as const;
 }
 const threads = Array.from({ length: 132 }, (_, i) => {
