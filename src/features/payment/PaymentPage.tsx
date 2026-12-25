@@ -55,7 +55,7 @@ interface PageProps {
   /** The session the route loader already resolved, when signed in. */
   initialSession: RegistrationPaymentSession | null;
   whatsappUrl: string;
-  journey?: { planet: number; title: string } | null;
+  journey?: { planet: number; title: string; simulate?: boolean } | null;
 }
 
 function paymentErrorMessage(error: unknown): string {
@@ -125,7 +125,7 @@ export default function PaymentPage({
   }, []);
 
   const reconcilePayment = useCallback(
-    async (surfaceError = false) => {
+    async (surfaceError = false, simulate = false) => {
       if (
         !registrationId ||
         authStatus !== "authenticated" ||
@@ -135,7 +135,7 @@ export default function PaymentPage({
       reconcileInFlight.current = true;
       setReconciling(true);
       try {
-        const next = await reconcilePaymentSession(registrationId);
+        const next = await reconcilePaymentSession(registrationId, simulate);
         applyStatus(next);
         setProviderCheckDelayed(!next.providerReachable);
         if (next.providerReachable) setError(null);
@@ -454,6 +454,7 @@ export default function PaymentPage({
     const lab =
       payGateUpiUri &&
       new URLSearchParams(payGateUpiUri.split("?")[1]).get("pa")?.endsWith("@invalid");
+    const simulate = Boolean(canPay && lab && journey.simulate);
     const incomplete =
       !waiting &&
       !needsReview &&
@@ -491,7 +492,7 @@ export default function PaymentPage({
               : "Your payment went through. Check My INFINIA for your pass."
             : canPay
               ? lab
-                ? "Use Simulate payment for this test."
+                ? simulate ? "Use Simulate payment for this test." : "This is a test QR. Don’t send money."
                 : "Pay the exact amount. I’ll watch for it."
               : waiting
                 ? "I’m getting your checkout ready."
@@ -627,9 +628,9 @@ export default function PaymentPage({
                   className="depart"
                   type="button"
                   disabled={reconciling}
-                  onClick={() => void reconcilePayment(true)}
+                  onClick={() => void reconcilePayment(true, simulate)}
                 >
-                  {reconciling ? "Checking…" : "Check payment"}
+                  {reconciling ? "Checking…" : simulate ? "Simulate payment" : "Check payment"}
                 </Button>
               )}
               {canPay && (

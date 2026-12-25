@@ -24,6 +24,7 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { requireApiUser } from "@/server/auth/session.server";
 import { query } from "@/lib/db.server";
+import { simulateLabPayment } from "@/server/payments/infinia-lab.server";
 import { getPaymentStatus } from "@/server/payments/initiate";
 import { syncRegistrationWithProvider } from "@/server/payments/apply";
 import { json, methodNotAllowed, toErrorResponse } from "@/server/http/api";
@@ -57,6 +58,13 @@ export async function action({ request, params }: ActionFunctionArgs) {
 			registration.registration_status === "pending" &&
 			registration.payment_status === "pending"
 		) {
+			if (request.headers.get("X-Infinia-Lab") === "simulate") {
+				if (registration.user_id !== user.id) return json({ error: "Not your checkout" }, 403);
+				const session = await getPaymentStatus(registrationId, user.id);
+				if (!session.ok || !await simulateLabPayment(session)) {
+					return json({ error: "Test checkout unavailable. Check your payment status." }, 409);
+				}
+			}
 			const sync = await syncRegistrationWithProvider(registrationId, {
 				timeoutMs: REFRESH_READ_TIMEOUT_MS,
 			});

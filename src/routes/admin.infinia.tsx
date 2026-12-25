@@ -1,3 +1,4 @@
+import { infiniaLab } from "@/server/payments/infinia-lab.server";
 import { Tabs, Progress, Switch } from "radix-ui";
 import { Card } from "@/components/ui/card";
 import "@fontsource-variable/manrope";
@@ -76,6 +77,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     };
   return {
     event: { id: event.id, checkIn: Boolean(event.check_in_enabled) },
+    lab: infiniaLab(event.id),
     stats,
     missing,
     display,
@@ -362,8 +364,7 @@ export default function InfiniaDesk() {
       </Card>
       <div className="setupLine">
         <small>
-          Opens{" "}
-          {data.start ? `${formatDateTime(data.start)} IST` : "when scheduled"}{" "}
+          {data.lab ? "PayGate sandbox · No real payments" : data.start ? `Opens ${formatDateTime(data.start)} IST` : "Opens when scheduled"}{" "}
           · One workshop per pass
         </small>{" "}
         {!!data.missing.length && (
