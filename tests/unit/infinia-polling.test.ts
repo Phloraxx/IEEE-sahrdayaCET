@@ -4,7 +4,7 @@ import {
   checkCollector,
   pollingWire,
 } from "@/server/payments/polling";
-import { validateProviderPayment } from "@/server/payments/paygate";
+import { getConfig, validateProviderPayment } from "@/server/payments/paygate";
 import { claimError } from "@/lib/festival-claim";
 
 const order = {
@@ -27,6 +27,18 @@ describe("INFINIA polling v1", () => {
     vi.stubEnv("PAYGATE_BENEFICIARY", "Test College");
   });
   afterEach(() => vi.unstubAllEnvs());
+  it("isolates lab credentials from live and legacy merchants", () => {
+    vi.stubEnv("DEPLOY_ENV", "staging");
+    vi.stubEnv("PAYGATE_SANDBOX", "1");
+    vi.stubEnv("PAYGATE_API_KEY", "legacy");
+    vi.stubEnv("PAYGATE_LAB_API_KEY", "lab");
+    expect(getConfig().apiKey).toBe("lab");
+    vi.stubEnv("DEPLOY_ENV", "production");
+    expect(getConfig().apiKey).toBe("legacy");
+    vi.stubEnv("DEPLOY_ENV", "staging");
+    vi.stubEnv("PAYGATE_MODE", "");
+    expect(getConfig().apiKey).toBe("legacy");
+  });
   it("uses the exact UPI amount and server beneficiary, never a response-supplied link", () => {
     const payment = decode({ upi_uri: "unexpected" });
     expect(payment).toBeTruthy();

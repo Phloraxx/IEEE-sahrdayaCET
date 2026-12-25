@@ -123,19 +123,20 @@ function sandboxDeclared(): boolean {
 
 export function getConfig(): PayGateConfig {
 	const production = isProductionDeployment();
+	const url = normalizePayGateOrigin(process.env.PAYGATE_URL);
+	// Keep the lab credential separate from the legacy merchant during rehearsal.
+	const lab = !production && pollingMode() && sandboxDeclared();
+	const apiKey = String((lab ? process.env.PAYGATE_LAB_API_KEY : undefined) ?? process.env.PAYGATE_API_KEY ?? "").trim();
 	return {
-		url: normalizePayGateOrigin(process.env.PAYGATE_URL),
-		apiKey: String(process.env.PAYGATE_API_KEY ?? "").trim(),
+		url,
+		apiKey,
 		webhookSecret: String(process.env.PAYGATE_WEBHOOK_SECRET ?? "").trim(),
 		registrationGraceSeconds: positiveInt(process.env.PAYGATE_REGISTRATION_GRACE_SECONDS, 600),
 		webhookToleranceSeconds: Math.min(
 			positiveInt(process.env.PAYGATE_WEBHOOK_TOLERANCE_SECONDS, 300),
 			900,
 		),
-		statusRead: statusReadEnabled({
-			url: normalizePayGateOrigin(process.env.PAYGATE_URL),
-			apiKey: String(process.env.PAYGATE_API_KEY ?? "").trim(),
-		}),
+		statusRead: statusReadEnabled({ url, apiKey }),
 		production,
 		// Production is permitted to run a live endpoint; everything else must
 		// declare its endpoint a sandbox before it may touch money.

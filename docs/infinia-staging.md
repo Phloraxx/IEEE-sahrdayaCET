@@ -4,7 +4,7 @@
 
 ## PayGate polling
 
-Configure the `ieee-staging` environment, never the image. Confirm no pending legacy orders before switching. Use the isolated lab's HTTPS `PAYGATE_URL`, its server-only merchant `PAYGATE_API_KEY`, `PAYGATE_BENEFICIARY`, `PAYGATE_MODE=polling`, `PAYGATE_SANDBOX=1`, `PAYGATE_STATUS_READ=1` and `JOBS_ENABLED=1`. Leave the polling webhook unset. Check `/health` returns `ok`, `lab` and `polling` true and no pilot. Do not relabel a live or pilot collector as a sandbox. If there is no isolated lab, keep checkout disabled.
+Configure the `ieee-staging` environment, never the image. Confirm no pending legacy orders before switching. Use the isolated lab's `PAYGATE_URL` (HTTPS or container loopback), its server-only merchant `PAYGATE_LAB_API_KEY` (overrides the legacy key only for non-production polling sandbox), `PAYGATE_BENEFICIARY`, `PAYGATE_MODE=polling`, `PAYGATE_SANDBOX=1`, `PAYGATE_STATUS_READ=1` and `JOBS_ENABLED=1`. Leave the polling webhook unset. Check `/health` returns `ok`, `lab` and `polling` true and no pilot. Do not relabel a live or pilot collector as a sandbox. If there is no isolated lab, keep checkout disabled.
 
 ## Operators
 

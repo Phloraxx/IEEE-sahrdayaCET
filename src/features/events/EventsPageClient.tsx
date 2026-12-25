@@ -1,4 +1,3 @@
-import { FestivalAction } from "@/features/infinia/Action";
 import { useEffect, useRef, useState } from "react";
 import { Link, useRevalidator, useSearchParams } from "react-router";
 import {
@@ -342,7 +341,10 @@ export default function EventsPageClient({
           <Explore upcoming={next.length > 0} />
         </div>
         <div className="ev-wrap">
-          <aside className="my-6 flex flex-wrap items-center justify-between gap-7 bg-[#100d19] px-6 py-8 text-white"><a href="/infinia" className="text-xl font-semibold">INFINIA 3.0 · 16–17 Jan 2027 ↗</a><FestivalAction /></aside>
+          <Link to="/infinia" className="my-6 flex flex-wrap items-center justify-between gap-3 bg-[#100d19] px-6 py-8 text-white transition-colors hover:bg-[#251d39]">
+            <span className="text-xl font-semibold">INFINIA 3.0 · 16–17 Jan 2027</span>
+            <span className="inline-flex items-center gap-2 text-[#dfcdff]">Explore the fest <ArrowUpRight aria-hidden="true" /></span>
+          </Link>
           {next.length > 0 && (
             <section className="ev-section" id="upcoming">
               <header>
