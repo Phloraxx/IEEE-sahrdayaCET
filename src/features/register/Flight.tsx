@@ -1,136 +1,133 @@
 import { useRef, useState, type ReactNode } from "react";
-import {
-  motion,
-  useMotionValueEvent,
-  useReducedMotion,
-  useScroll,
-  useTransform,
-} from "framer-motion";
-import { RadioGroup, Accordion } from "radix-ui";
-import {
-  ArrowDown,
-  ArrowRight,
-  Check,
-  ChevronDown,
-  ArrowLeft,
-} from "lucide-react";
+import { motion, useReducedMotion, AnimatePresence } from "framer-motion";
+import { RadioGroup, Accordion, Progress } from "radix-ui";
+import NumberFlow from "@number-flow/react";
+import { ArrowLeft, ArrowRight, Check, ChevronDown } from "lucide-react";
 import type { offer } from "@/server/festival/booking.server";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
+import { StarsBackground } from "@/components/ui/stars-background";
+import { TicketScene } from "@/features/my-events/ticket-scene";
+import "@/features/my-events/wallet.css";
 import { istInput } from "@/lib/festival";
-import { claimError, memberPattern } from "@/lib/festival-claim";
+import { memberPattern } from "@/lib/festival-claim";
+import "@fontsource-variable/manrope";
 import "./flight.css";
-const labels = ["You", "Workshop", "Pass", "Review"];
+
+const art = "/media/infinia/3/";
 const titles = [
-  "Who’s flying?",
-  "Choose your world.",
-  "Your festival pass.",
-  "Ready for launch?",
+  "Your details",
+  "Your college",
+  "Choose a workshop",
+  "Your pass",
+  "Check your details",
 ];
-const src = "/media/infinia/3/";
+const stages = [...titles, "Payment", "Ticket ready"];
 type Booking = Awaited<ReturnType<typeof offer>>;
+export function flightStep(key: string) {
+  if (["name", "phone", "email"].includes(key)) return 0;
+  if (key === "workshop") return 2;
+  if (key === "claim") return 3;
+  if (key === "terms") return 4;
+  return 1;
+}
 export function FlightShell({
   children,
-  step = 0,
+  step,
   planet = 0,
-  tips,
+  tip,
 }: {
   children: ReactNode;
   step?: number;
   planet?: number;
-  tips?: string[];
+  tip?: string;
 }) {
   const quiet = useReducedMotion();
-  const { scrollYProgress } = useScroll();
-  const drift = useTransform(scrollYProgress, [0, 1], [0, -48]);
-  const walk = useTransform(scrollYProgress, [0, 1], [-18, 18]);
   return (
     <div className="boarding">
+      <div aria-hidden="true" className="nightFlight">
+        <StarsBackground
+          starDensity={0.00013}
+          starColor="#d4c7ff"
+          starSize={1.24}
+          minTwinkleSpeed={0.9}
+          maxTwinkleSpeed={2.4}
+        />
+        <motion.i
+          key={planet}
+          className="flightPlanet"
+          style={{ backgroundPosition: `${planet * 20}% center` }}
+          initial={quiet ? false : { opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6 }}
+        />
+        <div className="lunarRange" />
+      </div>
       <header>
         <a href="/infinia" aria-label="Back to INFINIA">
-          <ArrowLeft size={16} />
-          <img
-            src={`${src}wordmark.svg`}
-            width="140"
-            height="16"
-            alt="INFINIA 3.0"
-          />
+          <img src={`${art}wordmark.svg`} width="128" alt="INFINIA 3.0" />
         </a>
-        <span>
-          16–17 JAN 2027 <i>✦</i> KODAKARA
-        </span>
+        {step !== undefined && (
+          <Progress.Root
+            aria-label="Registration progress"
+            getValueLabel={() => stages[step] ?? "Registration"}
+            className="journeyMeter"
+            max={6}
+            value={Math.min(6, step + 1)}
+          >
+            <Progress.Indicator
+              style={{ transform: `scaleX(${Math.min(6, step + 1) / 6})` }}
+            />
+          </Progress.Root>
+        )}
       </header>
-      <main>
-        <aside className="lookout" aria-label="Flight guide">
-          <div className="skyScene" aria-hidden="true">
-            <motion.div style={quiet ? {} : { y: drift }} className="sailing">
-              <motion.i
-                key={planet}
-                className="flightPlanet"
-                style={{ backgroundPosition: `${planet * 20}% center` }}
-                initial={quiet ? false : { scale: 0.7, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-              />
-            </motion.div>
-            <img
-              width="300"
-              height="155"
-              className="horizon"
-              src={`${src}ridge.png`}
-              alt=""
-            />
-            <motion.img
-              width="39"
-              height="51"
-              className="pilot"
-              src={`${src}pip.png`}
-              alt=""
-              style={quiet ? {} : { x: walk }}
-            />
-          </div>
-          <div className="comms">
-            <img width="26" height="34" src={`${src}pip.png`} alt="" />
-            <div>
-              <b>
-                PIP <i>✦</i>
-              </b>{" "}
+      <main className="boardingBody">
+        {tip && (
+          <aside className="pipChat" aria-label="Pip">
+            <img src={`${art}pip.png`} width="42" height="55" alt="Pip" />
+            <div aria-live="polite">
               <motion.span
-                key={step}
-                initial={quiet ? false : { opacity: 0 }}
-                animate={{ opacity: 1 }}
+                key={tip}
+                initial={quiet ? false : { opacity: 0, y: 3 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.24 }}
               >
-                {tips?.[step] ?? "I’ll meet you at Sahrdaya."}
+                {tip}
               </motion.span>
             </div>
-          </div>
-          {tips?.length === 4 && (
-            <nav aria-label="Registration chapters">
-              {labels.map((label, i) => (
-                <a
-                  key={label}
-                  href={`#leg${i}`}
-                  aria-current={step === i ? "step" : undefined}
-                >
-                  <span>0{i + 1}</span>
-                  {label}
-                </a>
-              ))}
-              <motion.div
-                className="trail"
-                style={{ scaleX: scrollYProgress }}
-              />
-            </nav>
-          )}
-        </aside>
-        <div className="boardingBody">{children}</div>
+          </aside>
+        )}
+        {children}
       </main>
+    </div>
+  );
+}
+export function PassPreview({
+  name,
+  track,
+  summary,
+}: {
+  name: string;
+  track: string;
+  summary?: ReactNode;
+}) {
+  return (
+    <div className="flightStub">
+      <TicketScene festival />
+      <img width="115" src={`${art}wordmark.svg`} alt="INFINIA 3.0" />
+      <strong>{name}</strong>
+      <span>{track}</span>
+      {summary && <div>{summary}</div>}
     </div>
   );
 }
 export function Flight({
   booking,
   details,
+  academic,
+  validate,
+  resetErrors,
   draft,
   workshop,
   choose,
@@ -149,6 +146,9 @@ export function Flight({
 }: {
   booking: Booking;
   details: ReactNode;
+  academic: ReactNode;
+  validate: (step: number) => boolean;
+  resetErrors: () => void;
   draft: ReactNode;
   workshop: string;
   choose: (s: string) => void;
@@ -166,279 +166,258 @@ export function Flight({
   submit: React.FormEventHandler<HTMLFormElement>;
 }) {
   const [step, setStep] = useState(0);
-  const form = useRef<HTMLFormElement>(null);
+  const [direction, setDirection] = useState(1);
+  const heading = useRef<HTMLHeadingElement>(null);
   const quiet = useReducedMotion();
-  const { scrollY } = useScroll();
-  useMotionValueEvent(scrollY, "change", () => {
-    const legs = form.current?.querySelectorAll(":scope > section");
-    if (!legs?.length) return;
-    let n = 0;
-    legs.forEach((el, i) => {
-      if (el.getBoundingClientRect().top < window.innerHeight * 0.46) n = i;
-    });
-    setStep(
-      window.innerHeight + scrollY.get() >=
-        document.documentElement.scrollHeight - 3
-        ? 3
-        : n,
-    );
-  });
-  const planet = booking.choices.findIndex((t) => t.session_id === workshop),
-    track = booking.choices[planet],
-    discount = memberPattern.test(member),
-    problem = claimError(member, referral);
+  const index = booking.choices.findIndex((t) => t.session_id === workshop);
+  const track = booking.choices[index];
+  const discount = memberPattern.test(member);
+
   const tips = [
-    "I’m Pip. Let’s get your name right for the pass.",
+    "Hi, I’m Pip! What name should I put on your ticket?",
+    "Where do you study? Pick Other if your branch isn’t listed.",
     track
-      ? `${track.title} is yours to review. You can still pick another before you submit.`
-      : "One pass, one workshop. Choose the one you want to spend day two exploring.",
+      ? "You can still pick another planet until checkout."
+      : "Each planet is a workshop. Pick one to explore.",
     discount
-      ? "Bring your IEEE membership proof to check-in."
-      : "No codes? Both fields are optional. You can go straight to review.",
-    "Check your workshop one last time. It’s locked when you continue to payment.",
+      ? "Bring your active IEEE membership proof to check-in."
+      : `IEEE member? Enter your ID for ₹${booking.memberPrice}. Otherwise, just continue.`,
+    "One last look. Your workshop is final once you go to payment.",
   ];
-  function chapter(n: number, children: ReactNode) {
-    return (
-      <motion.section id={`leg${n}`} tabIndex={-1} initial={false}>
-        <small>
-          0{n + 1} / 04　·　{labels[n]}
-        </small>
-        {n ? (
-          <>
-            <h2>{titles[n]}</h2>
-            <motion.div
-              className="pipMobile"
-              initial={quiet ? false : { y: 7 }}
-              whileInView={{ y: 0 }}
-              viewport={{ once: true }}
-            >
-              <img width="18" height="24" src={`${src}pip.png`} alt="Pip:" />
-              {n === 1
-                ? "Choose carefully. Your workshop is final at checkout."
-                : n === 2
-                  ? tips[2]
-                  : "Check your name and planet before you launch."}
-            </motion.div>
-          </>
-        ) : (
-          <h1>{titles[n]}</h1>
-        )}
-        {children}
-        {n < 3 && (
-          <Button
-            type="button"
-            className="depart"
-            onClick={() => {
-              const el = document.getElementById(`leg${n + 1}`);
-              el?.focus({ preventScroll: true });
-              el?.scrollIntoView({ behavior: quiet ? "instant" : "smooth" });
-            }}
-          >
-            {["Find a workshop", "Continue to pass", "Review my pass"][n]}
-            <ArrowDown />
-          </Button>
-        )}
-      </motion.section>
-    );
+  function go(n: number) {
+    if (n === step || busy) return;
+    if (n < step) resetErrors();
+    setDirection(n > step ? 1 : -1);
+    setStep(n);
+    requestAnimationFrame(() => {
+      heading.current?.focus({ preventScroll: true });
+      window.scrollTo({ top: 0, behavior: "instant" });
+    });
   }
+  const chapters = [
+    details,
+    academic,
+    <div key="planets">
+      <RadioGroup.Root
+        name="workshop"
+        value={workshop}
+        onValueChange={(id) => {
+          choose(id);
+          onAccept(false);
+        }}
+        aria-label="Choose one workshop"
+        className="worldGrid"
+      >
+        {booking.choices.map((t, i) => (
+          <RadioGroup.Item
+            key={t.session_id}
+            value={t.session_id}
+            disabled={t.used >= t.capacity}
+            className="world"
+          >
+            <i
+              className="flightPlanet"
+              aria-hidden="true"
+              style={{ backgroundPosition: `${i * 20}% center` }}
+            />
+            <span>{t.title}</span>
+            <small>
+              {t.used >= t.capacity ? "Full" : `${t.capacity - t.used} left`}
+            </small>
+            <RadioGroup.Indicator>
+              <Check size={14} />
+            </RadioGroup.Indicator>
+          </RadioGroup.Item>
+        ))}
+      </RadioGroup.Root>
+      {track && (
+        <motion.div
+          key={workshop}
+          className="trackDetails"
+          initial={quiet ? false : { opacity: 0, y: 3 }}
+          animate={{ opacity: 1, y: 0 }}
+          aria-live="polite"
+        >
+          {track.instructor && <p>With {track.instructor}</p>}
+          {track.prerequisites && <p>Bring: {track.prerequisites}</p>}
+          {track.starts_at && (
+            <p>
+              {istInput(track.starts_at).replace("T", " ")} IST · {track.venue}
+            </p>
+          )}
+        </motion.div>
+      )}
+    </div>,
+    <div key="price" className="flightFields">
+      <label>
+        IEEE membership ID <em>Optional</em>
+        <Input
+          id="registration-ieeeMembershipId"
+          inputMode="numeric"
+          autoComplete="off"
+          maxLength={9}
+          value={member}
+          onChange={(e) => onID(e.target.value.trim())}
+          placeholder="8 or 9 digits"
+        />
+      </label>
+      <label>
+        Referral code <em>Optional</em>
+        <Input
+          autoComplete="off"
+          maxLength={32}
+          value={referral}
+          onChange={(e) => onReferral(e.target.value.trim())}
+          placeholder="From a friend or campus rep"
+        />
+      </label>
+      <div className="fare" aria-live="polite">
+        {discount ? "IEEE member pass" : "Standard pass"}
+        <NumberFlow value={rate} locales="en-IN" prefix="₹" animated={!quiet} />
+      </div>
+    </div>,
+    <div key="review">
+      <PassPreview
+        name={identity}
+        track={track?.title || ""}
+        summary={
+          <>
+            {discount ? "IEEE member" : "Standard pass"}
+            <b>₹{rate.toLocaleString("en-IN")}</b>
+          </>
+        }
+      />
+      <Accordion.Root type="single" collapsible>
+        <Accordion.Item value="terms">
+          <Accordion.Header>
+            <Accordion.Trigger className="termTrigger">
+              Eligibility, terms & refunds <ChevronDown size={16} />
+            </Accordion.Trigger>
+          </Accordion.Header>
+          <Accordion.Content>
+            {booking.terms.map((t, i) => (
+              <p key={i}>{t}</p>
+            ))}
+          </Accordion.Content>
+        </Accordion.Item>
+      </Accordion.Root>
+      <label htmlFor="registration-terms" className="lockIn">
+        <Checkbox
+          id="registration-terms"
+          name="terms"
+          checked={accepted}
+          onCheckedChange={(v) => onAccept(v === true)}
+        />
+        I agree to the terms and confirm my workshop.
+      </label>
+      <p>
+        PayGate adds a few paise for matching. You’ll see the exact amount
+        before paying.
+      </p>
+    </div>,
+  ];
   return (
-    <FlightShell step={step} planet={planet < 0 ? step : planet} tips={tips}>
+    <FlightShell step={step} planet={index < 0 ? step : index} tip={tips[step]}>
       <form
         noValidate
-        ref={form}
-        onSubmit={submit}
         onChange={(e) => {
           if (e.target.getAttribute("name") !== "terms") onAccept(false);
+          if (Object.keys(errors).length || failure) resetErrors();
+        }}
+        onSubmit={(e) => {
+          if (busy) {
+            e.preventDefault();
+            return;
+          }
+          if (step === 4) {
+            submit(e);
+            return;
+          }
+          e.preventDefault();
+          if (validate(step)) go(step + 1);
         }}
       >
-        {chapter(0, details)}
-        {chapter(
-          1,
-          <>
-            <p>
-              Choose one workshop. Your seat is confirmed after payment.{" "}
-              {booking.choices[0]?.starts_at
-                ? ""
-                : "Rooms and times will follow."}
-            </p>
-            <RadioGroup.Root
-              name="workshop"
-              value={workshop}
-              onValueChange={(id) => {
-                choose(id);
-                onAccept(false);
-              }}
-              aria-label="Choose one workshop"
-              className="worldGrid"
+        <h1 ref={heading} tabIndex={-1}>
+          {titles[step]}
+        </h1>
+        <AnimatePresence initial={false} mode="popLayout" custom={direction}>
+          <motion.section
+            key={step}
+            custom={direction}
+            variants={{
+              enter: (dir: number) => ({ x: dir * 22, opacity: 0 }),
+              leave: (dir: number) => ({
+                x: -dir * 12,
+                opacity: 0,
+                pointerEvents: "none",
+              }),
+            }}
+            initial={quiet ? false : "enter"}
+            animate={{ x: 0, opacity: 1 }}
+            exit={quiet ? undefined : "leave"}
+            transition={{ duration: quiet ? 0 : 0.23, ease: "easeOut" }}
+          >
+            {chapters[step]}
+          </motion.section>
+        </AnimatePresence>
+        {Object.keys(errors).length > 0 && (
+          <div
+            id="registration-errors"
+            role="alert"
+            className="flightError"
+            tabIndex={-1}
+          >
+            {Object.entries(errors).map(([k, v]) =>
+              flightStep(k) !== step ? (
+                <button key={k} type="button" onClick={() => go(flightStep(k))}>
+                  {v}
+                </button>
+              ) : (
+                <span key={k}>{v}</span>
+              ),
+            )}
+          </div>
+        )}
+        {failure && step === 4 && (
+          <div
+            className="flightError"
+            id="registration-submit-error"
+            tabIndex={-1}
+            role="alert"
+          >
+            {failure}
+          </div>
+        )}
+        <div className="flightNav">
+          {step > 0 && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => go(step - 1)}
+              aria-label="Back"
+              className="flyBack"
             >
-              {booking.choices.map((t, i) => (
-                <RadioGroup.Item
-                  key={t.session_id}
-                  value={t.session_id}
-                  disabled={t.used >= t.capacity}
-                  className="world"
-                >
-                  <i
-                    className="flightPlanet"
-                    aria-hidden="true"
-                    style={{ backgroundPosition: `${i * 20}% center` }}
-                  />
-                  <span>{t.title}</span>
-                  <small>
-                    {t.used >= t.capacity
-                      ? "Full"
-                      : `${t.capacity - t.used} left`}
-                  </small>
-                  <RadioGroup.Indicator>
-                    <Check size={15} />
-                  </RadioGroup.Indicator>
-                </RadioGroup.Item>
-              ))}
-            </RadioGroup.Root>
-            {track && (
-              <motion.div
-                key={workshop}
-                initial={quiet ? false : { opacity: 0, y: 7 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="trackDetails"
-              >
-                <strong>{track.title}</strong>
-                {track.instructor && <p>With {track.instructor}</p>}
-                {track.prerequisites && <p>Bring: {track.prerequisites}</p>}
-                {track.starts_at && (
-                  <p>
-                    {istInput(track.starts_at).replace("T", " ")} IST ·{" "}
-                    {track.venue}
-                  </p>
-                )}
-              </motion.div>
-            )}
-            {draft}
-          </>,
-        )}
-        {chapter(
-          2,
-          <>
-            <p>
-              IEEE member? Add your ID for the ₹{booking.memberPrice} pass.
-              Bring proof of active membership to check-in.
-            </p>
-            <label>
-              IEEE membership ID <em>Optional</em>
-              <Input
-                id="registration-ieeeMembershipId"
-                inputMode="numeric"
-                autoComplete="off"
-                maxLength={9}
-                value={member}
-                onChange={(e) => onID(e.target.value.trim())}
-                placeholder="8 or 9 digits"
-              />
-            </label>
-            <label>
-              Referral code <em>Optional</em>
-              <Input
-                autoComplete="off"
-                maxLength={32}
-                value={referral}
-                onChange={(e) => onReferral(e.target.value.trim())}
-                placeholder="From a friend or campus rep"
-              />
-            </label>
-            {problem && <p className="flightError">{problem}</p>}
-            <p>This tells us who invited you. It doesn’t change your price.</p>
-            <div className="fare" aria-live="polite">
-              {discount ? "IEEE member" : "Standard pass"}
-              <motion.b
-                key={rate}
-                initial={quiet ? false : { y: 4, opacity: 0.4 }}
-                animate={{ y: 0, opacity: 1 }}
-              >
-                ₹{rate.toLocaleString("en-IN")}
-              </motion.b>
-            </div>
-          </>,
-        )}
-        {chapter(
-          3,
-          <>
-            <div className="boardingPass">
-              <img width="136" src={`${src}wordmark.svg`} alt="INFINIA 3.0" />
-              <small>16–17 JAN 2027 · SAHRDAYA</small>
-              <strong>{identity || "Add your name"}</strong>
-              <div>{track?.title || "Choose your workshop"}</div>
-              <div className="fare">
-                {discount ? "Member" : "Standard"} · 2 days
-                <b>₹{rate.toLocaleString("en-IN")}</b>
-              </div>
-              <i aria-hidden="true" />
-            </div>
-            <div className="editLeg">
-              <a href="#leg0">Edit details</a>
-              <a href="#leg1">Edit workshop</a>
-              <a href="#leg2">Edit pass</a>
-            </div>
-            <Accordion.Root type="single" collapsible>
-              <Accordion.Item value="terms">
-                <Accordion.Header>
-                  <Accordion.Trigger className="termTrigger">
-                    Eligibility, terms & refunds <ChevronDown size={16} />
-                  </Accordion.Trigger>
-                </Accordion.Header>
-                <Accordion.Content>
-                  {booking.terms.map((t, i) => (
-                    <p key={i}>{t}</p>
-                  ))}
-                </Accordion.Content>
-              </Accordion.Item>
-            </Accordion.Root>
-            <label htmlFor="registration-terms" className="lockIn">
-              <Checkbox
-                id="registration-terms"
-                name="terms"
-                checked={accepted}
-                onCheckedChange={(v) => onAccept(v === true)}
-              />
-              I agree to the terms and confirm my details. I can’t change my
-              workshop after this step.
-            </label>
-            <p>
-              PayGate adds a payment matching adjustment. Check the exact amount
-              at checkout before paying.
-            </p>
-            {Object.keys(errors).length > 0 && (
-              <div
-                id="registration-errors"
-                role="alert"
-                className="flightError"
-                tabIndex={-1}
-              >
-                {Object.entries(errors).map(([k, v]) => (
-                  <a
-                    key={k}
-                    href={`#leg${k === "workshop" ? 1 : k === "claim" ? 2 : k === "terms" ? 3 : 0}`}
-                  >
-                    {v}
-                  </a>
-                ))}
-              </div>
-            )}
-            {failure && (
-              <div
-                className="flightError"
-                id="registration-submit-error"
-                tabIndex={-1}
-                role="alert"
-              >
-                {failure}
-              </div>
-            )}
-            <Button type="submit" className="depart" disabled={busy}>
-              {busy ? "Reserving…" : `Continue to payment · ₹${rate}`}{" "}
-              <ArrowRight />
+              <ArrowLeft />
             </Button>
-          </>,
-        )}
+          )}
+          <Button type="submit" disabled={busy} className="depart">
+            {busy
+              ? "Reserving…"
+              : [
+                  "Continue",
+                  "Find a workshop",
+                  "Continue",
+                  "Review my pass",
+                  "Continue to payment",
+                ][step]}{" "}
+            <ArrowRight />
+          </Button>
+        </div>
+        <details className="flightSave">
+          <summary>Draft settings</summary>
+          {draft}
+        </details>
       </form>
     </FlightShell>
   );

@@ -1,4 +1,5 @@
-import {Flight,FlightShell} from "./Flight";
+import { Input } from "@/components/ui/input";
+import {Flight,FlightShell,flightStep} from "./Flight";
 import {claimError,memberPattern} from "@/lib/festival-claim";
 import "@/features/ticket/journey.css";
 import {FestivalDraft} from './FestivalDraft';
@@ -449,7 +450,7 @@ export default function RegisterPage({ festival,draft:remoteDraft,owner,eventId,
     waitlistFetcher.submit(body, { method: "post" });
   };
 
-  const validate = (): boolean => {
+  const validate = (chapter?:number): boolean => {
     const next: Record<string, string> = {};
     if (!name.trim()) next.name = "Full name is required";
     if (!email.trim()) next.email = "Your signed-in account needs an email address";
@@ -471,6 +472,10 @@ export default function RegisterPage({ festival,draft:remoteDraft,owner,eventId,
     if(festival&&!festival.deferred&&!festival.choices.some(t=>t.session_id===workshop&&t.used<t.capacity))next.workshop='Choose an available workshop';
     if(festival&&claimError(ieeeMembershipId,referral))next.claim=claimError(ieeeMembershipId,referral);
     if (!acceptedTerms) next.terms = "Please confirm the information before continuing";
+    // Validate just the visible chapter on Next. Always recheck everything on submission.
+    if (chapter !== undefined) {
+      for (const key in next) if (flightStep(key) !== chapter) delete next[key];
+    }
     setErrors(next);
     if (Object.keys(next).length) window.requestAnimationFrame(() => document.getElementById('registration-errors')?.focus());
     return Object.keys(next).length === 0;
@@ -495,7 +500,7 @@ export default function RegisterPage({ festival,draft:remoteDraft,owner,eventId,
       clearRegistrationDraft(user.id, event.id);
     }
     if (data.paymentRequired && data.registrationId) {
-      toast.info("Details saved. Complete payment to confirm your registration.");
+      if (!festival) toast.info("Details saved. Complete payment to confirm your registration.");
       navigate(`/payment/${data.registrationId}`, { replace: true });
     } else if (data.ticketId) {
       toast.success("Registration confirmed");
@@ -555,12 +560,15 @@ export default function RegisterPage({ festival,draft:remoteDraft,owner,eventId,
   const effectiveAmount = pricingPreview?.amount ?? event.price;
   const effectivePaid = effectiveAmount > 0;
 
+  const ProfileInput=festival?Input:"input";
+  const academicFields=<>
+<label className="sm:col-span-2"><FieldLabel label="College or institution *" complete={college.trim().length >= 2 && !errors.college} /><ProfileInput id="registration-college" aria-invalid={Boolean(errors.college)} aria-describedby={errors.college ? "registration-college-error" : undefined} value={college} onChange={(e) => setCollege(e.target.value)} autoComplete="organization" className={`${fieldClass} ${errors.college ? "border-rose-500" : ""}`} placeholder="Your college or institution" />{errors.college && <span id="registration-college-error" className="mt-1.5 block text-xs text-rose-600">{errors.college}</span>}</label>
+<AcademicSelectors event={event} programmeCode={programmeCode} branch={branch} semester={semester} onProgrammeCode={setProgrammeCode} onBranch={setBranch} onSemester={setSemester} errors={errors} /></>;
   const identityFields=<>
-                      <label className="sm:col-span-2"><FieldLabel label="Full name *" complete={name.trim().length >= 2 && !errors.name} /><input id="registration-name" aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? "registration-name-error" : undefined} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" className={`${fieldClass} ${errors.name ? "border-rose-500" : ""}`} placeholder="Your full name" />{errors.name && <span id="registration-name-error" className="mt-1.5 block text-xs text-rose-600">{errors.name}</span>}</label>
-                      <label><FieldLabel label="Email" complete={Boolean(email)} /><input value={email} readOnly autoComplete="email" className={fieldClass} /><span className="mt-1 block text-[10px] text-black/58">From your signed-in account</span></label>
-                      <label><FieldLabel label="Phone *" complete={phone.replace(/\D/g, "").length >= 10 && !errors.phone} /><input id="registration-phone" aria-invalid={Boolean(errors.phone)} aria-describedby={errors.phone ? "registration-phone-error" : undefined} value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" inputMode="tel" autoComplete="tel" className={`${fieldClass} ${errors.phone ? "border-rose-500" : ""}`} placeholder="+91 98765 43210" />{errors.phone && <span id="registration-phone-error" className="mt-1.5 block text-xs text-rose-600">{errors.phone}</span>}</label>
-                      <label className="sm:col-span-2"><FieldLabel label="College or institution *" complete={college.trim().length >= 2 && !errors.college} /><input id="registration-college" aria-invalid={Boolean(errors.college)} aria-describedby={errors.college ? "registration-college-error" : undefined} value={college} onChange={(e) => setCollege(e.target.value)} autoComplete="organization" className={`${fieldClass} ${errors.college ? "border-rose-500" : ""}`} placeholder="Your college or institution" />{errors.college && <span id="registration-college-error" className="mt-1.5 block text-xs text-rose-600">{errors.college}</span>}</label>
-                      <AcademicSelectors event={event} programmeCode={programmeCode} branch={branch} semester={semester} onProgrammeCode={setProgrammeCode} onBranch={setBranch} onSemester={setSemester} errors={errors} /></>;
+                      <label className="sm:col-span-2"><FieldLabel label="Full name *" complete={name.trim().length >= 2 && !errors.name} /><ProfileInput id="registration-name" aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? "registration-name-error" : undefined} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" className={`${fieldClass} ${errors.name ? "border-rose-500" : ""}`} placeholder="Your full name" />{errors.name && <span id="registration-name-error" className="mt-1.5 block text-xs text-rose-600">{errors.name}</span>}</label>
+                      <label htmlFor="registration-email"><FieldLabel label="Email" complete={Boolean(email)} /><ProfileInput id="registration-email" value={email} readOnly autoComplete="email" className={fieldClass} /><span className="mt-1 block text-[10px] text-black/58">From your signed-in account</span></label>
+                      <label><FieldLabel label="Phone *" complete={phone.replace(/\D/g, "").length >= 10 && !errors.phone} /><ProfileInput id="registration-phone" aria-invalid={Boolean(errors.phone)} aria-describedby={errors.phone ? "registration-phone-error" : undefined} value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" inputMode="tel" autoComplete="tel" className={`${fieldClass} ${errors.phone ? "border-rose-500" : ""}`} placeholder="+91 98765 43210" />{errors.phone && <span id="registration-phone-error" className="mt-1.5 block text-xs text-rose-600">{errors.phone}</span>}</label>
+                      {!festival&&academicFields}</>;
   const additionalFields=<>                        {event.formFields.map((field) => (
                           <div key={field.id}>
                             {field.type !== "checkbox" && <label htmlFor={field.id}><FieldLabel label={`${field.label}${field.required ? " *" : ""}`} complete={Boolean(customFields[field.id]) && !errors[field.id]} /></label>}
@@ -570,10 +578,10 @@ export default function RegisterPage({ festival,draft:remoteDraft,owner,eventId,
                         ))}</>;
   const rate=festival?.memberPrice&&memberPattern.test(ieeeMembershipId)?festival.memberPrice:event.price;
   if(festival){
-    if(!user)return <FlightShell><section><small>INFINIA 3.0 · 16–17 JAN 2027</small><h1>Come aboard.</h1><p>Sign in to save your progress and keep your pass with you.</p><a className="depart" href={`/auth/google?next=${encodeURIComponent(`/register/${eventId}`)}`}>Sign in with Google <ArrowRight/></a></section></FlightShell>;
+    if(!user)return <FlightShell><section><h1>Come aboard.</h1><p>Sign in to save your progress and keep your pass with you.</p><a className="depart" href={`/auth/google?next=${encodeURIComponent(`/register/${eventId}`)}`}>Sign in with Google <ArrowRight/></a></section></FlightShell>;
     if(registrationState?.found)return <FlightShell><div className="returning"><StatusCard event={event} state={registrationState}/><a href="/my-infinia">My INFINIA →</a></div></FlightShell>;
     if(action==="closed")return <FlightShell><section><h1>{waitlistState?.state?.status==='waiting'?"You’re in line.":capacityFull?"All seats taken.":"Registration closed."}</h1>{capacityFull&&event.waitlistEnabled&&(waitlistState?.state?.status==='waiting'?<button className="depart" disabled={waitlistBusy} onClick={handleLeaveWaitlist}>Leave waitlist</button>:<><div className="flightFields"><AcademicSelectors event={event} programmeCode={programmeCode} branch={branch} semester={semester} onProgrammeCode={setProgrammeCode} onBranch={setBranch} onSemester={setSemester}/></div><button className="depart" disabled={waitlistBusy} onClick={handleJoinWaitlist}>Join waitlist</button></>)}</section></FlightShell>;
-    return <Flight key={festival.revision} booking={festival} details={<>{hasWaitlistOffer&&<p>Reserved until {istInput(waitlistState?.state?.offerExpiresAt||'')} IST</p>}<p>Two days at Sahrdaya. One workshop. Let’s start with your details.</p><div className="flightFields">{identityFields}{additionalFields}</div></>} draft={<div className="draftLine">{memoryReady&&user&&<FestivalDraft key={`${user.id}:${event.id}`} draft={remoteDraft??null} owner={user.id} eventId={event.id} answers={{college,branch:programmeCode && programmeCode!=="OTHER"?programmeLabel(programmeCode):branch,semester,workshop}}/>}</div>} workshop={workshop} choose={choose} identity={name.trim()} rate={rate} member={ieeeMembershipId} onID={setIeeeMembershipId} referral={referral} onReferral={setReferral} accepted={acceptedTerms} onAccept={setAcceptedTerms} busy={submitting} errors={errors} failure={submitError} submit={handleSubmit}/>;
+    return <Flight key={festival.revision} booking={festival} details={<>{hasWaitlistOffer&&<p>Reserved until {istInput(waitlistState?.state?.offerExpiresAt||'')} IST</p>}<div className="flightFields">{identityFields}</div></>} validate={validate} academic={<div className="flightFields">{academicFields}{additionalFields}</div>} draft={<div className="draftLine">{memoryReady&&user&&<FestivalDraft key={`${user.id}:${event.id}`} draft={remoteDraft??null} owner={user.id} eventId={event.id} answers={{college,branch:programmeCode && programmeCode!=="OTHER"?programmeLabel(programmeCode):branch,semester,workshop}}/>}</div>} workshop={workshop} choose={choose} identity={name.trim()} rate={rate} member={ieeeMembershipId} onID={setIeeeMembershipId} referral={referral} onReferral={setReferral} accepted={acceptedTerms} onAccept={setAcceptedTerms} resetErrors={()=>{setErrors({});setSubmitError(null)}} busy={submitting} errors={errors} failure={submitError} submit={handleSubmit}/>;
   }
   return (
     <div className="min-h-dvh journey-paper selection:bg-[#00629B] selection:text-white">
