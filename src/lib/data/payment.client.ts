@@ -111,11 +111,12 @@ export async function getPaymentSession(
 
 export async function reconcilePaymentSession(
   registrationId: string,
+  simulate = false,
   signal?: AbortSignal,
 ): Promise<RegistrationPaymentSession> {
   const response = await apiFetch(
     `/api/registrations/${encodeURIComponent(registrationId)}/payment/reconcile`,
-    { method: "POST", signal },
+    { method: "POST", signal, headers: simulate ? { "X-Infinia-Lab": "simulate" } : {} },
   );
   return normalizePaymentSession(response);
 }

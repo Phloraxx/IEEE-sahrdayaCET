@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { infiniaLab } from "../../../src/server/payments/infinia-lab.server";
 import { applyIntegrationGuard, integrationReport } from "../../../src/server/integrations.server";
 import {
 	getConfig,
@@ -13,6 +14,8 @@ import {
 const KEYS = [
 	"DEPLOY_ENV",
 	"PAYGATE_URL",
+	"PAYGATE_MODE", "PAYGATE_LAB_API_KEY", "PAYGATE_LAB_SIMULATOR_SECRET", "PAYGATE_BENEFICIARY",
+	"PAYGATE_CLIENT_NAMESPACE", "PAYGATE_STATUS_READ", "JOBS_ENABLED",
 	"PAYGATE_API_KEY",
 	"PAYGATE_WEBHOOK_SECRET",
 	"PAYGATE_SANDBOX",
@@ -187,5 +190,33 @@ describe("what the guard never does", () => {
 		expect(text).not.toContain(LONG_KEY);
 		expect(text).not.toContain(LONG_SECRET);
 		expect(text).not.toContain("prod-relay@ieeesahrdaya.com");
+	});
+});
+
+
+describe("INFINIA polling sandbox", () => {
+	const lab = {
+		...INHERITED_PRODUCTION, PAYGATE_MODE: "polling", PAYGATE_SANDBOX: "1", JOBS_ENABLED: "1",
+		PAYGATE_URL: "http://127.0.0.1:18491", PAYGATE_CLIENT_NAMESPACE: "staging",
+		PAYGATE_LAB_API_KEY: LONG_KEY, PAYGATE_LAB_SIMULATOR_SECRET: LONG_SECRET,
+		PAYGATE_BENEFICIARY: "Rehearsal", PAYGATE_STATUS_READ: "1",
+	};
+	it("uses polling readiness, not an unused legacy webhook secret", () => {
+		isolate(lab);
+		expect(webhookConfigured(getConfig())).toBe(false);
+		expect(integrationReport().filter(r => r.name === "paygate").map(r => r.status)).toEqual(["configured"]);
+		for (const key of ["JOBS_ENABLED", "PAYGATE_STATUS_READ", "PAYGATE_SANDBOX", "PAYGATE_BENEFICIARY"]) {
+			isolate({ ...lab, [key]: key === "JOBS_ENABLED" ? "0" : "" });
+			expect(integrationReport().find(r => r.name === "paygate")?.status).toBe("blocked");
+		}
+	});
+	it("never allows the rehearsal for live, unrelated or non-loopback orders", () => {
+		isolate(lab);
+		expect(infiniaLab("infinia-3-staging")).toBe(true);
+		expect(infiniaLab("another-event")).toBe(false);
+		for (const overrides of [{DEPLOY_ENV:"production"}, {PAYGATE_URL: LIVE_ENDPOINT}, {PAYGATE_SANDBOX:"0"}, {PAYGATE_LAB_SIMULATOR_SECRET:""}, {PAYGATE_MODE:"legacy"}]) {
+			isolate({ ...lab, ...overrides });
+			expect(infiniaLab("infinia-3-staging")).toBe(false);
+		}
 	});
 });

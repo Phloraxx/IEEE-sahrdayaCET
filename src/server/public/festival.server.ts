@@ -1,3 +1,4 @@
+import { infiniaLab } from "@/server/payments/infinia-lab.server";
 import { displaySettings } from "@/server/festival/display.server";
 import {
   bookingDay,
@@ -72,6 +73,12 @@ export async function guide(now = Date.now()) {
     };
   }
   const flags = await displaySettings();
+  if (infiniaLab(e?.event_id)) {
+    return {
+      notice: `Test registration · No real payments${  flags.prices ? ` · ₹${passFeeINR} standard · ₹${memberFeeINR} IEEE` : ""}`,
+      workshopState: "soon", workshops: [],
+    };
+  }
   return {
     notice:
       (status.full

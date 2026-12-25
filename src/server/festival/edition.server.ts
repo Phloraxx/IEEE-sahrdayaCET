@@ -1,3 +1,4 @@
+import { infiniaLab } from "@/server/payments/infinia-lab.server";
 import { pollingMode } from "@/server/payments/polling";
 import { bookingDay, passFeeINR } from "./lineup.server";
 import { query } from "@/lib/db.server";
@@ -126,7 +127,9 @@ export async function readiness(e: Edition, now: number) {
       localDay(event.end_date) !== launch.end
     )
       missing.push("16–17 January 2027 IST");
-    if (localDay(event.registration_start) !== bookingDay)
+    if (event.id === "infinia-3-staging") {
+      if (!infiniaLab(event.id)) missing.push("Connect the isolated staging simulator");
+    } else if (localDay(event.registration_start) !== bookingDay)
       missing.push("Set the opening time on 30 December 2026 IST");
     if (
       !event.venue?.trim() ||

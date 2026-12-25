@@ -221,8 +221,10 @@ export function Flight({
           animate={{ opacity: 1, y: 0 }}
           aria-live="polite"
         >
-          {track.instructor && <p>With {track.instructor}</p>}
-          {track.prerequisites && <p>Bring: {track.prerequisites}</p>}
+          {track.instructor === "Coming soon" ? <p>Workshop details coming soon</p> : <>
+            {track.instructor && <p>With {track.instructor}</p>}
+            {track.prerequisites && <p>Bring: {track.prerequisites}</p>}
+          </>}
           {track.starts_at && (
             <p>
               {istInput(track.starts_at).replace("T", " ")} IST · {track.venue}
