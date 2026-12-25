@@ -453,8 +453,7 @@ export default function PaymentPage({
       secondsLeft > 0;
     const lab =
       payGateUpiUri &&
-      new URLSearchParams(payGateUpiUri.split("?")[1]).get("pa") ===
-        "demo@invalid";
+      new URLSearchParams(payGateUpiUri.split("?")[1]).get("pa")?.endsWith("@invalid");
     const incomplete =
       !waiting &&
       !needsReview &&
@@ -687,7 +686,12 @@ export default function PaymentPage({
     );
   }
 
-  if (!session) {
+  // A loader snapshot may exist before the first provider session does.
+  // A temporary create failure is not a retired legacy route. Never mask
+  // payment evidence or terminal outcomes with a retry action.
+  if (!session || (error && willRetry && !session.provider && !session.paymentId &&
+      !needsReview && !confirmed && !locallyExpired && session.providerStatus !== "paid" &&
+      (paymentPending || session.paymentStatus === "not_required"))) {
     return (
       <PassiveState
         icon={<TriangleAlert className="h-8 w-8" />}
