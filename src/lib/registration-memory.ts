@@ -152,3 +152,18 @@ export function clearRegistrationDraft(userId: string, eventId: string, storage?
     // Best-effort convenience only.
   }
 }
+
+export function flightProgressKey(user: string, event: string): string {
+  return `ieee:infinia:v1:${encodeURIComponent(user)}:${encodeURIComponent(event)}`;
+}
+
+export function clearFlightProgress(user: string, event?: string): void {
+  try {
+    if (event) return localStorage.removeItem(flightProgressKey(user, event));
+    const prefix = flightProgressKey(user, '');
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const key = localStorage.key(i);
+      if (key?.startsWith(prefix)) localStorage.removeItem(key);
+    }
+  } catch { /* Storage may be disabled. */ }
+}

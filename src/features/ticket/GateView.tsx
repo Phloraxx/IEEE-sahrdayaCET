@@ -1,3 +1,4 @@
+import "@/features/infinia/qr.css";
 import { useState } from "react";
 import { Maximize } from "lucide-react";
 import {
@@ -9,7 +10,13 @@ import {
 } from "@/components/ui/dialog";
 
 /** No animation on the code itself. Keep the printed identifier accessible even if the image fails. */
-export function GateView({ id }: { id: string }) {
+export function GateView({
+  id,
+  festival = false,
+}: {
+  id: string;
+  festival?: boolean;
+}) {
   const [failed, setFailed] = useState(false);
   return (
     <Dialog onOpenChange={() => setFailed(false)}>
@@ -17,21 +24,45 @@ export function GateView({ id }: { id: string }) {
         <Maximize size={16} />
         Enlarge QR
       </DialogTrigger>
-      <DialogContent className="grid h-dvh max-h-dvh w-screen max-w-none place-content-center justify-items-center rounded-none border-none bg-white p-2 text-center text-slate-950 data-[state=open]:animate-none sm:max-w-none">
-        <DialogTitle>Event check-in</DialogTitle>
+      <DialogContent
+        className={
+          festival
+            ? "entryViewer grid h-dvh max-h-dvh w-screen max-w-none place-content-center justify-items-center rounded-none border-none bg-[#080611] p-2 text-center text-white motion-reduce:animate-none sm:max-w-none"
+            : "grid h-dvh max-h-dvh w-screen max-w-none place-content-center justify-items-center rounded-none border-none bg-white p-2 text-center text-slate-950 data-[state=open]:animate-none sm:max-w-none"
+        }
+      >
+        <DialogTitle>
+          {festival ? (
+            <img
+              alt="INFINIA 3.0"
+              src="/media/infinia/3/wordmark.svg"
+              width="140"
+            />
+          ) : (
+            "Event check-in"
+          )}
+        </DialogTitle>
         {failed ? (
           <p role="alert">Code unavailable. Show the ID below to staff.</p>
         ) : (
-          <img
-            src={`/ticket/${encodeURIComponent(id)}/qr.png`}
-            alt="Admission QR"
-            width="420"
-            height="420"
-            className="w-[min(94vw,63dvh,540px)]"
-            onError={() => setFailed(true)}
-          />
+          <span className={festival ? "orbitCode" : undefined}>
+            <img
+              src={`/ticket/${encodeURIComponent(id)}/qr.png`}
+              alt="Admission QR"
+              width="420"
+              height="420"
+              className="w-[min(94vw,63dvh,540px)]"
+              onError={() => setFailed(true)}
+            />
+          </span>
         )}
-        <DialogDescription className="max-w-[90vw] break-all font-mono text-slate-900">
+        <DialogDescription
+          className={
+            festival
+              ? "max-w-[90vw] break-all text-[#dcc7ff]"
+              : "max-w-[90vw] break-all font-mono text-slate-900"
+          }
+        >
           {id}
         </DialogDescription>
       </DialogContent>

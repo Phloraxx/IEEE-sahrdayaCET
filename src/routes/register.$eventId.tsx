@@ -1,5 +1,4 @@
 import {getEdition} from '@/server/festival/edition.server';
-import {readDraft} from '@/server/festival/draft.server';
 import {offer} from '@/server/festival/booking.server';
 /**
  * `/register/:eventId` — the attendee registration form, server-first.
@@ -51,7 +50,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   if (festival && !festival.open) throw redirect("/infinia#workshop");
   const context = await getSessionUser(request);
   if (!context) {
-    return { event,festival,draft:null, user: null, myRegistration: null, waitlist: null, memory: null };
+    return { event,festival, user: null, myRegistration: null, waitlist: null, memory: null };
   }
 
   const user = { id: context.user.id, email: context.user.email, name: context.user.name ?? context.user.display_name ?? "" };
@@ -67,7 +66,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     waitlist = await getWaitlistState({ id: user.id, role: context.user.role }, event.id).catch(() => null);
   }
 
-  return { event,festival,draft:edition?await readDraft(user.id):null, user, myRegistration, waitlist, memory };
+  return { event,festival, user, myRegistration, waitlist, memory };
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
@@ -196,7 +195,7 @@ export default function RouteRegister() {
       <RegisterPage
         eventId={eventId}
         key={`${eventId}:${data.user?.id}:${data.festival?.revision}`}
-        festival={data.festival} draft={data.draft} owner={data.user?.id}
+        festival={data.festival} owner={data.user?.id}
         initialEvent={data.event}
         initialRegistrationState={data.myRegistration}
         initialWaitlist={data.waitlist}

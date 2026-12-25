@@ -53,7 +53,6 @@ export type Participant = {
   uncertain?: boolean;
   waiting?: boolean;
   offered?: boolean;
-  draft?: boolean;
   invalid?: boolean;
   restricted?: boolean;
 };
@@ -85,7 +84,7 @@ export function festivalAction(c: Campaign, p: Participant = {}) {
     return c.waitlist
       ? register("Join waitlist")
       : { label: "Sold out • Explore INFINIA", href: "/infinia" };
-  return register(p.draft ? "Continue registration" : "Register for INFINIA");
+  return register("Register for INFINIA");
 }
 
 // Calendar days in India. The event editor supplies the actual opening clock.

@@ -12,7 +12,7 @@ export type Workshop = {
   venue: string;
   start: string;
   end: string;
-  left: number;
+  left: number | null;
 };
 type Snapshot = {
   action: typeof explore;

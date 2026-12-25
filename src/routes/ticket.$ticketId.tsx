@@ -7,6 +7,7 @@ import { getEdition } from "@/server/festival/edition.server";
  * caller is signed in as the holder. Redirects that used to happen in an effect
  * after hydration happen here, before anything renders.
  */
+import { query } from "@/lib/db.server";
 import { redirect, useLoaderData } from "react-router";
 import type { LoaderFunctionArgs } from "react-router";
 
@@ -49,13 +50,17 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     }
   }
 
-  return { data, joinDetails, joinError, festival: !!data.event?.id && data.event.id === (await getEdition())?.event_id };
+  const festival = !!data.event?.id && data.event.id === (await getEdition())?.event_id;
+  const track = festival && data.isOwner && data.registration && data.ticket?.registrationStatus === "confirmed"
+    ? (await query<{ title: string }>(`SELECT s.title FROM festival_assignments a JOIN event_sessions s ON s.id=a.session_id WHERE a.registration_id=? AND s.event_id=?`, [data.registration.id,data.event!.id])).rows[0]?.title
+    : undefined;
+  return { data, joinDetails, joinError, festival, track };
 }
 
 export const meta = () => transactionalMeta("Ticket | IEEE Sahrdaya");
 export const headers = transactionalHeaders;
 
 export default function RouteTicket() {
-  const { data, joinDetails, joinError, festival } = useLoaderData<typeof loader>();
-  return <TicketPage key={data.ticket?.id} festival={festival} ticketData={data} joinDetails={joinDetails} joinError={joinError} />;
+  const { data, joinDetails, joinError, festival, track } = useLoaderData<typeof loader>();
+  return <TicketPage key={data.ticket?.id} festival={festival} track={track} ticketData={data} joinDetails={joinDetails} joinError={joinError} />;
 }

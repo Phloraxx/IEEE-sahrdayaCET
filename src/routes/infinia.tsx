@@ -5,7 +5,9 @@ import { launch } from "@/lib/festival";
 import { memo, useEffect, useRef } from "react";
 import { CanonicalLink } from "@/components/CanonicalLink";
 import markup from "@/features/infinia/festival.html?raw";
+import "@fontsource-variable/manrope";
 import "@/features/infinia/festival.css";
+import "@/features/infinia/controls.css";
 import { INFINIA_DESCRIPTION as description } from "@/lib/infinia";
 import { APP_URL } from "@/lib/constants";
 

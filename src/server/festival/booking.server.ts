@@ -1,3 +1,4 @@
+import { displaySettings } from "./display.server";
 import { memberFeeINR } from "./lineup.server";
 import { query } from "@/lib/db.server";
 import { participantTrack, readiness, type Edition } from "./edition.server";
@@ -7,6 +8,7 @@ import { createHash } from "node:crypto";
 export async function offer(e: Edition, now: number) {
   const { open, event, released, available, full, capacity, occupied } =
     await readiness(e, now);
+  const schedule = open && (await displaySettings()).timetable;
   const terms = released
     .filter((x) => ["Eligibility", "Pass terms"].includes(x.section))
     .map((x) => x.copy);
@@ -59,7 +61,9 @@ export async function offer(e: Edition, now: number) {
     revision,
     deferred: e.selection === "deferred",
     choices:
-      open && e.selection === "required" ? available.map(participantTrack) : [],
+      open && e.selection === "required"
+        ? available.map((t) => participantTrack(t, schedule))
+        : [],
   };
 }
 export async function verifyBooking(
@@ -115,7 +119,6 @@ export async function verifyBooking(
 export async function recordBooking(
   e: Edition,
   id: string,
-  user: string,
   responses: Record<string, unknown>,
   now: string,
 ) {
@@ -124,8 +127,4 @@ export async function recordBooking(
       "INSERT INTO festival_assignments(registration_id,session_id,assigned_at) VALUES(?,?,?)",
       [id, responses.workshop, now],
     );
-  await query("DELETE FROM festival_drafts WHERE user_id=? AND edition=?", [
-    user,
-    e.id,
-  ]);
 }

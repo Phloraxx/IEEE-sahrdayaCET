@@ -28,7 +28,6 @@ export default [
 
   // Workspace surface (phase 4). Same authorization calls the legacy hooks
   // made, so the rules did not drift.
-  route("api/festival-draft", "routes/api.festival-draft.ts"),
   route("api/session", "routes/api.session.ts"),
   route("api/workspace/me", "routes/api.workspace.me.ts"),
   route("api/workspace/assignments", "routes/api.workspace.assignments.ts"),

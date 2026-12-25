@@ -1,6 +1,6 @@
-import { Tabs, Progress } from "radix-ui";
+import { Tabs, Progress, Switch } from "radix-ui";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import "@fontsource-variable/manrope";
 import { motion, useReducedMotion } from "framer-motion";
 import { memberFeeINR } from "@/server/festival/lineup.server";
 import "@/features/admin/festival-board.css";
@@ -8,10 +8,7 @@ import {
   linkableEvents,
   previewLineup,
 } from "@/server/admin/prepare-infinia.server";
-import {
-  passFeeINR,
-  publishWorkshopSchedule,
-} from "@/server/festival/lineup.server";
+import { passFeeINR } from "@/server/festival/lineup.server";
 import { formatDateTime } from "@/lib/dates";
 import { useEffect, useState } from "react";
 import {
@@ -20,6 +17,7 @@ import {
   useActionData,
   useLoaderData,
   useNavigation,
+  useSubmit,
   useRevalidator,
   type ActionFunctionArgs,
   type LoaderFunctionArgs,
@@ -60,6 +58,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     missing,
     open,
     now,
+    display,
     history,
     tracks,
     capacity,
@@ -71,7 +70,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
       now,
       fee: passFeeINR,
       memberFee: memberFeeINR,
-      timetable: publishWorkshopSchedule,
+      timetable: display.timetable,
       revision: e.revision,
       drafts: e.event_id ? [] : await linkableEvents(),
     };
@@ -79,6 +78,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
     event: { id: event.id, checkIn: Boolean(event.check_in_enabled) },
     stats,
     missing,
+    display,
+    waitlist: Boolean(event.waitlist_enabled),
     enabled: !!e.sales_enabled,
     start: event.registration_start,
     plan: e.sales_enabled || occupied ? null : await previewLineup(event.id),
@@ -88,7 +89,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     now,
     fee: passFeeINR,
     memberFee: memberFeeINR,
-    timetable: publishWorkshopSchedule,
+    timetable: display.timetable,
     revision: e.revision,
     reservation: e.reservation_pause,
     checkout: e.checkout_pause,
@@ -98,13 +99,14 @@ export async function loader({ request }: LoaderFunctionArgs) {
     history: history
       .filter((h) =>
         [
+          "festival.toggle",
           "festival.pause",
           "festival.resume",
           "festival.sales",
           "festival.prepare",
         ].includes(h.action),
       )
-      .slice(0, 3),
+      .slice(0, 8),
   };
 }
 export async function action({ request }: ActionFunctionArgs) {
@@ -116,7 +118,13 @@ export async function action({ request }: ActionFunctionArgs) {
   const pause =
     (intent === "pause" || intent === "resume") &&
     (desk === "reservation" || desk === "checkout");
-  if (!pause && intent !== "prepare" && intent !== "link" && intent !== "sales")
+  if (
+    intent !== "toggle" &&
+    !pause &&
+    intent !== "prepare" &&
+    intent !== "link" &&
+    intent !== "sales"
+  )
     throw new Response("Unsupported operation", { status: 400 });
   const current = await dashboard();
   if (intent !== "link" && (!current.event || current.event.is_deleted))
@@ -134,6 +142,7 @@ export default function InfiniaDesk() {
   const reply = useActionData<typeof action>();
   const nav = useNavigation();
   const refresh = useRevalidator();
+  const submit = useSubmit();
   const [stale, setStale] = useState(false);
   useEffect(() => {
     const check = () =>
@@ -154,7 +163,7 @@ export default function InfiniaDesk() {
   const title = (
     <div className="bd-line bd-hello flex-wrap">
       <div>
-        <small>Festival desk　/　16–17 Jan 2027</small>
+        <small>Festival desk · 16–17 Jan 2027</small>
         <h1>INFINIA 3.0</h1>
       </div>
       <Button
@@ -210,6 +219,57 @@ export default function InfiniaDesk() {
     );
   const { stats, event } = data;
   const id = encodeURIComponent(event.id);
+  type Control =
+    | "sales"
+    | "checkout"
+    | "reservation"
+    | "entry"
+    | "waitlist"
+    | keyof typeof data.display;
+  const switchRow = (
+    key: Control,
+    label: string,
+    checked: boolean,
+    hint: string,
+    locked = false,
+  ) => {
+    const pending = nav.formData?.get("desk") === key;
+    return (
+      <div className="deskSwitch">
+        <label htmlFor={`gate-${key}`}>
+          {label}
+          <small id={`info-${key}`}>{hint}</small>
+        </label>
+        <Switch.Root
+          id={`gate-${key}`}
+          aria-label={label}
+          aria-describedby={`info-${key}`}
+          checked={pending ? nav.formData?.get("enable") === "yes" : checked}
+          disabled={busy || stale || locked}
+          onCheckedChange={(on) =>
+            void submit(
+              {
+                intent:
+                  key === "sales"
+                    ? "sales"
+                    : key === "reservation" || key === "checkout"
+                      ? on
+                        ? "resume"
+                        : "pause"
+                      : "toggle",
+                desk: key,
+                enable: on ? "yes" : "no",
+                revision: String(data.revision),
+              },
+              { method: "post", preventScrollReset: true },
+            )
+          }
+        >
+          <Switch.Thumb />
+        </Switch.Root>
+      </div>
+    );
+  };
   const metrics = [
     { title: "Confirmed", Icon: Ticket, n: stats.confirmed },
     { title: "Pending payment", Icon: Clock3, n: stats.pending },
@@ -288,24 +348,13 @@ export default function InfiniaDesk() {
         </div>
         <div>
           {" "}
-          <Form method="post">
-            <input type="hidden" name="revision" value={data.revision} />
-            <input
-              type="hidden"
-              name="enable"
-              value={data.enabled ? "no" : "yes"}
-            />
-            <Button
-              name="intent"
-              value="sales"
-              disabled={busy || (!data.enabled && data.missing.length > 0)}
-              variant={data.enabled ? "outline" : "default"}
-            >
-              {data.enabled
-                ? "Turn registration off"
-                : "Enable within booking window"}
-            </Button>
-          </Form>
+          {switchRow(
+            "sales",
+            "Registration",
+            data.enabled,
+            "Follows the booking window",
+            !data.enabled && !!data.missing.length,
+          )}
           <small>
             Standard ₹{data.fee} · IEEE ₹{data.memberFee}
           </small>
@@ -368,17 +417,17 @@ export default function InfiniaDesk() {
           </details>
         )}
         <p role="status" className="text-sm">
-          {reply?.message}
+          {busy ? "Saving…" : reply?.message}
         </p>
       </div>
 
-      <Tabs.Root defaultValue="overview">
+      <Tabs.Root defaultValue="services">
         <Tabs.List className="festivalViews" aria-label="Desk views">
+          <Tabs.Trigger value="services">Controls</Tabs.Trigger>
           <Tabs.Trigger value="overview">Overview</Tabs.Trigger>
           <Tabs.Trigger value="money">
             Payments & mail{stats.review > 0 ? ` (${stats.review})` : ""}
           </Tabs.Trigger>
-          <Tabs.Trigger value="services">Controls</Tabs.Trigger>
         </Tabs.List>
         <Tabs.Content value="overview">
           <div className="pulseGrid" aria-label="Festival totals">
@@ -498,70 +547,88 @@ export default function InfiniaDesk() {
           </section>
         </Tabs.Content>
         <Tabs.Content value="services">
-          <div className="bd-grid">
-            <section className="bd-panel">
-              <h2>Service controls</h2>
+          <div className="toggleDeck">
+            <Card>
+              <h2>
+                <Ticket size={19} /> Registration & entry
+              </h2>
+              {switchRow(
+                "reservation",
+                "Reservations",
+                !data.reservation,
+                "Accept new seat holds",
+              )}
+              {switchRow(
+                "checkout",
+                "Checkout",
+                !data.checkout,
+                "Start new PayGate payments",
+              )}
+              {switchRow(
+                "waitlist",
+                "Waitlist",
+                data.waitlist,
+                "Accept requests when sold out",
+              )}
+              {switchRow(
+                "entry",
+                "Entry QR & scanning",
+                event.checkIn,
+                "Show QR codes and allow check-in",
+              )}
               <small>
-                Pausing does not revoke passes or stop payment confirmation.
+                Pausing keeps issued passes and payment verification active.
               </small>
-              {(["reservation", "checkout"] as const).map((desk) => {
-                const reason = data[desk],
-                  label = desk === "reservation" ? "Reservations" : "Checkout";
-                return (
-                  <details
-                    className="mt-3 border-t pt-3"
-                    key={`${desk}-${data.revision}`}
-                  >
-                    <summary className="cursor-pointer py-1 font-medium">
-                      {label}
-                      {reason ? " · Paused" : ""}
-                    </summary>
-                    <Form method="post" className="mt-2 grid gap-3">
-                      <input type="hidden" name="desk" value={desk} />
-                      <input
-                        type="hidden"
-                        name="revision"
-                        value={data.revision}
-                      />
-                      {reason ? (
-                        <p className="text-sm wrap-anywhere">{reason}</p>
-                      ) : (
-                        <label className="text-sm">
-                          Reason for pausing
-                          <Input
-                            className="mt-1 block w-full rounded-lg border p-2"
-                            required
-                            name="reason"
-                            maxLength={200}
-                          />
-                        </label>
-                      )}
-                      <Button
-                        variant={reason ? "outline" : "destructive"}
-                        name="intent"
-                        disabled={busy}
-                        value={reason ? "resume" : "pause"}
-                      >
-                        {reason ? "Resume" : "Pause"} {label.toLowerCase()}
-                      </Button>
-                    </Form>
-                  </details>
-                );
-              })}
-            </section>
-            {data.history.length > 0 && (
-              <section className="bd-panel">
-                <h2>Recent changes</h2>
-                {data.history.map((h, i) => (
-                  <p className="mt-3 text-sm wrap-anywhere" key={i}>
-                    {h.note.replace("_pause:", ":")}
-                    <small>
-                      {h.name} · {formatDateTime(h.created_at)} IST
-                    </small>
-                  </p>
-                ))}
-              </section>
-            )}
+            </Card>
+            <Card>
+              <h2>
+                <CalendarDays size={19} /> Festival page
+              </h2>
+              {switchRow(
+                "prices",
+                "Pass prices",
+                data.display.prices,
+                `Show ₹${data.fee} and ₹${data.memberFee} while open`,
+              )}
+              {switchRow(
+                "seats",
+                "Seats remaining",
+                data.display.seats,
+                "Show live counts on each computer",
+              )}
+              {switchRow(
+                "instructors",
+                "Instructor names",
+                data.display.instructors,
+                "Include teachers in the workshop preview",
+              )}
+              {switchRow(
+                "timetable",
+                "Rooms & timings",
+                data.display.timetable,
+                "Publish all six sessions and personal schedules",
+              )}
+              <small>
+                Workshops open with registration. Pricing is always shown before
+                payment.
+              </small>
+            </Card>
+          </div>
+          <div className="deskFoot">
+            <Link to="/infinia" target="_blank">
+              Preview festival <ArrowRight size={15} />
+            </Link>
+            <details>
+              <summary>Recent changes</summary>
+              {data.history.map((h, i) => (
+                <div key={i} className="deskLog">
+                  {h.note.replace("_pause:", ":")}
+                  <small>
+                    {h.name} · {formatDateTime(h.created_at)} IST
+                  </small>
+                </div>
+              ))}
+            </details>
           </div>
         </Tabs.Content>
       </Tabs.Root>

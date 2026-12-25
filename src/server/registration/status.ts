@@ -12,7 +12,7 @@
 import { query } from "@/lib/db.server";
 import { getEventEndTimestamp } from "@/lib/event-lifecycle";
 import { getEventAttendanceMode } from "@/lib/event-presentation";
-import { publishWorkshopSchedule } from "@/server/festival/lineup.server";
+import { displaySettings } from "@/server/festival/display.server";
 import { getEdition } from "@/server/festival/edition.server";
 import { registrationSessionState, sessionsForEvent } from "@/server/attendance/service";
 import { amountRupees, finalFeePaise, jsonObject } from "./helpers";
@@ -319,7 +319,7 @@ async function attendanceSnapshot(
 		};
 	}
 
-	const hideSlots = !publishWorkshopSchedule && !!(await getEdition(eventId));
+	const hideSlots = !!(await getEdition(eventId)) && !(await displaySettings()).timetable;
 	const enabled = allSessions.filter((session) => session.attendance_enabled === 1);
 	const sessions: MyEventAttendanceSession[] = [];
 	let attended = 0;

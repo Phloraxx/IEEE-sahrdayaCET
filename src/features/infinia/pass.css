@@ -1,8 +1,7 @@
 @import "./pixel-action.css";
 .infinia-pass {
   min-height: 100dvh;
-  padding: clamp(112px, 16svh, 180px) 5vw
-    calc(88px + env(safe-area-inset-bottom));
+  padding: clamp(24px, 5svh, 64px) 5vw calc(88px + env(safe-area-inset-bottom));
   background:
     radial-gradient(ellipse at 80% 0%, #211832, transparent 54%), #08070d;
   color: #f5f2fa;
@@ -202,4 +201,73 @@
   color: #ffdfbb;
   border: 1px solid currentColor;
   background: #2a1a35;
+}
+.infinia-pass {
+  font-family: "Manrope Variable", sans-serif;
+  background:
+    radial-gradient(ellipse at 80% 0%, #180e2c, transparent 46%), #000;
+}
+.infinia-pass .pass-slip[data-issued="true"] {
+  display: block;
+  background: none;
+  clip-path: none;
+}
+.pass-slip[data-issued="true"] .pass-summary {
+  display: block;
+  padding: 0;
+  justify-items: stretch;
+}
+.pass-slip[data-issued="true"] .pass-stub {
+  background: #171221;
+  color: #f5f1ff;
+  border: 1px solid #e5cfff26;
+  border-radius: 18px;
+  flex-basis: auto;
+  padding: 18px;
+}
+.pass-slip[data-issued="true"] .pass-ticket {
+  color: #d9c6ff;
+  font-weight: 650;
+}
+
+.pass-slip[data-issued="true"] .pass-links {
+  margin: 10px 0;
+}
+.pass-stub img {
+  border-radius: 12px;
+}
+
+.infinia-pass {
+  isolation: isolate;
+  position: relative;
+}
+.infinia-pass .pass-head h1 {
+  font-size: clamp(32px, 4vw, 52px);
+  font-weight: 690;
+  margin-top: 8px;
+}
+.infinia-pass .pass-label {
+  font:
+    600 14px "Manrope Variable",
+    sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.infinia-pass .orbitPass {
+  width: 100%;
+}
+.infinia-pass .pass-head:after {
+  display: none;
+}
+.infinia-pass .pass-slip[data-issued="true"] .pass-ticket {
+  background: #ceb4ff;
+  border-radius: 12px;
+  padding: 0 20px;
+  color: #160f25;
+}
+.infinia-pass .pass-inner > * + * {
+  margin-top: 20px;
+}
+.infinia-pass .pass-slip[data-issued="true"] .pass-links {
+  font-size: 14px;
 }

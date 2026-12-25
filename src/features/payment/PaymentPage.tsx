@@ -1,6 +1,8 @@
+import { infiniaQrUrl } from "@/lib/infinia-qr";
+import "@/features/infinia/qr.css";
 import { Button } from "@/components/ui/button";
 import { Progress } from "radix-ui";
-import { FlightShell, PassPreview } from "@/features/register/Flight";
+import { FlightShell } from "@/features/register/Flight";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { motion, useReducedMotion } from "framer-motion";
@@ -352,7 +354,16 @@ export default function PaymentPage({
 
   const confirmed =
     session?.registrationStatus === "confirmed" &&
-    session?.paymentStatus === "paid";
+    session?.paymentStatus === "paid" &&
+    !(journey && session.manualReview);
+  const issuedTicket = confirmed && journey ? session?.ticketId : null;
+  useEffect(() => {
+    if (!issuedTicket || authStatus !== "authenticated") return;
+    void navigate(`/ticket/${encodeURIComponent(issuedTicket)}`, {
+      replace: true,
+      state: { arrival: issuedTicket },
+    });
+  }, [issuedTicket, authStatus, navigate]);
   useEffect(() => {
     if (confirmed) confirmedHeadingRef.current?.focus();
   }, [confirmed]);
@@ -397,13 +408,18 @@ export default function PaymentPage({
     let disposed = false;
     setQrDataUrl("");
     setQrGenerationFailed(false);
+    const festival = !!journey;
     void import("qrcode")
       .then((QRCode) =>
-        QRCode.toDataURL(payGateUpiUri, {
-          width: 480,
-          margin: 4,
-          errorCorrectionLevel: "M",
-        }),
+        festival
+          ? infiniaQrUrl(
+              QRCode.create(payGateUpiUri, { errorCorrectionLevel: "M" }),
+            )
+          : QRCode.toDataURL(payGateUpiUri, {
+              width: 480,
+              margin: 4,
+              errorCorrectionLevel: "M",
+            }),
       )
       .then((dataUrl) => {
         if (!disposed) setQrDataUrl(dataUrl);
@@ -419,7 +435,7 @@ export default function PaymentPage({
     return () => {
       disposed = true;
     };
-  }, [payGateUpiUri, session?.expiresAt, session?.provider]);
+  }, [payGateUpiUri, session?.expiresAt, session?.provider, journey]);
 
   if (journey && authStatus !== "unauthenticated") {
     const waiting = loading || authStatus === "loading";
@@ -445,7 +461,7 @@ export default function PaymentPage({
       (!session ||
         (pending && !session.paymentId && session.providerStatus !== "paid"));
     const title = confirmed
-      ? "You’re on board."
+      ? "Payment approved"
       : waiting
         ? "Preparing your pass…"
         : incomplete
@@ -471,11 +487,13 @@ export default function PaymentPage({
         planet={journey.planet}
         tip={
           confirmed
-            ? "Your ticket is ready! Its entry QR appears when check-in opens."
+            ? issuedTicket
+              ? "Here comes your pass…"
+              : "Your payment went through. Check My INFINIA for your pass."
             : canPay
               ? lab
-                ? "This is a test QR. Use Simulate payment instead of a UPI app."
-                : "Scan once and pay the exact amount. I’ll check for confirmation."
+                ? "Use Simulate payment for this test."
+                : "Pay the exact amount. I’ll watch for it."
               : waiting
                 ? "I’m getting your checkout ready."
                 : "Already paid? Don’t pay again. Keep your UPI reference."
@@ -492,7 +510,6 @@ export default function PaymentPage({
           </h1>
           {confirmed ? (
             <>
-              <PassPreview name="Workshop confirmed" track={journey.title} />
               {session?.ticketId && (
                 <Button asChild className="depart">
                   <a href={`/ticket/${encodeURIComponent(session.ticketId)}`}>
@@ -525,20 +542,22 @@ export default function PaymentPage({
                     })}
                   </div>
                   <p>
-                    ₹{session.amount} pass + ₹{adjustment} matching adjustment
+                    ₹{session.amount} pass + ₹{adjustment} for payment matching
                   </p>
                   <div className="codeDock">
                     {qrDataUrl ? (
-                      <img
-                        width="226"
-                        height="226"
-                        src={qrDataUrl}
-                        alt={
-                          lab
-                            ? "Test PayGate QR. No real payment."
-                            : "Scan with a UPI app to pay the exact total"
-                        }
-                      />
+                      <span className="orbitCode">
+                        <img
+                          width="226"
+                          height="226"
+                          src={qrDataUrl}
+                          alt={
+                            lab
+                              ? "Test PayGate QR. No real payment."
+                              : "Scan with a UPI app to pay the exact total"
+                          }
+                        />
+                      </span>
                     ) : qrGenerationFailed ? (
                       "Couldn’t display the QR. Check your connection."
                     ) : (
