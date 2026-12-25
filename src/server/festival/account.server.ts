@@ -1,3 +1,4 @@
+import { registrationSessionState } from "@/server/attendance/service";
 import { query } from "@/lib/db.server";
 import { edition, festivalAction, type Participant } from "@/lib/festival";
 import { ticketQrState } from "@/server/public/ticket-qr.server";
@@ -102,9 +103,15 @@ export async function personalSchedule(user: string) {
   const list = details.ticket ? (await tracks(edition)).filter(readyTrack) : [];
   const booked = details.ticket
     ? (
-        await query<{ session_id: string }>(
-          "SELECT session_id FROM festival_assignments WHERE registration_id=?",
-          [details.registration],
+        await query<{
+          session_id: string | null;
+          checked_in: number;
+          recorded: number;
+        }>(
+          `SELECT a.session_id, r.checked_in, EXISTS(SELECT 1 FROM attendance_records ar WHERE ar.registration_id=r.id) recorded
+           FROM registrations r LEFT JOIN festival_assignments a ON a.registration_id=r.id
+           WHERE r.id=? AND r.user_id=?`,
+          [details.registration, user],
         )
       ).rows[0]
     : null;
@@ -123,12 +130,23 @@ export async function personalSchedule(user: string) {
         )
       ).rows[0]
     : null;
+  const credit =
+    booked?.session_id && details.registration
+      ? await registrationSessionState(booked.session_id, details.registration)
+      : null;
   return {
     ...details,
+    checkedIn: !!booked?.checked_in,
+    workshopCredit: !!credit?.present,
     event,
     session: list.find((t) => t.session_id === booked?.session_id),
     choices:
-      e && !e.reservation_pause && Date.parse(e.switch_until ?? "") > Date.now()
+      booked &&
+      !booked.checked_in &&
+      !booked.recorded &&
+      e &&
+      !e.reservation_pause &&
+      Date.parse(e.switch_until ?? "") > Date.now()
         ? list
         : [],
     cutoff: e?.switch_until,

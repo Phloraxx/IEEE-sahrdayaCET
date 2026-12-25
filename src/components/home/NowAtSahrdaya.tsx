@@ -112,11 +112,11 @@ export function NowAtSahrdaya({ events, societies, upcomingCount, pastCount, soc
               <img src="/AGM.webp" alt="The IEEE Sahrdaya student branch community gathered at the college" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-[1.025]" />
               <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-4 p-5 font-mono text-[8px] font-semibold uppercase tracking-[0.18em] text-white/65 [text-shadow:0_1px_2px_rgba(0,0,0,0.65)] sm:p-7">
                 <span>Sahrdaya · Student branch</span>
-                <span>Programme coming soon</span>
+                <span>16–17 January 2027</span>
               </div>
               <div className="absolute inset-x-0 bottom-0 p-5 sm:p-7 lg:p-8">
                 <p className="font-mono text-[9px] font-semibold uppercase tracking-[0.18em] text-blue-200 [text-shadow:0_1px_2px_rgba(0,0,0,0.65)]">IEEE Sahrdaya</p>
-                <h3 className="mt-3 max-w-4xl text-4xl font-bold leading-[0.96] tracking-[-0.045em] [text-shadow:0_0_6px_rgba(0,0,0,0.7),0_1px_3px_rgba(0,0,0,0.7)] sm:text-5xl lg:text-6xl">More events are on the way.</h3>
+                <h3 className="mt-3 max-w-4xl text-4xl font-bold leading-[0.96] tracking-[-0.045em] [text-shadow:0_0_6px_rgba(0,0,0,0.7),0_1px_3px_rgba(0,0,0,0.7)] sm:text-5xl lg:text-6xl"><Link to="/infinia">INFINIA 3.0 · Explore the festival ↗</Link></h3>
               </div>
             </div>
           </div>

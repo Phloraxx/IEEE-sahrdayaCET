@@ -87,3 +87,19 @@ export function festivalAction(c: Campaign, p: Participant = {}) {
       : { label: "Sold out • Explore INFINIA", href: "/infinia" };
   return register(p.draft ? "Continue registration" : "Register for INFINIA");
 }
+
+// Calendar days in India. The event editor supplies the actual opening clock.
+export const launch = {
+  registration: "2026-12-30",
+  start: "2027-01-16",
+  end: "2027-01-17",
+  workshops: 6,
+  seats: 50,
+  calendar: "/infinia-3.ics",
+} as const;
+export const passLimit = launch.workshops * launch.seats;
+export function localDay(value?: string | null) {
+  return value && Number.isFinite(Date.parse(value))
+    ? istInput(value).slice(0, 10)
+    : "";
+}

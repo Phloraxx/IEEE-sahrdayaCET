@@ -4,11 +4,14 @@ import { meta } from "@/routes/infinia";
 import markup from "@/features/infinia/festival.html?raw";
 
 describe("festival search", () => {
-  it("identifies the preview without publishing an unconfirmed event", () => {
+  it("announces the two festival dates without inventing times or offers", () => {
     const tags = meta();
     expect(tags).toContainEqual({ title: expect.stringContaining("INFINIA 3.0") });
-    expect(JSON.stringify(tags)).toContain('"@type":"WebPage"');
-    expect(JSON.stringify(tags)).not.toContain('"@type":"Event"');
+    expect(tags).toContainEqual({ "script:ld+json": expect.objectContaining({
+      "@type":"Event", startDate:"2027-01-16", endDate:"2027-01-17"
+    })});
+    expect(JSON.stringify(tags)).not.toContain('"offers"');
+    expect(markup).toContain("30 December 2026");
     expect(markup).toContain('<h1 aria-label="INFINIA 3.0');
     expect(JSON.stringify(tags)).not.toMatch(/infinia\/20\d{2}/);
     expect(markup.match(/<a href="\/infinia\/20[^<]+<\/a>/g)).toEqual([

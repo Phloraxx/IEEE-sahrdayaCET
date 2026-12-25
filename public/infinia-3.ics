@@ -1,0 +1,15 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//IEEE Sahrdaya SB//INFINIA 3.0//EN
+CALSCALE:GREGORIAN
+BEGIN:VEVENT
+UID:infinia3-20270116@ieeesahrdaya.com
+DTSTAMP:20261225T000000Z
+DTSTART;VALUE=DATE:20270116
+DTEND;VALUE=DATE:20270118
+SUMMARY:INFINIA 3.0 | IEEE Sahrdaya
+LOCATION:Sahrdaya College of Engineering and Technology\, Kodakara\, Kerala
+DESCRIPTION:Save the dates only. Register separately and choose one workshop.
+URL:https://ieeesahrdaya.com/infinia
+END:VEVENT
+END:VCALENDAR

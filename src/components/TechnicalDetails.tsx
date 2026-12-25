@@ -1,13 +1,5 @@
 import React, { useEffect, useState } from "react";
 
-/**
- * The build badge renders on every deployment - dev, staging and production -
- * so anyone can confirm which version the site is running. __BUILD_INFO__ is
- * baked at build time: package version + git short SHA, or the build
- * timestamp when git is unavailable in the build container.
- */
-const showBuildVersion = true;
-
 export const TechnicalDetails: React.FC = () => {
   const [scrolled, setScrolled] = useState(false);
   const year = new Date().getFullYear();
@@ -60,18 +52,6 @@ export const TechnicalDetails: React.FC = () => {
           className="h-9 w-9 object-contain contrast-125 drop-shadow-[0_1px_0_rgba(255,255,255,0.9)] md:h-10 md:w-10 xl:h-12 xl:w-12 2xl:h-14 2xl:w-14"
         />
       </div>
-
-      {/* Bottom Right - BUILD_VER (shown in every environment by design) */}
-      {showBuildVersion ? (
-        <div
-          className="enter-fade absolute bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] right-4 z-10 text-right md:bottom-6 md:right-6"
-          style={{ animationDelay: "1200ms", animationDuration: "800ms" }}
-        >
-          <p className="font-mono text-[9px] text-gray-600 md:text-[10px]">
-            BUILD_VER: {__BUILD_INFO__.display}
-          </p>
-        </div>
-      ) : null}
 
       {/* Bottom Left - Copyright */}
       <div

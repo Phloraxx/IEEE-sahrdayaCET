@@ -1,5 +1,13 @@
 import { query } from "@/lib/db.server";
-import { edition, timeline, type Mode, type Transition } from "@/lib/festival";
+import {
+  launch,
+  localDay,
+  passLimit,
+  edition,
+  timeline,
+  type Mode,
+  type Transition,
+} from "@/lib/festival";
 import {
   getConfig,
   paymentConfigured,
@@ -57,6 +65,7 @@ export function readyTrack(t: Track) {
     t.title.trim() &&
     t.venue?.trim() &&
     t.instructor.trim() &&
+    t.prerequisites.trim() &&
     Date.parse(t.ends_at) > Date.parse(t.starts_at)
   );
 }
@@ -95,7 +104,15 @@ export async function readiness(e: Edition, now: number) {
       missing.push("Approved published event");
     if (event.registration_mode !== "internal" || !event.registration_open)
       missing.push("Internal registration enabled on event");
-    if (!(Number(event.max_capacity) > 0)) missing.push("Approved seat limit");
+    if (Number(event.max_capacity) !== passLimit)
+      missing.push("Set capacity to 300 passes");
+    if (
+      localDay(event.date) !== launch.start ||
+      localDay(event.end_date) !== launch.end
+    )
+      missing.push("16–17 January 2027 IST");
+    if (localDay(event.registration_start) !== launch.registration)
+      missing.push("Set the opening time on 30 December 2026 IST");
     if (
       !event.venue?.trim() ||
       event.time_tbc ||
@@ -125,13 +142,25 @@ export async function readiness(e: Edition, now: number) {
     }
   }
   for (const section of ["Pass terms", "Eligibility"])
-    if (!released.some((item) => item.section === section))
+    if (!released.some((item) => item.section === section && item.copy.trim()))
       missing.push(`Publish ${section}`);
-  if (e.selection === "unresolved") missing.push("Workshop selection policy");
+  if (e.selection !== "required") missing.push("Workshop selection policy");
   const configured = await tracks(e.id);
   const available = configured.filter(
     (t) => readyTrack(t) && Date.parse(t.starts_at) > now,
   );
+  if (
+    configured.length !== launch.workshops ||
+    available.length !== launch.workshops ||
+    available.some(
+      (t) =>
+        t.capacity !== launch.seats ||
+        t.used > launch.seats ||
+        localDay(t.starts_at) !== launch.end ||
+        localDay(t.ends_at) !== launch.end,
+    )
+  )
+    missing.push("Six 50-seat workshops on 17 January");
   const capacity = blockLimit(
     Number(event?.max_capacity) || 0,
     e.selection,
@@ -155,6 +184,8 @@ export async function readiness(e: Edition, now: number) {
     )
   )
     missing.push("Workshop times within event");
+  if (counts.active !== configured.reduce((n, t) => n + t.used, 0))
+    missing.push("Check workshop assignments");
   if (capacity < occupied)
     missing.push("Capacity to cover existing bookings and offers");
   if (e.selection === "required" && !available.length)

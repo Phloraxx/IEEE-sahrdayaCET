@@ -8,9 +8,9 @@ test.describe("Infinia showcase and independent Altair archive", () => {
       await page.goto("/infinia");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Beyond boundaries. Into possibilities.");
       await expect(page.getByRole("heading", { name: "Meet me at Sahrdaya." })).toBeVisible();
-      await expect(page.getByRole("heading", { name: "The lab opens soon." })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Hands-on workshops." })).toBeVisible();
       await expect(page.locator("#announce")).toHaveText("Artist and speaker lineups coming soon.");
-      await expect(page.locator("#end")).toContainText("Dates and pass details coming soon.");
+      await expect(page.locator("#end")).toContainText("Registration opens 30 December 2026");
       await expect(page.locator(".dayFallback h3")).toHaveText(["Day 01", "Day 02"]);
       await expect(page.locator("video, #timeline, .infinia-stat-grid")).toHaveCount(0);
       await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://ieeesahrdaya.com/infinia");
@@ -67,7 +67,7 @@ test.describe("Infinia showcase and independent Altair archive", () => {
     await expect(page.locator('#agenda .session')).toHaveCount(4);
     await page.locator('#agenda a[href="#workshop"]').click();
     await expect(page.locator('#workshop')).toBeFocused();
-    await expect(page.locator("#decode")).toHaveAccessibleName("The lab opens soon.");
+    await expect(page.locator("#decode")).toHaveAccessibleName("Hands-on workshops.");
     await expect(page.locator("#os, #enlarge")).toHaveCount(0);
     await page.locator("#saveLab").focus();
     await page.keyboard.press("Enter");
@@ -89,6 +89,10 @@ test.describe("Infinia showcase and independent Altair archive", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.goto("/infinia");
+    await expect(page.locator(".infinia3.enhanced")).toBeAttached();
+    await expect(page.locator("#gate")).toBeHidden();
+    await expect(page.locator("#start [data-pass]")).toHaveCSS("opacity", "1");
+    await page.locator("#replay").click();
     await expect(page.locator(".infinia3.intro.enhanced")).toBeAttached();
     await expect(page.getByRole("button", { name: "Skip intro" })).toHaveCount(0);
     await page.keyboard.press("Escape");
@@ -527,7 +531,7 @@ test("Flight Plan cycles the exact stage palettes and keeps workshop saves separ
   await page.locator("#saveLab").click();
   await expect(page.locator("#workshopNote")).toHaveText(/No seat reserved/);
   await page.locator("#days .switch button").last().click();
-  await expect(page.locator('.keep[data-id="1-1"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator('.keep[data-id="lab"]')).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".infinia3")).not.toContainText(/proposed|provisional|tentative|10 AM – 1 PM/i);
 });
 
@@ -552,11 +556,11 @@ test("the registration invitation offers a real archive and contact, not checkou
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/infinia#end");
   await expect(page.locator(".infinia3.enhanced")).toBeAttached();
-  await expect(page.locator(".coordinates")).toContainText(/tech fest /i);
+  await expect(page.locator(".coordinates")).toContainText(/16–17 Jan 2027/i);
   await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /tech fest in Kodakara/i);
   await expect(page.locator("#end")).toBeInViewport();
   const invitation = page.locator("#registration");
-  await expect(invitation).toContainText("Dates and pass details coming soon.");
+  await expect(invitation).toContainText("Registration opens 30 December 2026");
   await expect(invitation.locator("input, button, form")).toHaveCount(0);
   await expect(invitation.getByRole("link", { name: /Contact organisers/ })).toHaveAttribute("href", "mailto:ieee@sahrdaya.ac.in");
   await invitation.getByRole("link", { name: /Explore INFINIA 2.0/ }).click();

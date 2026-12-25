@@ -1,3 +1,7 @@
+import {
+  linkableEvents,
+  previewLineup,
+} from "@/server/admin/prepare-infinia.server";
 import { formatDateTime } from "@/lib/dates";
 import { useEffect, useState } from "react";
 import {
@@ -39,12 +43,32 @@ async function guard(request: Request) {
 }
 export async function loader({ request }: LoaderFunctionArgs) {
   await guard(request);
-  const { event, stats, e, open, now, history, tracks, capacity, occupied } =
-    await dashboard();
-  if (!event || event.is_deleted) return { event: null, now };
+  const {
+    event,
+    stats,
+    e,
+    missing,
+    open,
+    now,
+    history,
+    tracks,
+    capacity,
+    occupied,
+  } = await dashboard();
+  if (!event || event.is_deleted)
+    return {
+      event: null,
+      now,
+      revision: e.revision,
+      drafts: e.event_id ? [] : await linkableEvents(),
+    };
   return {
     event: { id: event.id, checkIn: Boolean(event.check_in_enabled) },
     stats,
+    missing,
+    enabled: !!e.sales_enabled,
+    start: event.registration_start,
+    plan: e.sales_enabled || occupied ? null : await previewLineup(event.id),
     capacity,
     occupied,
     open,
@@ -56,7 +80,14 @@ export async function loader({ request }: LoaderFunctionArgs) {
       .filter((t) => t.released)
       .map(({ title, used, capacity }) => ({ title, used, capacity })),
     history: history
-      .filter((h) => ["festival.pause", "festival.resume"].includes(h.action))
+      .filter((h) =>
+        [
+          "festival.pause",
+          "festival.resume",
+          "festival.sales",
+          "festival.prepare",
+        ].includes(h.action),
+      )
       .slice(0, 3),
   };
 }
@@ -66,14 +97,13 @@ export async function action({ request }: ActionFunctionArgs) {
   const form = await request.formData();
   const intent = form.get("intent"),
     desk = form.get("desk");
-  // The desk is for incident response, not authoring or enabling sales.
-  if (
-    (intent !== "pause" && intent !== "resume") ||
-    (desk !== "checkout" && desk !== "reservation")
-  )
+  const pause =
+    (intent === "pause" || intent === "resume") &&
+    (desk === "reservation" || desk === "checkout");
+  if (!pause && intent !== "prepare" && intent !== "link" && intent !== "sales")
     throw new Response("Unsupported operation", { status: 400 });
   const current = await dashboard();
-  if (!current.event || current.event.is_deleted)
+  if (intent !== "link" && (!current.event || current.event.is_deleted))
     throw new Response("Event unavailable", { status: 409 });
   try {
     return await editFestival(actor.id, form);
@@ -129,6 +159,29 @@ export default function InfiniaDesk() {
             No festival event is linked. Bookings and check-in will appear here
             once the event is confirmed.
           </p>
+          {data.drafts.length > 0 && (
+            <Form method="post" className="my-3 flex flex-wrap gap-3">
+              <input type="hidden" name="revision" value={data.revision} />
+              <select
+                name="event"
+                required
+                aria-label="Closed INFINIA draft"
+                defaultValue=""
+              >
+                <option value="">Choose closed draft</option>
+                {data.drafts.map((d) => (
+                  <option value={d.id} key={d.id}>
+                    {d.title} · {d.id}
+                  </option>
+                ))}
+              </select>
+              <Button name="intent" value="link" disabled={busy}>
+                Link this draft permanently
+              </Button>
+            </Form>
+          )}
+          <small>Use a closed INFINIA draft dated 16 January 2027.</small>
+          <p role="status">{reply?.message}</p>
           <Link className="bd-row" to="/admin/events">
             View events <ArrowRight size={16} />
           </Link>
@@ -195,6 +248,90 @@ export default function InfiniaDesk() {
           acting.
         </p>
       )}
+      <section className="bd-panel space-y-3">
+        <div className="bd-line flex-wrap">
+          <div>
+            <h2>Registration & workshops</h2>
+            <small>
+              {data.start ? `${formatDateTime(data.start)} IST · ` : ""}One
+              choice per pass · 6 × 50
+            </small>
+          </div>
+          <Form method="post">
+            <input type="hidden" name="revision" value={data.revision} />
+            <input
+              type="hidden"
+              name="enable"
+              value={data.enabled ? "no" : "yes"}
+            />
+            <Button
+              name="intent"
+              value="sales"
+              disabled={busy || (!data.enabled && data.missing.length > 0)}
+              variant={data.enabled ? "outline" : "default"}
+            >
+              {data.enabled
+                ? "Turn registration off"
+                : "Enable within booking window"}
+            </Button>
+          </Form>
+        </div>
+        {!!data.missing.length && (
+          <details>
+            <summary className="cursor-pointer">
+              {data.missing.length} checks remaining
+            </summary>
+            <ul className="ml-5 list-disc py-2">
+              {data.missing.map((m) => (
+                <li key={m}>{m}</li>
+              ))}
+            </ul>
+          </details>
+        )}
+        {data.plan && (
+          <details>
+            <summary className="cursor-pointer">
+              One-time setup · review pass and workshops
+            </summary>
+            <p className="mt-3">{data.plan.terms}</p>
+            <p>{data.plan.eligibility || "Eligibility not set."}</p>
+            <p>
+              Switching:{" "}
+              {data.plan.cutoff
+                ? `until ${formatDateTime(data.plan.cutoff)} IST`
+                : "closed"}
+            </p>
+            {data.plan.workshops.map((w, i) => (
+              <p className="my-2 text-sm" key={i}>
+                {i + 1}. {w.title || "Not set"} ·{" "}
+                {w.session
+                  ? `${w.session.venue} · ${formatDateTime(w.session.starts_at)} IST`
+                  : "No matching session"}{" "}
+                · {w.instructor} · {w.prerequisites}
+              </p>
+            ))}
+            {!data.plan.complete && (
+              <small>
+                Complete lineup.server.ts and match all six titles in Event and
+                sessions.
+              </small>
+            )}
+            <Form method="post" className="mt-3">
+              <input type="hidden" name="revision" value={data.revision} />
+              <Button
+                disabled={busy || !data.plan.complete}
+                name="intent"
+                value="prepare"
+              >
+                Approve setup · keep sales off
+              </Button>
+            </Form>
+          </details>
+        )}
+        <p role="status" className="text-sm">
+          {reply?.message}
+        </p>
+      </section>
       {data.capacity > 0 && (
         <div className="bd-panel">
           <div className="bd-line">
@@ -346,9 +483,6 @@ export default function InfiniaDesk() {
                 </details>
               );
             })}
-            <p role="status" className="text-sm">
-              {reply?.message}
-            </p>
           </section>
           {data.history.length > 0 && (
             <section className="bd-panel">
