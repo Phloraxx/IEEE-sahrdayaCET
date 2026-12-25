@@ -24,7 +24,7 @@ export const commands: Destination[] = [
     href: "/infinia",
     section: "Tech fest",
     aliases:
-      "festival artists speakers registration register 16 17 January 2027 30 December 2026",
+      "festival artists speakers registration register 16 17 January 2027",
   },
   {
     title: "My INFINIA",

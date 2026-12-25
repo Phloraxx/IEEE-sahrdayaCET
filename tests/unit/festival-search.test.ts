@@ -11,7 +11,8 @@ describe("festival search", () => {
       "@type":"Event", startDate:"2027-01-16", endDate:"2027-01-17"
     })});
     expect(JSON.stringify(tags)).not.toContain('"offers"');
-    expect(markup).toContain("30 December 2026");
+    expect(markup + JSON.stringify(tags)).not.toMatch(/30 Dec|2026-12-30|₹1,?600/);
+    expect(markup).toContain("Explore the fest");
     expect(markup).toContain('<h1 aria-label="INFINIA 3.0');
     expect(JSON.stringify(tags)).not.toMatch(/infinia\/20\d{2}/);
     expect(markup.match(/<a href="\/infinia\/20[^<]+<\/a>/g)).toEqual([

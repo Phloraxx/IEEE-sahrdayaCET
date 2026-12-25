@@ -2,6 +2,10 @@ import {
   linkableEvents,
   previewLineup,
 } from "@/server/admin/prepare-infinia.server";
+import {
+  passFeeINR,
+  publishWorkshopSchedule,
+} from "@/server/festival/lineup.server";
 import { formatDateTime } from "@/lib/dates";
 import { useEffect, useState } from "react";
 import {
@@ -59,6 +63,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
     return {
       event: null,
       now,
+      fee: passFeeINR,
+      timetable: publishWorkshopSchedule,
       revision: e.revision,
       drafts: e.event_id ? [] : await linkableEvents(),
     };
@@ -73,6 +79,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
     occupied,
     open,
     now,
+    fee: passFeeINR,
+    timetable: publishWorkshopSchedule,
     revision: e.revision,
     reservation: e.reservation_pause,
     checkout: e.checkout_pause,
@@ -254,7 +262,7 @@ export default function InfiniaDesk() {
             <h2>Registration & workshops</h2>
             <small>
               {data.start ? `${formatDateTime(data.start)} IST · ` : ""}One
-              choice per pass · 6 × 50
+              choice per pass · 6 × 50 · ₹{data.fee} shown at registration
             </small>
           </div>
           <Form method="post">
@@ -296,10 +304,8 @@ export default function InfiniaDesk() {
             <p className="mt-3">{data.plan.terms}</p>
             <p>{data.plan.eligibility || "Eligibility not set."}</p>
             <p>
-              Switching:{" "}
-              {data.plan.cutoff
-                ? `until ${formatDateTime(data.plan.cutoff)} IST`
-                : "closed"}
+              Final choice at registration. Rooms and times:{" "}
+              {data.timetable ? "published" : "hidden"}.
             </p>
             {data.plan.workshops.map((w, i) => (
               <p className="my-2 text-sm" key={i}>

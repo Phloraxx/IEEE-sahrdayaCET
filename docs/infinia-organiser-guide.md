@@ -1,7 +1,7 @@
 # INFINIA 3.0 · Organiser guide
 
 **16–17 January 2027 · Sahrdaya, Kodakara · all times IST**
-Registration and workshop selection open together on **30 December 2026**, at the time you set. Six workshops, **50 seats each**. Every confirmed pass gets one choice; no deferred selection. No automatic sale just because the date changed.
+Registration and workshop selection open together on **30 December 2026**, at the time you set. Six workshops, **50 seats each**. Every confirmed pass costs **₹1,600** and includes exactly one workshop; selection is final at registration. The provider may add a separate payment-matching adjustment at checkout. No automatic sale just because the date changed.
 
 ## Right now — keep the announcement live locally
 
@@ -9,27 +9,31 @@ Leave the lineup empty and the switch off. The public site shows the dates, a tw
 
 | Local preview | What to check |
 | --- | --- |
-| [Festival](http://127.0.0.1:3763/infinia) | Hero and final button agree. Replay is optional. |
-| [Workshops](http://127.0.0.1:3763/infinia#workshop) | Six × 50, no invented names, archive labelled 2025. |
+| [Festival](http://127.0.0.1:3763/infinia) | Explore the fest scrolls to the story. Calendar at the bottom. No public price or opening date. |
+| [Workshops](http://127.0.0.1:3763/infinia#workshop) | Tap the lab for six numbered Coming Soon posters. The archive is marked 2025. |
 | [Campus guide](http://127.0.0.1:3763/infinia/campus) | Search 3207 or Library. 1216 and 1217 have two matches in the source. |
 | [Decennial Block](http://127.0.0.1:3763/infinia/campus#block-5) | Try the daylight view, floor details and copy link. |
 
 This preview uses a separate empty local database. It has **no real Google sign-in, payments or outgoing mail**. No local administrator bypass. The signed-in pages require the normal app session or the isolated test fixtures.
 
+## Local review only
+
+The separate rehearsal at 127.0.0.1:3873 uses test accounts, its own fixture DB, a simulated date, fake checkout and no email. Run the workspace launcher `Open INFINIA preview.command` to reopen the admin and participant windows. The extra public preview tab is independent and stays closed for registration. In the participant window, select a track, accept terms and continue. Use **Simulate payment · no money** at the bottom right on checkout. Never scan a payment code in a rehearsal. Check **My pass** after confirmation, then **Refresh** in the admin desk. The test hour, sample titles, programme slots and transactions are not live data. None of the rehearsal tooling ships in the app.
+
 ## Before opening · set up once
 
-1. **Programme lead:** Create one closed **draft** in Events, with INFINIA in its name, actual Jan 16 start / Jan 17 end, confirmed venue and internal registration. Leave event registration disabled while linking. Set max capacity to **300**, opening to your chosen time **on 30 Dec 2026 IST**, and deadline before the workshops. Confirm the fee, pass inclusions, eligibility, refund terms, waitlist choice and any extra required questions. Don't mark paid admission free to pass the checks.
+1. **Programme lead:** Create one closed **draft** in Events, with INFINIA in its name, actual Jan 16 start / Jan 17 end, confirmed venue and internal registration. Leave event registration disabled while linking. Set max capacity to **300**, opening to your chosen time **on 30 Dec 2026 IST**, and deadline before the workshops. Set the fee to ₹1,600 (160000 paise), then confirm pass inclusions, eligibility, refund terms, waitlist choice and any extra required questions. Don't mark paid admission free to pass the checks.
 2. **Admin:** In `/admin/infinia`, select the correct draft and **Link this draft permanently**. Check its ID first. Do not publish a second, unlinked event that could accept bookings outside the festival rules.
-3. **Programme lead:** Use that event’s attendance/session panel to enter six Jan 17 workshops. Give them distinct final titles, confirmed start/end times and block + room. Sessions must fit inside the event. Use the same slot for parallel sessions. Do not require attendance at *all six* for a certificate. Rehearse the actual attendance/qualification rule separately.
-4. **Website editor:** Edit [lineup.server.ts](../src/server/festival/lineup.server.ts). Review `terms`, fill `eligibility`, and fill each of six `title`, `instructor`, `prerequisites` entries. Match session titles exactly. Only use “None” when confirmed. Leave `switchUntil` blank for no changes or enter `YYYY-MM-DDTHH:mm` IST before the workshops. Rebuild after editing the source. No SQLite editing needed.
-5. **Admin:** Open **One-time setup · review pass and workshops** and check the titles, rooms, instructors, requirements, terms and cutoff. Choose **Approve setup · keep sales off**. This writes the approved copy and six tracks as one operation. It does not turn on sales. Changing the source later does not silently replace the saved setup. Do not replace it after paid or pending bookings or outstanding offers exist.
+3. **Programme lead:** Use that event’s attendance/session panel to enter six Jan 17 workshops. Give them distinct final titles, internal start/end slots; rooms can be filled later. Sessions must fit inside the event. Use the same slot for parallel sessions. Do not require attendance at *all six* for a certificate. Rehearse the actual attendance/qualification rule separately.
+4. **Website editor:** Edit [lineup.server.ts](../src/server/festival/lineup.server.ts). Review `terms`, fill `eligibility`, and fill each of six `title`, `instructor`, `prerequisites` entries. Match session titles exactly. Only use “None” when confirmed. Leave `publishWorkshopSchedule` false until every room and time is confirmed. When ready, fill the actual session rooms and times in Events, set this flag to true and rebuild. This flag is independent of opening registration. Rebuild after editing the source. No SQLite editing needed.
+5. **Admin:** Open **One-time setup · review pass and workshops** and check the titles, rooms, instructors, requirements, final-choice terms and schedule visibility. Choose **Approve setup · keep sales off**. This writes the approved copy and six tracks as one operation. It does not turn on sales. Changing the source later does not silently replace the saved setup. Do not replace it after paid or pending bookings or outstanding offers exist.
 6. **Event/finance owners:** Complete approval, publish the linked event and enable internal registration on that event. For a paid event, reconcile whole-INR pricing with the configured fee, finance approval, payment provider and webhook. Verify real sandbox checkout, interruption, refund and mail delivery before allowing payments. Keep unreleased names out of generic event descriptions, public images and other listings.
 7. **Admin:** Clear **checks remaining**. Press **Enable within booking window** only when ready. You can arm before opening; the event clock still applies. Confirm on a signed-out phone at opening: both buttons, six cards and the registration form agree. Refresh to see current state; an open festival tab normally refreshes within a minute or when visible again. The server checks the submitted seat and current terms again.
 
 ## Day-to-day
 
 - **Turn registration off** stops new bookings; use reservation or checkout pause for incidents. Turning off new sales does not cancel old tickets, reverse money or necessarily halt an existing checkout. Read the status, refresh counts and document the reason for a pause.
-- A paid or pending booking occupies a workshop seat. Unexpired waitlist offers reserve overall capacity, not a specific track. Waitlisting is not an admission. Choosing another workshop, if enabled, must succeed before the original place is released. Changes close at cutoff or after check-in.
+- A paid or pending booking occupies a workshop seat. Unexpired waitlist offers reserve overall capacity, not a specific track. Waitlisting is not an admission. Draft choices are editable. Once registered there is no self-service switch, even when a different track has availability.
 - **My INFINIA** is the private participant page for ticket, status, requirements, calendar, directions, workshop and attendance. If money was sent, check payment status rather than paying twice. The printable campus signs are **directions, not admission codes**. A local planner or game stamp never counts as official attendance.
 - The desk shows aggregate bookings, holds, receipts/refunds, review, queue, attendance and workshop occupancy. No external analytics tracker was added. Watch the mail backlog and keep the on-site pass accessible independent of inbox delivery.
 

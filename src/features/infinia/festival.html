@@ -18,13 +18,11 @@
       <h1 aria-label="INFINIA 3.0 — Beyond boundaries. Into possibilities.">
         <span>Beyond boundaries.</span> <span>Into possibilities<b>.</b></span>
       </h1>
-      <a class="go" href="/infinia-3.ics" data-pass
-        ><span>Save the dates</span>
+      <a class="go" href="#ask" data-pass
+        ><span>Explore the fest</span>
         <svg viewBox="0 0 12 12" aria-hidden="true">
           <path d="M5 0h2v8h2V6h2v2H9v2H7v2H5v-2H3V8H1V6h2v2h2Z" fill="currentColor" /></svg
       ></a>
-      <p class="opening" data-opening>Registration opens 30 December 2026</p>
-      <div class="launch-links"><a href="#ask">Explore the festival ↓</a><i></i><a href="/infinia/campus">Campus map ↗</a></div>
     </div>
     <canvas id="land" aria-hidden="true"></canvas>
   </section>
@@ -87,13 +85,25 @@
   </article>
   <canvas aria-hidden="true" class="crossing" data-scene="sky" data-colors="space alternate"></canvas>
   <article id="workshop" aria-labelledby="decode">
-    <div class="when"><span>Day 02</span> <i></i> <span>17 January</span></div>
-    <h2 id="decode">Hands-on workshops.</h2>
-    <div id="lab" aria-hidden="true">
+    <div class="when"><span>Day 02</span> <i></i> <span>Hands-on workshops</span></div>
+    <h2 id="decode">The lab opens soon.</h2>
+    <h2 id="releasedTitle" hidden>Hands-on workshops.</h2>
+    <div id="lab">
       <canvas id="hands"></canvas>
       <canvas id="machine" width="84" height="74"></canvas>
+      <button id="showTracks" type="button" aria-haspopup="dialog" aria-controls="labWindow" hidden><span>View 6 tracks <b aria-hidden="true">↗</b></span></button>
     </div>
-    <div id="trackList"><div class="soon"><strong>Coming soon</strong><p>Six workshops · 50 seats each<br>Choose one when you register.</p></div></div>
+    <div id="trackList">
+      <div class="soon" hidden><strong></strong><p></p></div>
+      <noscript>Six tracks · Coming soon</noscript>
+      <dialog id="labWindow" aria-labelledby="trackHeading">
+        <div class="labHead">
+          <div><div class="when">Hands-on workshops</div><h3 id="trackHeading">6 tracks<span>.</span></h3></div>
+          <form method="dialog"><button aria-label="Close tracks" autofocus>×</button></form>
+        </div>
+        <div id="trackContent"></div>
+      </dialog>
+    </div>
     <div class="labPlan">
       <button id="saveLab" aria-pressed="false" aria-describedby="workshopNote">Save to my plan</button>
       <p id="workshopNote" class="labNote" role="status">Saving a workshop to your plan doesn’t reserve a seat.</p>
@@ -173,7 +183,8 @@
       </svg>
     </h2>
     <p>Sahrdaya College of Engineering and Technology<br />Kodakara, Kerala</p>
-    <a class="campus-link" href="/infinia/campus">Find a room on the map ↗</a>
+    <div id="campusAtlas"></div>
+    <noscript><a class="campus-link" href="/infinia/campus">Open the floor directory ↗</a></noscript>
     <div id="arrival">
       <div
         id="scene"
@@ -312,7 +323,7 @@
       </svg>
       <div class="eyebrow">Registration</div>
       <h3 role="heading" aria-level="2">See you at INFINIA<span>.</span></h3>
-      <p>16–17 January 2027 · Sahrdaya, Kodakara.<br /><span data-opening>Registration opens 30 December 2026</span></p>
+      <p>16–17 January 2027 · Sahrdaya, Kodakara.<br /><span data-opening>Registration coming soon</span></p>
       <div class="passLinks">
         <a href="/infinia-3.ics" data-pass><span>Save the dates</span></a>
         <a href="mailto:ieee@sahrdaya.ac.in">Contact organisers</a>

@@ -24,6 +24,9 @@ import { ttlMemo } from "./cache.server";
 // ---------------------------------------------------------------------------
 
 /** Columns the public event surfaces read. */
+// Festival passes use /infinia and the guarded registration loader, never
+// a generic detail page, cached search result, list or society price card.
+const standardEvent = `NOT EXISTS (SELECT 1 FROM festival_editions fe WHERE fe.event_id = e.id)`;
 const EVENT_COLUMNS = `
 	e.id, e.title, e.slug, e.description, e.date, e.end_date, e.time_tbc,
 	e.venue, e.timezone, e.attendance_mode, e.location_address, e.price,
@@ -114,7 +117,7 @@ export const listPublicEvents = ttlMemo(async function listPublicEvents(): Promi
 		`SELECT ${listingColumns}
 		   FROM events e
 		   LEFT JOIN societies s ON s.id = e.society_id
-		  WHERE e.is_deleted = 0 AND e.status IN ('published', 'completed')
+		  WHERE ${standardEvent} AND e.is_deleted = 0 AND e.status IN ('published', 'completed')
 		  ORDER BY e.date ASC`,
 	);
 	return result.rows;
@@ -193,7 +196,7 @@ export async function getPublicEventBySlug(slug: string): Promise<EventRow | und
 		`SELECT ${EVENT_COLUMNS}, ${SOCIETY_COLUMNS}
 		   FROM events e
 		   LEFT JOIN societies s ON s.id = e.society_id
-		  WHERE e.slug = ? AND e.is_deleted = 0 AND e.status IN ('published', 'completed')
+		  WHERE ${standardEvent} AND e.slug = ? AND e.is_deleted = 0 AND e.status IN ('published', 'completed')
 		  LIMIT 1`,
 		[slug],
 	);
@@ -219,7 +222,7 @@ export async function listPublicEventsForSociety(societyId: string): Promise<Eve
 		`SELECT ${EVENT_COLUMNS}, ${SOCIETY_COLUMNS}
 		   FROM events e
 		   LEFT JOIN societies s ON s.id = e.society_id
-		  WHERE e.society_id = ?
+		  WHERE e.society_id = ? AND ${standardEvent}
 		    AND e.is_deleted = 0
 		    AND e.status IN ('published', 'completed')
 		  ORDER BY e.date DESC`,
@@ -235,7 +238,7 @@ export const listUpcomingEvents = ttlMemo(async function listUpcomingEvents(nowI
 		`SELECT ${listingColumns}
 		   FROM events e
 		   LEFT JOIN societies s ON s.id = e.society_id
-		  WHERE e.is_deleted = 0 AND e.status = 'published'
+		  WHERE ${standardEvent} AND e.is_deleted = 0 AND e.status = 'published'
 		    AND coalesce((${effectiveEnd}) > strftime('${fmt}', ?), 1)
 		  ORDER BY e.date ASC, e.id`,
 		[nowIso ?? new Date().toISOString()],

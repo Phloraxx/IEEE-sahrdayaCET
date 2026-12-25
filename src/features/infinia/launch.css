@@ -1,32 +1,6 @@
-.infinia3 #start .opening {
-  margin: 18px 0 4px;
-  color: var(--highlight);
-  font: 500 clamp(13px, 1.1vw, 17px)/1.35 var(--sans);
-  text-shadow: 0 2px 5px #08070d;
-}
-.infinia3 #start .launch-links {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 1em;
-  font: 500 clamp(13px, 1.02vw, 16px)/1 var(--sans);
-  color: var(--accent);
-}
-.infinia3 #start .launch-links a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  text-shadow: 0 2px 4px #08070d;
-}
-.infinia3 #start .launch-links i {
-  width: 4px;
-  height: 4px;
-  background: var(--pixel);
-}
-.infinia3 #start .lead .go:not([data-calendar]) svg {
+.infinia3 #start .lead .go:not([href^="#"]) svg {
   rotate: -135deg;
 }
-.infinia3 #start .launch-links a:hover,
 .infinia3 .past-links a:hover {
   text-decoration: underline;
   text-underline-offset: 4px;
@@ -135,4 +109,122 @@
   image-rendering: pixelated;
   background: url("/media/infinia/3/orbits.png") no-repeat;
   background-size: 600% 100%;
+}
+
+.infinia3 #workshop #releasedTitle {
+  font: 400 clamp(26px, 7vw, 110px)/1.15 var(--sans);
+  letter-spacing: -0.06em;
+  margin: 0.22em 0 0;
+}
+.infinia3 #showTracks {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  background: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+}
+.infinia3 #showTracks span {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  background: var(--accent);
+  font: 600 16px var(--sans);
+  color: var(--space);
+  padding: 11px 21px;
+  clip-path: var(--festival-cut);
+}
+.infinia3 #showTracks:is(:hover, :focus-visible) span {
+  background: #ffcfeb;
+}
+.infinia3 #workshop :is(#showTracks, #decode, #releasedTitle, .soon)[hidden] {
+  display: none !important;
+}
+.infinia3 #labWindow {
+  width: min(92vw, 930px);
+  max-height: 88svh;
+  overscroll-behavior: contain;
+  margin: auto;
+  background: #100d19;
+  padding: clamp(15px, 2.2vw, 32px);
+  border: 1px solid #59476d;
+  color: var(--text);
+  text-align: left;
+}
+.infinia3 #labWindow::backdrop {
+  background: rgba(5, 2, 13, 0.84);
+  backdrop-filter: blur(7px);
+}
+.infinia3 #labWindow .labHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 18px;
+  position: sticky;
+  top: -1px;
+  background: #100d19;
+  z-index: 1;
+  padding-block: 5px;
+}
+.infinia3 #labWindow .when {
+  font: 500 11px var(--mono);
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  justify-content: flex-start;
+}
+.infinia3 .labHead h3 {
+  font: 400 clamp(32px, 3.6vw, 48px)/1 var(--sans);
+  letter-spacing: -0.05em;
+  margin: 6px 0 0;
+}
+.infinia3 .labHead h3 span {
+  color: var(--pixel);
+}
+.infinia3 .labHead button {
+  width: 44px;
+  height: 44px;
+  font: 400 26px var(--sans);
+  background: var(--plum);
+  clip-path: var(--festival-cut);
+}
+.infinia3 .labHead button:is(:hover, :focus-visible) {
+  background: var(--accent);
+  color: var(--space);
+}
+.infinia3 .labPosters {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: clamp(10px, 2vw, 23px);
+  padding: 0;
+  margin: 0;
+}
+.infinia3 .labPosters img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  clip-path: var(--festival-cut);
+}
+.infinia3 .labPosters span {
+  display: block;
+  color: var(--accent);
+  font: 500 12px var(--mono);
+  letter-spacing: 0.12em;
+  text-align: center;
+  text-transform: uppercase;
+  margin: 10px auto 6px;
+}
+.infinia3 #labWindow .tracks {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 255px), 1fr));
+}
+@media (max-width: 640px) {
+  .infinia3 .labPosters {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }

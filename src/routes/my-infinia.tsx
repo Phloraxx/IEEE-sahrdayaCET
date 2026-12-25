@@ -3,19 +3,10 @@ import { venueUrl } from "@/features/infinia/venues";
 import { formatDateTime } from "@/lib/dates";
 import { GateView } from "@/features/ticket/GateView";
 import { useState, useEffect } from "react";
-import {
-  Form,
-  Link,
-  useLoaderData,
-  useActionData,
-  type LoaderFunctionArgs,
-  type ActionFunctionArgs,
-} from "react-router";
+import { Link, useLoaderData, type LoaderFunctionArgs } from "react-router";
 import { requireUser } from "@/server/auth/session.server";
 import { personalSchedule } from "@/server/festival/account.server";
-import { switchTrack } from "@/server/festival/booking.server";
 import "@/features/infinia/pass.css";
-import { AppError } from "@/server/http/errors";
 import { MapPin, CalendarPlus, ArrowUpRight } from "lucide-react";
 import Navbar from "@/components/Navbar";
 export const meta = () => [
@@ -26,19 +17,6 @@ export const headers = () => ({ "Cache-Control": "private, no-store" });
 export async function loader({ request }: LoaderFunctionArgs) {
   const { user } = await requireUser(request);
   return personalSchedule(user.id);
-}
-export async function action({ request }: ActionFunctionArgs) {
-  const { user } = await requireUser(request);
-  const form = await request.formData();
-  if (form.get("consent") !== "switch")
-    return "Confirm the workshop change before continuing.";
-  try {
-    await switchTrack(user.id, String(form.get("session") || ""));
-    return "Workshop saved.";
-  } catch (err) {
-    if (err instanceof AppError) return err.message;
-    throw err;
-  }
 }
 const stamp = (s: string) => `${formatDateTime(s)} IST`;
 function Admission({
@@ -134,10 +112,7 @@ function NextUp({ items }: { items: { label: string; at: string }[] }) {
 }
 export default function MyInfinia() {
   const d = useLoaderData<typeof loader>();
-  const message = useActionData<typeof action>();
   const finished = ["post-event", "archived"].includes(d.mode);
-  const [choice, setChoice] = useState("");
-  const target = d.choices.find((t) => t.session_id === choice);
   return (
     <>
       <Navbar />
@@ -162,11 +137,8 @@ export default function MyInfinia() {
               ...(d.ticket && d.event && !d.event.time_tbc
                 ? [{ label: "Festival starts", at: d.event.date }]
                 : []),
-              ...(d.session
+              ...(d.session?.starts_at
                 ? [{ label: d.session.title, at: d.session.starts_at }]
-                : []),
-              ...(d.choices.length && d.cutoff
-                ? [{ label: "Workshop changes close", at: d.cutoff }]
                 : []),
             ]}
           />
@@ -238,13 +210,13 @@ export default function MyInfinia() {
           <div className="pass-links">
             <Link to={venueUrl(d.session?.venue ?? "")}>
               <MapPin size={18} />
-              {d.session ? "Find my workshop" : "Campus map & rooms"}
+              {d.session?.venue ? "Find my workshop" : "Campus map & rooms"}
             </Link>
             <Link to="/infinia#days">
               Programme <ArrowUpRight size={15} />
             </Link>
           </div>
-          {d.ticket && (d.session || d.choices.length > 0) && (
+          {d.ticket && (
             <section className="space-y-2">
               <h2 className="text-xl font-bold">My workshop</h2>
               {d.session ? (
@@ -253,66 +225,18 @@ export default function MyInfinia() {
                     {d.session.title} · {d.session.instructor}
                   </p>
                   <p>
-                    {stamp(d.session.starts_at)} · {d.session.venue}
+                    {d.session.starts_at
+                      ? `${stamp(d.session.starts_at)} · ${d.session.venue}`
+                      : "Room and time to be announced."}
                   </p>
                   <p>Requirements: {d.session.prerequisites}</p>
                 </>
               ) : (
-                <p>Workshop details unavailable. Please contact the help desk.</p>
+                <p>
+                  Workshop details unavailable. Please contact the help desk.
+                </p>
               )}
-              {!!d.choices.length && (
-                <Form
-                  method="post"
-                  key={d.session?.session_id}
-                  onChange={(e) => {
-                    if (e.target instanceof HTMLSelectElement)
-                      setChoice(e.target.value);
-                  }}
-                >
-                  <label>
-                    Change before {stamp(d.cutoff!)}
-                    <select
-                      className="my-3 block w-full border p-3 bg-[#100d19]"
-                      required
-                      name="session"
-                      defaultValue=""
-                    >
-                      <option value="">Choose a workshop</option>
-                      {d.choices
-                        .filter((t) => t.session_id !== d.session?.session_id)
-                        .map((t) => (
-                          <option
-                            key={t.session_id}
-                            disabled={t.used >= t.capacity}
-                            value={t.session_id}
-                          >
-                            {t.title} · {t.prerequisites} ·{" "}
-                            {t.capacity - t.used} left
-                          </option>
-                        ))}
-                    </select>
-                  </label>
-                  {target && choice !== d.session?.session_id && (
-                    <p>
-                      {target.title} · {stamp(target.starts_at)} ·{" "}
-                      {target.venue}
-                    </p>
-                  )}
-                  <label className="block mb-4" key={choice}>
-                    <input
-                      required
-                      type="checkbox"
-                      name="consent"
-                      value="switch"
-                    />{" "}
-                    Release my current place only if the new workshop is booked.
-                  </label>
-                  <button className="festival-action">
-                    Confirm workshop change
-                  </button>
-                </Form>
-              )}
-              <p role="status">{message}</p>
+              <p>Workshop choices are final.</p>
             </section>
           )}
           {d.ticket && (

@@ -227,7 +227,7 @@ export function effects({
           })
           .fromTo("#scene", { clipPath: "inset(0% 32% 0% 32%)" }, { clipPath: "inset(0% 0% 0% 0%)" }, 0)
           .fromTo("#scene > div", { scale: 1.17, transformOrigin: "50% 70%" }, { scale: 1 }, 0);
-        gsap.from("#campus p", {
+        gsap.from("#campus > p", {
           y: 18,
           ease: "power1.out",
           scrollTrigger: { trigger: "#campusTitle", start: "top 82%", end: "center 51%", scrub: 0.18 },

@@ -1,14 +1,6 @@
-import { launch } from "@/lib/festival";
-import { query, withTransaction } from "@/lib/db.server";
-import {
-  getEdition,
-  readiness,
-  tracks,
-  readyTrack,
-  type Edition,
-} from "./edition.server";
+import { query } from "@/lib/db.server";
+import { participantTrack, readiness, type Edition } from "./edition.server";
 import { parseFormFields } from "@/server/public/event-mapper";
-import { fail } from "@/server/http/errors";
 import { createHash } from "node:crypto";
 
 export async function offer(e: Edition, now: number) {
@@ -63,7 +55,8 @@ export async function offer(e: Edition, now: number) {
     terms: open ? terms : [],
     revision,
     deferred: e.selection === "deferred",
-    choices: open && e.selection === "required" ? available : [],
+    choices:
+      open && e.selection === "required" ? available.map(participantTrack) : [],
   };
 }
 export async function verifyBooking(
@@ -132,60 +125,4 @@ export async function recordBooking(
     user,
     e.id,
   ]);
-}
-export async function switchTrack(
-  user: string,
-  session: string,
-  now = Date.now(),
-) {
-  return withTransaction(async () => {
-    const e = await getEdition();
-    if (
-      !e ||
-      !e.event_id ||
-      e.reservation_pause ||
-      !(Date.parse(e.switch_until || "") > now)
-    )
-      fail(409, "CLOSED", "Workshop changes are closed.");
-    const r = (
-      await query<{ id: string; session_id: string | null }>(
-        `SELECT r.id,a.session_id FROM registrations r JOIN events ev ON ev.id=r.event_id LEFT JOIN festival_assignments a ON a.registration_id=r.id WHERE r.event_id=? AND r.user_id=? AND r.registration_status='confirmed' AND r.payment_status IN ('paid','not_required') AND r.checked_in=0 AND ev.status='published' AND ev.is_deleted=0 AND NOT EXISTS(SELECT 1 FROM attendance_records WHERE registration_id=r.id)`,
-        [e.event_id, user],
-      )
-    ).rows[0];
-    if (!r)
-      fail(409, "INELIGIBLE", "Contact the organisers for a workshop change.");
-    if (r.session_id === session) return;
-    const all = await tracks(e.id),
-      target = all.find((t) => t.session_id === session),
-      old = all.find((t) => t.session_id === r.session_id);
-    if (
-      !target ||
-      !readyTrack(target) ||
-      target.capacity !== launch.seats ||
-      target.used >= target.capacity ||
-      !(Date.parse(target.starts_at) > now) ||
-      (old && !(Date.parse(old.starts_at) > now))
-    )
-      fail(
-        409,
-        "UNAVAILABLE",
-        "Workshop unavailable. Your original booking has not changed.",
-      );
-    await query(
-      `INSERT INTO festival_assignments(registration_id,session_id,assigned_at) VALUES(?,?,?) ON CONFLICT(registration_id) DO UPDATE SET session_id=excluded.session_id,assigned_at=excluded.assigned_at`,
-      [r.id, session, new Date(now).toISOString()],
-    );
-    await query(
-      `INSERT INTO admin_audit_log(id,event_id,registration_id,actor_id,action,before,after,outcome) VALUES(?,?,?,?,'festival.switch',?,?,'success')`,
-      [
-        crypto.randomUUID(),
-        e.event_id,
-        r.id,
-        user,
-        JSON.stringify({ session: r.session_id }),
-        JSON.stringify({ session }),
-      ],
-    );
-  });
 }

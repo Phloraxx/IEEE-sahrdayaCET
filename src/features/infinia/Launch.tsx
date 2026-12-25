@@ -5,6 +5,7 @@ import { useFestival, type Workshop } from "./Action";
 import { launch } from "@/lib/festival";
 import { formatDateTime } from "@/lib/dates";
 import { MapPin, ArrowUpRight } from "lucide-react";
+import { CampusAtlas } from "./CampusAtlas";
 import { venueUrl } from "./venues";
 import "./launch.css";
 
@@ -47,24 +48,25 @@ function Tracks({
             <small>{t.left ? `${t.left} of 50 left` : "Full"}</small>
             <h3>{t.title}</h3>
             <p>{t.instructor}</p>
-            <p>
-              {formatDateTime(t.start)} IST ·{" "}
-              {Math.round((Date.parse(t.end) - Date.parse(t.start)) / 60000)}{" "}
-              min
-            </p>
+            {t.start && t.end && (
+              <p>
+                {formatDateTime(t.start)} IST ·{" "}
+                {Math.round((Date.parse(t.end) - Date.parse(t.start)) / 60000)}{" "}
+                min
+              </p>
+            )}
             <p>Requirements: {t.prerequisites}</p>
-            <a href={venueUrl(t.venue)}>
-              <MapPin size={16} />
-              {t.venue}
-            </a>
+            {t.venue && (
+              <a href={venueUrl(t.venue)}>
+                <MapPin size={16} />
+                {t.venue}
+              </a>
+            )}
           </article>
         ))}
       </div>
       {!matches.length && <p role="status">No match. Try another topic.</p>}
-      <p>
-        Choose one workshop on the registration form. Availability is checked
-        again when you submit.
-      </p>
+      <p>Choose one workshop when you register. Your choice is final.</p>
       {action.href !== "/infinia" && (
         <a className="trackLink" href={action.href}>
           {action.label}
@@ -78,7 +80,44 @@ function Tracks({
 export function Launch({ host }: { host: RefObject<HTMLDivElement | null> }) {
   const { action, workshops, notice, mode, workshopState } = useFestival(true);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const [atlas, setAtlas] = useState<HTMLElement | null>(null);
+  const [visible, setVisible] = useState(false);
   const released = !!workshops?.length;
+  const soon = !released && (!workshopState || workshopState === "soon");
+  useEffect(() => {
+    const root = host.current;
+    if (!root) return;
+    const dialog = root.querySelector<HTMLDialogElement>("#labWindow")!;
+    const button = root.querySelector<HTMLButtonElement>("#showTracks")!;
+    const hide = () => setVisible(false);
+    const show = () => {
+      setVisible(true);
+      dialog.showModal();
+      dialog.scrollTop = 0;
+    };
+    const dismiss = (event: MouseEvent) => {
+      if (event.target !== dialog) return;
+      const box = dialog.getBoundingClientRect();
+      if (
+        event.clientX < box.left ||
+        event.clientX > box.right ||
+        event.clientY < box.top ||
+        event.clientY > box.bottom
+      )
+        dialog.close();
+    };
+    button.addEventListener("click", show);
+    dialog.addEventListener("click", dismiss);
+    dialog.addEventListener("close", hide);
+    setSlot(root.querySelector<HTMLElement>("#trackContent"));
+    setAtlas(root.querySelector<HTMLElement>("#campusAtlas"));
+    return () => {
+      button.removeEventListener("click", show);
+      dialog.removeEventListener("click", dismiss);
+      dialog.removeEventListener("close", hide);
+      dialog.close();
+    };
+  }, [host]);
   useEffect(() => {
     const root = host.current;
     if (!root) return;
@@ -105,37 +144,74 @@ export function Launch({ host }: { host: RefObject<HTMLDivElement | null> }) {
             : "Save the dates"
       : action.label.split(" • ")[0]!;
     root.querySelectorAll<HTMLAnchorElement>("[data-pass]").forEach((a) => {
+      if (a.closest("#start") && target === launch.calendar) {
+        a.href = "#ask";
+        a.querySelector("span")!.textContent = "Explore the fest";
+        a.removeAttribute("aria-label");
+        return;
+      }
       a.href = target;
       a.querySelector("span")!.textContent = label;
       a.setAttribute("aria-label", fallback ? label : action.label);
       a.toggleAttribute("data-calendar", target === launch.calendar);
     });
     root.querySelectorAll("[data-opening]").forEach((p) => {
-      p.textContent = notice || "Registration opens 30 December 2026";
+      p.textContent = notice || "Registration coming soon";
     });
     const node = root.querySelector<HTMLElement>("#trackList")!;
     const preview = node.querySelector<HTMLElement>(".soon")!;
-    preview.hidden = released;
-    if (!released) {
-      const upcoming = !workshopState || workshopState === "soon";
-      preview.querySelector("strong")!.textContent = upcoming
-        ? "Coming soon"
-        : past
-          ? "Workshops complete"
-          : workshopState === "offline"
-            ? "Status unavailable"
-            : workshopState === "paused"
-              ? "Registration paused"
-              : "Registration closed";
-      preview.querySelector("p")!.textContent = upcoming
-        ? "Six workshops · 50 seats each. Choose one when you register."
-        : past
-          ? "Check your attendance and recap in My INFINIA."
-          : "Already registered? Your workshop details are in My INFINIA.";
+    preview.hidden = released || soon;
+    const button = root.querySelector<HTMLButtonElement>("#showTracks")!;
+    button.hidden = !preview.hidden;
+    if (!preview.hidden) {
+      node.querySelector<HTMLDialogElement>("dialog")!.close();
+      preview.querySelector("strong")!.textContent = past
+        ? "Workshops complete"
+        : workshopState === "offline"
+          ? "Status unavailable"
+          : workshopState === "paused"
+            ? "Registration paused"
+            : "Registration closed";
+      preview.querySelector("p")!.textContent = past
+        ? "Check your attendance and recap in My INFINIA."
+        : "Already registered? Your workshop details are in My INFINIA.";
     }
-    setSlot(node);
-  }, [action, notice, host, released, mode, workshopState]);
-  return slot && released
-    ? createPortal(<Tracks list={workshops} action={action} />, slot)
-    : null;
+    // Keep the original animated heading for the teaser, not an open or past lab.
+    const title = root.querySelector<HTMLElement>("#decode")!;
+    const labTitle = soon ? "The lab opens soon." : "Hands-on workshops.";
+    title.hidden = !soon;
+    const altTitle = root.querySelector<HTMLElement>("#releasedTitle")!;
+    altTitle.hidden = soon;
+    root
+      .querySelector("#workshop")!
+      .setAttribute("aria-labelledby", soon ? title.id : altTitle.id);
+    button.setAttribute("aria-description", labTitle);
+  }, [action, notice, host, released, mode, workshopState, soon]);
+  return (
+    <>
+      {visible && slot &&
+        createPortal(
+          released ? (
+            <Tracks list={workshops} action={action} />
+          ) : soon ? (
+            <ol className="labPosters">
+              {Array.from({ length: launch.workshops }, (_, i) => (
+                <li key={i}>
+                  <img
+                    loading="lazy"
+                    src="/media/infinia/3/portal.jpg"
+                    width="378"
+                    height="378"
+                    alt="Coming soon"
+                  />
+                  <span>Track 0{i + 1}</span>
+                </li>
+              ))}
+            </ol>
+          ) : null,
+          slot,
+        )}
+      {atlas && createPortal(<CampusAtlas embedded />, atlas)}
+    </>
+  );
 }

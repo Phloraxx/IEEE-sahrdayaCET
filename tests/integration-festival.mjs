@@ -38,11 +38,9 @@ const { createRegistration } =
   await import("../src/server/registration/create.ts");
 const { dashboard, editFestival } =
   await import("../src/server/admin/festival.server.ts");
-const { offer, switchTrack } =
-  await import("../src/server/festival/booking.server.ts");
+const { offer } = await import("../src/server/festival/booking.server.ts");
 const { saveDraft, readDraft } =
   await import("../src/server/festival/draft.server.ts");
-const { istInput } = await import("../src/lib/festival.ts");
 const { guide } = await import("../src/server/public/festival.server.ts");
 const { account, personalSchedule } =
   await import("../src/server/festival/account.server.ts");
@@ -99,7 +97,7 @@ try {
     `INSERT INTO users(id,email,name,role) VALUES('test-admin','admin@example.invalid','Fixture','admin')`,
   );
   await query(
-    `INSERT INTO events(id,title,slug,status,date,end_date,venue,registration_start,registration_deadline,registration_mode,max_capacity,approval_status,finance_approval_status,refund_policy,price,base_fee_paise) VALUES('test','INFINIA Synthetic','synthetic','draft',?,?,'Test',?,?,'internal',300,'approved','approved','Synthetic only',500,50000)`,
+    `INSERT INTO events(id,title,slug,status,date,end_date,venue,registration_start,registration_deadline,registration_mode,max_capacity,approval_status,finance_approval_status,refund_policy,price,base_fee_paise) VALUES('test','INFINIA Synthetic','synthetic','draft',?,?,'Test',?,?,'internal',300,'approved','approved','Synthetic only',1600,160000)`,
     ["2027-01-16T02:30:00Z", "2027-01-17T15:30:00Z", iso(-60), iso(220)],
   );
   await edit("link", { event: "test" });
@@ -110,7 +108,6 @@ try {
   const source = {
     terms: "Fixture terms",
     eligibility: "Synthetic",
-    switchUntil: istInput(iso(90)),
     workshops: [],
   };
   for (let i = 0; i < 6; i++) {
@@ -155,6 +152,9 @@ try {
     (await guide(Date.parse("2027-01-18T00:00:00+05:30"))).workshopState,
     "ended",
   );
+  await query("UPDATE events SET price=1000,base_fee_paise=100000");
+  await assert.rejects(edit("sales", { enable: "yes" }));
+  await query("UPDATE events SET price=1600,base_fee_paise=160000");
   await edit("sales", { enable: "yes" });
   assert.equal((await guide(Date.parse(iso(-61)))).workshops.length, 0);
   assert.equal((await guide(Date.parse(iso(-61)))).workshopState, "soon");
@@ -178,12 +178,20 @@ try {
       college: "Synthetic",
       phone: "0000000000",
       termsRevision: revision,
-      quotePaise: 50000,
+      quotePaise: 160000,
       workshop: String(i % 6),
     },
   });
   assert.equal((await offer(e, Date.parse(iso(-61)))).choices.length, 0);
   assert.equal((await offer(e, Date.parse(iso(-60)))).choices.length, 6);
+  assert(
+    (await guide()).workshops.every((t) => !t.venue && !t.start && !t.end),
+  );
+  assert(
+    (await offer(e, now)).choices.every(
+      (t) => !t.venue && !t.starts_at && !t.ends_at,
+    ),
+  );
   const noChoice = input(0);
   delete noChoice.formResponses.workshop;
   assert(!(await createRegistration(noChoice)).ok);
@@ -223,7 +231,7 @@ try {
   await edit("resume", { desk: "checkout" });
   const payments = [];
   await burst("fake checkout", 300, async (i) => {
-    const total = ((50000 + adjustments[i]) / 100).toFixed(2),
+    const total = ((160000 + adjustments[i]) / 100).toFixed(2),
       id = `fixture-${i}`;
     const paid = await startPayment(
       results[i].registrationId,
@@ -233,7 +241,7 @@ try {
         const payment = {
           id,
           status: "pending",
-          requested_amount: "500.00",
+          requested_amount: "1600.00",
           payable_amount: total,
           external_id: body.external_id,
           metadata: body.metadata,
@@ -323,7 +331,9 @@ try {
     `UPDATE festival_editions SET override_mode=NULL,override_until=NULL`,
   );
   await edit("resume", { desk: "reservation" });
-  await assert.rejects(switchTrack("u0", "1"), { code: "UNAVAILABLE" });
+  await assert.rejects(
+    edit("policy", { selection: "required", cutoff: "2027-01-07T08:00" }),
+  );
   assert.equal(
     (
       await row(
@@ -341,7 +351,7 @@ try {
     seats: 300,
     messages: 600,
     amounts: 300,
-    collected: 15000000 + adjustments.slice(0, 300).reduce((a, b) => a + b),
+    collected: 48000000 + adjustments.slice(0, 300).reduce((a, b) => a + b),
   });
   assert.equal((await runOutboxPass()).blocked, 25);
   const { setTransportForTesting } =
@@ -458,8 +468,14 @@ try {
       7,
     );
     const pass = await personalSchedule("u0");
-    assert(pass.checkedIn && pass.workshopCredit && !pass.choices.length);
-    assert.equal(pass.session.venue, "Main Block");
+    assert(
+      pass.checkedIn &&
+        pass.workshopCredit &&
+        !("choices" in pass) &&
+        !pass.session.starts_at &&
+        !pass.session.venue,
+    );
+    assert.equal(pass.session.venue, "");
     assert.equal((await personalSchedule("u1")).workshopCredit, false);
     assert(
       (await scan(0, "gate" + race.findIndex((x) => x.status === "fulfilled")))
@@ -491,9 +507,9 @@ try {
       8,
     );
     await edit("resume", { desk: "reservation" });
-    await assert.rejects(switchTrack("u0", "1"), { code: "INELIGIBLE" });
+    assert.equal((await personalSchedule("u0")).session.session_id, "0");
     console.log(
-      "PASS: expired shift and volunteer correction denied, wrong workshop denied, manual credit denied, attendance lock, eight-way duplicate race, replay, 300 distinct admissions, checked-in switch blocked",
+      "PASS: expired shift and volunteer correction denied, wrong workshop denied, manual credit denied, attendance lock, eight-way duplicate race, replay, 300 distinct admissions, checked-in assignment retained",
     );
   }
   closeDatabase();
@@ -545,23 +561,12 @@ try {
   assert(!competing[0].ok);
   assert(competing[1].ok, JSON.stringify(competing[1]));
   await releaseSeat(288);
-  const swaps = await Promise.allSettled([
-    switchTrack("u1", "0"),
-    switchTrack("u2", "0"),
-  ]);
-  assert.equal(
-    swaps.filter((x) => x.status === "fulfilled").length,
-    1,
-    JSON.stringify(swaps),
-  );
-  assert.equal(
-    (
-      await row(
-        `SELECT count(*) n FROM festival_assignments JOIN registrations ON registration_id=registrations.id WHERE session_id='0' AND registration_status<>'cancelled'`,
-      )
-    ).n,
-    50,
-  );
+  // Even an obsolete switch deadline must not offer a change to another track.
+  await query("UPDATE festival_editions SET switch_until=?", [iso(90)]);
+  const locked = await personalSchedule("u1");
+  assert.equal(locked.session.session_id, "1");
+  assert(!("choices" in locked));
+  assert((await createRegistration(claim(507))).ok);
   await releaseSeat(282);
   await releaseSeat(276);
   await query(
@@ -575,7 +580,7 @@ try {
       createRegistration({
         ...claim(i),
         couponCode: "ONLYONE",
-        formResponses: { ...claim(i).formResponses, quotePaise: 45000 },
+        formResponses: { ...claim(i).formResponses, quotePaise: 144000 },
       }),
     ),
   );
@@ -599,8 +604,8 @@ try {
         created_at: new Date().toISOString(),
         external_id: body.external_id,
         metadata: body.metadata,
-        payable_amount: "505.99",
-        upi_uri: "upi://pay?pa=fixture@invalid&am=505.99&tr=late-503",
+        payable_amount: "1605.99",
+        upi_uri: "upi://pay?pa=fixture@invalid&am=1605.99&tr=late-503",
       };
       return Response.json(payments[503], { status: 201 });
     },
@@ -631,9 +636,6 @@ try {
     ).n,
     50,
   );
-  // The winning switch released its old workshop. Fill that seat too.
-  const vacated = swaps[0].status === "fulfilled" ? "1" : "2";
-  assert((await createRegistration(claim(507, vacated))).ok);
   assert((await campaign()).full);
   const queueUser = (i) => ({
     id: "u" + i,
@@ -661,7 +663,7 @@ try {
   assert(!(await createRegistration(claim(505))).ok);
   console.log("PASS: QR state under pause, offer expiry and next promotion");
   console.log(
-    "PASS: block waitlist, reserved offer claim, competing switches, single-use coupon, late payment after reuse",
+    "PASS: block waitlist, reserved offer claim, final workshop choice, single-use coupon, late payment after reuse",
   );
 } finally {
   mock.timers.reset();

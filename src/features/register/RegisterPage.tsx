@@ -544,7 +544,7 @@ export default function RegisterPage({ festival,draft:remoteDraft,owner,eventId,
     );
   }
 
-  const eventHref = event.slug ? `/events/${event.slug}` : "/events";
+  const eventHref = festival ? "/infinia" : event.slug ? `/events/${event.slug}` : "/events";
   const seatsLeft = festival
     ? festival.open && !hasWaitlistOffer ? Math.max(0, festival.capacity - festival.occupied) : null
     : event.maxCapacity > 0 ? Math.max(0, event.maxCapacity - occupiedSeats) : null;
@@ -750,7 +750,7 @@ export default function RegisterPage({ festival,draft:remoteDraft,owner,eventId,
                       {memoryReady&&user&&<FestivalDraft key={`${user.id}:${event.id}`} draft={remoteDraft??null} owner={user.id} eventId={event.id} answers={{college,branch:programmeCode && programmeCode!=="OTHER"?programmeLabel(programmeCode):branch,semester,workshop}}/>}
                       <h3 className="font-bold">INFINIA pass</h3>
                       {festival.terms.map((text,i)=><p className="whitespace-pre-line text-sm" key={i}>{text}</p>)}
-                      {festival.deferred?<p>Workshop selection comes later. This pass does not guarantee a particular workshop.</p>:<fieldset><legend className="font-bold">Choose one workshop</legend>{festival.choices.map(t=><label key={t.session_id} className="my-3 block rounded-xl border p-4"><input type="radio" name="workshop" checked={workshop===t.session_id} onChange={()=>choose(t.session_id)} disabled={t.used>=t.capacity}/> {t.title} • {t.used>=t.capacity?'Full':`${t.capacity-t.used} left`}<span className="block text-sm">{istInput(t.starts_at).replace('T',' ')} IST · {t.venue} · {t.instructor} · {t.prerequisites}</span></label>)}</fieldset>}
+                      {festival.deferred?<p>Workshop selection comes later. This pass does not guarantee a particular workshop.</p>:<fieldset><legend className="font-bold">Choose one workshop</legend><p className="mt-2 text-sm font-medium">Your choice is final once you register. {festival.choices[0]?.starts_at ? null : "Rooms and timings will be announced later."}</p>{festival.choices.map(t=><label key={t.session_id} className="my-3 block rounded-xl border p-4"><input type="radio" name="workshop" checked={workshop===t.session_id} onChange={()=>choose(t.session_id)} disabled={t.used>=t.capacity}/> {t.title} • {t.used>=t.capacity?'Full':`${t.capacity-t.used} left`}<span className="block text-sm">{t.starts_at ? `${istInput(t.starts_at).replace('T',' ')} IST · ${t.venue} · ` : ''}{t.instructor} · {t.prerequisites}</span></label>)}</fieldset>}
                       </section>}
                       <div className="mb-5 rounded-2xl bg-[#eff7fc] p-5 text-sm text-slate-800">
                         <p className="font-mono text-xs font-bold uppercase tracking-wider text-ieee-blue">Review your booking</p>

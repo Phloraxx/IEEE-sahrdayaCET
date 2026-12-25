@@ -1,3 +1,8 @@
+import {
+  bookingDay,
+  passFeeINR,
+  publishWorkshopSchedule,
+} from "./lineup.server";
 import { query } from "@/lib/db.server";
 import {
   launch,
@@ -63,11 +68,25 @@ export function readyTrack(t: Track) {
   return (
     t.released === 1 &&
     t.title.trim() &&
-    t.venue?.trim() &&
+    (!publishWorkshopSchedule || t.venue?.trim()) &&
     t.instructor.trim() &&
     t.prerequisites.trim() &&
     Date.parse(t.ends_at) > Date.parse(t.starts_at)
   );
+}
+// Never serialize the internal session slot or room before the announcement.
+export function participantTrack(t: Track) {
+  return {
+    session_id: t.session_id,
+    title: t.title,
+    instructor: t.instructor,
+    prerequisites: t.prerequisites,
+    capacity: t.capacity,
+    used: t.used,
+    venue: publishWorkshopSchedule ? t.venue : "",
+    starts_at: publishWorkshopSchedule ? t.starts_at : "",
+    ends_at: publishWorkshopSchedule ? t.ends_at : "",
+  };
 }
 export async function getEdition(eventId?: string) {
   return (
@@ -111,7 +130,7 @@ export async function readiness(e: Edition, now: number) {
       localDay(event.end_date) !== launch.end
     )
       missing.push("16–17 January 2027 IST");
-    if (localDay(event.registration_start) !== launch.registration)
+    if (localDay(event.registration_start) !== bookingDay)
       missing.push("Set the opening time on 30 December 2026 IST");
     if (
       !event.venue?.trim() ||
@@ -129,17 +148,14 @@ export async function readiness(e: Edition, now: number) {
     )
       missing.push("Valid registration window");
     if (!event.refund_policy?.trim()) missing.push("Refund policy");
-    if (event.base_fee_paise || event.price) {
-      if (
-        event.finance_approval_status !== "approved" ||
-        !event.base_fee_paise ||
-        event.base_fee_paise % 100 ||
-        event.base_fee_paise !== Number(event.price) * 100
-      )
-        missing.push("Finance approved whole-INR price");
-      if (!paymentConfigured(getConfig()) || !webhookConfigured(getConfig()))
-        missing.push("Payment and webhook configuration");
-    }
+    if (
+      event.finance_approval_status !== "approved" ||
+      event.base_fee_paise !== passFeeINR * 100 ||
+      Number(event.price) !== passFeeINR
+    )
+      missing.push(`Finance approval and ₹${passFeeINR} pass price`);
+    if (!paymentConfigured(getConfig()) || !webhookConfigured(getConfig()))
+      missing.push("Payment and webhook configuration");
   }
   for (const section of ["Pass terms", "Eligibility"])
     if (!released.some((item) => item.section === section && item.copy.trim()))

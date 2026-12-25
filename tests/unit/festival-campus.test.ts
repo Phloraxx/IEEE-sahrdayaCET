@@ -1,6 +1,7 @@
+import { bookingDay } from "../../src/server/festival/lineup.server";
 import { describe, it, expect } from "vitest";
 import { findVenues, venues, venueUrl } from "@/features/infinia/venues";
-import { localDay, launch, passLimit } from "@/lib/festival";
+import { localDay, passLimit } from "@/lib/festival";
 
 describe("INFINIA 3.0 guide", () => {
   it("resolves only directory landmarks, not undocumented marker numbers", () => {
@@ -19,8 +20,8 @@ describe("INFINIA 3.0 guide", () => {
     expect(venueUrl("3207")).toBe("/infinia/campus#block-5");
   });
   it("uses the IST calendar boundary without setting an opening hour", () => {
-    expect(localDay("2026-12-29T18:29:59Z")).not.toBe(launch.registration);
-    expect(localDay("2026-12-29T18:30:00Z")).toBe(launch.registration);
+    expect(localDay("2026-12-29T18:29:59Z")).not.toBe(bookingDay);
+    expect(localDay("2026-12-29T18:30:00Z")).toBe(bookingDay);
     expect(passLimit).toBe(300);
   });
 });

@@ -2,7 +2,7 @@ import { getFlagship, type FlagshipImage } from "@/lib/flagships";
 
 // Update on significant changes to the festival preview, never on each request.
 export const INFINIA_LAST_MODIFIED = "2026-12-25";
-export const INFINIA_DESCRIPTION = "INFINIA 3.0 · IEEE Sahrdaya’s tech fest in Kodakara, Kerala. 16–17 January 2027. Register and choose one workshop from 30 December 2026.";
+export const INFINIA_DESCRIPTION = "INFINIA 3.0 · IEEE Sahrdaya’s tech fest in Kodakara, Kerala. 16–17 January 2027. Two days, six hands-on workshop tracks and one campus to explore.";
 
 // Historical figures and media mapping: docs/infinia-showcase-20261004.md.
 export const INFINIA = getFlagship("infinia")!;

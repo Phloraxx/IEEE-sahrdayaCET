@@ -90,7 +90,6 @@ export function festivalAction(c: Campaign, p: Participant = {}) {
 
 // Calendar days in India. The event editor supplies the actual opening clock.
 export const launch = {
-  registration: "2026-12-30",
   start: "2027-01-16",
   end: "2027-01-17",
   workshops: 6,
