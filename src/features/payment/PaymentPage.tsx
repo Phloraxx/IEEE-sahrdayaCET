@@ -1,3 +1,4 @@
+import { FlightShell } from "@/features/register/Flight";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { motion, useReducedMotion } from "framer-motion";
@@ -50,6 +51,7 @@ interface PageProps {
   /** The session the route loader already resolved, when signed in. */
   initialSession: RegistrationPaymentSession | null;
   whatsappUrl: string;
+  journey?: { planet: number; title: string } | null;
 }
 
 function paymentErrorMessage(error: unknown): string {
@@ -68,7 +70,12 @@ function paymentErrorMessage(error: unknown): string {
     : "We couldn't check the payment right now.";
 }
 
-export default function PaymentPage({ registrationId, initialSession, whatsappUrl }: PageProps) {
+export default function PaymentPage({
+  registrationId,
+  initialSession,
+  whatsappUrl,
+  journey,
+}: PageProps) {
   const navigate = useNavigate();
   const { status: authStatus, signIn } = useAuth();
   const [session, setSession] = useState<RegistrationPaymentSession | null>(
@@ -97,17 +104,30 @@ export default function PaymentPage({ registrationId, initialSession, whatsappUr
 
   const applyStatus = useCallback((next: RegistrationPaymentSession) => {
     setSession((current) => {
-      if (current?.registrationId === next.registrationId && current.registrationStatus !== "pending" &&
-          next.registrationStatus === "pending") return current;
-      if (current?.registrationId === next.registrationId && current.providerStatus === "paid" &&
-          next.registrationStatus === "pending") return { ...next, providerStatus: "paid", upiUri: "" };
+      if (
+        current?.registrationId === next.registrationId &&
+        current.registrationStatus !== "pending" &&
+        next.registrationStatus === "pending"
+      )
+        return current;
+      if (
+        current?.registrationId === next.registrationId &&
+        current.providerStatus === "paid" &&
+        next.registrationStatus === "pending"
+      )
+        return { ...next, providerStatus: "paid", upiUri: "" };
       return next;
     });
   }, []);
 
   const reconcilePayment = useCallback(
     async (surfaceError = false) => {
-      if (!registrationId || authStatus !== "authenticated" || reconcileInFlight.current) return;
+      if (
+        !registrationId ||
+        authStatus !== "authenticated" ||
+        reconcileInFlight.current
+      )
+        return;
       reconcileInFlight.current = true;
       setReconciling(true);
       try {
@@ -143,41 +163,73 @@ export default function PaymentPage({ registrationId, initialSession, whatsappUr
 
     const schedule = () => {
       window.clearTimeout(timer);
-      if (document.visibilityState === "visible" && !controller.signal.aborted) {
-        timer = window.setTimeout(() => void prepare(), Math.max(0, deadline - Date.now()));
+      if (
+        document.visibilityState === "visible" &&
+        !controller.signal.aborted
+      ) {
+        timer = window.setTimeout(
+          () => void prepare(),
+          Math.max(0, deadline - Date.now()),
+        );
       }
     };
 
     const prepare = async () => {
-      if (inFlight || controller.signal.aborted || document.visibilityState !== "visible") return;
+      if (
+        inFlight ||
+        controller.signal.aborted ||
+        document.visibilityState !== "visible"
+      )
+        return;
       inFlight = true;
       setLoading(true);
       try {
-        setSession(await createOrResumePayment(registrationId, controller.signal));
+        setSession(
+          await createOrResumePayment(registrationId, controller.signal),
+        );
         setWillRetry(false);
         setError(null);
         deadline = Infinity;
       } catch (requestError) {
         if (controller.signal.aborted) return;
-        const status = requestError instanceof ApiError ? requestError.status : 0;
+        const status =
+          requestError instanceof ApiError ? requestError.status : 0;
         if (status === 409) {
-          const current = await getPaymentSession(registrationId, controller.signal).catch(() => null);
+          const current = await getPaymentSession(
+            registrationId,
+            controller.signal,
+          ).catch(() => null);
           if (controller.signal.aborted) return;
-          const providerPaid = requestError instanceof ApiError && requestError.code === "PAYMENT_AWAITING_CONFIRMATION";
-          if (current && (current.registrationStatus !== "pending" || providerPaid)) {
-            setSession(providerPaid && current.registrationStatus === "pending"
-              ? { ...current, providerStatus: "paid", upiUri: "" } : current);
+          const providerPaid =
+            requestError instanceof ApiError &&
+            requestError.code === "PAYMENT_AWAITING_CONFIRMATION";
+          if (
+            current &&
+            (current.registrationStatus !== "pending" || providerPaid)
+          ) {
+            setSession(
+              providerPaid && current.registrationStatus === "pending"
+                ? { ...current, providerStatus: "paid", upiUri: "" }
+                : current,
+            );
             setError(null);
             setWillRetry(false);
             deadline = Infinity;
             return;
           }
         }
-        const retry = (status === 0 || status === 429 || status >= 500) && failures < MAX_PREPARATION_RETRIES;
+        const retry =
+          (status === 0 || status === 429 || status >= 500) &&
+          failures < MAX_PREPARATION_RETRIES;
         setError(paymentErrorMessage(requestError));
         setWillRetry(retry);
         if (retry) {
-          deadline = Date.now() + providerRetryAfterMs(requestError, providerReconcileDelayMs(failures));
+          deadline =
+            Date.now() +
+            providerRetryAfterMs(
+              requestError,
+              providerReconcileDelayMs(failures),
+            );
           failures += 1;
           schedule();
         } else deadline = Infinity;
@@ -211,7 +263,12 @@ export default function PaymentPage({ registrationId, initialSession, whatsappUr
     const controller = new AbortController();
     let inFlight = false;
     const poll = async () => {
-      if (inFlight || controller.signal.aborted || document.visibilityState !== "visible") return;
+      if (
+        inFlight ||
+        controller.signal.aborted ||
+        document.visibilityState !== "visible"
+      )
+        return;
       inFlight = true;
       try {
         const next = await getPaymentSession(registrationId, controller.signal);
@@ -220,7 +277,11 @@ export default function PaymentPage({ registrationId, initialSession, whatsappUr
         inFlight = false;
       }
     };
-    const pollLocal = () => { void poll().catch(() => { /* A failed read leaves the current status in place. */ }); };
+    const pollLocal = () => {
+      void poll().catch(() => {
+        /* A failed read leaves the current status in place. */
+      });
+    };
     const timer = window.setInterval(pollLocal, LOCAL_PAYMENT_STATUS_POLL_MS);
     const onVisibility = () => {
       if (document.visibilityState !== "visible") return;
@@ -322,7 +383,8 @@ export default function PaymentPage({ registrationId, initialSession, whatsappUr
     session?.manualReview ||
     (session?.registrationStatus === "cancelled" &&
       session?.paymentStatus === "paid");
-  const payGateUpiUri = session?.provider === "paygate" ? session.upiUri || "" : "";
+  const payGateUpiUri =
+    session?.provider === "paygate" ? session.upiUri || "" : "";
 
   useEffect(() => {
     if (session?.provider !== "paygate" || !payGateUpiUri) {
@@ -347,11 +409,207 @@ export default function PaymentPage({ registrationId, initialSession, whatsappUr
       .catch(() => {
         if (!disposed) {
           setQrGenerationFailed(true);
-          setError("The UPI payment is ready but its QR could not be displayed. Open it in a UPI app or retry.");
+          setError(
+            "The UPI payment is ready but its QR could not be displayed. Open it in a UPI app or retry.",
+          );
         }
       });
-    return () => { disposed = true; };
+    return () => {
+      disposed = true;
+    };
   }, [payGateUpiUri, session?.expiresAt, session?.provider]);
+
+  if (journey && authStatus !== "unauthenticated") {
+    const waiting = loading || authStatus === "loading";
+    const pending =
+      session?.registrationStatus === "pending" &&
+      session?.paymentStatus === "pending";
+    const canPay =
+      !waiting &&
+      pending &&
+      !needsReview &&
+      !locallyExpired &&
+      session.providerStatus === "pending" &&
+      payGateUpiUri &&
+      payable &&
+      secondsLeft > 0;
+    const lab =
+      payGateUpiUri &&
+      new URLSearchParams(payGateUpiUri.split("?")[1]).get("pa") ===
+        "demo@invalid";
+    const incomplete =
+      !waiting &&
+      !needsReview &&
+      (!session ||
+        (pending && !session.paymentId && session.providerStatus !== "paid"));
+    const title = confirmed
+      ? "You’re on board."
+      : waiting
+        ? "Preparing your pass…"
+        : incomplete
+          ? "Waiting for PayGate."
+          : needsReview
+            ? "Under review."
+            : session?.registrationStatus === "cancelled"
+              ? "Reservation closed."
+              : canPay
+                ? "One last step."
+                : locallyExpired
+                  ? "Payment window ended."
+                  : "Checking payment.";
+    const adjustment = session
+      ? (
+          (session.payableAmountPaise - session.requestedAmountPaise) /
+          100
+        ).toFixed(2)
+      : "";
+    return (
+      <FlightShell
+        planet={journey.planet}
+        tips={[
+          confirmed
+            ? "I’ll see you on campus. Your entry QR is in My INFINIA."
+            : canPay
+              ? "Pay the exact total, including the paise. I’ll watch for confirmation."
+              : "If money left your account, don’t pay again. Keep your UPI reference.",
+        ]}
+      >
+        <motion.section
+          key={title}
+          initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="flightCheckout"
+        >
+          <small>
+            {confirmed ? "Pass confirmed" : "PayGate · UPI"} / {journey.title}
+          </small>
+          <h1 ref={confirmedHeadingRef} tabIndex={-1} aria-live="polite">
+            {title}
+          </h1>
+          {confirmed ? (
+            <>
+              <div className="boardingPass">
+                <img
+                  width="143"
+                  src="/media/infinia/3/wordmark.svg"
+                  alt="INFINIA 3.0"
+                />
+                <small>16–17 JAN 2027 · SAHRDAYA</small>
+                <strong>{journey.title}</strong>
+                <div>Workshop confirmed</div>
+              </div>
+              <a className="depart" href="/my-infinia">
+                Open my pass →
+              </a>
+              {successWhatsappUrl && (
+                <p>
+                  <a href={successWhatsappUrl}>Join event updates</a>
+                </p>
+              )}
+            </>
+          ) : (
+            <>
+              {canPay && (
+                <>
+                  <p>
+                    Pass ₹{session.amount} + PayGate matching adjustment ₹
+                    {adjustment}
+                  </p>
+                  <div className="fare">
+                    Exact total <b>₹{payable}</b>
+                  </div>
+                  <div className="codeDock">
+                    {lab ? (
+                      <strong>Test payment only · No money will move</strong>
+                    ) : qrDataUrl ? (
+                      <img
+                        width="225"
+                        height="225"
+                        src={qrDataUrl}
+                        alt="Scan with a UPI app to pay the exact total"
+                      />
+                    ) : qrGenerationFailed ? (
+                      "Couldn’t display the QR. Check your connection."
+                    ) : (
+                      "Generating QR…"
+                    )}
+                    <div>
+                      <small>Time to pay</small>
+                      <strong>
+                        {Math.floor(secondsLeft / 60)}:
+                        {String(secondsLeft % 60).padStart(2, "0")}
+                      </strong>
+                      <progress
+                        value={remainingPercent}
+                        max={100}
+                        aria-label="Payment time remaining"
+                      />
+                      <p>{session.transactionNote}</p>
+                    </div>
+                  </div>
+                  {isMobileUpi && !lab && (
+                    <a className="depart" href={payGateUpiUri}>
+                      Open UPI app ↗
+                    </a>
+                  )}
+                </>
+              )}
+              {!canPay && !waiting && !incomplete && (
+                <p>
+                  {needsReview
+                    ? "An organiser will check the payment."
+                    : session?.registrationStatus === "cancelled"
+                      ? "Your reserved place has been released."
+                      : "We’ll check any transfer already made. Please don’t pay again."}
+                </p>
+              )}
+              {error && <p role="alert">{error}</p>}
+              {providerCheckDelayed && (
+                <p>Confirmation is taking longer than usual.</p>
+              )}
+              {incomplete && (
+                <>
+                  <p>
+                    {willRetry
+                      ? "We’ll check again automatically. Please don’t pay yet."
+                      : "Resume this checkout to check the original request. If you were debited, don’t pay again."}
+                  </p>
+                  {!willRetry && (
+                    <button
+                      type="button"
+                      className="depart"
+                      onClick={() => {
+                        setLoading(true);
+                        setPreparationRun((n) => n + 1);
+                      }}
+                    >
+                      Resume checkout
+                    </button>
+                  )}
+                </>
+              )}
+              {pending && !waiting && !incomplete && (
+                <button
+                  className="depart"
+                  type="button"
+                  disabled={reconciling}
+                  onClick={() => void reconcilePayment(true)}
+                >
+                  {reconciling ? "Checking…" : "Check payment"}
+                </button>
+              )}
+              {!waiting && !canPay && (
+                <p>
+                  <a href="/my-infinia">View status in My INFINIA →</a> ·{" "}
+                  <a href="/contact">Get help</a>
+                </p>
+              )}
+            </>
+          )}
+        </motion.section>
+      </FlightShell>
+    );
+  }
 
   if (authStatus === "loading" || loading) {
     return (
@@ -393,7 +651,18 @@ export default function PaymentPage({ registrationId, initialSession, whatsappUr
         icon={<TriangleAlert className="h-8 w-8" />}
         title="Payment preparation delayed"
         description={`${error || "We couldn’t prepare this payment."}${willRetry ? " We’ll check again automatically." : ""}`}
-        action={<button type="button" className="mt-5 rounded border px-4 py-2 font-semibold" onClick={() => { setLoading(true); setPreparationRun((run) => run + 1); }}>Retry payment check</button>}
+        action={
+          <button
+            type="button"
+            className="mt-5 rounded border px-4 py-2 font-semibold"
+            onClick={() => {
+              setLoading(true);
+              setPreparationRun((run) => run + 1);
+            }}
+          >
+            Retry payment check
+          </button>
+        }
       />
     );
   }
@@ -432,13 +701,22 @@ export default function PaymentPage({ registrationId, initialSession, whatsappUr
             tabIndex={-1}
             initial={reduceMotion ? false : { opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: reduceMotion ? 0 : MOTION_DURATION.ui, ease: MOTION_EASE, delay: reduceMotion ? 0 : 0.18 }}
+            transition={{
+              duration: reduceMotion ? 0 : MOTION_DURATION.ui,
+              ease: MOTION_EASE,
+              delay: reduceMotion ? 0 : 0.18,
+            }}
             className="mt-7 text-3xl font-black tracking-tight outline-none"
           >
             Payment confirmed
           </motion.h1>
           {REFUND_STATUS[session.refundStatus] && (
-            <p className="mt-3 text-sm font-semibold text-slate-700" role="status">{REFUND_STATUS[session.refundStatus]}</p>
+            <p
+              className="mt-3 text-sm font-semibold text-slate-700"
+              role="status"
+            >
+              {REFUND_STATUS[session.refundStatus]}
+            </p>
           )}
           <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-slate-600">
             Your place is confirmed. Find your ticket and receipt in My Events.
@@ -459,7 +737,9 @@ export default function PaymentPage({ registrationId, initialSession, whatsappUr
             {session.ticketId && (
               <button
                 type="button"
-                onClick={() => navigate(`/ticket/${session.ticketId}`, { replace: true })}
+                onClick={() =>
+                  navigate(`/ticket/${session.ticketId}`, { replace: true })
+                }
                 className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-bold text-slate-800 transition-colors hover:border-slate-400 hover:bg-slate-50"
               >
                 <TicketCheck className="h-4 w-4" />
@@ -473,14 +753,24 @@ export default function PaymentPage({ registrationId, initialSession, whatsappUr
   }
 
   if (session.paymentStatus === "refunded") {
-    return <PassiveState icon={<CheckCircle2 className="h-8 w-8" />} title="Refund recorded"
-      description="The finance team recorded the full refund. Contact the event organizer if you need help matching it to your account." />;
+    return (
+      <PassiveState
+        icon={<CheckCircle2 className="h-8 w-8" />}
+        title="Refund recorded"
+        description="The finance team recorded the full refund. Contact the event organizer if you need help matching it to your account."
+      />
+    );
   }
 
   const refundLabel = REFUND_STATUS[session.refundStatus];
   if (session.registrationStatus === "cancelled" && refundLabel) {
-    return <PassiveState icon={<Clock3 className="h-8 w-8" />} title={refundLabel}
-      description="Your registration was cancelled. Keep your payment reference and contact the event organizer for help with the refund." />;
+    return (
+      <PassiveState
+        icon={<Clock3 className="h-8 w-8" />}
+        title={refundLabel}
+        description="Your registration was cancelled. Keep your payment reference and contact the event organizer for help with the refund."
+      />
+    );
   }
 
   if (session.registrationStatus === "cancelled") {
@@ -504,21 +794,32 @@ export default function PaymentPage({ registrationId, initialSession, whatsappUr
   }
 
   if (session.providerStatus === "paid" && paymentPending) {
-    return <PassiveState icon={<Clock3 className="h-8 w-8" />} title="Payment received. Confirming registration"
-      description="We’ll keep checking. Keep your UPI reference and contact the organizer if confirmation is delayed. Please avoid a second payment." />;
+    return (
+      <PassiveState
+        icon={<Clock3 className="h-8 w-8" />}
+        title="Payment received. Confirming registration"
+        description="We’ll keep checking. Keep your UPI reference and contact the organizer if confirmation is delayed. Please avoid a second payment."
+      />
+    );
   }
 
   if (locallyExpired) {
     return (
       <PaymentShell>
         <div className="grid w-full items-stretch gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(400px,500px)] lg:gap-7">
-          <EventVisual expired session={session} reduceMotion={Boolean(reduceMotion)} />
+          <EventVisual
+            expired
+            session={session}
+            reduceMotion={Boolean(reduceMotion)}
+          />
           <section className="flex flex-col justify-center border-y border-black/12 py-8 text-center sm:py-10">
             <PaymentProgress />
             <Clock3 className="mx-auto mt-10 h-11 w-11 text-amber-500" />
             <h2 className="mt-5 text-2xl font-black">Payment window ended</h2>
             <p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-slate-600">
-              We’ll keep checking for payments already sent. If you paid, keep your UPI reference and contact the event organizer if confirmation is delayed. Please avoid a second payment.
+              We’ll keep checking for payments already sent. If you paid, keep
+              your UPI reference and contact the event organizer if confirmation
+              is delayed. Please avoid a second payment.
             </p>
           </section>
         </div>

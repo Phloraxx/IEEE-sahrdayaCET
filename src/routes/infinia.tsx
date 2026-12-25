@@ -1,3 +1,4 @@
+import {venues} from "@/features/infinia/venues";
 import { publicMeta } from "@/lib/public-meta";
 import { Launch } from "@/features/infinia/Launch";
 import { launch } from "@/lib/festival";
@@ -43,6 +44,7 @@ export const meta = () => [
 
 // The template is a script-free, repository-owned static import. No CMS, URL or
 // visitor input enters the HTML. Keep it stable while the router updates the dock.
+const template=markup.replace('<!--venueFallback-->',`<details id="directory"><summary class="campus-link">Floor directory</summary>${venues.map(v=>`<article id="block-${v.id}"><strong>${v.name}</strong>${v.floors.map(([f,r])=>`<p>${f} floor · ${r}</p>`).join('')}</article>`).join('')}</details>`);
 const Festival = memo(function Festival() {
   const page = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -60,7 +62,7 @@ const Festival = memo(function Festival() {
       <div
         className="infinia3"
         ref={page}
-        dangerouslySetInnerHTML={{ __html: markup }}
+        dangerouslySetInnerHTML={{ __html: template }}
       />
       <Launch host={page} />
     </>

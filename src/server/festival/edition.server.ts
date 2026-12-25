@@ -1,3 +1,4 @@
+import {pollingMode} from "@/server/payments/polling";
 import {
   bookingDay,
   passFeeINR,
@@ -154,8 +155,8 @@ export async function readiness(e: Edition, now: number) {
       Number(event.price) !== passFeeINR
     )
       missing.push(`Finance approval and ₹${passFeeINR} pass price`);
-    if (!paymentConfigured(getConfig()) || !webhookConfigured(getConfig()))
-      missing.push("Payment and webhook configuration");
+    if (!paymentConfigured(getConfig()) || (!pollingMode() && !webhookConfigured(getConfig())))
+      missing.push(pollingMode()?"Payment and polling configuration":"Payment and webhook configuration");
   }
   for (const section of ["Pass terms", "Eligibility"])
     if (!released.some((item) => item.section === section && item.copy.trim()))

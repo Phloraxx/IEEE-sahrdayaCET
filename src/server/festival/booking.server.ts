@@ -1,3 +1,4 @@
+import { memberFeeINR } from "./lineup.server";
 import { query } from "@/lib/db.server";
 import { participantTrack, readiness, type Edition } from "./edition.server";
 import { parseFormFields } from "@/server/public/event-mapper";
@@ -14,6 +15,7 @@ export async function offer(e: Edition, now: number) {
     .update(
       JSON.stringify([
         terms,
+        memberFeeINR,
         e.selection,
         event?.base_fee_paise,
         event?.date,
@@ -52,6 +54,7 @@ export async function offer(e: Edition, now: number) {
     full,
     capacity,
     occupied,
+    memberPrice: open ? memberFeeINR : null,
     terms: open ? terms : [],
     revision,
     deferred: e.selection === "deferred",

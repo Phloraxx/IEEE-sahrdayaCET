@@ -1,3 +1,5 @@
+import {Flight,FlightShell} from "./Flight";
+import {claimError,memberPattern} from "@/lib/festival-claim";
 import "@/features/ticket/journey.css";
 import {FestivalDraft} from './FestivalDraft';
 import type {readDraft} from '@/server/festival/draft.server';
@@ -251,6 +253,7 @@ export default function RegisterPage({ festival,draft:remoteDraft,owner,eventId,
   const [isIeeeMember, setIsIeeeMember] = useState(false);
   const [ieeeMembershipId, setIeeeMembershipId] = useState("");
   const [customFields, setCustomFields] = useState<Record<string, string>>({});
+  const [referral,setReferral]=useState("");
   const [workshop,choose]=useState(remoteDraft?.answers.workshop??'');
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [couponCode, setCouponCode] = useState("");
@@ -296,8 +299,8 @@ export default function RegisterPage({ festival,draft:remoteDraft,owner,eventId,
       setProgrammeCode(rememberedProgramme || (source.branch.trim() ? "OTHER" : ""));
       setBranch(rememberedProgramme && rememberedProgramme !== "OTHER" ? programmeLabel(rememberedProgramme) : source.branch);
       setSemester(normalizeSemester(source.semester) || source.semester);
-      setIsIeeeMember(source.isIeeeMember);
-      setIeeeMembershipId(source.ieeeMembershipId);
+      setIsIeeeMember(!festival&&source.isIeeeMember);
+      setIeeeMembershipId(festival?"":source.ieeeMembershipId);
       if (draft) setCustomFields((current) => ({ ...current, ...draft.customFields }));
       setMemoryReady(true);
     };
@@ -351,7 +354,7 @@ export default function RegisterPage({ festival,draft:remoteDraft,owner,eventId,
   };
 
   useEffect(() => {
-    if (!event || !user?.id || !event.isPaid) return;
+    if (festival || !event || !user?.id || !event.isPaid) return;
     const hasMemberPricing = event.ieeeMemberDiscountPercent > 0;
     if (!hasMemberPricing && !appliedCouponCode) {
       setPricingPreview(null);
@@ -466,6 +469,7 @@ export default function RegisterPage({ festival,draft:remoteDraft,owner,eventId,
     }
     if (event?.isPaid && couponCode.trim() && appliedCouponCode !== couponCode.trim().toUpperCase()) next.coupon = "Apply or clear the coupon code before continuing";
     if(festival&&!festival.deferred&&!festival.choices.some(t=>t.session_id===workshop&&t.used<t.capacity))next.workshop='Choose an available workshop';
+    if(festival&&claimError(ieeeMembershipId,referral))next.claim=claimError(ieeeMembershipId,referral);
     if (!acceptedTerms) next.terms = "Please confirm the information before continuing";
     setErrors(next);
     if (Object.keys(next).length) window.requestAnimationFrame(() => document.getElementById('registration-errors')?.focus());
@@ -522,7 +526,7 @@ export default function RegisterPage({ festival,draft:remoteDraft,owner,eventId,
       isIeeeMember,
       ieeeMembershipId: ieeeMembershipId.trim() || undefined,
       ...customFields,
-      ...(festival?{workshop:festival.deferred?'':workshop,termsRevision:acceptedTerms?festival.revision:'',quotePaise:pricingPreview?.finalFeePaise??Math.round(event.price*100)}:{}),
+      ...(festival?{workshop:festival.deferred?'':workshop,termsRevision:acceptedTerms?festival.revision:'',quotePaise:Math.round(rate*100),isIeeeMember:!!ieeeMembershipId,ieeeMembershipId,referralCode:referral}:{}),
     }));
     registerFetcher.submit(body, { method: "post" });
   };
@@ -551,6 +555,26 @@ export default function RegisterPage({ festival,draft:remoteDraft,owner,eventId,
   const effectiveAmount = pricingPreview?.amount ?? event.price;
   const effectivePaid = effectiveAmount > 0;
 
+  const identityFields=<>
+                      <label className="sm:col-span-2"><FieldLabel label="Full name *" complete={name.trim().length >= 2 && !errors.name} /><input id="registration-name" aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? "registration-name-error" : undefined} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" className={`${fieldClass} ${errors.name ? "border-rose-500" : ""}`} placeholder="Your full name" />{errors.name && <span id="registration-name-error" className="mt-1.5 block text-xs text-rose-600">{errors.name}</span>}</label>
+                      <label><FieldLabel label="Email" complete={Boolean(email)} /><input value={email} readOnly autoComplete="email" className={fieldClass} /><span className="mt-1 block text-[10px] text-black/58">From your signed-in account</span></label>
+                      <label><FieldLabel label="Phone *" complete={phone.replace(/\D/g, "").length >= 10 && !errors.phone} /><input id="registration-phone" aria-invalid={Boolean(errors.phone)} aria-describedby={errors.phone ? "registration-phone-error" : undefined} value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" inputMode="tel" autoComplete="tel" className={`${fieldClass} ${errors.phone ? "border-rose-500" : ""}`} placeholder="+91 98765 43210" />{errors.phone && <span id="registration-phone-error" className="mt-1.5 block text-xs text-rose-600">{errors.phone}</span>}</label>
+                      <label className="sm:col-span-2"><FieldLabel label="College or institution *" complete={college.trim().length >= 2 && !errors.college} /><input id="registration-college" aria-invalid={Boolean(errors.college)} aria-describedby={errors.college ? "registration-college-error" : undefined} value={college} onChange={(e) => setCollege(e.target.value)} autoComplete="organization" className={`${fieldClass} ${errors.college ? "border-rose-500" : ""}`} placeholder="Your college or institution" />{errors.college && <span id="registration-college-error" className="mt-1.5 block text-xs text-rose-600">{errors.college}</span>}</label>
+                      <AcademicSelectors event={event} programmeCode={programmeCode} branch={branch} semester={semester} onProgrammeCode={setProgrammeCode} onBranch={setBranch} onSemester={setSemester} errors={errors} /></>;
+  const additionalFields=<>                        {event.formFields.map((field) => (
+                          <div key={field.id}>
+                            {field.type !== "checkbox" && <label htmlFor={field.id}><FieldLabel label={`${field.label}${field.required ? " *" : ""}`} complete={Boolean(customFields[field.id]) && !errors[field.id]} /></label>}
+                            <DynamicField field={field} value={customFields[field.id] || ""} onChange={(value) => setCustomFields((current) => ({ ...current, [field.id]: value }))} error={errors[field.id]} />
+                            {errors[field.id] && <p className="mt-1.5 text-xs text-rose-600">{errors[field.id]}</p>}
+                          </div>
+                        ))}</>;
+  const rate=festival?.memberPrice&&memberPattern.test(ieeeMembershipId)?festival.memberPrice:event.price;
+  if(festival){
+    if(!user)return <FlightShell><section><small>INFINIA 3.0 · 16–17 JAN 2027</small><h1>Come aboard.</h1><p>Sign in to save your progress and keep your pass with you.</p><a className="depart" href={`/auth/google?next=${encodeURIComponent(`/register/${eventId}`)}`}>Sign in with Google <ArrowRight/></a></section></FlightShell>;
+    if(registrationState?.found)return <FlightShell><div className="returning"><StatusCard event={event} state={registrationState}/><a href="/my-infinia">My INFINIA →</a></div></FlightShell>;
+    if(action==="closed")return <FlightShell><section><h1>{waitlistState?.state?.status==='waiting'?"You’re in line.":capacityFull?"All seats taken.":"Registration closed."}</h1>{capacityFull&&event.waitlistEnabled&&(waitlistState?.state?.status==='waiting'?<button className="depart" disabled={waitlistBusy} onClick={handleLeaveWaitlist}>Leave waitlist</button>:<><div className="flightFields"><AcademicSelectors event={event} programmeCode={programmeCode} branch={branch} semester={semester} onProgrammeCode={setProgrammeCode} onBranch={setBranch} onSemester={setSemester}/></div><button className="depart" disabled={waitlistBusy} onClick={handleJoinWaitlist}>Join waitlist</button></>)}</section></FlightShell>;
+    return <Flight key={festival.revision} booking={festival} details={<>{hasWaitlistOffer&&<p>Reserved until {istInput(waitlistState?.state?.offerExpiresAt||'')} IST</p>}<p>Two days at Sahrdaya. One workshop. Let’s start with your details.</p><div className="flightFields">{identityFields}{additionalFields}</div></>} draft={<div className="draftLine">{memoryReady&&user&&<FestivalDraft key={`${user.id}:${event.id}`} draft={remoteDraft??null} owner={user.id} eventId={event.id} answers={{college,branch:programmeCode && programmeCode!=="OTHER"?programmeLabel(programmeCode):branch,semester,workshop}}/>}</div>} workshop={workshop} choose={choose} identity={name.trim()} rate={rate} member={ieeeMembershipId} onID={setIeeeMembershipId} referral={referral} onReferral={setReferral} accepted={acceptedTerms} onAccept={setAcceptedTerms} busy={submitting} errors={errors} failure={submitError} submit={handleSubmit}/>;
+  }
   return (
     <div className="min-h-dvh journey-paper selection:bg-[#00629B] selection:text-white">
       <header className="border-b border-black/12">
@@ -613,7 +637,7 @@ export default function RegisterPage({ festival,draft:remoteDraft,owner,eventId,
                 <h2 className="mt-3 text-4xl font-semibold tracking-[-0.055em]">Sign in once.</h2>
                 <p className="mt-3 max-w-xl text-sm leading-6 text-black/58">Your account keeps the registration, payment and ticket tied to you and prevents duplicate registrations.</p>
                 <RegistrationPolicies refundPolicy={event.refundPolicy} />
-                <button type="button" onClick={()=>{if(festival)window.location.assign(`/auth/google?next=${encodeURIComponent(`/register/${eventId}`)}`);else void signIn();}} className="group mt-7 inline-flex items-center gap-3 border-y border-[#00629B] py-4 text-lg font-bold text-[#00629B]">Sign in with Google <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" /></button>
+                <button type="button" onClick={()=>{void signIn();}} className="group mt-7 inline-flex items-center gap-3 border-y border-[#00629B] py-4 text-lg font-bold text-[#00629B]">Sign in with Google <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" /></button>
               </motion.div>
             ) : registrationState?.found ? (
               <StatusCard event={event} state={registrationState} />
@@ -661,11 +685,7 @@ export default function RegisterPage({ festival,draft:remoteDraft,owner,eventId,
                       <h2 className="mt-3 text-2xl font-semibold tracking-[-0.04em]">Your details</h2>
                     </div>
                     <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
-                      <label className="sm:col-span-2"><FieldLabel label="Full name *" complete={name.trim().length >= 2 && !errors.name} /><input id="registration-name" aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? "registration-name-error" : undefined} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" className={`${fieldClass} ${errors.name ? "border-rose-500" : ""}`} placeholder="Your full name" />{errors.name && <span id="registration-name-error" className="mt-1.5 block text-xs text-rose-600">{errors.name}</span>}</label>
-                      <label><FieldLabel label="Email" complete={Boolean(email)} /><input value={email} readOnly autoComplete="email" className={fieldClass} /><span className="mt-1 block text-[10px] text-black/58">From your signed-in account</span></label>
-                      <label><FieldLabel label="Phone *" complete={phone.replace(/\D/g, "").length >= 10 && !errors.phone} /><input id="registration-phone" aria-invalid={Boolean(errors.phone)} aria-describedby={errors.phone ? "registration-phone-error" : undefined} value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" inputMode="tel" autoComplete="tel" className={`${fieldClass} ${errors.phone ? "border-rose-500" : ""}`} placeholder="+91 98765 43210" />{errors.phone && <span id="registration-phone-error" className="mt-1.5 block text-xs text-rose-600">{errors.phone}</span>}</label>
-                      <label className="sm:col-span-2"><FieldLabel label="College or institution *" complete={college.trim().length >= 2 && !errors.college} /><input id="registration-college" aria-invalid={Boolean(errors.college)} aria-describedby={errors.college ? "registration-college-error" : undefined} value={college} onChange={(e) => setCollege(e.target.value)} autoComplete="organization" className={`${fieldClass} ${errors.college ? "border-rose-500" : ""}`} placeholder="Your college or institution" />{errors.college && <span id="registration-college-error" className="mt-1.5 block text-xs text-rose-600">{errors.college}</span>}</label>
-                      <AcademicSelectors event={event} programmeCode={programmeCode} branch={branch} semester={semester} onProgrammeCode={setProgrammeCode} onBranch={setBranch} onSemester={setSemester} errors={errors} />
+                      {identityFields}
                     </div>
                   </div>
 
@@ -688,13 +708,7 @@ export default function RegisterPage({ festival,draft:remoteDraft,owner,eventId,
                         <h2 className="mt-3 text-2xl font-semibold tracking-[-0.04em]">Event questions</h2>
                       </div>
                       <div className="space-y-7">
-                        {event.formFields.map((field) => (
-                          <div key={field.id}>
-                            {field.type !== "checkbox" && <label htmlFor={field.id}><FieldLabel label={`${field.label}${field.required ? " *" : ""}`} complete={Boolean(customFields[field.id]) && !errors[field.id]} /></label>}
-                            <DynamicField field={field} value={customFields[field.id] || ""} onChange={(value) => setCustomFields((current) => ({ ...current, [field.id]: value }))} error={errors[field.id]} />
-                            {errors[field.id] && <p className="mt-1.5 text-xs text-rose-600">{errors[field.id]}</p>}
-                          </div>
-                        ))}
+                        {additionalFields}
                       </div>
                     </div>
                   </section>
@@ -746,17 +760,10 @@ export default function RegisterPage({ festival,draft:remoteDraft,owner,eventId,
                           )}
                         </div>
                       )}
-                      {festival&&<section className="mb-6 space-y-4">
-                      {memoryReady&&user&&<FestivalDraft key={`${user.id}:${event.id}`} draft={remoteDraft??null} owner={user.id} eventId={event.id} answers={{college,branch:programmeCode && programmeCode!=="OTHER"?programmeLabel(programmeCode):branch,semester,workshop}}/>}
-                      <h3 className="font-bold">INFINIA pass</h3>
-                      {festival.terms.map((text,i)=><p className="whitespace-pre-line text-sm" key={i}>{text}</p>)}
-                      {festival.deferred?<p>Workshop selection comes later. This pass does not guarantee a particular workshop.</p>:<fieldset><legend className="font-bold">Choose one workshop</legend><p className="mt-2 text-sm font-medium">Your choice is final once you register. {festival.choices[0]?.starts_at ? null : "Rooms and timings will be announced later."}</p>{festival.choices.map(t=><label key={t.session_id} className="my-3 block rounded-xl border p-4"><input type="radio" name="workshop" checked={workshop===t.session_id} onChange={()=>choose(t.session_id)} disabled={t.used>=t.capacity}/> {t.title} • {t.used>=t.capacity?'Full':`${t.capacity-t.used} left`}<span className="block text-sm">{t.starts_at ? `${istInput(t.starts_at).replace('T',' ')} IST · ${t.venue} · ` : ''}{t.instructor} · {t.prerequisites}</span></label>)}</fieldset>}
-                      </section>}
                       <div className="mb-5 rounded-2xl bg-[#eff7fc] p-5 text-sm text-slate-800">
                         <p className="font-mono text-xs font-bold uppercase tracking-wider text-ieee-blue">Review your booking</p>
                         <p className="mt-3 text-lg font-semibold leading-tight">{event.title}</p>
                         <p className="mt-2">{name.trim() || "Enter your name above"}</p>
-                        {festival && !festival.deferred && <p>{festival.choices.find(t=>t.session_id===workshop)?.title || "Choose a workshop above"}</p>}
                         <div className="mt-4 flex justify-between gap-2 border-t border-dashed border-sky-900/25 pt-3 font-bold" aria-live="polite"><span>Registration fee</span><span>{effectivePaid ? `₹${effectiveAmount}` : "Free"}</span></div>
                         {effectivePaid && <p className="mt-2 text-xs leading-5">Your exact UPI total, including the payment matching adjustment, appears at checkout. Don’t send money yet.</p>}
                       </div>

@@ -1,3 +1,4 @@
+import {pollingMode,pollingReady,pollingWire} from "./polling";
 /**
  * PayGate v4 integration — TypeScript port of the legacy helper.
  *
@@ -168,7 +169,7 @@ export function statusReadEnabled(config: { url?: string; apiKey?: string }): bo
  */
 export function paymentConfigured(config: PayGateConfig): boolean {
 	const ready = Boolean(config.url && config.apiKey.length >= 32);
-	if (!ready) return false;
+	if (!ready || (pollingMode() && (!config.statusRead || !pollingReady(config.url)))) return false;
 	return config.production ? true : config.sandbox;
 }
 
@@ -180,7 +181,7 @@ export function paymentConfigured(config: PayGateConfig): boolean {
  * only thing that makes a callback trustworthy.
  */
 export function webhookConfigured(config: PayGateConfig): boolean {
-	if (config.webhookSecret.length < 32) return false;
+	if (pollingMode() || config.webhookSecret.length < 32) return false;
 	return paymentConfigured(config) || Boolean(config.production && config.url);
 }
 
@@ -383,7 +384,7 @@ export function validateProviderPayment(
 	// matched to this session.
 	const delta = payment.payableAmountPaise - payment.requestedAmountPaise;
 	// Six consecutive buckets, each with 99 non-whole-rupee values.
-	const validFingerprint = delta >= 1 && delta <= 599 && delta % 100 !== 0;
+	const validFingerprint = delta >= 1 && (pollingMode() ? payment.payableAmountPaise <= 100000099 : delta <= 599) && delta % 100 !== 0;
 	if (!Number.isSafeInteger(payment.payableAmountPaise) || !validFingerprint) {
 		return { ok: false, error: "PayGate returned an invalid verification amount" };
 	}
@@ -522,7 +523,7 @@ export async function readProviderPayment(
 		const response = await fetchImpl(
 			`${config.url}${PAYGATE_STATUS_PATH}/${encodeURIComponent(id)}`,
 			{
-				method: "GET",
+				method: "GET",redirect:"error",
 				headers: {
 					Accept: "application/json",
 					Authorization: `Bearer ${config.apiKey}`,
@@ -551,6 +552,7 @@ export async function readProviderPayment(
 			};
 		}
 
+		if (pollingMode()) raw = pollingWire(raw,deploymentNamespace(),options.registrationId??"",id);
 		const payment = normalizeProviderPayment(raw);
 		if (!payment) return { kind: "invalid", error: "PayGate returned an invalid payment response" };
 		// `late` is a webhook-only concept; a status read never carries it.

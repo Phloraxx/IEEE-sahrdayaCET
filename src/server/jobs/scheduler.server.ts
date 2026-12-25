@@ -1,3 +1,4 @@
+import {pollingMode} from "../payments/polling";
 /**
  * In-process job runner.
  *
@@ -240,6 +241,15 @@ async function tick(): Promise<void> {
 }
 
 /** Begin ticking. Safe to call more than once; only the first call starts. */
+let pollingTimer:ReturnType<typeof setTimeout>|undefined;
+let inFlight:Promise<void>|undefined;
+function scheduleProvider(){
+ if(!pollingMode()||!state().enabled||state().stopping)return;
+ pollingTimer=setTimeout(()=>{
+  inFlight=reconcileExpiredRegistrations({pollIntervalMs:3000,pollLimit:120,pollBudgetMs:2900}).then(()=>undefined).catch(()=>log('Payment sync delayed')).finally(scheduleProvider);
+ },2900+Math.random()*200);
+ pollingTimer.unref();
+}
 export function startScheduler(): void {
 	if (!jobsEnabled()) return;
 	const current = state();
@@ -248,6 +258,7 @@ export function startScheduler(): void {
 	current.enabled = true;
 	current.stopping = false;
 	current.startedAt = new Date().toISOString();
+	scheduleProvider();
 
 	log("scheduler started", {
 		mailBatch: MAIL_BATCH,
@@ -299,6 +310,7 @@ function publishShutdownHook(): void {
 export async function stopScheduler(): Promise<void> {
 	const current = state();
 	current.stopping = true;
+	clearTimeout(pollingTimer); await inFlight;
 	if (current.timer) clearTimeout(current.timer);
 	current.timer = null;
 	current.enabled = false;

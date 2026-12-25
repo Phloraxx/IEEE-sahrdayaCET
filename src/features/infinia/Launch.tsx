@@ -79,6 +79,7 @@ function Tracks({
 // Enhance the static poster without replacing its game canvases, dialogs or focus.
 export function Launch({ host }: { host: RefObject<HTMLDivElement | null> }) {
   const { action, workshops, notice, mode, workshopState } = useFestival(true);
+  const quiet = useReducedMotion();
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [atlas, setAtlas] = useState<HTMLElement | null>(null);
   const [visible, setVisible] = useState(false);
@@ -131,7 +132,7 @@ export function Launch({ host }: { host: RefObject<HTMLDivElement | null> }) {
         : past
           ? "/my-infinia"
           : mode === "live"
-            ? "/infinia/campus"
+            ? "/infinia#campus"
             : launch.calendar
       : action.href;
     const label = fallback
@@ -189,29 +190,37 @@ export function Launch({ host }: { host: RefObject<HTMLDivElement | null> }) {
   }, [action, notice, host, released, mode, workshopState, soon]);
   return (
     <>
-      {visible && slot &&
+      {visible &&
+        slot &&
         createPortal(
           released ? (
             <Tracks list={workshops} action={action} />
           ) : soon ? (
             <ol className="labPosters">
               {Array.from({ length: launch.workshops }, (_, i) => (
-                <li key={i}>
-                  <img
-                    loading="lazy"
-                    src="/media/infinia/3/portal.jpg"
-                    width="378"
-                    height="378"
-                    alt="Coming soon"
-                  />
+                <motion.li
+                  key={i}
+                  initial={quiet ? false : { y: 8, opacity: 0 }}
+                  animate={{ y: 0, opacity: 1 }}
+                  transition={{ delay: quiet ? 0 : i * 0.045 }}
+                >
+                  <div className="crt">
+                    <div>
+                      <i
+                        aria-hidden="true"
+                        style={{ backgroundPosition: `${20 * i}% center` }}
+                      />
+                      <strong>Coming soon</strong>
+                    </div>
+                  </div>
                   <span>Track 0{i + 1}</span>
-                </li>
+                </motion.li>
               ))}
             </ol>
           ) : null,
           slot,
         )}
-      {atlas && createPortal(<CampusAtlas embedded />, atlas)}
+      {atlas && createPortal(<CampusAtlas />, atlas)}
     </>
   );
 }

@@ -87,5 +87,5 @@ export function venueUrl(place: string) {
       : explicit.length === 1
         ? explicit[0]
         : undefined;
-  return `/infinia/campus${v ? `#block-${v.id}` : ""}`;
+  return `/infinia${v ? `#block-${v.id}` : "#campus"}`;
 }

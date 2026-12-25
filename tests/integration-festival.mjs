@@ -575,22 +575,21 @@ try {
   await query(
     `INSERT INTO coupons(id,event_id,society_id,code,discount_percent,max_uses,is_active) VALUES('test','test','test','ONLYONE',10,1,1)`,
   );
-  const discounted = await Promise.all(
-    [501, 502].map((i) =>
-      createRegistration({
-        ...claim(i),
-        couponCode: "ONLYONE",
-        formResponses: { ...claim(i).formResponses, quotePaise: 144000 },
-      }),
-    ),
-  );
-  assert.equal(
-    discounted.filter((x) => x.ok).length,
-    1,
-    JSON.stringify(discounted),
-  );
-  assert.equal((await row("SELECT used_count FROM coupons")).used_count, 1);
-  const delayed = await createRegistration(claim(503));
+  // A referral attributes the pass, but cannot stack a coupon on either fare.
+  const declared = i => ({ ...claim(i), formResponses:{...claim(i).formResponses,quotePaise:140000,ieeeMembershipId:'012345678',referralCode:'PIP-26'} });
+  for(const change of [{ieeeMembershipId:'bad'}, {referralCode:'**'}, {quotePaise:160000}, {ieeeMembershipId:''}]){
+    const candidate=declared(501);Object.assign(candidate.formResponses,change);
+    assert.equal((await createRegistration(candidate)).ok,false);
+  }
+  assert.equal((await createRegistration({...declared(501),couponCode:'ONLYONE'})).ok,false);
+  assert.equal((await row('SELECT used_count FROM coupons')).used_count,0);
+  const discounted=await Promise.all([501,502].map(i=>createRegistration(declared(i))));
+  assert.equal(discounted.filter(x=>x.ok).length,1, JSON.stringify(discounted));
+  assert.equal(discounted.find(x=>!x.ok)?.code,'MEMBER_CLAIM_CONFLICT');
+  const member=await row(`SELECT final_fee_paise, discount_paise, json_extract(form_responses,'$.referralCode') ref FROM registrations WHERE ieee_member_id='012345678'`);
+  assert.equal(member.final_fee_paise,140000);assert.equal(member.discount_paise,20000);assert.equal(member.ref,'PIP-26');
+  const friend=claim(503); friend.formResponses.referralCode='PIP-26';
+  const delayed = await createRegistration(friend);
   assert(delayed.ok);
   const late = await startPayment(
     delayed.registrationId,
@@ -663,7 +662,7 @@ try {
   assert(!(await createRegistration(claim(505))).ok);
   console.log("PASS: QR state under pause, offer expiry and next promotion");
   console.log(
-    "PASS: block waitlist, reserved offer claim, final workshop choice, single-use coupon, late payment after reuse",
+    "PASS: block waitlist, reserved offer claim, final workshop choice, one ID per member pass and referral attribution, late payment after reuse",
   );
 } finally {
   mock.timers.reset();
