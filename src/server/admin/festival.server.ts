@@ -1,3 +1,6 @@
+import { lineup } from "@/server/festival/lineup.server";
+import { prepare, linkableEvents } from "./prepare-infinia.server";
+import { launch } from "@/lib/festival";
 import { query, withTransaction } from "@/lib/db.server";
 import { edition, instant, modes, type Transition } from "@/lib/festival";
 import {
@@ -74,7 +77,11 @@ export async function dashboard(now = Date.now()) {
 function reject(message: string): never {
   return fail(409, "FESTIVAL_CHANGE", message);
 }
-export async function editFestival(actor: string, form: FormData) {
+export async function editFestival(
+  actor: string,
+  form: FormData,
+  source = lineup,
+) {
   const value = (key: string) => String(form.get(key) ?? "").trim();
   const required = (key: string, max = 200) => {
     const text = value(key);
@@ -102,6 +109,7 @@ export async function editFestival(actor: string, form: FormData) {
         const id = required("event");
         if (
           before.event_id ||
+          !(await linkableEvents()).some((row) => row.id === id) ||
           !(
             await query(
               `SELECT id FROM events WHERE id=? AND is_deleted=0 AND status='draft' AND registration_open=0`,
@@ -115,6 +123,11 @@ export async function editFestival(actor: string, form: FormData) {
           edition,
         ]);
         note = id;
+        break;
+      }
+      case "prepare": {
+        ({ prior, detail } = await prepare(before, actor, iso, source));
+        note = "Approved pass details and six 50-seat workshops";
         break;
       }
       case "schedule": {
@@ -168,8 +181,7 @@ export async function editFestival(actor: string, form: FormData) {
       }
       case "policy": {
         const policy = value("selection");
-        if (!["required", "deferred"].includes(policy))
-          reject("Choose a workshop policy.");
+        if (policy !== "required") reject("Choose a workshop policy.");
         const until = value("cutoff") ? date("cutoff") : null;
         await query(
           "UPDATE festival_editions SET selection=?,switch_until=? WHERE id=?",
@@ -200,8 +212,8 @@ export async function editFestival(actor: string, form: FormData) {
           !(Date.parse(session.ends_at) > Date.parse(session.starts_at))
         )
           reject("Set the session room and times first.");
-        if (!Number.isSafeInteger(cap) || cap < 1 || cap < (current?.used ?? 0))
-          reject("Capacity must cover existing assignments.");
+        if (cap !== launch.seats || cap < (current?.used ?? 0))
+          reject("Each workshop must have exactly 50 seats.");
         const released = Number(value("release") === "yes");
         if (current?.used && !released)
           reject(

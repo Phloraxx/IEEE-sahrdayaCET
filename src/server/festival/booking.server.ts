@@ -1,3 +1,4 @@
+import { launch } from "@/lib/festival";
 import { query, withTransaction } from "@/lib/db.server";
 import {
   getEdition,
@@ -59,10 +60,10 @@ export async function offer(e: Edition, now: number) {
     full,
     capacity,
     occupied,
-    terms,
+    terms: open ? terms : [],
     revision,
     deferred: e.selection === "deferred",
-    choices: e.selection === "required" ? available : [],
+    choices: open && e.selection === "required" ? available : [],
   };
 }
 export async function verifyBooking(
@@ -161,6 +162,7 @@ export async function switchTrack(
     if (
       !target ||
       !readyTrack(target) ||
+      target.capacity !== launch.seats ||
       target.used >= target.capacity ||
       !(Date.parse(target.starts_at) > now) ||
       (old && !(Date.parse(old.starts_at) > now))

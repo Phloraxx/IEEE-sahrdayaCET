@@ -9,12 +9,7 @@ import { effects } from "./effects";
 
 export function mountFestival(host, signal) {
   const { schedule, unschedule, after, track, listen } = lifetime(signal);
-  let showOpening = !matchMedia("(prefers-reduced-motion:reduce)").matches && !location.hash;
-  try {
-    if (sessionStorage.getItem("infinia-intro")) showOpening = false;
-    if (showOpening) sessionStorage.setItem("infinia-intro", "seen");
-  } catch {}
-  if (showOpening) host.classList.add("intro");
+  // Never gate a ticket, deep link or first visit on a cinematic. Replay is opt-in.
   function panorama(c, night, t) {
     let seed = 1781;
     const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -534,7 +529,6 @@ export function mountFestival(host, signal) {
     if (e.key === "Escape" || e.key === "Tab") cancel();
   });
   gate.addEventListener("click", () => {
-    showOpening = false;
     cancel();
   });
   function spaceman(c, x, y, u, flip = 1) {
@@ -677,7 +671,6 @@ export function mountFestival(host, signal) {
   });
   scenes();
   story();
-  if (showOpening) intro();
   const lab = $("#workshop"),
     screen = $("#machine").getContext("2d"),
     hands = $("#hands"),
@@ -872,33 +865,37 @@ export function mountFestival(host, signal) {
 
   // Festival preview, planner and arcade
 
-  // Keep the eight stable positions: the local flight plan saves day + index, not titles.
+  // Stable identities travel with sessions. The v1 position map is frozen for existing plans.
   const days = [
     [
-      ["Morning", "Meet your crew", "Who would you build something with? Start with someone from another department."],
-      ["Afternoon", "Society zones", "Follow a circuit, question a design or try a tool you’ve never used before."],
-      ["Evening", "Student stage", 'Find a spot near the front. <a href="#live" class="plain">See the stage</a>'],
-      ["Late night", "Games after dark", 'Ready for a practice round? <a class="plain" href="#arcade">Play Star Catch</a>'],
+      ["crew", "Morning", "Meet your crew", "Who would you build something with? Start with someone from another department."],
+      ["societies", "Afternoon", "Society zones", "Follow a circuit, question a design or try a tool you’ve never used before."],
+      ["stage", "Evening", "Student stage", 'Find a spot near the front. <a href="#live" class="plain">See the stage</a>'],
+      ["games", "Late night", "Games after dark", 'Ready for a practice round? <a class="plain" href="#arcade">Play Star Catch</a>'],
     ],
     [
-      ["Morning", "Tech talks", 'What would you ask the people behind the technology you use every day? <a href="#live" class="plain">Visit the stage</a>'],
-      ["Morning", "Hands-on workshops", 'What would you like to build? <a href="#workshop" class="plain">Visit the lab</a>'],
-      ["Afternoon", "Project exhibition", "Look inside a prototype. Ask its makers what broke first and what they’d change next."],
-      ["Finale", "Closing performances", "One last stop at the stage with the people you met along the way."],
+      ["talks", "Morning", "Tech talks", 'What would you ask the people behind the technology you use every day? <a href="#live" class="plain">Visit the stage</a>'],
+      ["lab", "Morning", "Hands-on workshops", 'What would you like to build? <a href="#workshop" class="plain">Visit the lab</a>'],
+      ["projects", "Afternoon", "Project exhibition", "Look inside a prototype. Ask its makers what broke first and what they’d change next."],
+      ["finale", "Finale", "Closing performances", "One last stop at the stage with the people you met along the way."],
     ],
   ];
-  const cacheKey = "ieee-infinia-3-flight-v1",
+  const oldIds = new Map(Object.entries({'0-0': 'crew', '0-1': 'societies', '0-2': 'stage', '0-3': 'games', '1-0': 'talks', '1-1': 'lab', '1-2': 'projects', '1-3': 'finale'}));
+  const cacheKey = "ieee-infinia-3-flight-v2",
     route = $("#itinerary"),
     art = $("#routeCanvas"),
     passenger = $("#traveler");
   const shortlist = new Set(),
     badges = new Set();
   const sessions = days.flatMap((day, i) =>
-    day.map(([when, title], n) => ({ id: `${i}-${n}`, day: i, title, when })),
+    day.map(([id, when, title]) => ({ id, day: i, title, when })),
   );
   function fromLocal() {
     try {
-      const v = JSON.parse(localStorage.getItem(cacheKey) || "{}");
+      const v = JSON.parse(localStorage.getItem(cacheKey) || localStorage.getItem("ieee-infinia-3-flight-v1") || "{}");
+      if (Array.isArray(v.ids)) {
+        v.ids = v.ids.map(id => oldIds.get(id) || id);
+      }
       for (const item of sessions) if (v.ids?.includes(item.id)) shortlist.add(item.id);
       for (const stamp of ["room", "stars"]) if (v.stamps?.includes(stamp)) badges.add(stamp);
     } catch {}
@@ -938,7 +935,7 @@ export function mountFestival(host, signal) {
       "aria-label",
       "My plan, " + shortlist.size + (shortlist.size === 1 ? " saved session" : " saved sessions"),
     );
-    const inPlan = shortlist.has("1-1");
+    const inPlan = shortlist.has("lab");
     $("#saveLab").setAttribute("aria-pressed", inPlan);
     $("#saveLab").textContent = inPlan ? "Remove from plan" : "Save to my plan";
     $("#workshopNote").textContent = inPlan
@@ -1230,7 +1227,7 @@ export function mountFestival(host, signal) {
     );
   }
   (() => {
-    $("#saveLab").onclick = () => toggleSession("1-1");
+    $("#saveLab").onclick = () => toggleSession("lab");
     function change(el) {
       if (!stopped && !reduced.matches)
         el.animate(
@@ -1286,7 +1283,7 @@ export function mountFestival(host, signal) {
       }
       c.clearRect(0, 0, 48, 44);
       switch (id) {
-        case "0-0": // passes
+        case "crew": // passes
           r(12, 4, 3, 7, V);
           r(30, 4, 3, 7, V);
           for (let i = 0; i < 6; i++) {
@@ -1305,7 +1302,7 @@ export function mountFestival(host, signal) {
           r(23, 29, 7, 1, P);
           r(23, 32, 9, 1, P);
           break;
-        case "0-1": // integrated circuit
+        case "societies": // integrated circuit
           for (let j = 8; j <= 36; j += 4) {
             r(j, 2, 2, 39, V);
             r(3, j - 1, 41, 2, V);
@@ -1321,7 +1318,7 @@ export function mountFestival(host, signal) {
           r(24, 26, 7, 2, V);
           pix(36, 7, 2, F);
           break;
-        case "0-2": // headphones
+        case "stage": // headphones
           disk(23, 22, 18, V);
           disk(23, 22, 15, B);
           r(3, 23, 41, 19, B);
@@ -1336,7 +1333,7 @@ export function mountFestival(host, signal) {
           r(23, 14, 8, 3, V);
           disk(21, 27, 3, A);
           break;
-        case "0-3": // controller
+        case "games": // controller
           r(7, 11, 34, 20, V);
           r(5, 15, 38, 17, A);
           r(3, 21, 42, 13, H);
@@ -1353,7 +1350,7 @@ export function mountFestival(host, signal) {
           pix(37, 18, 2, F);
           r(19, 23, 6, 2, P);
           break;
-        case "1-0": // driver assist
+        case "talks": // driver assist
           r(6, 22, 36, 12, A);
           r(10, 16, 28, 10, V);
           r(14, 11, 20, 8, H);
@@ -1368,7 +1365,7 @@ export function mountFestival(host, signal) {
             r(20 - i * 2, 8 - i * 2, 8 + i * 4, 1, V);
           }
           break;
-        case "1-1": // terminal
+        case "lab": // terminal
           monitor(6, 4, 36, 27);
           for (let k = 0; k < 3; k++) {
             r(14 + k * 3, 11 + k * 2, 3, 2, V);
@@ -1378,7 +1375,7 @@ export function mountFestival(host, signal) {
           r(4, 38, 40, 2, V);
           r(6, 36, 36, 2, H);
           break;
-        case "1-2": // expo bot
+        case "projects": // expo bot
           r(22, 6, 3, 9, V);
           disk(23, 6, 3, A);
           pix(22, 4, 2, F);
@@ -1393,7 +1390,7 @@ export function mountFestival(host, signal) {
           r(15, 33, 18, 3, V);
           r(10, 36, 28, 4, H);
           break;
-        case "1-3": // microphone
+        case "finale": // microphone
           for (let j = 0; j < 19; j++) r(5 + j, 34 - j, 8, 5, j % 4 ? V : A);
           disk(30, 14, 11, P);
           disk(30, 13, 10, A);
@@ -1408,8 +1405,8 @@ export function mountFestival(host, signal) {
       }
     }
     function mountCard(day, n) {
-      const s = sessions[day * 4 + n],
-        [time, title, copy] = days[day][n],
+      const s = sessions.find(entry => entry.id === days[day][n][0]),
+        [,time, title, copy] = days[day][n],
         card = document.createElement("article");
       card.className = "session";
       card.id = "session-" + s.id;
@@ -1458,7 +1455,7 @@ export function mountFestival(host, signal) {
       let chosen;
       for (let i = 0; i < 4 && !chosen; i++) {
         const index = order[pickSequence[currentDay]++ % 4];
-        chosen = available.find((s) => s.id === currentDay + "-" + index);
+        chosen = available.find((s) => s.id === days[currentDay][index][0]);
       }
       suggestion = chosen.id;
       for (const el of host.querySelectorAll(".session"))

@@ -1,3 +1,5 @@
+import { venues } from "@/features/infinia/venues";
+
 export type Destination = {
   title: string;
   href: string;
@@ -21,13 +23,26 @@ export const commands: Destination[] = [
     title: "INFINIA 3.0",
     href: "/infinia",
     section: "Tech fest",
-    aliases: "festival artists speakers",
+    aliases:
+      "festival artists speakers registration register 16 17 January 2027 30 December 2026",
   },
   {
     title: "My INFINIA",
     href: "/my-infinia",
     section: "Account",
-    aliases: "pass schedule workshop",
+    aliases: "pass schedule ticket receipt QR",
+  },
+  {
+    title: "INFINIA workshops",
+    href: "/infinia#workshop",
+    section: "Tech fest",
+    aliases: "tracks hands-on 17 January 2027",
+  },
+  {
+    title: "Campus map · INFINIA",
+    href: "/infinia/campus",
+    section: "Campus guide",
+    aliases: "floor directory find room Kodakara",
   },
   { title: "Verify a certificate", href: "/verify", section: "Credentials" },
   {
@@ -86,6 +101,12 @@ export const commands: Destination[] = [
   { title: "Privacy policy", href: "/privacy-policy", section: "Help" },
   { title: "About the branch", href: "/about", section: "Branch" },
   { title: "Home", href: "/", section: "Branch" },
+  ...venues.map((v) => ({
+    title: `${v.name} · ${v.id}`,
+    href: `/infinia/campus#block-${v.id}`,
+    section: "Campus guide",
+    aliases: `room ${v.floors.flat().join(" ")}`,
+  })),
 ];
 function fold(s: string) {
   return s

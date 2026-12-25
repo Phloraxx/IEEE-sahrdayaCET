@@ -4,13 +4,29 @@ import { Link } from "react-router";
 import { useAuth } from "@/lib/auth-context";
 import { explore, type Mode } from "@/lib/festival";
 
-type Snapshot = { action: typeof explore; mode: Mode };
+export type Workshop = {
+  id: string;
+  title: string;
+  instructor: string;
+  prerequisites: string;
+  venue: string;
+  start: string;
+  end: string;
+  left: number;
+};
+type Snapshot = {
+  action: typeof explore;
+  mode: Mode;
+  workshops?: Workshop[];
+  notice?: string;
+  workshopState?: "soon" | "open" | "paused" | "closed" | "ended" | "offline";
+};
 const initial: Snapshot = { action: explore, mode: "teaser" };
-export function FestivalAction() {
+export function useFestival(guide = false) {
   const { status, user } = useAuth();
   const identity = user?.id ?? status;
   const [current, set] = useState<{ key: string; data: Snapshot }>();
-  const key = identity;
+  const key = `${identity}:${guide}`;
   useEffect(() => {
     if (status === "loading") return;
     let controller: AbortController;
@@ -20,16 +36,27 @@ export function FestivalAction() {
       controller = new AbortController();
       const { signal } = controller;
       try {
-        const response = await fetch("/api/session?festival=3", {
-          cache: "no-store",
-          signal,
-        });
+        const response = await fetch(
+          guide ? "/api/session?festival=3&guide=1" : "/api/session?festival=3",
+          {
+            cache: "no-store",
+            signal,
+          },
+        );
         if (!response.ok) throw new Error();
         const data = await response.json();
         if (!signal.aborted)
           set({ key, data: data.owner === identity ? data : initial });
       } catch {
-        if (!signal.aborted) set({ key, data: initial });
+        if (!signal.aborted)
+          set({
+            key,
+            data: {
+              ...initial,
+              notice: "Cannot check registration right now. Please refresh.",
+              workshopState: "offline",
+            },
+          });
       }
     }
     void refresh();
@@ -40,8 +67,11 @@ export function FestivalAction() {
       document.removeEventListener("visibilitychange", refresh);
       window.clearInterval(timer);
     };
-  }, [identity, key, status]);
-  const { action, mode } = current?.key === key ? current.data : initial;
+  }, [identity, key, status, guide]);
+  return current?.key === key ? current.data : initial;
+}
+export function FestivalAction() {
+  const { action, mode } = useFestival();
   if (mode === "archived") return null;
   return (
     <div className="relative z-10 -mt-3 max-w-full text-center [@media(max-height:480px)]:hidden">

@@ -84,6 +84,7 @@ export default [
     index("routes/index.tsx"),
     route("events", "routes/events.tsx"),
     route("infinia", "routes/infinia.tsx"),
+    route("infinia/campus", "routes/infinia.campus.tsx"),
     route("infinia/:year", "routes/infinia.$year.tsx"),
     route("societies", "routes/societies.tsx"),
   ]),
