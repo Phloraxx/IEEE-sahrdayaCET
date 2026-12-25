@@ -1,4 +1,10 @@
-import { clock, getEdition, readiness } from "@/server/festival/edition.server";
+import { bookingDay } from "@/server/festival/lineup.server";
+import {
+  clock,
+  getEdition,
+  readiness,
+  participantTrack,
+} from "@/server/festival/edition.server";
 import { launch, localDay, type Campaign } from "@/lib/festival";
 
 export async function campaign(now = Date.now()): Promise<Campaign> {
@@ -32,17 +38,16 @@ export async function guide(now = Date.now()) {
   const status = e ? await readiness(e, now) : null;
   if (!status?.open) {
     const today = localDay(new Date(now).toISOString());
-    const before = today < launch.registration;
+    const before = today < bookingDay;
     const laterToday =
-      today === launch.registration &&
+      today === bookingDay &&
       now < Date.parse(status?.event?.registration_start || "");
     const ended =
       today > launch.end || now >= Date.parse(status?.event?.end_date || "");
     const paused = Boolean(e?.reservation_pause || e?.checkout_pause);
-    const notice = before
-      ? "Registration opens 30 December 2026"
-      : laterToday
-        ? "Registration opens today"
+    const notice =
+      before || laterToday
+        ? "Registration coming soon"
         : ended
           ? "Thank you for joining us"
           : paused
@@ -66,7 +71,7 @@ export async function guide(now = Date.now()) {
       ? "All 300 seats are taken"
       : "Choose your workshop when you register",
     workshopState: "open",
-    workshops: status.available.map((t) => ({
+    workshops: status.available.map(participantTrack).map((t) => ({
       id: t.session_id,
       title: t.title,
       instructor: t.instructor,

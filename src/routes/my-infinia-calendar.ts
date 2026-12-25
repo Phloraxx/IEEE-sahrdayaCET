@@ -33,7 +33,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     "VERSION:2.0",
     "PRODID:-//IEEE Sahrdaya//Festival//EN",
     ...entry("festival", event.title, event.venue, event.date, event.end_date),
-    ...(session
+    ...(session?.starts_at
       ? entry(
           "workshop",
           session.title,

@@ -1,6 +1,9 @@
 import { query } from "@/lib/db.server";
-import { edition, instant, launch, localDay } from "@/lib/festival";
-import { lineup } from "@/server/festival/lineup.server";
+import { edition, launch, localDay } from "@/lib/festival";
+import {
+  lineup,
+  publishWorkshopSchedule,
+} from "@/server/festival/lineup.server";
 import { tracks, type Edition } from "@/server/festival/edition.server";
 import { fail } from "@/server/http/errors";
 
@@ -28,11 +31,9 @@ export async function previewLineup(event: string, source = lineup) {
     const matches = sessions.filter((s) => s.title.trim() === w.title.trim());
     return { ...w, session: matches.length === 1 ? matches[0] : null };
   });
-  const cutoff = instant(source.switchUntil);
   const complete = Boolean(
     source.terms.trim() &&
     source.eligibility.trim() &&
-    (!source.switchUntil || cutoff) &&
     workshops.length === launch.workshops &&
     new Set(workshops.map((w) => w.session?.id)).size === launch.workshops &&
     workshops.every(
@@ -40,14 +41,14 @@ export async function previewLineup(event: string, source = lineup) {
         w.title.trim() &&
         w.prerequisites.trim() &&
         w.instructor.trim() &&
-        w.session?.venue?.trim() &&
+        w.session &&
+        (!publishWorkshopSchedule || w.session.venue?.trim()) &&
         localDay(w.session.starts_at) === launch.end &&
         localDay(w.session.ends_at) === launch.end &&
-        Date.parse(w.session.ends_at) > Date.parse(w.session.starts_at) &&
-        (!cutoff || Date.parse(cutoff) < Date.parse(w.session.starts_at)),
+        Date.parse(w.session.ends_at) > Date.parse(w.session.starts_at),
     ),
   );
-  return { ...source, workshops, cutoff, complete };
+  return { ...source, workshops, complete };
 }
 // Only called inside the revision-checked, audited edition transaction.
 export async function prepare(
@@ -85,8 +86,8 @@ export async function prepare(
       "Review existing workshops, offers and bookings before replacing this setup.",
     );
   await query(
-    `UPDATE festival_editions SET selection='required',switch_until=? WHERE id=?`,
-    [plan.cutoff, edition],
+    `UPDATE festival_editions SET selection='required',switch_until=NULL WHERE id=?`,
+    [edition],
   );
   for (const w of plan.workshops) {
     await query(

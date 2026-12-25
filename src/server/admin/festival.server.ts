@@ -182,10 +182,10 @@ export async function editFestival(
       case "policy": {
         const policy = value("selection");
         if (policy !== "required") reject("Choose a workshop policy.");
-        const until = value("cutoff") ? date("cutoff") : null;
+        if (value("cutoff")) reject("Workshop choice is final.");
         await query(
-          "UPDATE festival_editions SET selection=?,switch_until=? WHERE id=?",
-          [policy, until, edition],
+          "UPDATE festival_editions SET selection=?,switch_until=NULL WHERE id=?",
+          [policy, edition],
         );
         note = policy;
         break;

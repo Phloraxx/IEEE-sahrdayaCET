@@ -875,7 +875,7 @@ export function mountFestival(host, signal) {
     ],
     [
       ["talks", "Morning", "Tech talks", 'What would you ask the people behind the technology you use every day? <a href="#live" class="plain">Visit the stage</a>'],
-      ["lab", "Morning", "Hands-on workshops", 'What would you like to build? <a href="#workshop" class="plain">Visit the lab</a>'],
+      ["lab", "Day 02", "Hands-on workshops", 'What would you like to build? <a href="#workshop" class="plain">Visit the lab</a>'],
       ["projects", "Afternoon", "Project exhibition", "Look inside a prototype. Ask its makers what broke first and what they’d change next."],
       ["finale", "Finale", "Closing performances", "One last stop at the stage with the people you met along the way."],
     ],

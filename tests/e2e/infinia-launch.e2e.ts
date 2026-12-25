@@ -11,11 +11,27 @@ test("date teaser and all-day calendar are available without sign in", async ({
 }) => {
   await page.goto("/infinia");
   await expect(page.locator("[data-pass]")).toHaveCount(2);
-  await expect(page.locator("[data-pass]").first()).toHaveAttribute(
+  await expect(page.locator("#end [data-pass]")).toHaveAttribute(
     "href",
     "/infinia-3.ics",
   );
-  await expect(page.locator("#trackList")).toContainText("Coming soon");
+  await expect(page.locator("#start .go")).toHaveText("Explore the fest");
+  await expect(page.locator("body")).not.toContainText(/30 Dec|₹1,?600/);
+  await page.getByRole("button", { name: "View 6 tracks" }).click();
+  await expect(page.locator("#labWindow")).toBeVisible();
+  await expect(page.locator("#labWindow img[alt='Coming soon']")).toHaveCount(
+    6,
+  );
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#showTracks")).toBeFocused();
+  await page.locator("#campusAtlas input").fill("3207");
+  await expect(page.locator("#campusAtlas .directoryLink")).toHaveAttribute(
+    "href",
+    "/infinia/campus#block-5",
+  );
+  await page.locator("#campusAtlas .atlas-marker").nth(1).click();
+  await expect(page.locator("#campusAtlas h2")).toContainText("Bio Block");
+  await expect(page).toHaveURL(/infinia$/);
   const reply = await request.get("/api/session?festival=3&guide=1");
   expect(reply.headers()["cache-control"]).toContain("no-store");
   expect((await reply.json()).workshops).toEqual([]);
@@ -51,6 +67,7 @@ test("registration updates both calls to action and the searchable catalogue tog
     page.locator('[data-pass][href="/register/synthetic"]'),
   ).toHaveCount(2);
   await expect(page.locator(".soon")).toBeHidden();
+  await page.locator("#showTracks").click();
   await expect(page.locator(".tracks article")).toHaveCount(6);
   await expect(page.locator(".tracks article").first()).toContainText("Full");
   await page.getByPlaceholder("Topic, instructor or requirement").fill("Lab 6");
@@ -86,7 +103,7 @@ test("existing saved workshop migrates independently of registration", async ({
   ).toEqual({ ids: ["crew"], stamps: ["room"] });
   await expect(page.locator("#start [data-pass]")).toHaveAttribute(
     "href",
-    "/infinia-3.ics",
+    "#ask",
   );
 });
 test("room search resolves ambiguous rooms and building fragments on a small phone", async ({
@@ -124,7 +141,7 @@ test("room directory and navigation still work without scripts", async ({
   });
   try {
     await page.goto("/infinia");
-    await page.locator('.launch-links a[href="/infinia/campus"]').click();
+    await page.locator("#campus .campus-link").click();
     await expect(page.locator("#directory article")).toHaveCount(6);
     await page.locator('.atlas-marker[href="#block-5"]').click();
     await expect(page.locator("#block-5")).toBeInViewport();
@@ -138,7 +155,7 @@ test("closed and event-day views do not revert to Coming soon or the previous ev
   page,
 }) => {
   for (const [mode, workshopState, title, href] of [
-    ["registration", "paused", "Registration paused", "/infinia-3.ics"],
+    ["registration", "paused", "Registration paused", "#ask"],
     ["live", "closed", "Registration closed", "/infinia/campus"],
     ["post-event", "ended", "Workshops complete", "/my-infinia"],
   ] as const) {

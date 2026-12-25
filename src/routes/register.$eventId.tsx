@@ -11,7 +11,7 @@ import {offer} from '@/server/festival/booking.server';
  * POST), `register`, `waitlist-join` and `waitlist-leave`.
  */
 import { logWarn } from "@/lib/logger";
-import { useLoaderData, useParams } from "react-router";
+import { redirect, useLoaderData, useParams } from "react-router";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 
 import RegisterPage from "@/features/register/RegisterPage";
@@ -48,7 +48,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   const edition=await getEdition(event.id);
   const festival=edition?await offer(edition,Date.now()):null;
-  if(festival&&!festival.open)event={...event,registrationOpen:false,waitlistEnabled:false};
+  if (festival && !festival.open) throw redirect("/infinia#workshop");
   const context = await getSessionUser(request);
   if (!context) {
     return { event,festival,draft:null, user: null, myRegistration: null, waitlist: null, memory: null };
@@ -146,7 +146,8 @@ async function pricingPreview(actor: { id: string }, eventId: string, couponCode
   if (event.is_deleted === 1 || event.status !== "published") {
     return { ok: false, error: "Event is not available for registration", code: "EVENT_UNAVAILABLE", status: 400 };
   }
-  if (registrationMode(event) !== "internal" || !registrationWindowOpen(event, Date.now())) {
+  const edition = await getEdition(event.id);
+  if (registrationMode(event) !== "internal" || !registrationWindowOpen(event, Date.now()) || (edition && !(await offer(edition,Date.now())).open)) {
     return { ok: false, error: "Registration is closed for this event", code: "REGISTRATION_CLOSED", status: 400 };
   }
   const coupon = couponCode.trim().toUpperCase();
