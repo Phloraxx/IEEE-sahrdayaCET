@@ -1,4 +1,6 @@
-import { FlightShell } from "@/features/register/Flight";
+import { Button } from "@/components/ui/button";
+import { Progress } from "radix-ui";
+import { FlightShell, PassPreview } from "@/features/register/Flight";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { motion, useReducedMotion } from "framer-motion";
@@ -398,8 +400,8 @@ export default function PaymentPage({
     void import("qrcode")
       .then((QRCode) =>
         QRCode.toDataURL(payGateUpiUri, {
-          width: 320,
-          margin: 2,
+          width: 480,
+          margin: 4,
           errorCorrectionLevel: "M",
         }),
       )
@@ -453,7 +455,7 @@ export default function PaymentPage({
             : session?.registrationStatus === "cancelled"
               ? "Reservation closed."
               : canPay
-                ? "One last step."
+                ? "Pay by UPI"
                 : locallyExpired
                   ? "Payment window ended."
                   : "Checking payment.";
@@ -465,14 +467,19 @@ export default function PaymentPage({
       : "";
     return (
       <FlightShell
+        step={confirmed ? 6 : 5}
         planet={journey.planet}
-        tips={[
+        tip={
           confirmed
-            ? "I’ll see you on campus. Your entry QR is in My INFINIA."
+            ? "Your ticket is ready! Its entry QR appears when check-in opens."
             : canPay
-              ? "Pay the exact total, including the paise. I’ll watch for confirmation."
-              : "If money left your account, don’t pay again. Keep your UPI reference.",
-        ]}
+              ? lab
+                ? "This is a test QR. Use Simulate payment instead of a UPI app."
+                : "Scan once and pay the exact amount. I’ll check for confirmation."
+              : waiting
+                ? "I’m getting your checkout ready."
+                : "Already paid? Don’t pay again. Keep your UPI reference."
+        }
       >
         <motion.section
           key={title}
@@ -480,26 +487,25 @@ export default function PaymentPage({
           animate={{ opacity: 1, y: 0 }}
           className="flightCheckout"
         >
-          <small>
-            {confirmed ? "Pass confirmed" : "PayGate · UPI"} / {journey.title}
-          </small>
           <h1 ref={confirmedHeadingRef} tabIndex={-1} aria-live="polite">
             {title}
           </h1>
           {confirmed ? (
             <>
-              <div className="boardingPass">
-                <img
-                  width="143"
-                  src="/media/infinia/3/wordmark.svg"
-                  alt="INFINIA 3.0"
-                />
-                <small>16–17 JAN 2027 · SAHRDAYA</small>
-                <strong>{journey.title}</strong>
-                <div>Workshop confirmed</div>
-              </div>
-              <a className="depart" href="/my-infinia">
-                Open my pass →
+              <PassPreview name="Workshop confirmed" track={journey.title} />
+              {session?.ticketId && (
+                <Button asChild className="depart">
+                  <a href={`/ticket/${encodeURIComponent(session.ticketId)}`}>
+                    <TicketCheck />
+                    Open my ticket
+                  </a>
+                </Button>
+              )}
+              <a
+                className={session?.ticketId ? "secondaryLink" : "depart"}
+                href="/my-infinia"
+              >
+                My INFINIA
               </a>
               {successWhatsappUrl && (
                 <p>
@@ -511,41 +517,51 @@ export default function PaymentPage({
             <>
               {canPay && (
                 <>
-                  <p>
-                    Pass ₹{session.amount} + PayGate matching adjustment ₹
-                    {adjustment}
-                  </p>
-                  <div className="fare">
-                    Exact total <b>₹{payable}</b>
+                  <div className="flightTotal">
+                    ₹
+                    {Number(payable).toLocaleString("en-IN", {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
                   </div>
+                  <p>
+                    ₹{session.amount} pass + ₹{adjustment} matching adjustment
+                  </p>
                   <div className="codeDock">
-                    {lab ? (
-                      <strong>Test payment only · No money will move</strong>
-                    ) : qrDataUrl ? (
+                    {qrDataUrl ? (
                       <img
-                        width="225"
-                        height="225"
+                        width="226"
+                        height="226"
                         src={qrDataUrl}
-                        alt="Scan with a UPI app to pay the exact total"
+                        alt={
+                          lab
+                            ? "Test PayGate QR. No real payment."
+                            : "Scan with a UPI app to pay the exact total"
+                        }
                       />
                     ) : qrGenerationFailed ? (
                       "Couldn’t display the QR. Check your connection."
                     ) : (
                       "Generating QR…"
                     )}
-                    <div>
-                      <small>Time to pay</small>
-                      <strong>
-                        {Math.floor(secondsLeft / 60)}:
-                        {String(secondsLeft % 60).padStart(2, "0")}
-                      </strong>
-                      <progress
-                        value={remainingPercent}
-                        max={100}
-                        aria-label="Payment time remaining"
+                    {lab && <strong>Test only · No money moves</strong>}
+                  </div>
+                  <div className="flightTimer">
+                    <Progress.Root
+                      value={remainingPercent}
+                      max={100}
+                      aria-label="Payment time remaining"
+                    >
+                      <Progress.Indicator
+                        style={{
+                          transform: `scaleX(${remainingPercent / 100})`,
+                        }}
                       />
-                      <p>{session.transactionNote}</p>
-                    </div>
+                    </Progress.Root>
+                    <time>
+                      {Math.floor(secondsLeft / 60)}:
+                      {String(secondsLeft % 60).padStart(2, "0")}
+                    </time>
                   </div>
                   {isMobileUpi && !lab && (
                     <a className="depart" href={payGateUpiUri}>
@@ -589,14 +605,21 @@ export default function PaymentPage({
                 </>
               )}
               {pending && !waiting && !incomplete && (
-                <button
+                <Button
                   className="depart"
                   type="button"
                   disabled={reconciling}
                   onClick={() => void reconcilePayment(true)}
                 >
                   {reconciling ? "Checking…" : "Check payment"}
-                </button>
+                </Button>
+              )}
+              {canPay && (
+                <details className="flightSave">
+                  <summary>PayGate details</summary>
+                  <p>{session.providerDisplayName}</p>
+                  <p>{session.transactionNote}</p>
+                </details>
               )}
               {!waiting && !canPay && (
                 <p>

@@ -60,3 +60,9 @@ PayGate receives a registration reference and base INR amount, not the member ID
 ## Developer quick check
 
 From `site/` use a compatible Node + Bun, `bun install --frozen-lockfile`, `bun run typecheck`, `bun run lint`, `bun run test`, `bun run build` and `node_modules/.bin/tsx tests/integration-festival.mjs`. The last command uses disposable data and synthetic payment/mail. For the focused browser spec: `node tests/e2e/prepare.mjs && HOST=127.0.0.1 node_modules/.bin/playwright test infinia-launch.e2e.ts`. Do not use a production env file or run fixture setup against real data. The workspace-level `bash start-preview` serves the compiled app locally at port 3763; restart after a rebuild.
+
+### Checkout and admission codes
+
+The local rehearsal uses the newer polling protocol against the isolated Go lab. The lab QR encodes an invalid test payee. Use **Simulate payment** in the rehearsal window, never a banking app. A payment QR comes from the validated exact-amount UPI request and disappears at the display cutoff. An **entry QR** is different: Open my ticket goes to the existing ticket, subject to the normal check-in controls.
+
+The public `paygate.ieeesahrdaya.com/health` reported polling on, pilot on and lab off on Dec 25. Do not point a local checkout there. The current integration deliberately refuses pilot collectors. Before an authorised live release, confirm a non-pilot live collector, reconcile previous orders, switch the deployment explicitly to polling, and validate its health and settlement separately.

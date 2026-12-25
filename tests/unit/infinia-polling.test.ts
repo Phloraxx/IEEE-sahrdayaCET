@@ -97,6 +97,15 @@ describe("INFINIA polling v1", () => {
       checkCollector(live, "https://example.test", false),
     ).rejects.toThrow();
   });
+  it("rejects a live pilot collector for both rehearsal and production", async () => {
+    const pilot = async () =>
+      Response.json({ ok: true, polling: true, lab: false, pilot: true });
+    for (const production of [false, true]) {
+      await expect(
+        checkCollector(pilot, "https://example.test", production),
+      ).rejects.toThrow("Unexpected PayGate mode");
+    }
+  });
   it("accepts optional claims without treating a referral as membership", () => {
     for (const id of ["", "12345678", "012345678"])
       expect(claimError(id, "PIP_26-1")).toBe("");
