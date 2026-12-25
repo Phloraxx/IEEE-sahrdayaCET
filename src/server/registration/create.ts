@@ -322,7 +322,7 @@ export async function createRegistration(input: CreateInput): Promise<CreateResu
 				nowIso: nowIsoValue,
 			});
 
-			if (edition) await recordBooking(edition,registrationId,input.userId,responses,nowIsoValue);
+			if (edition) await recordBooking(edition,registrationId,responses,nowIsoValue);
 
 			if (offer) {
 				await finalizeAcceptedOffer(offer.id, registrationId, nowIsoValue);

@@ -61,7 +61,7 @@ export function TicketScene({ festival }: { festival: boolean }) {
             alt=""
             style={{ x: drag }}
             animate={reduced ? {} : { y: [0, -7, 0], rotate: [0, -3, 0] }}
-            transition={{ duration: 4.4, ease: "easeInOut" }}
+            transition={{ duration: 4.4, ease: "easeInOut", repeat: reduced ? 0 : Infinity }}
           />
           <motion.svg
             viewBox="0 0 160 88"
@@ -85,7 +85,7 @@ export function TicketScene({ festival }: { festival: boolean }) {
                 ? {}
                 : { y: [0, -19, 0, -6, 0], rotate: [0, -12, 0, 5, 0] }
             }
-            transition={{ duration: 1.3, delay: 0.5 }}
+            transition={{ duration: 1.3, delay: 0.5, repeat: reduced ? 0 : Infinity, repeatDelay:3.6 }}
           />
         </>
       ) : (

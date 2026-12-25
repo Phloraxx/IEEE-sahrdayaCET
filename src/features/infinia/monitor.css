@@ -1,0 +1,87 @@
+.crt {
+  background: #bfaddd;
+  box-shadow:
+    inset -5px -5px #72558e,
+    inset 4px 4px #ece2ff;
+  border: 2px solid #120924;
+  border-radius: 9px;
+  padding: 7% 7% 12%;
+  display: block;
+  position: relative;
+  margin: 0 3% 18%;
+}
+.crt:before,
+.crt:after {
+  content: "";
+  position: absolute;
+  bottom: 4.6%;
+  right: 9%;
+  width: 5%;
+  height: 3%;
+  background: #76fbd8;
+  box-shadow:
+    0 0 7px #81ffd5,
+    -10px 0 #453457;
+}
+.crt:after {
+  left: 26%;
+  width: 48%;
+  height: 16%;
+  bottom: -16%;
+  background: linear-gradient(#61517a, #b8a0d6);
+  box-shadow: none;
+  clip-path: polygon(
+    20% 0,
+    80% 0,
+    80% 65%,
+    100% 65%,
+    100% 100%,
+    0 100%,
+    0 65%,
+    20% 65%
+  );
+}
+.crtGlass {
+  display: grid;
+  place-items: center;
+  position: relative;
+  aspect-ratio: 1.24;
+  box-shadow: 0 0 0 3px #594864;
+  background: radial-gradient(ellipse at 50% 30%, #321e52, #0d0820 80%);
+  border-radius: 7px;
+  overflow: hidden;
+}
+.crtGlass:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(#c4acc907 0 1px, #1607231c 1px 3px);
+}
+.crt i {
+  background: url(/media/infinia/3/orbits.png) no-repeat;
+  background-size: 600% 100%;
+  image-rendering: pixelated;
+  width: 88%;
+  aspect-ratio: 96/70;
+  display: block;
+}
+.crt strong {
+  font: 500 clamp(8px, 1.2vw, 12px) var(--mono);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #eddcff;
+  padding-bottom: 6%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .crt i {
+    animation: crtFloat 4s ease-in-out infinite;
+  }
+  .labPosters li:nth-child(even) i {
+    animation-delay: -1.8s;
+  }
+  @keyframes crtFloat {
+    50% {
+      transform: translateY(-5%);
+    }
+  }
+}

@@ -14,7 +14,6 @@
     </header>
     <canvas id="cosmos" aria-hidden="true"></canvas><canvas id="dust" aria-hidden="true"></canvas>
     <div class="lead">
-      <p class="coordinates">16–17 Jan 2027 <i></i> Kodakara, Kerala</p>
       <h1 aria-label="INFINIA 3.0 — Beyond boundaries. Into possibilities.">
         <span>Beyond boundaries.</span> <span>Into possibilities<b>.</b></span>
       </h1>
@@ -85,9 +84,9 @@
   </article>
   <canvas aria-hidden="true" class="crossing" data-scene="sky" data-colors="space alternate"></canvas>
   <article id="workshop" aria-labelledby="decode">
-    <div class="when"><span>Day 02</span> <i></i> <span>Hands-on workshops</span></div>
+    <div class="when"><span>Day 02</span> <i></i> <span>6 tracks</span></div>
     <h2 id="decode">The lab opens soon.</h2>
-    <h2 id="releasedTitle" hidden>Hands-on workshops.</h2>
+    <h2 id="releasedTitle" hidden>Workshops</h2>
     <div id="lab">
       <canvas id="hands"></canvas>
       <canvas id="machine" width="84" height="74"></canvas>
@@ -98,15 +97,15 @@
       <noscript>Six tracks · Coming soon</noscript>
       <dialog id="labWindow" aria-labelledby="trackHeading">
         <div class="labHead">
-          <div><div class="when">Hands-on workshops</div><h3 id="trackHeading">6 tracks<span>.</span></h3></div>
+          <h3 id="trackHeading">Workshops</h3>
           <form method="dialog"><button aria-label="Close tracks" autofocus>×</button></form>
         </div>
         <div id="trackContent"></div>
       </dialog>
     </div>
     <div class="labPlan">
-      <button id="saveLab" aria-pressed="false" aria-describedby="workshopNote">Save to my plan</button>
-      <p id="workshopNote" class="labNote" role="status">Saving a workshop to your plan doesn’t reserve a seat.</p>
+      <button id="saveLab" aria-pressed="false" aria-describedby="workshopNote"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M5 5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-4-7 4z"/></svg><span>Save to plan</span></button>
+      <p id="workshopNote" class="labNote" role="status"></p>
     </div>
     <div id="workshop-archive" class="film" role="group" aria-labelledby="archive-label">
       <div class="shots">
@@ -196,8 +195,8 @@
   <section id="days" class="chapter" aria-labelledby="daysTitle">
     <div class="gridpage">
       <div class="overview">
-        <p class="eyebrow">Programme preview <span> · Full schedule coming soon</span></p>
-        <div id="daysTitle"><h2>Two days. One campus.</h2></div>
+        <p class="eyebrow">Programme preview</p>
+        <div id="daysTitle"><h2>What’s on</h2></div>
         <div class="tools">
           <div class="switch" aria-label="Programme day" role="group">
             <button aria-pressed="true">Day 01</button><button aria-pressed="false">Day 02</button>
@@ -206,7 +205,7 @@
           <button id="pick" aria-controls="agenda" aria-describedby="advice">
             <canvas id="pip" width="32" height="25" aria-hidden="true"></canvas><span>Pip’s pick</span>
           </button>
-          <span id="advice">Ask Pip to suggest a session.</span>
+          <span id="advice"></span>
         </div>
       </div>
       <div id="agenda" role="group" aria-label="Programme preview">
@@ -277,27 +276,27 @@
     <div class="planFrame">
       <div class="routeControl">
         <div class="routeTop">
-          <p class="eyebrow">Saved on this device</p>
+          <h2 id="plan-title">My plan</h2>
           <button id="closeRoute" aria-label="Close my plan">×</button>
         </div>
-        <h2 id="plan-title">My flight plan.</h2>
-        <p class="routeNote">Saving a session doesn’t reserve a seat.</p>
-        <label for="traveler">Name on artwork <span>optional</span></label
-        ><input id="traveler" maxlength="24" placeholder="Fellow explorer" autocomplete="off" />
+        <div class="emptyOrbit" aria-hidden="true"><i></i><img alt="" width="35" height="46" src="/media/infinia/3/pip.png" /></div>
+        <p class="routeNote">Save sessions from the programme to see them here.</p>
+        <label for="traveler">Name on poster <span>optional</span></label
+        ><input id="traveler" maxlength="24" placeholder="Your name" autocomplete="off" />
         <div id="savedPicks" role="group" aria-label="Selected sessions"></div>
         <div class="routeBottom">
-          <button id="exportPlan">Save plan PNG</button><button id="editPlan">Edit picks</button>
+          <button id="exportPlan">Save poster</button><button id="editPlan">Edit plan</button>
         </div>
         <p id="planFeedback" role="status"></p>
       </div>
       <div class="routeArt">
-        <canvas id="routeCanvas" width="1080" height="1920" aria-label="Personalised flight plan artwork"></canvas>
+        <canvas id="routeCanvas" width="1080" height="1920" aria-label="Personalised programme poster"></canvas>
       </div>
     </div>
   </dialog>
   <canvas aria-hidden="true" class="crossing" data-scene="mail" data-colors="alternate space"></canvas>
   <article id="post" aria-labelledby="postTitle">
-    <h3 id="postTitle" role="heading" aria-level="2">Your postcard.</h3>
+    <h3 id="postTitle" role="heading" aria-level="2">Make a postcard</h3>
     <canvas id="card" width="1800" height="1200" role="img" aria-label="INFINIA pixel postcard"></canvas>
     <div class="write">
       <div class="buttons" role="group" aria-label="Sky">
@@ -323,7 +322,7 @@
       </svg>
       <div class="eyebrow">Registration</div>
       <h3 role="heading" aria-level="2">See you at INFINIA<span>.</span></h3>
-      <p>16–17 January 2027 · Sahrdaya, Kodakara.<br /><span data-opening>Registration coming soon</span></p>
+      <p><span class="coordinates">16–17 Jan 2027 at Sahrdaya, Kodakara</span><br /><span data-opening>Registration coming soon</span></p>
       <div class="passLinks">
         <a href="/infinia-3.ics" data-pass><span>Save the dates</span></a>
         <a href="mailto:ieee@sahrdaya.ac.in">Contact organisers</a>

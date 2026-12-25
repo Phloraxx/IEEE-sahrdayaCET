@@ -133,32 +133,166 @@
   position: relative;
 }
 .boarding .pipChat {
+  --pip-size: 39px;
   display: flex;
-  gap: 18px;
+  gap: 16px;
   align-items: center;
   margin-bottom: 24px;
-  min-height: 62px;
+  min-height: 66px;
 }
-.pipChat img {
-  flex: none;
-  image-rendering: pixelated;
-  animation: orbitFlight 3.4s ease-in-out infinite alternate;
-  width: 42px;
-  height: auto;
-  filter: drop-shadow(0 3px 16px #c9acff46);
+.pipChat[data-right="true"] {
+  flex-direction: row-reverse;
 }
-.pipChat div {
-  background: #19151f;
-  color: #ebddff;
-  max-width: 330px;
+.pipDock {
   position: relative;
-  padding: 12px 17px;
-  border-radius: 20px 20px 20px 4px;
-  border: 1px solid #d7baff24;
-  font: 550 14px/1.47 var(--font);
-  text-wrap: pretty;
+  flex: 0 0 46px;
+  z-index: 1;
 }
-.pipChat span {
+.pipPilot,
+.pipSuit {
+  position: relative;
+  display: block;
+  width: var(--pip-size);
+  margin: auto;
+  pointer-events: none;
+}
+.pipTap {
+  position: absolute;
+  inset: 50% 0 auto;
+  translate: 0 -50%;
+  height: max(100%, 44px);
+  border-radius: 12px;
+  touch-action: manipulation;
+}
+.pipSuit {
+  animation: pipHello 0.42s ease-out;
+}
+.pipSuit img {
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 1px 10px #be94ff5e);
+  animation: pipDrift 3s ease-in-out infinite;
+}
+.pipChat[data-right="true"] .pipSuit {
+  scale: -1 1;
+}
+.pipDock:has(.pipTap:hover) img {
+  filter: drop-shadow(0 1px 11px #be94ffae);
+}
+.pipSuit i {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  left: 0;
+  top: 16%;
+  background: #ecd7ff;
+  box-shadow: 0 0 7px #d0a3ff;
+  animation: pipGlint 2.9s ease-in-out infinite;
+}
+.pipSuit i:first-of-type {
+  clip-path: polygon(
+    33% 0,
+    66% 0,
+    66% 33%,
+    100% 33%,
+    100% 66%,
+    66% 66%,
+    66% 100%,
+    33% 100%,
+    33% 66%,
+    0 66%,
+    0 33%,
+    33% 33%
+  );
+  width: 9px;
+  height: 9px;
+  left: -9%;
+  top: 6%;
+}
+.pipSuit i:nth-of-type(2) {
+  left: 92%;
+  top: 76%;
+  animation-delay: -1.7s;
+}
+.pipSuit i:last-child {
+  left: 2%;
+  top: 89%;
+  animation-delay: -0.8s;
+}
+@keyframes pipGlint {
+  0%,
+  100% {
+    opacity: 0.15;
+  }
+  50% {
+    opacity: 1;
+    translate: 0 -3px;
+  }
+}
+@keyframes pipDrift {
+  0%,
+  100% {
+    translate: 0 2px;
+  }
+  50% {
+    translate: 0 -2px;
+  }
+}
+@keyframes pipHello {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  35% {
+    transform: translateY(-4px) rotate(-9deg);
+  }
+  70% {
+    transform: rotate(5deg);
+  }
+}
+.pipVoice {
+  min-width: 0;
+  flex: 1;
+  max-width: 365px;
+}
+.pipBubble {
+  position: relative;
+  color: #f2eaff;
+  padding: 12px 17px;
+  border-radius: 18px;
+  border: 1px solid #473956;
+  background: linear-gradient(115deg, #211a2d, #17141f);
+  box-shadow:
+    inset 0 1px #fff1,
+    0 4px 24px #b386ff0a;
+  font: 560 14px/1.45 var(--font);
+  text-wrap: pretty;
+  transform-origin: left center;
+}
+.pipBubble:before {
+  content: "";
+  position: absolute;
+  top: calc(50% - 4px);
+  left: -6px;
+  width: 11px;
+  height: 11px;
+  transform: rotate(45deg);
+  background: #211a2d;
+  border: solid #473956;
+  border-width: 0 0 1px 1px;
+  border-radius: 0 0 0 3px;
+}
+.pipChat[data-right="true"] .pipBubble {
+  transform-origin: right center;
+  background: linear-gradient(245deg, #211a2d, #17141f);
+}
+.pipChat[data-right="true"] .pipBubble:before {
+  left: auto;
+  right: -6px;
+  transform: rotate(225deg);
+}
+.pipBubble span {
   display: block;
 }
 .boardingBody h1,
@@ -335,14 +469,6 @@
   transform: rotate(225deg);
   margin: 3px 0 0;
 }
-.boarding .draftLine > div {
-  background: #141217;
-  color: var(--ink);
-  margin: 0;
-}
-.boarding .draftLine p {
-  margin: 2px 0;
-}
 .boarding .worldGrid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -379,12 +505,13 @@
   color: #c5bfce;
   margin-top: 4px;
 }
-.boarding .world .flightPlanet {
-  max-width: 95px;
+.boarding .world .flightMonitor {
+  width: 100%;
+  max-width: 80px;
   margin-bottom: 4px;
   transition: transform 0.35s;
 }
-.boarding .world:is(:hover, [aria-checked="true"]) .flightPlanet {
+.boarding .world:is(:hover, [aria-checked="true"]) .flightMonitor {
   transform: translateY(-3px) scale(1.06);
 }
 .boarding .world span:has(svg) {
@@ -529,14 +656,6 @@
   font-size: 13px;
   color: #f5d49b;
 }
-.boarding .codeDock img {
-  width: min(30dvh, 244px, 82%);
-  min-width: min(100%, 184px);
-  height: auto;
-  border-radius: 14px;
-  background: white;
-  image-rendering: pixelated;
-}
 .boarding .flightTimer {
   margin: 12px auto 0;
   display: flex;
@@ -591,10 +710,10 @@
   .boarding .pipChat {
     gap: 14px;
   }
-  .pipChat img {
-    width: 35px;
+  .boarding .pipChat {
+    --pip-size: 36px;
   }
-  .pipChat div {
+  .pipBubble {
     padding: 11px 14px;
   }
   .boarding .worldGrid {
@@ -647,10 +766,10 @@
     margin-bottom: 9px;
     min-height: 52px;
   }
-  .pipChat img {
-    width: 30px;
+  .boarding .pipChat {
+    --pip-size: 30px;
   }
-  .pipChat div {
+  .pipBubble {
     font-size: 13px;
     padding: 9px 13px;
   }
@@ -664,7 +783,7 @@
   .boarding .world {
     padding: 6px 4px 9px;
   }
-  .boarding .world .flightPlanet {
+  .boarding .world .flightMonitor {
     max-width: 66px;
   }
   .boarding
@@ -733,4 +852,27 @@
   .boardingBody {
     padding: 7px 0;
   }
+}
+
+.boarding .crt {
+  box-shadow:
+    inset -2px -2px #72558e,
+    inset 2px 2px #ece2ff;
+  border-width: 1px;
+  border-radius: 5px;
+}
+.boarding .crtGlass {
+  box-shadow: 0 0 0 1px #594864;
+  border-radius: 4px;
+}
+@media (max-height: 720px) {
+  .boarding .world .flightMonitor {
+    max-width: 54px;
+  }
+}
+.flightStub .pass-scene {
+  mix-blend-mode: normal;
+}
+.flightStub .pass-orbit {
+  mask-image: radial-gradient(ellipse closest-side, #000 58%, transparent 100%);
 }

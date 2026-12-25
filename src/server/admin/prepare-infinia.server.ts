@@ -2,7 +2,7 @@ import { query } from "@/lib/db.server";
 import { edition, launch, localDay } from "@/lib/festival";
 import {
   lineup,
-  publishWorkshopSchedule,
+
 } from "@/server/festival/lineup.server";
 import { tracks, type Edition } from "@/server/festival/edition.server";
 import { fail } from "@/server/http/errors";
@@ -42,7 +42,7 @@ export async function previewLineup(event: string, source = lineup) {
         w.prerequisites.trim() &&
         w.instructor.trim() &&
         w.session &&
-        (!publishWorkshopSchedule || w.session.venue?.trim()) &&
+
         localDay(w.session.starts_at) === launch.end &&
         localDay(w.session.ends_at) === launch.end &&
         Date.parse(w.session.ends_at) > Date.parse(w.session.starts_at),

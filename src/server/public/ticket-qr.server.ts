@@ -2,11 +2,12 @@ import { getTicketCheckInState } from "@/lib/event-lifecycle";
 import { lookupTicket } from "./repo.server";
 
 /** A confirmed booking and an admission code available for scanning are distinct. */
-export async function ticketQrState(ticketId: string, now = Date.now()) {
-  if (!/^TKT-[A-Z0-9_-]{6,100}$/i.test(ticketId)) return "unsupported";
+export async function ticketQrDetails(ticketId: string, now = Date.now()) {
+  if (!/^TKT-[A-Z0-9_-]{6,100}$/i.test(ticketId))
+    return { state: "unsupported" } as const;
   const row = await lookupTicket(ticketId);
-  if (!row) return "unavailable";
-  return getTicketCheckInState(
+  if (!row) return { state: "unavailable" } as const;
+  const state = getTicketCheckInState(
     row.registration_status,
     {
       status: row.event_status,
@@ -18,4 +19,9 @@ export async function ticketQrState(ticketId: string, now = Date.now()) {
     },
     now,
   );
+  return { state, eventId: row.event_id };
+}
+
+export async function ticketQrState(ticketId: string, now = Date.now()) {
+  return (await ticketQrDetails(ticketId, now)).state;
 }

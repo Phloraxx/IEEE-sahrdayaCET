@@ -868,16 +868,16 @@ export function mountFestival(host, signal) {
   // Stable identities travel with sessions. The v1 position map is frozen for existing plans.
   const days = [
     [
-      ["crew", "Morning", "Meet your crew", "Who would you build something with? Start with someone from another department."],
-      ["societies", "Afternoon", "Society zones", "Follow a circuit, question a design or try a tool you’ve never used before."],
-      ["stage", "Evening", "Student stage", 'Find a spot near the front. <a href="#live" class="plain">See the stage</a>'],
-      ["games", "Late night", "Games after dark", 'Ready for a practice round? <a class="plain" href="#arcade">Play Star Catch</a>'],
+      ["crew", "Morning", "Meet your crew", "Meet students from other departments."],
+      ["societies", "Afternoon", "Society zones", "Try a demo at the IEEE society stalls."],
+      ["stage", "Evening", "Student stage", '<a href="#live" class="plain">See the stage</a>'],
+      ["games", "Late night", "Games after dark", '<a class="plain" href="#arcade">Play Star Catch</a>'],
     ],
     [
-      ["talks", "Morning", "Tech talks", 'What would you ask the people behind the technology you use every day? <a href="#live" class="plain">Visit the stage</a>'],
-      ["lab", "Day 02", "Hands-on workshops", 'What would you like to build? <a href="#workshop" class="plain">Visit the lab</a>'],
-      ["projects", "Afternoon", "Project exhibition", "Look inside a prototype. Ask its makers what broke first and what they’d change next."],
-      ["finale", "Finale", "Closing performances", "One last stop at the stage with the people you met along the way."],
+      ["talks", "Morning", "Tech talks", '<a href="#live" class="plain">Visit the stage</a>'],
+      ["lab", "Day 02", "Hands-on workshops", '<a href="#workshop" class="plain">Visit the lab</a>'],
+      ["projects", "Afternoon", "Project exhibition", "See student prototypes and meet their makers."],
+      ["finale", "Finale", "Closing performances", "Back to the main stage."],
     ],
   ];
   const oldIds = new Map(Object.entries({'0-0': 'crew', '0-1': 'societies', '0-2': 'stage', '0-3': 'games', '1-0': 'talks', '1-1': 'lab', '1-2': 'projects', '1-3': 'finale'}));
@@ -937,10 +937,11 @@ export function mountFestival(host, signal) {
     );
     const inPlan = shortlist.has("lab");
     $("#saveLab").setAttribute("aria-pressed", inPlan);
-    $("#saveLab").textContent = inPlan ? "Remove from plan" : "Save to my plan";
+    $("#saveLab span").textContent = inPlan ? "Saved" : "Save to plan";
+    $("#saveLab").title = inPlan ? "Remove from plan" : "Save to plan";
     $("#workshopNote").textContent = inPlan
-      ? "Saved to your plan. No seat reserved."
-      : "Saving a workshop to your plan doesn’t reserve a seat.";
+      ? "No seat reserved. Choose your track at registration."
+      : "";
     remember();
   }
   function toggleSession(id) {
@@ -1000,20 +1001,14 @@ export function mountFestival(host, signal) {
     const active = sessions.filter((s) => shortlist.has(s.id));
     $("#exportPlan").disabled = !active.length;
     $("#exportPlan").hidden = !active.length;
-    $("#editPlan").textContent = active.length ? "Edit picks" : "Browse programme";
+    $("#editPlan").textContent = active.length ? "Edit plan" : "Browse programme";
     $("#traveler").hidden = !active.length;
     $("label[for=traveler]").hidden = !active.length;
     $(".routeArt").hidden = !active.length;
     route.classList.toggle("empty", !active.length);
     $(".routeNote").textContent = active.length
-      ? "Download your saved sessions as an image. This keepsake is separate from registration."
-      : "Your plan is empty.";
-
-    if (!active.length) {
-      const p = document.createElement("p");
-      p.textContent = "Select Save on a programme card to add a session here.";
-      list.append(p);
-    }
+      ? shortlist.has("lab") ? "Choose your workshop at registration." : ""
+      : "Save sessions from the programme to see them here.";
     for (const day of [0, 1]) {
       const picks = active.filter((s) => s.day === day);
       if (!picks.length) continue;
@@ -1040,14 +1035,14 @@ export function mountFestival(host, signal) {
     }
     $("#planFeedback").textContent = badges.size
       ? `${badges.size} of 2 arcade stamps earned.`
-      : "Win an arcade game to earn a stamp.";
-    printRoute();
+      : "";
+    if (active.length) printRoute();
   }
   function openRoute() {
+    refreshPlan();
     route.showModal();
     route.scrollTop = 0;
-    refreshPlan();
-    if (!reduced.matches && !stopped)
+    if (shortlist.size && !reduced.matches && !stopped)
       art.animate(
         [
           { opacity: 0.5, transform: "translateY(-14px) rotate(-2deg)" },
@@ -1068,7 +1063,6 @@ export function mountFestival(host, signal) {
   };
   passenger.oninput = () => {
     printRoute();
-    $("#planFeedback").textContent = "Your name stays on this page.";
   };
   $("#exportPlan").onclick = () => {
     if (!shortlist.size) return;
@@ -1116,8 +1110,8 @@ export function mountFestival(host, signal) {
     } else write("INFINIA 3.0", 68, 103, 45);
     write("IEEE SAHRDAYA", 1012, 101, 30, black, 500, "right", 530, true);
     rect(68, 148, 944, 2, MC.plum);
-    write("Flight plan.", 57, 314, 152, black, 400);
-    write(passenger.value.trim() || "Fellow explorer", 68, 399, 59, violet, 480, "left", 830);
+    write("My plan", 57, 314, 152, black, 400);
+    write(passenger.value.trim() || "16–17 January 2027", 68, 399, 59, violet, 480, "left", 830);
     cross(964, 352, 10, MC.accent);
     const start = 451,
       step = 10;
@@ -1194,17 +1188,13 @@ export function mountFestival(host, signal) {
     let cursor = 1107;
     for (let d = 0; d < 2; d++) {
       const chosen = sessions.filter((item) => item.day === d && shortlist.has(item.id));
+      if (!chosen.length) continue;
       write(`DAY 0${d + 1}`, 68, cursor, 35, violet, 600, "left", 150, true);
-      if (!chosen.length) write("No picks yet", 268, cursor, 38, MC.muted);
       chosen.forEach((item, k) => {
         write(item.title, 268, cursor + 64 * k, 41, black, 520, "left", 550);
-        write(item.when, 1012, cursor + 64 * k, 26, MC.muted, 450, "right", 167, true);
+        if (item.id !== "lab") write(item.when, 1012, cursor + 64 * k, 26, MC.muted, 450, "right", 167, true);
       });
       cursor += Math.max(1, chosen.length) * 64 + 75;
-    }
-    if (!shortlist.size) {
-      write("Your adventure", 68, 1520, 71, MC.accent);
-      write("starts with a pick.", 68, 1599, 71, MC.accent);
     }
     for (let x = 0; x < 1080; x += 29) rect(x, 1660, 17, 3, MC.muted);
     rect(0, 1664, 1080, 256, MC.space);
@@ -1220,10 +1210,10 @@ export function mountFestival(host, signal) {
       cross(x + 32, 1719, 4, col);
       write(label, x + 65, 1731, 28, col, 500, "left", 196, true);
     }
-    write("Souvenir only. Not valid for entry.", 68, 1856, 43, black, 510);
+    write("Not an entry ticket", 68, 1856, 43, black, 510);
     art.setAttribute(
       "aria-label",
-      `INFINIA flight plan. ${shortlist.size} ${shortlist.size === 1 ? "activity" : "activities"}. ${badges.size} arcade stamps. Not valid for entry.`,
+      `INFINIA plan. ${shortlist.size} ${shortlist.size === 1 ? "activity" : "activities"}. ${badges.size} arcade stamps. Not valid for entry.`,
     );
   }
   (() => {
@@ -1425,7 +1415,7 @@ export function mountFestival(host, signal) {
       parent.replaceChildren(...days[i].map((_, n) => mountCard(i, n)));
       apply();
       drawPip();
-      $("#advice").textContent = "Ask Pip to suggest a session.";
+      $("#advice").textContent = "";
       $("#planStatus").textContent = "Day 0" + (i + 1) + ", " + parent.children.length + " sessions.";
       if (!stopped && !reduced.matches)
         Array.from(parent.children).forEach((el, n) =>

@@ -1,3 +1,9 @@
+import {
+  displaySettings,
+  displayLabels,
+  setDisplay,
+  type DisplayKey,
+} from "@/server/festival/display.server";
 import { lineup } from "@/server/festival/lineup.server";
 import { prepare, linkableEvents } from "./prepare-infinia.server";
 import { launch } from "@/lib/festival";
@@ -68,6 +74,7 @@ export async function dashboard(now = Date.now()) {
     occupied,
     open,
     history,
+    display: await displaySettings(),
     stats,
     tracks: await tracks(edition),
     ...clock(e, now),
@@ -156,16 +163,73 @@ export async function editFestival(
         note = until ? `${mode} until ${until}` : "Automatic schedule";
         break;
       }
+      case "toggle": {
+        const key = required("desk");
+        if (!["yes", "no"].includes(value("enable")))
+          reject("Choose on or off.");
+        const on = value("enable") === "yes";
+        const { event } = await readiness(before, now);
+        if (!event || event.is_deleted) reject("Event unavailable.");
+        if (key === "entry" || key === "waitlist") {
+          const entry = key === "entry";
+          if (on && event.status !== "published")
+            reject("Publish the event first.");
+          if (
+            !entry &&
+            !on &&
+            (
+              await query(
+                `SELECT 1 FROM event_waitlist WHERE event_id=? AND status IN ('waiting','offered') LIMIT 1`,
+                [event.id],
+              )
+            ).rows.length
+          )
+            reject("Resolve active waitlist entries first.");
+          const was = !!(entry
+            ? event.check_in_enabled
+            : event.waitlist_enabled);
+          if (was === on) reject("Setting changed. Refresh the desk.");
+          prior = { key, on: was };
+          await query(
+            `UPDATE events SET ${entry ? "check_in_enabled" : "waitlist_enabled"}=? WHERE id=?`,
+            [Number(on), event.id],
+          );
+          note = entry ? "Entry QR & scanning" : "Waitlist";
+        } else if (Object.hasOwn(displayLabels, key)) {
+          const name = key as DisplayKey;
+          if (name === "timetable" && on) {
+            const list = await tracks(edition);
+            if (
+              list.length !== launch.workshops ||
+              list.some(
+                (t) =>
+                  !t.released ||
+                  !t.venue?.trim() ||
+                  !(Date.parse(t.ends_at) > Date.parse(t.starts_at)),
+              )
+            )
+              reject("Set all six rooms and times before publishing.");
+          }
+          prior = { key, on: (await displaySettings())[name] };
+          await setDisplay(name, on, actor, iso);
+          note = displayLabels[name];
+        } else reject("Unknown control.");
+        detail = { key, on };
+        note += on ? " on" : " off";
+        break;
+      }
       case "pause":
       case "resume": {
         const column =
           value("desk") === "checkout" ? "checkout_pause" : "reservation_pause";
-        const reason = intent === "pause" ? required("reason") : "";
+        if (!["checkout", "reservation"].includes(value("desk")))
+          reject("Unknown service.");
+        const reason = intent === "pause" ? "Paused by organiser" : "";
         await query(`UPDATE festival_editions SET ${column}=? WHERE id=?`, [
           reason,
           edition,
         ]);
-        note = `${column}: ${reason || "resumed"}`;
+        note = `${value("desk") === "checkout" ? "Checkout" : "Reservations"} ${reason ? "paused" : "resumed"}`;
         break;
       }
       case "sales": {
@@ -176,7 +240,9 @@ export async function editFestival(
           Number(enable),
           edition,
         ]);
-        note = enable ? "Enabled within event window" : "Disabled";
+        note = enable
+          ? "Registration enabled within event window"
+          : "Registration off";
         break;
       }
       case "policy": {

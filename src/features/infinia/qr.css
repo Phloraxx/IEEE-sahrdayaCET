@@ -1,0 +1,83 @@
+/* Branding lives outside the quiet zone. The code itself never animates. */
+.orbitCode {
+  display: block;
+  position: relative;
+  isolation: isolate;
+  flex-shrink: 0;
+  background: #fcf9ff;
+  border-radius: 15px;
+  box-shadow:
+    0 0 0 3px #160e26,
+    0 0 0 5px #a282d0,
+    0 0 44px #a677ff38;
+}
+.orbitCode > img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: inherit;
+  image-rendering: pixelated;
+}
+.orbitCode::before,
+.orbitCode::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+.orbitCode::before {
+  inset: -6px;
+  background: linear-gradient(125deg, #f3bcfa, #b198ff 48%, #9ec9ff);
+  border-radius: 21px;
+  mask: radial-gradient(circle, transparent 62%, black 64%) center / 100% 100%;
+  z-index: -1;
+}
+.orbitCode::after {
+  top: -21px;
+  left: 50%;
+  translate: -50% 0;
+  width: 46px;
+  height: 20px;
+  border-radius: 14px;
+  background: #211236 url(/media/infinia/3/emblem.svg) center / 23px auto
+    no-repeat;
+  box-shadow: 0 0 0 1px #bc99ef;
+}
+.boarding .codeDock .orbitCode {
+  width: min(30dvh, 244px, 82%);
+  min-width: min(100%, 184px);
+  margin: 13px auto 5px;
+}
+.arrivalGate .orbitCode {
+  width: 180px;
+  margin: 15px 6px 10px;
+}
+.pass-stub .orbitCode {
+  width: min(100%, 192px);
+  margin: 22px auto 18px;
+}
+.entryViewer .orbitCode {
+  width: min(86vw, 58dvh, 540px);
+  margin-block: 22px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [role="dialog"].entryViewer[data-state="open"] {
+    animation: entryVeil 0.2s ease-out;
+  }
+  .boarding details[open] > :not(summary) {
+    animation: entryVeil 0.22s ease-out;
+  }
+}
+@keyframes entryVeil {
+  from {
+    opacity: 0;
+  }
+}
+@media print {
+  .orbitCode {
+    box-shadow: none;
+  }
+  .orbitCode::after,
+  .orbitCode::before {
+    display: none;
+  }
+}

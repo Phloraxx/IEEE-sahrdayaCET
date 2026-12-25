@@ -1,3 +1,5 @@
+import { PlanetMonitor } from "@/features/infinia/PlanetMonitor";
+import { Pip, flightLines } from "./Pip";
 import { useRef, useState, type ReactNode } from "react";
 import { motion, useReducedMotion, AnimatePresence } from "framer-motion";
 import { RadioGroup, Accordion, Progress } from "radix-ui";
@@ -41,7 +43,7 @@ export function FlightShell({
   children: ReactNode;
   step?: number;
   planet?: number;
-  tip?: string;
+  tip?: string | string[];
 }) {
   const quiet = useReducedMotion();
   return (
@@ -83,21 +85,7 @@ export function FlightShell({
         )}
       </header>
       <main className="boardingBody">
-        {tip && (
-          <aside className="pipChat" aria-label="Pip">
-            <img src={`${art}pip.png`} width="42" height="55" alt="Pip" />
-            <div aria-live="polite">
-              <motion.span
-                key={tip}
-                initial={quiet ? false : { opacity: 0, y: 3 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.24 }}
-              >
-                {tip}
-              </motion.span>
-            </div>
-          </aside>
-        )}
+        {tip && <Pip step={step ?? 0} tip={tip} />}
         {children}
       </main>
     </div>
@@ -128,7 +116,8 @@ export function Flight({
   academic,
   validate,
   resetErrors,
-  draft,
+  step,
+  setStep,
   workshop,
   choose,
   identity,
@@ -149,7 +138,8 @@ export function Flight({
   academic: ReactNode;
   validate: (step: number) => boolean;
   resetErrors: () => void;
-  draft: ReactNode;
+  step: number;
+  setStep: (step: number) => void;
   workshop: string;
   choose: (s: string) => void;
   identity: string;
@@ -165,7 +155,6 @@ export function Flight({
   failure: string | null;
   submit: React.FormEventHandler<HTMLFormElement>;
 }) {
-  const [step, setStep] = useState(0);
   const [direction, setDirection] = useState(1);
   const heading = useRef<HTMLHeadingElement>(null);
   const quiet = useReducedMotion();
@@ -173,17 +162,13 @@ export function Flight({
   const track = booking.choices[index];
   const discount = memberPattern.test(member);
 
-  const tips = [
-    "Hi, I’m Pip! What name should I put on your ticket?",
-    "Where do you study? Pick Other if your branch isn’t listed.",
-    track
-      ? "You can still pick another planet until checkout."
-      : "Each planet is a workshop. Pick one to explore.",
-    discount
-      ? "Bring your active IEEE membership proof to check-in."
-      : `IEEE member? Enter your ID for ₹${booking.memberPrice}. Otherwise, just continue.`,
-    "One last look. Your workshop is final once you go to payment.",
-  ];
+  const tips = flightLines(
+    step,
+    index,
+    discount,
+    booking.memberPrice,
+    Object.keys(errors).length > 0,
+  );
   function go(n: number) {
     if (n === step || busy) return;
     if (n < step) resetErrors();
@@ -215,11 +200,9 @@ export function Flight({
             disabled={t.used >= t.capacity}
             className="world"
           >
-            <i
-              className="flightPlanet"
-              aria-hidden="true"
-              style={{ backgroundPosition: `${i * 20}% center` }}
-            />
+            <span className="flightMonitor">
+              <PlanetMonitor planet={i} />
+            </span>
             <span>{t.title}</span>
             <small>
               {t.used >= t.capacity ? "Full" : `${t.capacity - t.used} left`}
@@ -317,7 +300,7 @@ export function Flight({
     </div>,
   ];
   return (
-    <FlightShell step={step} planet={index < 0 ? step : index} tip={tips[step]}>
+    <FlightShell step={step} planet={index < 0 ? step : index} tip={tips}>
       <form
         noValidate
         onChange={(e) => {
@@ -414,10 +397,6 @@ export function Flight({
             <ArrowRight />
           </Button>
         </div>
-        <details className="flightSave">
-          <summary>Draft settings</summary>
-          {draft}
-        </details>
       </form>
     </FlightShell>
   );

@@ -1,0 +1,641 @@
+.arrival.boarding {
+  padding-inline: clamp(16px, 5vw, 60px);
+}
+.arrival.boarding > header,
+.arrival > main {
+  width: min(100%, 1000px);
+}
+.arrival > header {
+  justify-content: space-between;
+  font-size: 14px;
+  color: var(--lav);
+}
+.arrival > main {
+  margin: auto;
+  padding-block: clamp(18px, 5vh, 58px);
+}
+.arrivalIntro,
+.arrivalHub summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.arrivalIntro {
+  margin-bottom: 20px;
+}
+.arrivalIntro h1 {
+  font: 720 clamp(25px, 3vw, 40px)/1.18 var(--font);
+  letter-spacing: -0.052em;
+}
+.arrivalIntro button,
+.arrivalLinks :is(button, a),
+.gateTools a {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  min-height: 44px;
+  color: var(--lav);
+  font-size: 14px;
+  font-weight: 650;
+}
+.orbitPass {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 18%;
+  border-radius: 24px;
+  overflow: hidden;
+  background: #161124;
+  color: #fcf9ff;
+  position: relative;
+  isolation: isolate;
+  font:
+    500 16px/1.4 "Manrope Variable",
+    sans-serif;
+  --notch: radial-gradient(circle at 82% 0, transparent 9px, #000 10px);
+  mask:
+    var(--notch),
+    radial-gradient(circle at 82% 100%, transparent 9px, #000 10px);
+  mask-composite: intersect;
+}
+.orbitPass:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid #eacfff29;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.orbitFace {
+  position: relative;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 80% 93%, #68409f, #322154 31%, transparent 65%),
+    linear-gradient(120deg, #0a0811, #181029);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  min-height: clamp(290px, 32vw, 350px);
+}
+.orbitFace .pass-scene {
+  z-index: -1;
+}
+.orbitFace .pass-orbit {
+  mask-image: radial-gradient(ellipse closest-side, #000 63%, transparent 100%);
+}
+.orbitFace .pass-scene:after {
+  background: none;
+}
+.orbitInk {
+  width: 64%;
+  padding: clamp(24px, 3vw, 42px);
+  text-shadow: 0 2px 7px #120b24;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.orbitInk h2 {
+  font:
+    620 clamp(36px, 4.5vw, 64px)/1.05 "Manrope Variable",
+    sans-serif;
+  letter-spacing: -0.067em;
+  margin: 22px 0 17px;
+}
+.orbitInk strong {
+  font-size: clamp(18px, 2vw, 23px);
+  letter-spacing: -0.028em;
+}
+.orbitVenue,
+.orbitInk code {
+  font-size: 13px;
+  color: #e7dcff;
+}
+.orbitVenue {
+  margin-top: 18px;
+}
+.orbitInk code {
+  display: block;
+  margin-top: 6px;
+  letter-spacing: 0.04em;
+  user-select: all;
+  pointer-events: auto;
+}
+.orbitBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: #ffffff0a;
+  border: 1px solid #ece2ff3b;
+  padding: 5px 11px;
+  border-radius: 18px;
+  font-size: 13px;
+  color: #e7dcff;
+}
+.orbitDate {
+  border-left: 2px dashed #cfb6ff4a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 10px;
+}
+.orbitDate > span {
+  color: #ded0fc;
+  font-size: 13px;
+}
+.orbitDate > b {
+  font-size: clamp(28px, 3vw, 44px);
+  font-weight: 650;
+  letter-spacing: -0.052em;
+}
+.orbitDate > b span {
+  color: #c6abfa;
+  font-weight: 400;
+  margin-inline: 2px;
+}
+.arrivalGate,
+.gateTools,
+.arrivalLinks {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.arrivalGate {
+  margin: 24px 0 10px;
+}
+.arrivalGate img[alt] {
+  border-radius: 14px;
+}
+.arrivalGate h2 {
+  font-weight: 720;
+  font-size: 21px;
+  letter-spacing: -0.03em;
+}
+.arrivalGate p {
+  color: #c8c2d1;
+  font-size: 14px;
+}
+.boarding.arrival .pipChat {
+  margin: 0;
+  max-width: 460px;
+}
+.arrival .pipBubble {
+  max-width: none;
+}
+.gateTools {
+  margin-top: 12px;
+}
+.gateTools button {
+  background: #302442;
+}
+.arrivalLinks {
+  gap: 4px 24px;
+  padding: 8px 0 16px;
+}
+.arrivalLinks :is(a, button):first-child {
+  color: #171023;
+  background: var(--lav);
+  padding: 0 18px;
+  border-radius: 12px;
+}
+.arrivalHub {
+  border-top: 1px solid var(--edge);
+  font-size: 14px;
+  color: #d8d0e6;
+}
+.arrivalHub summary {
+  min-height: 52px;
+  cursor: pointer;
+}
+.arrivalHub[open] summary svg {
+  rotate: 180deg;
+}
+.arrivalHub > section {
+  margin: 0;
+  padding: 12px 0;
+  border: none;
+}
+.arrivalHub > section > div:first-child {
+  display: none;
+}
+.arrivalHub > section > div {
+  margin: 0;
+  gap: 12px;
+}
+.arrivalHub > section > div > div {
+  background: #100e18;
+  border-radius: 16px;
+  border: 1px solid var(--edge);
+  padding: 20px;
+}
+.arrivalHub :is(p, li, a, span) {
+  color: #e4ddee;
+  border-color: var(--edge);
+}
+.arrivalHub :is(a, button):hover,
+.arrivalLinks :is(a, button):hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.flyIn {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  text-align: center;
+  display: grid;
+  place-content: center;
+  padding: 22px;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 115%, #46207799, transparent 63%), #000b;
+}
+.arrival:has(.flyIn) .nightFlight {
+  mask: none;
+}
+.approachCopy {
+  position: relative;
+  animation: jumpGate 3.35s both;
+}
+.approachCopy > svg {
+  margin: 0 auto 20px;
+  color: #cbb2ff;
+  background: #bc98ff14;
+  border-radius: 100%;
+  box-shadow: 0 0 50px #ab7aff42;
+}
+.approachCopy > [role="status"] {
+  font-size: clamp(28px, 5vw, 52px);
+  font-weight: 720;
+  letter-spacing: -0.055em;
+  animation: approval 0.38s 0.35s both;
+}
+.arrivalPip {
+  margin: 26px auto 0;
+  max-width: 364px;
+  text-align: left;
+  animation: pilotLands 0.62s 0.74s both;
+}
+.flyIn > button {
+  position: absolute;
+  bottom: 6%;
+  left: 50%;
+  translate: -50%;
+  min-height: 44px;
+  padding: 0 15px;
+  border-radius: 24px;
+  background: #090614a6;
+  font-size: 14px;
+}
+.approach {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+}
+.approach i {
+  position: absolute;
+  width: 3px;
+  height: 5px;
+  background: #e7d6ff;
+  animation: passSpeed 0.78s ease-in both;
+  transform-origin: top;
+}
+.approachRidge {
+  position: absolute;
+  inset: 0;
+  background: url(/media/infinia/3/ridge.png) bottom center/100% 44% no-repeat;
+  image-rendering: pixelated;
+  animation: ridgeDive 3.35s both;
+  transform-origin: 50% 67%;
+}
+.arrival[data-flight="true"] :is(main, header) {
+  animation: passLanding 3.45s both;
+}
+.arrival[data-flight="true"] .pass-pilot {
+  animation: landPip 0.64s 2.9s both;
+}
+@keyframes jumpGate {
+  0%,
+  58% {
+    opacity: 1;
+    transform: none;
+  }
+  77%,
+  100% {
+    transform: scale(0.4) translateY(-15%);
+    opacity: 0;
+  }
+}
+@keyframes ridgeDive {
+  0% {
+    opacity: 0.25;
+    transform: scale(1);
+  }
+  60% {
+    opacity: 0.74;
+    transform: scale(1.12);
+  }
+  85%,
+  100% {
+    opacity: 0;
+    transform: scale(5) translateY(12%);
+  }
+}
+@keyframes approval {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes pilotLands {
+  from {
+    opacity: 0;
+    transform: translate(-95px, 48px) rotate(-9deg);
+  }
+  70% {
+    transform: translateY(-6px);
+  }
+}
+@keyframes passSpeed {
+  0% {
+    opacity: 0;
+    transform: translateY(7vmin);
+  }
+  40% {
+    opacity: 0.94;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(80vmax) scaleY(24);
+  }
+}
+@keyframes passLanding {
+  0%,
+  72% {
+    opacity: 0;
+    transform: perspective(900px) translateY(80px) rotateX(19deg) scale(0.66);
+  }
+  94% {
+    opacity: 1;
+    transform: scale(1.014);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes landPip {
+  from {
+    translate: -75px -65px;
+    rotate: -18deg;
+  }
+  75% {
+    translate: 0 4px;
+  }
+}
+@media (max-width: 750px) {
+  .orbitPass {
+    grid-template-columns: 100%;
+    border-radius: 20px;
+    mask:
+      radial-gradient(circle at 0 calc(100% - 58px), transparent 7px, #000 8px),
+      radial-gradient(
+        circle at 100% calc(100% - 58px),
+        transparent 7px,
+        #000 8px
+      );
+    mask-composite: intersect;
+  }
+  .orbitDate {
+    height: 58px;
+    flex-direction: row;
+    justify-content: space-between;
+    padding: 0 20px;
+    border: 0;
+    border-top: 2px dashed #cfb6ff4a;
+    gap: 4px;
+  }
+  .orbitDate > b {
+    font-size: 24px;
+  }
+  .orbitDate > span {
+    font-size: 12px;
+  }
+  .orbitFace {
+    min-height: 265px;
+    align-items: flex-start;
+  }
+  .orbitInk {
+    width: 100%;
+    padding: 20px 18px 84px;
+  }
+  .orbitInk h2 {
+    margin: 14px 0 10px;
+    font-size: clamp(29px, 8vw, 38px);
+  }
+  .orbitInk :is(p, strong) {
+    display: block;
+    max-width: 75%;
+  }
+  .orbitInk code,
+  .orbitVenue {
+    font-size: 12px;
+  }
+  .orbitVenue {
+    margin-top: 12px;
+  }
+  .orbitFace .pass-orbit {
+    width: 31%;
+    top: 8%;
+    right: 2%;
+    bottom: auto;
+  }
+  .orbitFace .pass-peak {
+    width: 104%;
+    height: 155px;
+    mask-image: none;
+    right: -2%;
+  }
+  .orbitFace .pass-pilot {
+    bottom: 15px;
+    right: 26%;
+    width: 22px;
+  }
+  .arrivalGate {
+    gap: 12px;
+    justify-content: center;
+    margin: 18px 0 6px;
+  }
+  .arrivalGate[data-check-in-state="eligible"] {
+    text-align: center;
+  }
+  .gateTools {
+    justify-content: center;
+  }
+  .arrivalLinks {
+    gap: 3px 16px;
+  }
+  .arrivalLinks :is(button, a),
+  .arrivalIntro button {
+    font-size: 13px;
+  }
+  .arrival.boarding {
+    padding-top: clamp(16px, 3.8dvh, 34px);
+  }
+  .arrival.boarding > main {
+    padding-block: 16px;
+  }
+  .arrivalIntro {
+    margin-bottom: 10px;
+  }
+  .arrival > main {
+    max-width: 486px;
+  }
+  .approachRidge {
+    background-size: auto 31%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .arrival * {
+    animation: none !important;
+  }
+}
+@media print {
+  .arrival.boarding {
+    display: block;
+    padding: 0;
+  }
+  .arrival
+    :is(
+      .nightFlight,
+      header,
+      .flyIn,
+      .arrivalLinks,
+      .arrivalHub,
+      button,
+      .pass-scene,
+      .gateTools,
+      .pipChat
+    ) {
+    display: none !important;
+  }
+  .arrival * {
+    color: black !important;
+    background: white !important;
+    text-shadow: none;
+    animation: none !important;
+  }
+  .orbitPass {
+    mask: none;
+    border: 1px solid black;
+    break-inside: avoid;
+  }
+}
+
+.sealStars {
+  position: absolute;
+  left: 50%;
+  top: 44px;
+}
+.sealStars i {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  background: #e2d7ff;
+  transform-origin: top center;
+  animation: sparks 0.82s ease-out both;
+}
+.sealStars i:nth-child(odd) {
+  background: #cea1ff;
+  width: 4px;
+  height: 4px;
+}
+@keyframes sparks {
+  0% {
+    opacity: 0;
+    transform: translateY(39px) scale(0.5);
+  }
+  24% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(98px) rotate(80deg);
+  }
+}
+body:has(.arrival[data-flight="true"]) {
+  overflow: hidden;
+}
+
+@media (max-height: 710px) and (max-width: 750px) {
+  .arrival.boarding {
+    padding: 8px 16px 4px;
+  }
+  .arrival.boarding > main {
+    padding: 0;
+  }
+  .arrivalIntro {
+    margin-bottom: 6px;
+  }
+  .arrivalIntro h1 {
+    font-size: 22px;
+  }
+  .arrival .orbitFace {
+    min-height: 208px;
+  }
+  .arrival .orbitInk {
+    padding: 12px 16px 44px;
+  }
+  .arrival .orbitInk h2 {
+    margin: 7px 0;
+    font-size: 26px;
+  }
+  .arrival .orbitInk strong {
+    font-size: 16px;
+  }
+  .arrival .orbitVenue {
+    margin-top: 5px;
+  }
+  .arrival .orbitInk code {
+    margin-top: 4px;
+  }
+  .arrival .orbitFace .pass-peak {
+    height: 113px;
+  }
+  .arrival .orbitFace .pass-pilot {
+    bottom: 9px;
+  }
+  .arrival .orbitDate {
+    height: 43px;
+  }
+  .arrival .orbitDate b {
+    font-size: 20px;
+  }
+  .arrival .orbitPass {
+    mask:
+      radial-gradient(circle at 0 calc(100% - 43px), transparent 6px, #000 7px),
+      radial-gradient(
+        circle at 100% calc(100% - 43px),
+        transparent 6px,
+        #000 7px
+      );
+    mask-composite: intersect;
+  }
+  .arrivalGate {
+    margin: 8px 0 3px;
+  }
+  .arrivalGate .pipBubble {
+    font-size: 13px;
+    padding: 8px 11px;
+  }
+  .arrival .arrivalLinks {
+    padding: 4px 0 8px;
+    gap: 0 12px;
+  }
+  .arrival .arrivalLinks :is(a, button) {
+    font-size: 12px;
+    min-height: 40px;
+  }
+  .arrivalHub summary {
+    min-height: 44px;
+    font-size: 13px;
+  }
+}

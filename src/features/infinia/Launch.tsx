@@ -1,3 +1,4 @@
+import { PlanetMonitor } from "./PlanetMonitor";
 import { useEffect, useState, type RefObject } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { createPortal } from "react-dom";
@@ -13,65 +14,93 @@ function Tracks({
   list,
   action,
 }: {
-  list: Workshop[];
+  list?: Workshop[];
   action: { href: string; label: string };
 }) {
-  const [query, setQuery] = useState("");
+  const [active, select] = useState<string>();
   const quiet = useReducedMotion();
-  const matches = list.filter((t) =>
-    [t.title, t.prerequisites, t.instructor]
-      .join(" ")
-      .toLowerCase()
-      .includes(query.trim().toLowerCase()),
-  );
+  const track = list?.find((t) => t.id === active);
   return (
-    <div className="catalogue">
-      <label>
-        Find a workshop
-        <input
-          type="search"
-          placeholder="Topic, instructor or requirement"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-      </label>
-      <div className="tracks">
-        {matches.map((t) => (
-          <article key={t.id}>
+    <div className="machineDeck">
+      <ol className="labPosters">
+        {Array.from({ length: launch.workshops }, (_, i) => {
+          const item = list?.[i];
+          const art = (
+            <>
+              <PlanetMonitor planet={i} teaser={!item} />
+              <span className="trackCaption">
+                {item?.title || `Track 0${i + 1}`}
+              </span>
+              {item && (
+                <small>
+                  {item.left == null
+                    ? "View details"
+                    : item.left
+                      ? `${item.left} left`
+                      : "Full"}
+                </small>
+              )}
+            </>
+          );
+          return (
+            <motion.li
+              key={i}
+              initial={quiet ? false : { y: 8, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              transition={{ delay: quiet ? 0 : i * 0.045 }}
+            >
+              {item ? (
+                <button
+                  type="button"
+                  aria-pressed={track?.id === item.id}
+                  onClick={() => select(item.id)}
+                >
+                  {art}
+                </button>
+              ) : (
+                art
+              )}
+            </motion.li>
+          );
+        })}
+      </ol>
+      {list && (
+        <div className="labReadout" aria-live="polite">
+          {track ? (
             <motion.div
-              className="track-world"
-              aria-hidden="true"
-              initial={false}
-              whileHover={quiet ? undefined : { y: -5, rotate: 8 }}
-              style={{ backgroundPosition: `${list.indexOf(t) * 20}% center` }}
-            />
-            <small>{t.left ? `${t.left} of 50 left` : "Full"}</small>
-            <h3>{t.title}</h3>
-            <p>{t.instructor}</p>
-            {t.start && t.end && (
-              <p>
-                {formatDateTime(t.start)} IST ·{" "}
-                {Math.round((Date.parse(t.end) - Date.parse(t.start)) / 60000)}{" "}
-                min
-              </p>
-            )}
-            <p>Requirements: {t.prerequisites}</p>
-            {t.venue && (
-              <a href={venueUrl(t.venue)}>
-                <MapPin size={16} />
-                {t.venue}
-              </a>
-            )}
-          </article>
-        ))}
-      </div>
-      {!matches.length && <p role="status">No match. Try another topic.</p>}
-      <p>Choose one workshop when you register. Your choice is final.</p>
-      {action.href !== "/infinia" && (
-        <a className="trackLink" href={action.href}>
-          {action.label}
-          <ArrowUpRight size={18} />
-        </a>
+              key={track.id}
+              initial={quiet ? false : { opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+            >
+              <strong>{track.title}</strong>
+              {track.instructor && ` · ${track.instructor}`}
+              <p>Requirements: {track.prerequisites}</p>
+              {track.start && track.end && (
+                <p>
+                  {formatDateTime(track.start)} IST ·{" "}
+                  {Math.round(
+                    (Date.parse(track.end) - Date.parse(track.start)) / 60000,
+                  )}{" "}
+                  min
+                </p>
+              )}
+              {track.venue && (
+                <a href={venueUrl(track.venue)}>
+                  <MapPin size={15} />
+                  {track.venue}
+                </a>
+              )}
+            </motion.div>
+          ) : (
+            <p>Pick a track to see the details.</p>
+          )}
+          {action.href !== "/infinia" && (
+            <a className="trackLink" href={action.href}>
+              {action.label.split(" • ")[0]}
+              <ArrowUpRight size={16} />
+            </a>
+          )}
+        </div>
       )}
     </div>
   );
@@ -79,7 +108,6 @@ function Tracks({
 // Enhance the static poster without replacing its game canvases, dialogs or focus.
 export function Launch({ host }: { host: RefObject<HTMLDivElement | null> }) {
   const { action, workshops, notice, mode, workshopState } = useFestival(true);
-  const quiet = useReducedMotion();
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [atlas, setAtlas] = useState<HTMLElement | null>(null);
   const [visible, setVisible] = useState(false);
@@ -107,12 +135,29 @@ export function Launch({ host }: { host: RefObject<HTMLDivElement | null> }) {
       )
         dialog.close();
     };
+    const shortcut = root.querySelector<HTMLAnchorElement>(
+      '#start a[href="#workshop"]',
+    );
+    const openLab = (event: MouseEvent) => {
+      if (
+        button.hidden ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      )
+        return;
+      event.preventDefault();
+      show();
+    };
+    shortcut?.addEventListener("click", openLab);
     button.addEventListener("click", show);
     dialog.addEventListener("click", dismiss);
     dialog.addEventListener("close", hide);
     setSlot(root.querySelector<HTMLElement>("#trackContent"));
     setAtlas(root.querySelector<HTMLElement>("#campusAtlas"));
     return () => {
+      shortcut?.removeEventListener("click", openLab);
       button.removeEventListener("click", show);
       dialog.removeEventListener("click", dismiss);
       dialog.removeEventListener("close", hide);
@@ -179,7 +224,7 @@ export function Launch({ host }: { host: RefObject<HTMLDivElement | null> }) {
     }
     // Keep the original animated heading for the teaser, not an open or past lab.
     const title = root.querySelector<HTMLElement>("#decode")!;
-    const labTitle = soon ? "The lab opens soon." : "Hands-on workshops.";
+    const labTitle = soon ? "The lab opens soon." : "Workshops";
     title.hidden = !soon;
     const altTitle = root.querySelector<HTMLElement>("#releasedTitle")!;
     altTitle.hidden = soon;
@@ -193,30 +238,8 @@ export function Launch({ host }: { host: RefObject<HTMLDivElement | null> }) {
       {visible &&
         slot &&
         createPortal(
-          released ? (
-            <Tracks list={workshops} action={action} />
-          ) : soon ? (
-            <ol className="labPosters">
-              {Array.from({ length: launch.workshops }, (_, i) => (
-                <motion.li
-                  key={i}
-                  initial={quiet ? false : { y: 8, opacity: 0 }}
-                  animate={{ y: 0, opacity: 1 }}
-                  transition={{ delay: quiet ? 0 : i * 0.045 }}
-                >
-                  <div className="crt">
-                    <div>
-                      <i
-                        aria-hidden="true"
-                        style={{ backgroundPosition: `${20 * i}% center` }}
-                      />
-                      <strong>Coming soon</strong>
-                    </div>
-                  </div>
-                  <span>Track 0{i + 1}</span>
-                </motion.li>
-              ))}
-            </ol>
+          released || soon ? (
+            <Tracks list={released ? workshops : undefined} action={action} />
           ) : null,
           slot,
         )}

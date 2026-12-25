@@ -4,7 +4,7 @@
 export const bookingDay = "2026-12-30";
 export const passFeeINR = 1600;
 export const memberFeeINR = 1400;
-export const publishWorkshopSchedule: boolean = false;
+
 export const lineup = {
   terms:
     "Each pass includes one workshop. Choose it when you register. Your choice is final. Saving a plan is not a reservation. Only a confirmed pass is valid for entry.",

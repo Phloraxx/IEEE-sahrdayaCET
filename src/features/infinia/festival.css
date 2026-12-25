@@ -15,7 +15,7 @@
   color-scheme: dark;
 }
 .infinia3 {
-  --sans: Sneak, "Space Grotesk", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --sans: "Manrope Variable", system-ui, sans-serif;
   --mono: "SFMono-Regular", ui-monospace, Menlo, Consolas, monospace;
 }
 
@@ -4247,25 +4247,6 @@ html:has(.infinia3 dialog[open]) {
 .infinia3 #lab #machine {
   position: relative;
   width: clamp(142px, 16vw, 270px);
-}
-.infinia3 #workshop #saveLab {
-  min-height: 44px;
-  font-size: var(--action);
-  color: var(--accent);
-  border-block-end: 2px solid var(--violet);
-}
-.infinia3 #saveLab::before {
-  content: '+';
-  display: inline-block;
-  margin-inline-end: 0.5em;
-  font: 1.25em var(--mono);
-}
-.infinia3 #saveLab[aria-pressed='true']::before {
-  content: '−';
-}
-.infinia3 #lab + .labPlan .labNote {
-  font-size: var(--reading);
-  color: var(--muted);
 }
 .infinia3 #end .passArt {
   display: block;

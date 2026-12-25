@@ -39,8 +39,6 @@ const { createRegistration } =
 const { dashboard, editFestival } =
   await import("../src/server/admin/festival.server.ts");
 const { offer } = await import("../src/server/festival/booking.server.ts");
-const { saveDraft, readDraft } =
-  await import("../src/server/festival/draft.server.ts");
 const { guide } = await import("../src/server/public/festival.server.ts");
 const { account, personalSchedule } =
   await import("../src/server/festival/account.server.ts");
@@ -192,19 +190,41 @@ try {
       (t) => !t.venue && !t.starts_at && !t.ends_at,
     ),
   );
+  // Publishing controls are independent of sales, and all default to the safe preview.
+  await assert.rejects(edit("toggle", { desk: "unexpected", enable: "yes" }));
+  await assert.rejects(edit("toggle", { desk: "entry", enable: "maybe" }));
+  const toggle = (desk, on) =>
+    edit("toggle", { desk, enable: on ? "yes" : "no" });
+  assert.doesNotMatch((await guide()).notice, /₹/);
+  await toggle("prices", true);
+  assert.match((await guide()).notice, /₹1600.*₹1400/);
+  assert.doesNotMatch((await guide(Date.parse(iso(-61)))).notice, /₹/);
+  await toggle("prices", false);
+  await toggle("seats", false);
+  await toggle("instructors", false);
+  assert(
+    (await guide()).workshops.every((t) => t.left === null && !t.instructor),
+  );
+  await toggle("seats", true);
+  await toggle("instructors", true);
+  await toggle("timetable", true);
+  assert((await guide()).workshops.every((t) => t.start && t.venue && t.end));
+  assert(
+    (await offer(e, now)).choices.every(
+      (t) => t.starts_at && t.venue && t.ends_at,
+    ),
+  );
+  await toggle("timetable", false);
+  assert(
+    (await guide()).workshops.every((t) => !t.start && !t.venue && !t.end),
+  );
+  await toggle("entry", true);
+  assert.equal((await dashboard()).event.check_in_enabled, 1);
+  await toggle("entry", false);
   const noChoice = input(0);
   delete noChoice.formResponses.workshop;
   assert(!(await createRegistration(noChoice)).ok);
-  const draft = form({
-    intent: "save",
-    eventId: "test",
-    owner: "u0",
-    college: "Synthetic",
-  });
-  await saveDraft("u0", draft, now);
-  await assert.rejects(saveDraft("u0", draft, now));
-  assert.equal(await readDraft("u0", now + 7 * 86400000), null);
-  await edit("pause", { desk: "reservation", reason: "Test" });
+  await edit("pause", { desk: "reservation" });
   assert.equal((await createRegistration(input(0))).ok, false);
   await edit("resume", { desk: "reservation" });
   const results = await burst("registration", 550, (i) =>
@@ -212,7 +232,6 @@ try {
   );
   const successful = results.filter((x) => x.ok);
   assert.equal(successful.length, 300, JSON.stringify(results[0]));
-  assert.equal(await readDraft("u0"), null);
   assert.deepEqual(
     (await guide()).workshops.map((w) => w.left),
     [0, 0, 0, 0, 0, 0],
@@ -223,7 +242,7 @@ try {
     (n) => n % 100,
   );
   assert.equal(adjustments.length, 594);
-  await edit("pause", { desk: "checkout", reason: "Outage" });
+  await edit("pause", { desk: "checkout" });
   assert.equal(
     (await startPayment(repeat.registrationId, "u0", () => assert.fail())).code,
     "CHECKOUT_PAUSED",
@@ -278,7 +297,7 @@ try {
     assert.equal(out.polled, limit);
     assert.equal(out.released, 0);
   }
-  await edit("pause", { desk: "reservation", reason: "Test" });
+  await edit("pause", { desk: "reservation" });
   async function notify(i, state = "paid") {
     const body = {
       id: `event-${i}-${state}`,
@@ -576,19 +595,47 @@ try {
     `INSERT INTO coupons(id,event_id,society_id,code,discount_percent,max_uses,is_active) VALUES('test','test','test','ONLYONE',10,1,1)`,
   );
   // A referral attributes the pass, but cannot stack a coupon on either fare.
-  const declared = i => ({ ...claim(i), formResponses:{...claim(i).formResponses,quotePaise:140000,ieeeMembershipId:'012345678',referralCode:'PIP-26'} });
-  for(const change of [{ieeeMembershipId:'bad'}, {referralCode:'**'}, {quotePaise:160000}, {ieeeMembershipId:''}]){
-    const candidate=declared(501);Object.assign(candidate.formResponses,change);
-    assert.equal((await createRegistration(candidate)).ok,false);
+  const declared = (i) => ({
+    ...claim(i),
+    formResponses: {
+      ...claim(i).formResponses,
+      quotePaise: 140000,
+      ieeeMembershipId: "012345678",
+      referralCode: "PIP-26",
+    },
+  });
+  for (const change of [
+    { ieeeMembershipId: "bad" },
+    { referralCode: "**" },
+    { quotePaise: 160000 },
+    { ieeeMembershipId: "" },
+  ]) {
+    const candidate = declared(501);
+    Object.assign(candidate.formResponses, change);
+    assert.equal((await createRegistration(candidate)).ok, false);
   }
-  assert.equal((await createRegistration({...declared(501),couponCode:'ONLYONE'})).ok,false);
-  assert.equal((await row('SELECT used_count FROM coupons')).used_count,0);
-  const discounted=await Promise.all([501,502].map(i=>createRegistration(declared(i))));
-  assert.equal(discounted.filter(x=>x.ok).length,1, JSON.stringify(discounted));
-  assert.equal(discounted.find(x=>!x.ok)?.code,'MEMBER_CLAIM_CONFLICT');
-  const member=await row(`SELECT final_fee_paise, discount_paise, json_extract(form_responses,'$.referralCode') ref FROM registrations WHERE ieee_member_id='012345678'`);
-  assert.equal(member.final_fee_paise,140000);assert.equal(member.discount_paise,20000);assert.equal(member.ref,'PIP-26');
-  const friend=claim(503); friend.formResponses.referralCode='PIP-26';
+  assert.equal(
+    (await createRegistration({ ...declared(501), couponCode: "ONLYONE" })).ok,
+    false,
+  );
+  assert.equal((await row("SELECT used_count FROM coupons")).used_count, 0);
+  const discounted = await Promise.all(
+    [501, 502].map((i) => createRegistration(declared(i))),
+  );
+  assert.equal(
+    discounted.filter((x) => x.ok).length,
+    1,
+    JSON.stringify(discounted),
+  );
+  assert.equal(discounted.find((x) => !x.ok)?.code, "MEMBER_CLAIM_CONFLICT");
+  const member = await row(
+    `SELECT final_fee_paise, discount_paise, json_extract(form_responses,'$.referralCode') ref FROM registrations WHERE ieee_member_id='012345678'`,
+  );
+  assert.equal(member.final_fee_paise, 140000);
+  assert.equal(member.discount_paise, 20000);
+  assert.equal(member.ref, "PIP-26");
+  const friend = claim(503);
+  friend.formResponses.referralCode = "PIP-26";
   const delayed = await createRegistration(friend);
   assert(delayed.ok);
   const late = await startPayment(

@@ -1,3 +1,4 @@
+import { displaySettings } from "./display.server";
 import { participantTrack } from "./edition.server";
 import { registrationSessionState } from "@/server/attendance/service";
 import { query } from "@/lib/db.server";
@@ -74,12 +75,6 @@ export async function account(user?: string, now = Date.now()) {
     participant.waiting = wait?.status === "waiting";
     participant.offered =
       wait?.status === "offered" && Date.parse(wait.offer_expires_at) > now;
-    participant.draft = !!(
-      await query(
-        "SELECT 1 FROM festival_drafts WHERE edition=? AND user_id=? AND expires_at>?",
-        [edition, user, new Date(now).toISOString()],
-      )
-    ).rows.length;
   }
   const action = festivalAction(c, participant);
   return {
@@ -107,8 +102,9 @@ export async function personalSchedule(user: string) {
         await query<{
           session_id: string | null;
           checked_in: number;
+          name: string;
         }>(
-          `SELECT a.session_id, r.checked_in
+          `SELECT a.session_id, r.checked_in, r.user_name AS name
            FROM registrations r LEFT JOIN festival_assignments a ON a.registration_id=r.id
            WHERE r.id=? AND r.user_id=?`,
           [details.registration, user],
@@ -137,9 +133,12 @@ export async function personalSchedule(user: string) {
   const assigned = list.find((t) => t.session_id === booked?.session_id);
   return {
     ...details,
+    name: booked?.name,
     checkedIn: !!booked?.checked_in,
     workshopCredit: !!credit?.present,
     event,
-    session: assigned ? participantTrack(assigned) : undefined,
+    session: assigned
+      ? participantTrack(assigned, (await displaySettings()).timetable)
+      : undefined,
   };
 }

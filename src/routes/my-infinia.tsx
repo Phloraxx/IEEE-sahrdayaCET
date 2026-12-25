@@ -1,3 +1,4 @@
+import { FestivalPass } from "@/features/ticket/FestivalTicket";
 import { Passport } from "@/features/infinia/Passport";
 import { venueUrl } from "@/features/infinia/venues";
 import { formatDateTime } from "@/lib/dates";
@@ -8,7 +9,7 @@ import { requireUser } from "@/server/auth/session.server";
 import { personalSchedule } from "@/server/festival/account.server";
 import "@/features/infinia/pass.css";
 import { MapPin, CalendarPlus, ArrowUpRight } from "lucide-react";
-import Navbar from "@/components/Navbar";
+import { StarsBackground } from "@/components/ui/stars-background";
 export const meta = () => [
   { title: "My INFINIA · IEEE Sahrdaya" },
   { name: "robots", content: "noindex, nofollow" },
@@ -30,28 +31,26 @@ function Admission({
   const available = state === "eligible" && !failed;
   return (
     <div className="pass-stub">
-      <p className="pass-label">Support ID</p>
-      <p className="mb-2 break-all font-mono text-sm font-bold">{ticket}</p>
-
       {available ? (
-        <img
-          className="mx-auto mb-3 w-48 max-w-full"
-          width="420"
-          height="420"
-          alt="Festival admission QR"
-          ref={(image) => {
-            // A failed SSR image may finish before React attaches onError.
-            if (image?.complete && image.naturalWidth === 0) setFailed(true);
-          }}
-          onError={() => setFailed(true)}
-          src={`/ticket/${encodeURIComponent(ticket)}/qr.png`}
-        />
+        <span className="orbitCode">
+          <img
+            width="420"
+            height="420"
+            alt="Festival admission QR"
+            ref={(image) => {
+              // A failed SSR image may finish before React attaches onError.
+              if (image?.complete && image.naturalWidth === 0) setFailed(true);
+            }}
+            onError={() => setFailed(true)}
+            src={`/ticket/${encodeURIComponent(ticket)}/qr.png`}
+          />
+        </span>
       ) : (
         <p role="status" className="mb-3 text-sm">
           {state === "past"
             ? "Check-in has ended."
             : state === "disabled"
-              ? "Check-in is not enabled. Your booking is still confirmed."
+              ? "Your entry QR will appear here when check-in opens."
               : "QR unavailable. Give the help desk your support ID."}
         </p>
       )}
@@ -64,19 +63,13 @@ function Admission({
           Retry QR code
         </button>
       )}
-      {available && <GateView id={ticket} />}
-      {available ? (
-        <Link
-          className="pass-ticket"
-          to={`/ticket/${encodeURIComponent(ticket)}`}
-        >
-          Open ticket <ArrowUpRight size={15} />
-        </Link>
-      ) : (
-        <Link className="pass-ticket" to="/contact">
-          Contact the help desk
-        </Link>
-      )}
+      {available && <GateView festival id={ticket} />}
+      <Link
+        className="pass-ticket"
+        to={`/ticket/${encodeURIComponent(ticket)}`}
+      >
+        Open ticket <ArrowUpRight size={15} />
+      </Link>
     </div>
   );
 }
@@ -115,8 +108,11 @@ export default function MyInfinia() {
   const finished = ["post-event", "archived"].includes(d.mode);
   return (
     <>
-      <Navbar />
       <main data-page-content tabIndex={-1} className="infinia-pass">
+        <div className="nightFlight" aria-hidden="true">
+          <StarsBackground starDensity={0.00015} starColor="#dacaff" />
+          <div className="lunarRange" />
+        </div>
         <div className="pass-inner">
           <header className="pass-head">
             <Link viewTransition to="/infinia">
@@ -142,29 +138,26 @@ export default function MyInfinia() {
                 : []),
             ]}
           />
-          <section className="pass-slip">
+          <section className="pass-slip" data-issued={!!d.ticket}>
             <div className="pass-summary">
-              <h2 className="pass-label">
-                {d.ticket
-                  ? "Pass confirmed"
-                  : d.wait
+              {d.ticket ? (
+                <FestivalPass
+                  status={d.checkedIn ? "Checked in" : "Festival pass"}
+                  id={d.ticket}
+                  name={d.name}
+                  track={d.session?.title}
+                  venue={d.event?.venue}
+                />
+              ) : (
+                <h2 className="pass-label">
+                  {d.wait
                     ? `Offer expires ${stamp(d.wait)}`
                     : d.waiting
                       ? "On the waitlist"
                       : d.registration
                         ? "Registration status"
                         : "Festival guide"}
-              </h2>
-              {d.event && (
-                <div>
-                  <p className="pass-event">{d.event.title}</p>
-                  <p>
-                    {d.event.time_tbc
-                      ? "Start time to be confirmed"
-                      : stamp(d.event.date)}
-                  </p>
-                  <p>{d.event.venue}</p>
-                </div>
+                </h2>
               )}
               {d.paymentRequired && (
                 <p>
@@ -173,8 +166,10 @@ export default function MyInfinia() {
                   {d.checkoutPaused ? "Checkout is paused." : ""}
                 </p>
               )}
-              {d.reference && <p>Support ID: {d.reference}</p>}
-              {d.lastCheck && <p>Last checked: {stamp(d.lastCheck)}</p>}
+              {!d.ticket && d.reference && <p>Support ID: {d.reference}</p>}
+              {!d.ticket && d.lastCheck && (
+                <p>Last checked: {stamp(d.lastCheck)}</p>
+              )}
               {d.paymentRequired ? (
                 <Link
                   className="festival-action"

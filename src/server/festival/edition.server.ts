@@ -1,9 +1,5 @@
-import {pollingMode} from "@/server/payments/polling";
-import {
-  bookingDay,
-  passFeeINR,
-  publishWorkshopSchedule,
-} from "./lineup.server";
+import { pollingMode } from "@/server/payments/polling";
+import { bookingDay, passFeeINR } from "./lineup.server";
 import { query } from "@/lib/db.server";
 import {
   launch,
@@ -69,14 +65,13 @@ export function readyTrack(t: Track) {
   return (
     t.released === 1 &&
     t.title.trim() &&
-    (!publishWorkshopSchedule || t.venue?.trim()) &&
     t.instructor.trim() &&
     t.prerequisites.trim() &&
     Date.parse(t.ends_at) > Date.parse(t.starts_at)
   );
 }
 // Never serialize the internal session slot or room before the announcement.
-export function participantTrack(t: Track) {
+export function participantTrack(t: Track, publishWorkshopSchedule = false) {
   return {
     session_id: t.session_id,
     title: t.title,
@@ -155,8 +150,15 @@ export async function readiness(e: Edition, now: number) {
       Number(event.price) !== passFeeINR
     )
       missing.push(`Finance approval and ₹${passFeeINR} pass price`);
-    if (!paymentConfigured(getConfig()) || (!pollingMode() && !webhookConfigured(getConfig())))
-      missing.push(pollingMode()?"Payment and polling configuration":"Payment and webhook configuration");
+    if (
+      !paymentConfigured(getConfig()) ||
+      (!pollingMode() && !webhookConfigured(getConfig()))
+    )
+      missing.push(
+        pollingMode()
+          ? "Payment and polling configuration"
+          : "Payment and webhook configuration",
+      );
   }
   for (const section of ["Pass terms", "Eligibility"])
     if (!released.some((item) => item.section === section && item.copy.trim()))

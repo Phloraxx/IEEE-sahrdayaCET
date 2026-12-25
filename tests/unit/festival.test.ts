@@ -61,9 +61,9 @@ describe("INFINIA release", () => {
               open && waitlist ? "/register/example" : "/my-infinia",
             );
             expect(act({ restricted: true })).toEqual(explore);
-            if (!open) expect(act({ draft: true })).toEqual(explore);
+            if (!open) expect(act({})).toEqual(explore);
             else if (!full)
-              expect(act({ draft: true }).label).toBe("Continue registration");
+              expect(act({}).label).toBe("Register for INFINIA");
             else
               expect(act({}).label).toContain(
                 waitlist ? "Join waitlist" : "Sold out",

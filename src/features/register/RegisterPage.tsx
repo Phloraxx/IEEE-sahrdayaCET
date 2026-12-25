@@ -2,8 +2,7 @@ import { Input } from "@/components/ui/input";
 import {Flight,FlightShell,flightStep} from "./Flight";
 import {claimError,memberPattern} from "@/lib/festival-claim";
 import "@/features/ticket/journey.css";
-import {FestivalDraft} from './FestivalDraft';
-import type {readDraft} from '@/server/festival/draft.server';
+import {loadFlightProgress, saveFlightProgress} from "@/lib/flight-progress";
 import type {offer} from '@/server/festival/booking.server';
 import {istInput} from '@/lib/festival';
 import { RegistrationPolicies } from "@/components/legal/RegistrationPolicies";
@@ -32,6 +31,7 @@ import { PROGRAMMES, SEMESTERS, normalizeProgramme, normalizeSemester, programme
 import { evaluateAudienceEligibility } from "@/lib/event-audience";
 import { MOTION_DURATION, MOTION_EASE } from "@/lib/motion";
 import {
+  clearFlightProgress,
   clearRegistrationDraft,
   loadRegistrationDraft,
   loadRegistrationProfile,
@@ -44,7 +44,6 @@ import type { FormField } from "@/types";
 
 interface PageProps {
   festival?:Awaited<ReturnType<typeof offer>>|null;
-  draft?:Awaited<ReturnType<typeof readDraft>>;
   owner?:string;
   eventId: string;
   initialEvent?: PublicRegistrationEvent | null;
@@ -227,7 +226,7 @@ function StatusCard({ event, state }: {
   );
 }
 
-export default function RegisterPage({ festival,draft:remoteDraft,owner,eventId, initialEvent, initialRegistrationState, initialWaitlist, registrationMemory }: PageProps) {
+export default function RegisterPage({ festival,owner,eventId, initialEvent, initialRegistrationState, initialWaitlist, registrationMemory }: PageProps) {
   const navigate = useNavigate();
   const revalidator = useRevalidator();
   const reduceMotion = Boolean(useReducedMotion());
@@ -255,7 +254,8 @@ export default function RegisterPage({ festival,draft:remoteDraft,owner,eventId,
   const [ieeeMembershipId, setIeeeMembershipId] = useState("");
   const [customFields, setCustomFields] = useState<Record<string, string>>({});
   const [referral,setReferral]=useState("");
-  const [workshop,choose]=useState(remoteDraft?.answers.workshop??'');
+  const [workshop,choose]=useState('');
+  const [flightStepIndex, setFlightStepIndex] = useState(0);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [couponCode, setCouponCode] = useState("");
   const [appliedCouponCode, setAppliedCouponCode] = useState("");
@@ -278,7 +278,7 @@ export default function RegisterPage({ festival,draft:remoteDraft,owner,eventId,
 
   const memoryAppliedRef = useRef(false);
   useEffect(() => {
-    if (!user?.id || !event) {
+    if (!user?.id || !event || (festival && owner !== user.id)) {
       setMemoryReady(false);
       return;
     }
@@ -288,20 +288,27 @@ export default function RegisterPage({ festival,draft:remoteDraft,owner,eventId,
     memoryAppliedRef.current = true;
     let active = true;
     const localProfile = loadRegistrationProfile(user.id);
-    const draft = festival?null:loadRegistrationDraft(user.id, event.id);
+    const saved = festival ? loadFlightProgress(user.id, event.id, festival) : null;
+    const draft = festival ? null : loadRegistrationDraft(user.id, event.id);
 
     const apply = (profile: RegistrationProfileMemory) => {
       if (!active) return;
-      const source = remoteDraft?{...profile,...remoteDraft.answers}:draft || profile;
-      setName(source.name || user.name || "");
+      const source = saved ?? draft ?? profile;
+      setName(saved ? saved.name : source.name || user.name || "");
       setPhone(source.phone);
       setCollege(source.college);
       const rememberedProgramme = normalizeProgramme(source.branch);
-      setProgrammeCode(rememberedProgramme || (source.branch.trim() ? "OTHER" : ""));
-      setBranch(rememberedProgramme && rememberedProgramme !== "OTHER" ? programmeLabel(rememberedProgramme) : source.branch);
+      setProgrammeCode(saved?.programmeCode ?? (rememberedProgramme || (source.branch.trim() ? "OTHER" : "")));
+      setBranch(saved?.branch ?? (rememberedProgramme && rememberedProgramme !== "OTHER" ? programmeLabel(rememberedProgramme) : source.branch));
       setSemester(normalizeSemester(source.semester) || source.semester);
-      setIsIeeeMember(!festival&&source.isIeeeMember);
-      setIeeeMembershipId(festival?"":source.ieeeMembershipId);
+      setIsIeeeMember(!festival && (draft ?? profile).isIeeeMember);
+      setIeeeMembershipId(festival ? saved?.ieeeMembershipId ?? "" : source.ieeeMembershipId);
+      if (saved) {
+        setReferral(saved.referral);
+        choose(saved.workshop);
+        setFlightStepIndex(saved.step);
+        setCustomFields(current => Object.fromEntries(event.formFields.map(({id}) => [id, saved.customFields[id] ?? current[id] ?? ""])));
+      }
       if (draft) setCustomFields((current) => ({ ...current, ...draft.customFields }));
       setMemoryReady(true);
     };
@@ -309,7 +316,25 @@ export default function RegisterPage({ festival,draft:remoteDraft,owner,eventId,
     apply(registrationMemory?.found ? registrationMemory.profile : localProfile);
 
     return () => { active = false; };
-  }, [event, user?.id, user?.name, registrationMemory,festival, remoteDraft]);
+  }, [event, user?.id, user?.name, registrationMemory, festival, owner]);
+
+  // Compare against the hydrated form: merely opening a page must not write
+  // contact details, renew the expiry or overwrite another tab's edits.
+  const lastFlight = useRef<string | null>(null);
+  useEffect(() => {
+    if (!festival || !event || !user?.id || user.id !== owner) return;
+    if (initialRegistrationState?.found) {
+      clearFlightProgress(user.id, event.id);
+      return;
+    }
+    if (!memoryReady) return;
+    const fields = { name, phone, college, branch, programmeCode, semester, workshop, ieeeMembershipId, referral,
+      customFields, step: flightStepIndex, revision: festival.revision };
+    const next = JSON.stringify(fields);
+    if (lastFlight.current !== null && lastFlight.current !== next) saveFlightProgress(user.id, event.id, fields);
+    lastFlight.current = next;
+  }, [festival, event, user?.id, owner, initialRegistrationState?.found, memoryReady, name, phone, college,
+      branch, programmeCode, semester, workshop, ieeeMembershipId, referral, customFields, flightStepIndex]);
 
   useEffect(() => {
     if (festival || !memoryReady || !user?.id || !event) return;
@@ -495,6 +520,7 @@ export default function RegisterPage({ festival,draft:remoteDraft,owner,eventId,
       window.requestAnimationFrame(() => document.getElementById("registration-submit-error")?.focus());
       return;
     }
+    if (festival && user?.id && event) clearFlightProgress(user.id, event.id);
     if (!festival && user?.id && event) {
       saveRegistrationProfile(user.id, { name: name.trim(), phone: phone.trim(), college: college.trim(), branch: programmeCode && programmeCode !== "OTHER" ? programmeLabel(programmeCode) : branch.trim(), semester: normalizeSemester(semester) || semester.trim(), isIeeeMember, ieeeMembershipId: ieeeMembershipId.trim() });
       clearRegistrationDraft(user.id, event.id);
@@ -578,10 +604,10 @@ export default function RegisterPage({ festival,draft:remoteDraft,owner,eventId,
                         ))}</>;
   const rate=festival?.memberPrice&&memberPattern.test(ieeeMembershipId)?festival.memberPrice:event.price;
   if(festival){
-    if(!user)return <FlightShell><section><h1>Come aboard.</h1><p>Sign in to save your progress and keep your pass with you.</p><a className="depart" href={`/auth/google?next=${encodeURIComponent(`/register/${eventId}`)}`}>Sign in with Google <ArrowRight/></a></section></FlightShell>;
+    if(!user)return <FlightShell><section><h1>Come aboard.</h1><p>Sign in to register. Unfinished edits stay in this browser.</p><a className="depart" href={`/auth/google?next=${encodeURIComponent(`/register/${eventId}`)}`}>Sign in with Google <ArrowRight/></a></section></FlightShell>;
     if(registrationState?.found)return <FlightShell><div className="returning"><StatusCard event={event} state={registrationState}/><a href="/my-infinia">My INFINIA →</a></div></FlightShell>;
     if(action==="closed")return <FlightShell><section><h1>{waitlistState?.state?.status==='waiting'?"You’re in line.":capacityFull?"All seats taken.":"Registration closed."}</h1>{capacityFull&&event.waitlistEnabled&&(waitlistState?.state?.status==='waiting'?<button className="depart" disabled={waitlistBusy} onClick={handleLeaveWaitlist}>Leave waitlist</button>:<><div className="flightFields"><AcademicSelectors event={event} programmeCode={programmeCode} branch={branch} semester={semester} onProgrammeCode={setProgrammeCode} onBranch={setBranch} onSemester={setSemester}/></div><button className="depart" disabled={waitlistBusy} onClick={handleJoinWaitlist}>Join waitlist</button></>)}</section></FlightShell>;
-    return <Flight key={festival.revision} booking={festival} details={<>{hasWaitlistOffer&&<p>Reserved until {istInput(waitlistState?.state?.offerExpiresAt||'')} IST</p>}<div className="flightFields">{identityFields}</div></>} validate={validate} academic={<div className="flightFields">{academicFields}{additionalFields}</div>} draft={<div className="draftLine">{memoryReady&&user&&<FestivalDraft key={`${user.id}:${event.id}`} draft={remoteDraft??null} owner={user.id} eventId={event.id} answers={{college,branch:programmeCode && programmeCode!=="OTHER"?programmeLabel(programmeCode):branch,semester,workshop}}/>}</div>} workshop={workshop} choose={choose} identity={name.trim()} rate={rate} member={ieeeMembershipId} onID={setIeeeMembershipId} referral={referral} onReferral={setReferral} accepted={acceptedTerms} onAccept={setAcceptedTerms} resetErrors={()=>{setErrors({});setSubmitError(null)}} busy={submitting} errors={errors} failure={submitError} submit={handleSubmit}/>;
+    return <Flight key={festival.revision} booking={festival} details={<>{hasWaitlistOffer&&<p>Reserved until {istInput(waitlistState?.state?.offerExpiresAt||'')} IST</p>}<div className="flightFields">{identityFields}</div></>} validate={validate} academic={<div className="flightFields">{academicFields}{additionalFields}</div>} step={flightStepIndex} setStep={setFlightStepIndex} workshop={workshop} choose={choose} identity={name.trim()} rate={rate} member={ieeeMembershipId} onID={setIeeeMembershipId} referral={referral} onReferral={setReferral} accepted={acceptedTerms} onAccept={setAcceptedTerms} resetErrors={()=>{setErrors({});setSubmitError(null)}} busy={submitting} errors={errors} failure={submitError} submit={handleSubmit}/>;
   }
   return (
     <div className="min-h-dvh journey-paper selection:bg-[#00629B] selection:text-white">

@@ -272,3 +272,169 @@
     }
   }
 }
+.desk .festivalDesk {
+  font-family: "Manrope Variable", sans-serif;
+  --orbit: #7355cd;
+  --orbit-text: #a68ae8;
+  --switch-off: #9692a5;
+}
+.desk.dark .festivalDesk {
+  --orbit: #baa4ff;
+  --switch-off: #66627b;
+}
+.desk .festivalDesk :is(button, h1, h2, label, small) {
+  font-family: inherit;
+}
+.desk .festivalDesk .gateBar {
+  background:
+    linear-gradient(98deg, #100e1dfc 24%, #1c1439cc 61%, #1c1439f7),
+    url(/media/infinia/3/ridge.png) center 60% / cover;
+}
+.desk .gateBar > div:last-child {
+  min-width: min(100%, 270px);
+  gap: 2px;
+}
+.toggleDeck {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 14px 0;
+}
+.festivalDesk .toggleDeck [data-slot="card"] {
+  gap: 0;
+  padding: 20px 23px;
+}
+.desk .toggleDeck h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 8px;
+  letter-spacing: -0.025em;
+  font-weight: 700;
+}
+.toggleDeck h2 svg {
+  color: var(--orbit);
+}
+.deskSwitch {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 0;
+}
+.deskSwitch + .deskSwitch,
+.deskLog {
+  border-top: 1px solid var(--border);
+}
+.desk .deskSwitch label {
+  font-size: 15px;
+  font-weight: 670;
+  cursor: pointer;
+  letter-spacing: -0.02em;
+  flex: 1;
+}
+.desk .deskSwitch small {
+  font-weight: 500;
+  font-size: 13px;
+  letter-spacing: -0.01em;
+  margin-top: 2px;
+}
+.desk .deskSwitch button[role="switch"] {
+  background: var(--switch-off);
+  border: 0;
+  padding: 3px;
+  border-radius: 20px;
+  width: 46px;
+  min-height: 26px;
+  height: 26px;
+  flex: none;
+  display: block;
+  cursor: pointer;
+  transition: background 0.18s;
+  position: relative;
+}
+.deskSwitch button:before {
+  position: absolute;
+  content: "";
+  inset: -9px -3px;
+}
+.desk .deskSwitch button[role="switch"][data-state="checked"] {
+  background: #7452d4;
+}
+.desk .gateBar .deskSwitch button[role="switch"][data-state="checked"] {
+  background: #a985ff;
+}
+.desk .gateBar .deskSwitch {
+  padding: 0 0 6px;
+}
+.desk .deskSwitch button > span {
+  border-radius: 100%;
+  width: 20px;
+  height: 20px;
+  display: block;
+  box-shadow: 0 1px 3px #0003;
+  background: white;
+  transition: transform 0.2s;
+}
+.deskSwitch button[aria-checked="true"] > span {
+  transform: translateX(20px);
+}
+.desk .deskSwitch button:disabled {
+  opacity: 0.58;
+  cursor: default;
+}
+.desk .deskSwitch button:focus-visible {
+  outline: 3px solid var(--orbit-text);
+  outline-offset: 3px;
+}
+.desk .toggleDeck [data-slot="card"] > small {
+  margin-top: auto;
+  padding-top: 13px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+}
+.deskFoot {
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: baseline;
+}
+.deskFoot details {
+  flex: 1;
+  min-width: 0;
+}
+.deskFoot summary,
+.deskFoot a {
+  font-weight: 650;
+  cursor: pointer;
+  padding: 10px 0;
+  font-size: 13px;
+}
+.deskFoot a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--orbit);
+}
+.deskLog {
+  padding: 11px 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 960px) {
+  .toggleDeck {
+    grid-template-columns: 100%;
+  }
+  .festivalDesk .toggleDeck [data-slot="card"] {
+    padding: 16px;
+  }
+  .desk .gateBar > div:last-child {
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .desk .deskSwitch button,
+  .desk .deskSwitch button > span {
+    transition: none !important;
+  }
+}

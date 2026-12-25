@@ -88,6 +88,7 @@ export function effects({
   ]);
   const line = $("#question h2").textContent;
   const labTitle = $("#decode").textContent;
+  const daysTitle = $("#daysTitle").textContent;
   $("#decode").setAttribute("aria-label", labTitle);
   function setup() {
     const staticView = quiet();
@@ -131,7 +132,7 @@ export function effects({
     mount(
       $("#daysTitle"),
       staticView ? (
-        <h2>Two days. One campus.</h2>
+        <h2>{daysTitle}</h2>
       ) : (
         <ScrollFloat
           splitBy="words"
@@ -143,7 +144,7 @@ export function effects({
           ease="power2.out"
           smoothing={0.09}
         >
-          Two days. One campus.
+          {daysTitle}
         </ScrollFloat>
       ),
     );

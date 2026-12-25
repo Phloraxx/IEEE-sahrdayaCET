@@ -19,13 +19,13 @@ test("date teaser and all-day calendar are available without sign in", async ({
   await expect(page.locator("body")).not.toContainText(/30 Dec|₹1,?600/);
   await page.getByRole("button", { name: "View 6 tracks" }).click();
   await expect(page.locator("#labWindow")).toBeVisible();
-  await expect(page.locator("#labWindow .crt")).toHaveCount(
-    6,
-  );
+  await expect(page.locator("#labWindow .crt")).toHaveCount(6);
   await page.keyboard.press("Escape");
   await expect(page.locator("#showTracks")).toBeFocused();
   await page.locator("#campusAtlas input").fill("3207");
-  await expect(page.locator("#campusAtlas h2")).toContainText("Decennial Block");
+  await expect(page.locator("#campusAtlas h2")).toContainText(
+    "Decennial Block",
+  );
   await page.locator("#campusAtlas .atlas-marker").nth(1).click();
   await expect(page.locator("#campusAtlas h2")).toContainText("Bio Block");
   await expect(page).toHaveURL(/infinia$/);
@@ -36,7 +36,7 @@ test("date teaser and all-day calendar are available without sign in", async ({
   expect(calendar).toContain("DTSTART;VALUE=DATE:20270116");
   expect(calendar).toContain("DTEND;VALUE=DATE:20270118");
 });
-test("registration updates both calls to action and the searchable catalogue together", async ({
+test("registration updates both calls to action and the six lab computers together", async ({
   page,
 }) => {
   await page.route("**/api/session?festival=3&guide=1", (route) =>
@@ -65,12 +65,14 @@ test("registration updates both calls to action and the searchable catalogue tog
   ).toHaveCount(2);
   await expect(page.locator(".soon")).toBeHidden();
   await page.locator("#showTracks").click();
-  await expect(page.locator(".tracks article")).toHaveCount(6);
-  await expect(page.locator(".tracks article").first()).toContainText("Full");
-  await page.getByPlaceholder("Topic, instructor or requirement").fill("Lab 6");
-  await expect(page.locator(".tracks article")).toHaveCount(1);
-  await expect(page.locator(".tracks article")).toContainText("50 of 50 left");
-  await expect(page.locator(".tracks article a")).toHaveAttribute(
+  await expect(page.locator(".labPosters .crt")).toHaveCount(6);
+  await expect(page.locator(".labPosters button").first()).toContainText(
+    "Full",
+  );
+  await page.getByRole("button", { name: /Lab 6/ }).click();
+  await expect(page.locator(".labReadout")).toContainText("Tutor 5");
+  await expect(page.locator(".labReadout")).toContainText("Laptop");
+  await expect(page.locator(".labReadout a").first()).toHaveAttribute(
     "href",
     "/infinia#block-5",
   );
@@ -119,7 +121,7 @@ test("room search resolves ambiguous rooms and building fragments on a small pho
   await expect(current).toHaveCount(0);
   await page.getByRole("radio", { name: "2 · Locate Bio Block" }).click();
   await expect(current).toContainText("Bio Block");
-  await expect(page.getByText("Daylight",{exact:true})).toHaveCount(0);
+  await expect(page.getByText("Daylight", { exact: true })).toHaveCount(0);
   expect(
     await page.evaluate(() => document.body.scrollWidth),
   ).toBeLessThanOrEqual(320);
@@ -189,7 +191,9 @@ test("site search recognises both blocks, then opens a unique room in the guide"
   await box.fill("3207");
   await page.getByRole("option", { name: /Decennial Block/ }).click();
   await expect(page).toHaveURL(/\/infinia#block-5$/);
-  await expect(page.locator("#atlas aside h2")).toContainText("Decennial Block");
+  await expect(page.locator("#atlas aside h2")).toContainText(
+    "Decennial Block",
+  );
 });
 
 test("organiser desk starts closed with no canonical event", async ({

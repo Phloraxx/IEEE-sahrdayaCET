@@ -1,4 +1,9 @@
-import { bookingDay } from "@/server/festival/lineup.server";
+import { displaySettings } from "@/server/festival/display.server";
+import {
+  bookingDay,
+  passFeeINR,
+  memberFeeINR,
+} from "@/server/festival/lineup.server";
 import {
   clock,
   getEdition,
@@ -66,20 +71,30 @@ export async function guide(now = Date.now()) {
       workshops: [],
     };
   }
+  const flags = await displaySettings();
   return {
-    notice: status.full
-      ? "All 300 seats are taken"
-      : "Choose your workshop when you register",
+    notice:
+      (status.full
+        ? "All 300 seats are taken"
+        : "Choose your workshop when you register") +
+      (flags.prices
+        ? ` · ₹${passFeeINR} standard · ₹${memberFeeINR} IEEE`
+        : ""),
     workshopState: "open",
-    workshops: status.available.map(participantTrack).map((t) => ({
-      id: t.session_id,
-      title: t.title,
-      instructor: t.instructor,
-      prerequisites: t.prerequisites,
-      venue: t.venue,
-      start: t.starts_at,
-      end: t.ends_at,
-      left: Math.max(0, t.capacity - t.used),
-    })),
+    workshops: status.available
+      .map((t) => participantTrack(t, flags.timetable))
+      .map((t) => ({
+        id: t.session_id,
+        title: t.title,
+        instructor: flags.instructors ? t.instructor : "",
+        prerequisites: t.prerequisites,
+        venue: t.venue,
+        start: t.starts_at,
+        end: t.ends_at,
+        left:
+          flags.seats || t.capacity === t.used
+            ? Math.max(0, t.capacity - t.used)
+            : null,
+      })),
   };
 }
