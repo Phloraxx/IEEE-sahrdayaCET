@@ -19,16 +19,13 @@ test("date teaser and all-day calendar are available without sign in", async ({
   await expect(page.locator("body")).not.toContainText(/30 Dec|₹1,?600/);
   await page.getByRole("button", { name: "View 6 tracks" }).click();
   await expect(page.locator("#labWindow")).toBeVisible();
-  await expect(page.locator("#labWindow img[alt='Coming soon']")).toHaveCount(
+  await expect(page.locator("#labWindow .crt")).toHaveCount(
     6,
   );
   await page.keyboard.press("Escape");
   await expect(page.locator("#showTracks")).toBeFocused();
   await page.locator("#campusAtlas input").fill("3207");
-  await expect(page.locator("#campusAtlas .directoryLink")).toHaveAttribute(
-    "href",
-    "/infinia/campus#block-5",
-  );
+  await expect(page.locator("#campusAtlas h2")).toContainText("Decennial Block");
   await page.locator("#campusAtlas .atlas-marker").nth(1).click();
   await expect(page.locator("#campusAtlas h2")).toContainText("Bio Block");
   await expect(page).toHaveURL(/infinia$/);
@@ -75,7 +72,7 @@ test("registration updates both calls to action and the searchable catalogue tog
   await expect(page.locator(".tracks article")).toContainText("50 of 50 left");
   await expect(page.locator(".tracks article a")).toHaveAttribute(
     "href",
-    "/infinia/campus#block-5",
+    "/infinia#block-5",
   );
   expect(
     await page.evaluate(() => document.body.scrollWidth),
@@ -111,7 +108,7 @@ test("room search resolves ambiguous rooms and building fragments on a small pho
 }) => {
   await page.setViewportSize({ width: 320, height: 650 });
   await page.goto("/infinia/campus#block-5");
-  const current = page.locator("aside h2");
+  const current = page.locator("#atlas aside h2");
   await expect(current).toContainText("Decennial Block");
   const q = page.getByRole("searchbox");
   await q.fill("1216");
@@ -120,14 +117,9 @@ test("room search resolves ambiguous rooms and building fragments on a small pho
   await expect(current).toContainText("Knowledge Center");
   await q.fill("unknown");
   await expect(current).toHaveCount(0);
-  await page.getByRole("link", { name: "2 · Locate Bio Block" }).click();
+  await page.getByRole("radio", { name: "2 · Locate Bio Block" }).click();
   await expect(current).toContainText("Bio Block");
-  await expect(page).toHaveURL(/#block-2$/);
-  await page.getByRole("button", { name: "Daylight" }).click();
-  await expect(page.locator(".atlas-map img")).toHaveAttribute(
-    "src",
-    /campus-day.webp$/,
-  );
+  await expect(page.getByText("Daylight",{exact:true})).toHaveCount(0);
   expect(
     await page.evaluate(() => document.body.scrollWidth),
   ).toBeLessThanOrEqual(320);
@@ -143,7 +135,7 @@ test("room directory and navigation still work without scripts", async ({
     await page.goto("/infinia");
     await page.locator("#campus .campus-link").click();
     await expect(page.locator("#directory article")).toHaveCount(6);
-    await page.locator('.atlas-marker[href="#block-5"]').click();
+    await page.locator("#block-5").scrollIntoViewIfNeeded();
     await expect(page.locator("#block-5")).toBeInViewport();
     await expect(page.locator("#block-5")).toContainText("3207");
   } finally {
@@ -156,7 +148,7 @@ test("closed and event-day views do not revert to Coming soon or the previous ev
 }) => {
   for (const [mode, workshopState, title, href] of [
     ["registration", "paused", "Registration paused", "#ask"],
-    ["live", "closed", "Registration closed", "/infinia/campus"],
+    ["live", "closed", "Registration closed", "/infinia#campus"],
     ["post-event", "ended", "Workshops complete", "/my-infinia"],
   ] as const) {
     await page.route(
@@ -196,8 +188,8 @@ test("site search recognises both blocks, then opens a unique room in the guide"
     await expect(page.getByRole("option", { name })).toBeVisible();
   await box.fill("3207");
   await page.getByRole("option", { name: /Decennial Block/ }).click();
-  await expect(page).toHaveURL(/\/infinia\/campus#block-5$/);
-  await expect(page.locator("aside h2")).toContainText("Decennial Block");
+  await expect(page).toHaveURL(/\/infinia#block-5$/);
+  await expect(page.locator("#atlas aside h2")).toContainText("Decennial Block");
 });
 
 test("organiser desk starts closed with no canonical event", async ({

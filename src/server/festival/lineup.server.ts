@@ -3,6 +3,7 @@
 // These values must stay out of browser bundles. The sales control gates the fee.
 export const bookingDay = "2026-12-30";
 export const passFeeINR = 1600;
+export const memberFeeINR = 1400;
 export const publishWorkshopSchedule: boolean = false;
 export const lineup = {
   terms:

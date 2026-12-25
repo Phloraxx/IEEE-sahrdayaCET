@@ -14,7 +14,7 @@ type Pass = {
 };
 const stamps = [
   { name: "Planner", destination: "/infinia#days", Icon: Orbit },
-  { name: "Navigator", destination: "/infinia/campus", Icon: Navigation },
+  { name: "Navigator", destination: "/infinia#campus", Icon: Navigation },
   { name: "Dark Room", destination: "/infinia#labnight", Icon: Gamepad2 },
   { name: "Star Catch", destination: "/infinia#arcade", Icon: Sparkles },
 ];

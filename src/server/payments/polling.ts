@@ -1,0 +1,109 @@
+/** PayGate polling v1 (paygate/docs/api.md). No PII in provider requests. */
+export const pollingMode = () => process.env.PAYGATE_MODE === "polling";
+export const referenceFor = (namespace: string, registration: string) =>
+  `${namespace}:${registration}`;
+export const beneficiary = () => (process.env.PAYGATE_BENEFICIARY || "").trim();
+export function pollingReady(url: string) {
+  return (
+    !!beneficiary() &&
+    /^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$)/.test(url)
+  );
+}
+export async function checkCollector(
+  fetchImpl: typeof fetch,
+  url: string,
+  production: boolean,
+) {
+  const r = await fetchImpl(`${url}/health`, {
+    signal: AbortSignal.timeout(4000),
+    redirect: "error",
+  });
+  const info = await r.json();
+  if (
+    !r.ok ||
+    info?.ok !== true ||
+    info.polling !== true ||
+    info.lab !== !production ||
+    info.pilot
+  )
+    throw Error("Unexpected PayGate mode");
+}
+// Adapt the strict polling DTO; never trust a legacy field or URI from this endpoint.
+export function pollingWire(
+  raw: unknown,
+  namespace: string,
+  registration: string,
+  id?: string,
+) {
+  const d = raw as Record<string, unknown>;
+  if (
+    !registration ||
+    !d ||
+    typeof d.id !== "string" ||
+    !/^pay_[a-zA-Z0-9_-]+$/.test(d.id) ||
+    (id && id !== d.id) ||
+    d.reference !== referenceFor(namespace, registration)
+  )
+    return null;
+  if (
+    typeof d.amount !== "string" ||
+    typeof d.payable_amount !== "string" ||
+    ![d.amount, d.payable_amount].every((x) => /^[1-9]\d*\.\d{2}$/.test(x))
+  )
+    return null;
+  const start = Date.parse(String(d.created_at)),
+    end = Date.parse(String(d.expires_at)),
+    paid = Date.parse(String(d.paid_at));
+  if (
+    !Number.isFinite(start) ||
+    end - start !== 600000 ||
+    !["pending", "paid", "expired"].includes(String(d.status)) ||
+    (d.status === "paid" ? !(paid >= start && paid < end) : d.paid_at !== null)
+  )
+    return null;
+  if (
+    typeof d.upi_id !== "string" ||
+    !/^[-\w.+]+@[\w.-]+$/.test(d.upi_id) ||
+    !beneficiary()
+  )
+    return null;
+  const note = `PayGate ${d.id}`;
+  const params = {
+    pa: d.upi_id,
+    pn: beneficiary(),
+    am: d.payable_amount,
+    cu: "INR",
+    tn: note,
+    tr: d.id,
+  };
+  return {
+    id: d.id,
+    status: d.status,
+    requested_amount: d.amount,
+    payable_amount: d.payable_amount,
+    external_id: d.reference,
+    metadata: { registration_id: registration, environment: namespace },
+    transaction_note: note,
+    upi_uri: `upi://pay?${new URLSearchParams(params).toString().replaceAll("+", "%20")}`,
+    created_at: d.created_at,
+    expires_at: d.expires_at,
+    paid_at: d.paid_at,
+  };
+}
+
+/** Display time is not the ledger expiry. A refresh never extends the UPI window. */
+export function checkoutDisplay(
+  data: Record<string, unknown>,
+  now = Date.now(),
+) {
+  const uri = String(data.upiUri ?? "");
+  if (!data.polling)
+    return { upiUri: uri, expiresAt: String(data.expiresAt ?? "") };
+  const start = Date.parse(String(data.createdAt ?? ""));
+  if (!Number.isFinite(start)) return { upiUri: "", expiresAt: "" };
+  const until = start + 5 * 60_000;
+  return {
+    upiUri: data.providerStatus === "pending" && now < until ? uri : "",
+    expiresAt: new Date(until).toISOString(),
+  };
+}

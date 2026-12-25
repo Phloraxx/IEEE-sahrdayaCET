@@ -1,3 +1,9 @@
+import { Tabs, Progress } from "radix-ui";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { motion, useReducedMotion } from "framer-motion";
+import { memberFeeINR } from "@/server/festival/lineup.server";
+import "@/features/admin/festival-board.css";
 import {
   linkableEvents,
   previewLineup,
@@ -64,6 +70,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
       event: null,
       now,
       fee: passFeeINR,
+      memberFee: memberFeeINR,
       timetable: publishWorkshopSchedule,
       revision: e.revision,
       drafts: e.event_id ? [] : await linkableEvents(),
@@ -80,6 +87,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     open,
     now,
     fee: passFeeINR,
+    memberFee: memberFeeINR,
     timetable: publishWorkshopSchedule,
     revision: e.revision,
     reservation: e.reservation_pause,
@@ -121,6 +129,7 @@ export async function action({ request }: ActionFunctionArgs) {
   }
 }
 export default function InfiniaDesk() {
+  const reduced = useReducedMotion();
   const data = useLoaderData<typeof loader>();
   const reply = useActionData<typeof action>();
   const nav = useNavigation();
@@ -143,8 +152,11 @@ export default function InfiniaDesk() {
   }, [data.now]);
   const busy = nav.state !== "idle" || refresh.state !== "idle";
   const title = (
-    <div className="bd-line bd-hello">
-      <h1>INFINIA 3.0</h1>
+    <div className="bd-line bd-hello flex-wrap">
+      <div>
+        <small>Festival desk　/　16–17 Jan 2027</small>
+        <h1>INFINIA 3.0</h1>
+      </div>
       <Button
         type="button"
         variant="ghost"
@@ -159,7 +171,7 @@ export default function InfiniaDesk() {
   );
   if (!data.event)
     return (
-      <div className="bd-home">
+      <div className="bd-home festivalDesk">
         {title}
         <section className="bd-panel">
           <h2>Registration is closed</h2>
@@ -235,18 +247,8 @@ export default function InfiniaDesk() {
     },
   ];
   return (
-    <div className="bd-home" aria-busy={busy}>
+    <div className="bd-home festivalDesk" aria-busy={busy}>
       {title}
-      <div className="bd-line flex-wrap">
-        <strong>
-          {data.reservation
-            ? "Reservations paused"
-            : data.open
-              ? "Registration open"
-              : "Registration closed"}
-        </strong>
-        <span>As of {formatDateTime(data.now)} IST</span>
-      </div>
       {stale && (
         <p
           role="status"
@@ -256,15 +258,36 @@ export default function InfiniaDesk() {
           acting.
         </p>
       )}
-      <section className="bd-panel space-y-3">
-        <div className="bd-line flex-wrap">
-          <div>
-            <h2>Registration & workshops</h2>
-            <small>
-              {data.start ? `${formatDateTime(data.start)} IST · ` : ""}One
-              choice per pass · 6 × 50 · ₹{data.fee} shown at registration
-            </small>
-          </div>
+      <Card className="gateBar">
+        <div>
+          <span
+            className="liveSignal"
+            data-live={data.open && !data.reservation && !data.checkout}
+          >
+            {data.reservation
+              ? "Reservations paused"
+              : data.checkout
+                ? "Checkout paused"
+                : data.open
+                  ? "Registration open"
+                  : data.enabled
+                    ? "Registration scheduled"
+                    : "Registration closed"}
+          </span>
+          <h2>
+            {data.occupied} <span>of {data.capacity} places in use</span>
+          </h2>
+          <Meter
+            label="Places in use"
+            used={data.occupied}
+            max={data.capacity}
+          />
+          <small>
+            Includes pending payments · Updated {formatDateTime(data.now)} IST
+          </small>
+        </div>
+        <div>
+          {" "}
           <Form method="post">
             <input type="hidden" name="revision" value={data.revision} />
             <input
@@ -283,7 +306,17 @@ export default function InfiniaDesk() {
                 : "Enable within booking window"}
             </Button>
           </Form>
+          <small>
+            Standard ₹{data.fee} · IEEE ₹{data.memberFee}
+          </small>
         </div>
+      </Card>
+      <div className="setupLine">
+        <small>
+          Opens{" "}
+          {data.start ? `${formatDateTime(data.start)} IST` : "when scheduled"}{" "}
+          · One workshop per pass
+        </small>{" "}
         {!!data.missing.length && (
           <details>
             <summary className="cursor-pointer">
@@ -337,67 +370,90 @@ export default function InfiniaDesk() {
         <p role="status" className="text-sm">
           {reply?.message}
         </p>
-      </section>
-      {data.capacity > 0 && (
-        <div className="bd-panel">
-          <div className="bd-line">
-            <strong>Places in use</strong>
-            <span>
-              {data.occupied} / {data.capacity}
-            </span>
-          </div>
-          <progress
-            className="mt-2 w-full accent-[#00629b]"
-            aria-label="Places in use"
-            value={data.occupied}
-            max={data.capacity}
-          />
-          <small>
-            Includes active reservations. Pending payment is not admission.
-          </small>
-        </div>
-      )}
-      <dl className="bd-stats bd-panel" aria-label="Festival totals">
-        {metrics.map(({ title, Icon, n }) => (
-          <div key={title}>
-            <dt>
-              <Icon size={16} />
-              {title}
-            </dt>
-            <dd>{n.toLocaleString("en-IN")}</dd>
-          </div>
-        ))}
-      </dl>
-      <div className="bd-grid">
-        <div>
-          <section className="bd-panel">
-            <h2>Participant desk</h2>
-            {links.map(({ to, title, note, Icon }) => (
-              <Link className="bd-row" to={to} key={to}>
-                <Icon size={18} />
-                <div>
+      </div>
+
+      <Tabs.Root defaultValue="overview">
+        <Tabs.List className="festivalViews" aria-label="Desk views">
+          <Tabs.Trigger value="overview">Overview</Tabs.Trigger>
+          <Tabs.Trigger value="money">
+            Payments & mail{stats.review > 0 ? ` (${stats.review})` : ""}
+          </Tabs.Trigger>
+          <Tabs.Trigger value="services">Controls</Tabs.Trigger>
+        </Tabs.List>
+        <Tabs.Content value="overview">
+          <div className="pulseGrid" aria-label="Festival totals">
+            {metrics.map(({ title, Icon, n }, i) => (
+              <Card key={title}>
+                <span>
+                  <Icon size={16} />
                   {title}
-                  <small>{note}</small>
-                </div>
-                <ChevronRight size={16} />
-              </Link>
+                </span>
+                <motion.strong
+                  key={n}
+                  initial={reduced ? false : { y: 5, opacity: 0 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: i * 0.04 }}
+                >
+                  {n.toLocaleString("en-IN")}
+                </motion.strong>
+              </Card>
             ))}
-          </section>
-          {data.workshops.length > 0 && (
-            <section className="bd-panel">
+          </div>
+          <div className="bd-grid">
+            <Card className="trackBoard">
               <h2>Workshop places</h2>
+              {!data.workshops.length && <p>Complete setup to see tracks.</p>}
               {data.workshops.map((t, i) => (
-                <div key={i} className="bd-line py-2">
-                  <span>{t.title}</span>
-                  <b>
-                    {t.used} / {t.capacity}
-                  </b>
+                <div className="orbitRow" key={i}>
+                  <i
+                    aria-hidden="true"
+                    style={{ backgroundPosition: `${i * 20}% center` }}
+                  />
+                  <div>
+                    <div className="bd-line">
+                      <strong>{t.title}</strong>
+                      <span>
+                        {t.used} / {t.capacity}
+                      </span>
+                    </div>
+                    <Meter label={t.title} used={t.used} max={t.capacity} />
+                  </div>
                 </div>
               ))}
-            </section>
-          )}
-        </div>
-        <div>
+            </Card>
+            <div>
+              <Card>
+                <h2>Participant desk</h2>{" "}
+                {links.map(({ to, title, note, Icon }) => (
+                  <Link className="bd-row" to={to} key={to}>
+                    <Icon size={18} />
+                    <div>
+                      {title}
+                      <small>{note}</small>
+                    </div>
+                    <ChevronRight size={16} />
+                  </Link>
+                ))}
+              </Card>
+              <Card className="moneyStrip">
+                <span>Net after refunds</span>
+                <strong>
+                  {((stats.collected - stats.refunded) / 100).toLocaleString(
+                    "en-IN",
+                    { style: "currency", currency: "INR" },
+                  )}
+                </strong>
+                {stats.review > 0 && (
+                  <Link to={`/admin/events/${id}?tab=payments`}>
+                    {stats.review} payments need review →
+                  </Link>
+                )}
+              </Card>
+            </div>
+          </div>
+        </Tabs.Content>
+        <Tabs.Content value="money">
+          {" "}
           <section className="bd-panel">
             <h2>Payments and mail</h2>
             {stats.review > 0 && (
@@ -440,71 +496,96 @@ export default function InfiniaDesk() {
               <b>{stats.queued}</b>
             </div>
           </section>
-          <section className="bd-panel">
-            <h2>Service controls</h2>
-            <small>
-              Pausing does not revoke passes or stop payment confirmation.
-            </small>
-            {(["reservation", "checkout"] as const).map((desk) => {
-              const reason = data[desk],
-                label = desk === "reservation" ? "Reservations" : "Checkout";
-              return (
-                <details
-                  className="mt-3 border-t pt-3"
-                  key={`${desk}-${data.revision}`}
-                >
-                  <summary className="cursor-pointer py-1 font-medium">
-                    {label}
-                    {reason ? " · Paused" : ""}
-                  </summary>
-                  <Form method="post" className="mt-2 grid gap-3">
-                    <input type="hidden" name="desk" value={desk} />
-                    <input
-                      type="hidden"
-                      name="revision"
-                      value={data.revision}
-                    />
-                    {reason ? (
-                      <p className="text-sm wrap-anywhere">{reason}</p>
-                    ) : (
-                      <label className="text-sm">
-                        Reason for pausing
-                        <input
-                          className="mt-1 block w-full rounded-lg border p-2"
-                          required
-                          name="reason"
-                          maxLength={200}
-                        />
-                      </label>
-                    )}
-                    <Button
-                      variant={reason ? "outline" : "destructive"}
-                      name="intent"
-                      disabled={busy}
-                      value={reason ? "resume" : "pause"}
-                    >
-                      {reason ? "Resume" : "Pause"} {label.toLowerCase()}
-                    </Button>
-                  </Form>
-                </details>
-              );
-            })}
-          </section>
-          {data.history.length > 0 && (
+        </Tabs.Content>
+        <Tabs.Content value="services">
+          <div className="bd-grid">
             <section className="bd-panel">
-              <h2>Recent changes</h2>
-              {data.history.map((h, i) => (
-                <p className="mt-3 text-sm wrap-anywhere" key={i}>
-                  {h.note.replace("_pause:", ":")}
-                  <small>
-                    {h.name} · {formatDateTime(h.created_at)} IST
-                  </small>
-                </p>
-              ))}
+              <h2>Service controls</h2>
+              <small>
+                Pausing does not revoke passes or stop payment confirmation.
+              </small>
+              {(["reservation", "checkout"] as const).map((desk) => {
+                const reason = data[desk],
+                  label = desk === "reservation" ? "Reservations" : "Checkout";
+                return (
+                  <details
+                    className="mt-3 border-t pt-3"
+                    key={`${desk}-${data.revision}`}
+                  >
+                    <summary className="cursor-pointer py-1 font-medium">
+                      {label}
+                      {reason ? " · Paused" : ""}
+                    </summary>
+                    <Form method="post" className="mt-2 grid gap-3">
+                      <input type="hidden" name="desk" value={desk} />
+                      <input
+                        type="hidden"
+                        name="revision"
+                        value={data.revision}
+                      />
+                      {reason ? (
+                        <p className="text-sm wrap-anywhere">{reason}</p>
+                      ) : (
+                        <label className="text-sm">
+                          Reason for pausing
+                          <Input
+                            className="mt-1 block w-full rounded-lg border p-2"
+                            required
+                            name="reason"
+                            maxLength={200}
+                          />
+                        </label>
+                      )}
+                      <Button
+                        variant={reason ? "outline" : "destructive"}
+                        name="intent"
+                        disabled={busy}
+                        value={reason ? "resume" : "pause"}
+                      >
+                        {reason ? "Resume" : "Pause"} {label.toLowerCase()}
+                      </Button>
+                    </Form>
+                  </details>
+                );
+              })}
             </section>
-          )}
-        </div>
-      </div>
+            {data.history.length > 0 && (
+              <section className="bd-panel">
+                <h2>Recent changes</h2>
+                {data.history.map((h, i) => (
+                  <p className="mt-3 text-sm wrap-anywhere" key={i}>
+                    {h.note.replace("_pause:", ":")}
+                    <small>
+                      {h.name} · {formatDateTime(h.created_at)} IST
+                    </small>
+                  </p>
+                ))}
+              </section>
+            )}
+          </div>
+        </Tabs.Content>
+      </Tabs.Root>
     </div>
+  );
+}
+function Meter({
+  label,
+  used,
+  max,
+}: {
+  label: string;
+  used: number;
+  max: number;
+}) {
+  const scale = Math.min(1, used / (max || 1));
+  return (
+    <Progress.Root
+      className="seatMeter"
+      value={used}
+      max={max || 1}
+      aria-label={label}
+    >
+      <Progress.Indicator style={{ transform: `scaleX(${scale})` }} />
+    </Progress.Root>
   );
 }

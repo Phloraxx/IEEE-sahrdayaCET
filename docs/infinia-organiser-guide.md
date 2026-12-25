@@ -1,7 +1,7 @@
 # INFINIA 3.0 · Organiser guide
 
 **16–17 January 2027 · Sahrdaya, Kodakara · all times IST**
-Registration and workshop selection open together on **30 December 2026**, at the time you set. Six workshops, **50 seats each**. Every confirmed pass costs **₹1,600** and includes exactly one workshop; selection is final at registration. The provider may add a separate payment-matching adjustment at checkout. No automatic sale just because the date changed.
+Registration and workshop selection open together on **30 December 2026**, at the time you set. Six workshops, **50 seats each**. Standard **₹1,600** · declared IEEE member **₹1,400**. Each pass includes exactly one workshop; selection is final at registration. The provider may add a separate payment-matching adjustment at checkout. No automatic sale just because the date changed.
 
 ## Right now — keep the announcement live locally
 
@@ -10,15 +10,15 @@ Leave the lineup empty and the switch off. The public site shows the dates, a tw
 | Local preview | What to check |
 | --- | --- |
 | [Festival](http://127.0.0.1:3763/infinia) | Explore the fest scrolls to the story. Calendar at the bottom. No public price or opening date. |
-| [Workshops](http://127.0.0.1:3763/infinia#workshop) | Tap the lab for six numbered Coming Soon posters. The archive is marked 2025. |
-| [Campus guide](http://127.0.0.1:3763/infinia/campus) | Search 3207 or Library. 1216 and 1217 have two matches in the source. |
-| [Decennial Block](http://127.0.0.1:3763/infinia/campus#block-5) | Try the daylight view, floor details and copy link. |
+| [Workshops](http://127.0.0.1:3763/infinia#workshop) | Tap the lab for six pixel monitors, each with its own planet and Coming Soon message. The archive is marked 2025. |
+| [Inline map](http://127.0.0.1:3763/infinia#campus) | Search 3207 or Library. 1216 and 1217 have two matches in the source. |
+| [Decennial Block](http://127.0.0.1:3763/infinia#block-5) | The fifth pin and its floors should be selected. Arrow keys move between buildings. |
 
 This preview uses a separate empty local database. It has **no real Google sign-in, payments or outgoing mail**. No local administrator bypass. The signed-in pages require the normal app session or the isolated test fixtures.
 
 ## Local review only
 
-The separate rehearsal at 127.0.0.1:3873 uses test accounts, its own fixture DB, a simulated date, fake checkout and no email. Run the workspace launcher `Open INFINIA preview.command` to reopen the admin and participant windows. The extra public preview tab is independent and stays closed for registration. In the participant window, select a track, accept terms and continue. Use **Simulate payment · no money** at the bottom right on checkout. Never scan a payment code in a rehearsal. Check **My pass** after confirmation, then **Refresh** in the admin desk. The test hour, sample titles, programme slots and transactions are not live data. None of the rehearsal tooling ships in the app.
+The separate rehearsal at 127.0.0.1:3873 uses test accounts, its own fixture DB, a simulated date, the Go PayGate lab and captured mail. Run the workspace launcher `Open INFINIA preview.command` to reopen the admin and participant windows. The extra public preview tab is independent and stays closed for registration. In the participant window, select a track, accept terms and continue. Use **Simulate payment · no money** at the bottom right on checkout. Never scan a payment code in a rehearsal. Check **My pass** after confirmation, then **Refresh** in the admin desk. The test hour, sample titles, programme slots and transactions are not live data. None of the rehearsal tooling ships in the app.
 
 ## Before opening · set up once
 
@@ -27,8 +27,21 @@ The separate rehearsal at 127.0.0.1:3873 uses test accounts, its own fixture DB,
 3. **Programme lead:** Use that event’s attendance/session panel to enter six Jan 17 workshops. Give them distinct final titles, internal start/end slots; rooms can be filled later. Sessions must fit inside the event. Use the same slot for parallel sessions. Do not require attendance at *all six* for a certificate. Rehearse the actual attendance/qualification rule separately.
 4. **Website editor:** Edit [lineup.server.ts](../src/server/festival/lineup.server.ts). Review `terms`, fill `eligibility`, and fill each of six `title`, `instructor`, `prerequisites` entries. Match session titles exactly. Only use “None” when confirmed. Leave `publishWorkshopSchedule` false until every room and time is confirmed. When ready, fill the actual session rooms and times in Events, set this flag to true and rebuild. This flag is independent of opening registration. Rebuild after editing the source. No SQLite editing needed.
 5. **Admin:** Open **One-time setup · review pass and workshops** and check the titles, rooms, instructors, requirements, final-choice terms and schedule visibility. Choose **Approve setup · keep sales off**. This writes the approved copy and six tracks as one operation. It does not turn on sales. Changing the source later does not silently replace the saved setup. Do not replace it after paid or pending bookings or outstanding offers exist.
-6. **Event/finance owners:** Complete approval, publish the linked event and enable internal registration on that event. For a paid event, reconcile whole-INR pricing with the configured fee, finance approval, payment provider and webhook. Verify real sandbox checkout, interruption, refund and mail delivery before allowing payments. Keep unreleased names out of generic event descriptions, public images and other listings.
+6. **Event/finance owners:** Complete approval, publish the linked event and enable internal registration on that event. For a paid event, reconcile whole-INR pricing with the configured fee, finance approval and the configured payment mode (polling or legacy, never both). Verify real sandbox checkout, interruption, refund and mail delivery before allowing payments. Keep unreleased names out of generic event descriptions, public images and other listings.
 7. **Admin:** Clear **checks remaining**. Press **Enable within booking window** only when ready. You can arm before opening; the event clock still applies. Confirm on a signed-out phone at opening: both buttons, six cards and the registration form agree. Refresh to see current state; an open festival tab normally refreshes within a minute or when visible again. The server checks the submitted seat and current terms again.
+
+## Desk & pass policy
+
+- **Overview**: counts include pending holds in seats used. **Payments & mail**: check cases and the message queue. **Controls**: reserve or checkout pauses. The sales switch is independent of these pauses.
+- **You → Workshop → Pass → Review**. Before submitting, you can revisit each chapter. A draft isn't a booking. The selected workshop locks at submission, not at check-in. Workshop rooms and times are separate from the public building map.
+- The optional IEEE claim accepts 8 or 9 digits. A format check and an active-pass duplicate check are not proof of active IEEE membership. Ask for proof at entry; agree how to handle discrepancies before selling. A claim never verifies a student's whole account. The optional referral code records attribution only in the registration responses; it is not a coupon, referral directory, or rewards programme. Do not publish these fields.
+- For rehearsal only, use an unused synthetic ID, e.g. `89264018`, and referral `PIP-26`. Check that clearing the ID restores ₹1,600. Do not enter real member details in the test database.
+
+## PayGate v1 · server only
+
+Tested against `Phloraxx/paygate` at `5a3e19d3` using its local Go test harness. The application defaults to legacy unless `PAYGATE_MODE=polling`. Before enabling polling, verify a polling-enabled `/health` and the correct lab/live flags, set `PAYGATE_URL`, server-only `PAYGATE_API_KEY`, the bank-approved `PAYGATE_BENEFICIARY`, `PAYGATE_STATUS_READ=1` and enable the job worker (`JOBS_ENABLED=1`). Non-production requires an isolated lab and `PAYGATE_SANDBOX=1`; keep live keys out of development. Use HTTPS outside loopback. The polling collector does not use a webhook. Do not switch the protocol on a ledger with pending legacy orders. Follow the gateway's cutover guide separately; no cutover here.
+
+PayGate receives a registration reference and base INR amount, not the member ID or referral. Never substitute the base amount at checkout. The exact amount includes an adjustment that varies by order. Stop accepting new transfers after the five-minute QR window. The collector can match until minute ten; a timeout or unavailable read isn't proof of failure. If debited, wait for server confirmation; do not pay twice. Escalate ambiguous cases for manual review. Check refund, settlement, load and live timing on authorised infrastructure before launch.
 
 ## Day-to-day
 
@@ -41,7 +54,7 @@ The separate rehearsal at 127.0.0.1:3873 uses test accounts, its own fixture DB,
 
 - Walk the PDF locations, resolve duplicate room numbers and confirm accessible paths, gate/help/medical locations, reporting times and event-day contacts. No unverified turn-by-turn directions are shown. Verify the final website links on a physical phone before printing any sign. Current QR proofs target `ieeesahrdaya.com/infinia/campus#block-…` and will require a later release.
 - Approve the copy and logos, names, performer, programme, workshop artwork and partners with the relevant owners. Export final print work from full-resolution design originals. This pack contains digital previews, not publisher-ready venue instructions.
-- Test authenticated journeys on physical phones, QR readers, keyboard, screen readers and weak connectivity. Verify cancellation, receipt, paid provider callback, inbox throughput and certificate criteria. Rehearse with volunteers and two scanners.
+- Test authenticated journeys on physical phones, QR readers, keyboard, screen readers and weak connectivity. Verify cancellation, receipt, server-side payment confirmation, inbox throughput and certificate criteria. Rehearse with volunteers and two scanners.
 - Later only: staging, production backup/restore and migration rehearsal, deployment checks, rollback and go/no-go. None of those is required to inspect this local preview.
 
 ## Developer quick check

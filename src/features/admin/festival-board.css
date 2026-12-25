@@ -1,0 +1,274 @@
+.desk .festivalDesk {
+  --orbit: #7052c9;
+  gap: 16px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.desk.dark .festivalDesk {
+  --orbit: #bea6ff;
+}
+.festivalDesk [data-slot="card"] {
+  padding: 22px;
+  border-radius: 16px;
+  box-shadow: 0 2px 4px #14103804;
+  gap: 10px;
+  min-width: 0;
+}
+.festivalDesk small,
+.festivalDesk .bd-hello small {
+  color: var(--muted-foreground);
+  display: block;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.festivalDesk .bd-hello small {
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  margin-bottom: 5px;
+}
+.festivalDesk .bd-hello button {
+  border: 1px solid var(--border);
+  background: var(--card);
+}
+.desk .festivalDesk h2 {
+  font-size: 18px;
+  font-weight: 610;
+  letter-spacing: -0.032em;
+}
+.festivalDesk .gateBar[data-slot="card"] {
+  background:
+    radial-gradient(ellipse at 100% 0, #6754af44, transparent 60%), #1a1932;
+  color: #fafaff;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 26px 30px;
+  flex-wrap: wrap;
+  gap: 20px;
+  border: none;
+}
+.gateBar > div:first-child {
+  flex: 1 1 300px;
+  max-width: 540px;
+}
+.gateBar > div:last-child {
+  display: grid;
+  gap: 8px;
+}
+.gateBar small {
+  color: #cecae4;
+  font-size: 12px;
+}
+.gateBar button {
+  min-height: 40px;
+  font-size: 14px;
+  padding: 10px 16px;
+  background: #e2d9ff;
+  color: #171436;
+  border-radius: 9px;
+  border: 0;
+}
+.gateBar button:hover {
+  background: white;
+  color: #25164e;
+}
+.gateBar .liveSignal {
+  font-size: 13px;
+  font-weight: 550;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.gateBar .liveSignal:before {
+  display: block;
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ffbe77;
+  box-shadow: 0 0 0 4px #ffa50013;
+}
+.gateBar .liveSignal[data-live="true"]:before {
+  background: #64efbb;
+  box-shadow: 0 0 0 4px #64efbb15;
+}
+.desk .gateBar h2 {
+  font-size: 32px;
+  font-weight: 580;
+  margin: 8px 0;
+}
+.desk .gateBar h2 span {
+  font-size: 20px;
+  font-weight: 420;
+  color: #e1daf9;
+}
+.seatMeter {
+  height: 6px;
+  display: block;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--muted);
+  margin: 6px 0;
+}
+.seatMeter > div {
+  background: var(--orbit);
+  height: 100%;
+  width: 100%;
+  transform-origin: left;
+}
+.gateBar .seatMeter {
+  background: #494360;
+  margin-bottom: 12px;
+}
+.gateBar .seatMeter > div {
+  background: #cdb8ff;
+}
+.setupLine {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.setupLine details {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--card);
+}
+.setupLine summary {
+  font-weight: 600;
+  color: var(--orbit);
+}
+.setupLine p:empty {
+  display: none;
+}
+.festivalViews {
+  display: flex;
+  gap: clamp(12px, 2vw, 28px);
+  margin-bottom: 19px;
+  border-bottom: 1px solid var(--border);
+}
+.festivalViews button {
+  cursor: pointer;
+  min-height: 44px;
+  padding: 8px 0;
+  font-weight: 530;
+  font-size: clamp(12px, 1.6vw, 14px);
+  color: var(--muted-foreground);
+  border-bottom: 2px solid transparent;
+}
+.festivalViews button[data-state="active"] {
+  color: var(--orbit);
+  border-color: currentColor;
+}
+.pulseGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+.pulseGrid [data-slot="card"] {
+  padding: 16px 20px;
+  gap: 7px;
+}
+.pulseGrid span,
+.moneyStrip span {
+  color: var(--muted-foreground);
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.pulseGrid svg {
+  color: var(--orbit);
+}
+.pulseGrid strong,
+.moneyStrip strong {
+  font-size: 28px;
+  font-weight: 610;
+  letter-spacing: -0.04em;
+}
+.orbitRow {
+  display: grid;
+  grid-template-columns: 45px 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 0;
+}
+.orbitRow i {
+  background: url(/media/infinia/3/orbits.png) no-repeat;
+  background-size: 600% 100%;
+  image-rendering: pixelated;
+  aspect-ratio: 96/70;
+}
+.orbitRow strong {
+  font-size: 14px;
+  font-weight: 520;
+}
+.orbitRow span {
+  flex-shrink: 0;
+}
+.festivalDesk .bd-row {
+  padding: 12px 2px;
+  gap: 14px;
+  font-weight: 540;
+}
+.festivalDesk .bd-row small {
+  font-weight: 400;
+}
+.festivalDesk .bd-row > svg:first-child {
+  color: var(--orbit);
+}
+.festivalDesk .bd-line {
+  gap: 6px;
+}
+.festivalDesk .moneyStrip a {
+  color: var(--orbit);
+}
+.festivalDesk .bd-grid {
+  gap: 16px;
+}
+.festivalDesk .bd-grid > div {
+  gap: 16px;
+}
+.festivalDesk summary {
+  cursor: pointer;
+}
+.festivalDesk .bd-grid > section {
+  margin: 0;
+}
+@media (max-width: 940px) {
+  .pulseGrid {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .pulseGrid [data-slot="card"] {
+    padding: 14px;
+  }
+  .desk .festivalDesk .bd-grid {
+    grid-template-columns: 1fr;
+  }
+  .desk .gateBar[data-slot="card"] {
+    padding: 22px;
+  }
+  .festivalDesk .gateBar > div:last-child {
+    width: 100%;
+  }
+  .pulseGrid span {
+    font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .seatMeter > div {
+    transition: transform 0.5s;
+  }
+  .festivalDesk [role="tabpanel"] {
+    animation: panelEnter 0.2s both;
+  }
+  @keyframes panelEnter {
+    from {
+      opacity: 0.4;
+      transform: translateY(5px);
+    }
+  }
+}

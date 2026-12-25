@@ -297,16 +297,10 @@ function DeskShell({
       </nav>
     </aside>
   );
+  const monogram = name.split(/\s+/).slice(0, 2).map((x) => x[0]).join("").toUpperCase();
   const identity = (
     <>
-      <span className="monogram">
-        {name
-          .split(/\s+/)
-          .slice(0, 2)
-          .map((x) => x[0])
-          .join("")
-          .toUpperCase()}
-      </span>
+      <span className="monogram">{monogram}</span>
       <span className="identity">
         {name}
         <small>{role}</small>
@@ -328,7 +322,7 @@ function DeskShell({
         >
           <Menu size={20} />
         </button>
-        <Link to={home} className="desk-mark" aria-label="IEEE Sahrdaya">
+        <Link to={home} className="desk-mark" aria-label="IEEE Sahrdaya Student Branch">
           <img
             src={mini ? "/emblem.png" : "/Ieee.svg"}
             alt=""
@@ -336,7 +330,7 @@ function DeskShell({
             height="30"
           />
           <span>
-            Sahrdaya<small>Student Branch</small>
+            Sahrdaya{" "}<small>Student Branch</small>
           </span>
         </Link>
         {create && (
@@ -353,11 +347,12 @@ function DeskShell({
           ref={searchTrigger}
           className="find"
           onClick={() => show("Find")}
-          aria-label="Search workspace"
+          aria-labelledby="desk-search-label desk-search-keys"
+          aria-keyshortcuts="Meta+K Control+K"
         >
           <Search size={16} />
-          <span>Search</span>
-          <kbd>⌘ K</kbd>
+          <span id="desk-search-label">Search</span>
+          <kbd id="desk-search-keys">⌘ K</kbd>
         </button>
         <button
           className="theme-toggle"
@@ -393,7 +388,7 @@ function DeskShell({
         </button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button className="owner" aria-label={`Preferences for ${name}`}>
+            <button className="owner" aria-label={`Preferences for ${name} · ${monogram}`}>
               <span className="owner-label">{identity}</span>
               <ChevronsUpDown size={15} />
             </button>
@@ -483,7 +478,7 @@ function DeskShell({
               key={l.to}
               to={l.to}
               aria-current={current === l ? "page" : undefined}
-              aria-label={l.label}
+              aria-label={l.label === "Registrations" ? "Register · Registrations" : l.label}
             >
               <Icon size={19} strokeWidth={1.8} />
               <span>{l.label === "Registrations" ? "Register" : l.label}</span>

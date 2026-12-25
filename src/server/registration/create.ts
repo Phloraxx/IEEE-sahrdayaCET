@@ -1,3 +1,5 @@
+import {claimError} from "@/lib/festival-claim";
+import {memberFeeINR,passFeeINR} from "@/server/festival/lineup.server";
 import {getEdition} from '@/server/festival/edition.server';
 import {verifyBooking,recordBooking,offer as festivalOffer} from '@/server/festival/booking.server';
 /**
@@ -253,13 +255,25 @@ export async function createRegistration(input: CreateInput): Promise<CreateResu
 			const currentEvent = refreshed.rows[0] ?? event;
 
 			// Pricing.
-			const membershipId = await verifiedMembership(input.userId);
+			let membershipId = '';
+			if (edition) {
+				if(couponCode)return fail(400,'INVALID_COUPON','Referral codes are not discount coupons.');
+				const id = responses.ieeeMembershipId ?? '';
+				const referral = responses.referralCode ?? '';
+				const error = claimError(id,referral);
+				if (error) return fail(400,'INVALID_CLAIM',error);
+				membershipId=String(id);
+				if(membershipId) {
+					const duplicate = await query("SELECT 1 FROM registrations WHERE event_id=? AND ieee_member_id=? AND registration_status <> 'cancelled' LIMIT 1",[input.eventId,membershipId]);
+					if(duplicate.rows.length) return fail(409,'MEMBER_CLAIM_CONFLICT','This ID cannot be used for another pass. Check your ID or contact the organisers.');
+				}
+			} else membershipId = await verifiedMembership(input.userId);
 			const pricing = await calculate(
 				{
 					id: currentEvent.id,
 					base_fee_paise: currentEvent.base_fee_paise,
 					price: currentEvent.price,
-					ieee_member_discount_percent: currentEvent.ieee_member_discount_percent,
+					ieee_member_discount_percent: edition ? 100*(passFeeINR-memberFeeINR)/passFeeINR : currentEvent.ieee_member_discount_percent,
 				},
 				{
 					isIeeeMember: Boolean(membershipId),
@@ -286,7 +300,7 @@ export async function createRegistration(input: CreateInput): Promise<CreateResu
 				userName: String(responses.name ?? ""),
 				userEmail: String(responses.email ?? ""),
 				userPhone: String(responses.phone ?? ""),
-				formResponses: responses,
+				formResponses: edition?{...responses,isIeeeMember:!!membershipId,ieeeMembershipId:membershipId||undefined}:responses,
 				programmeCode: eligibility.programmeCode || null,
 				semester: eligibility.semester || null,
 				ieeeMember: Boolean(membershipId),

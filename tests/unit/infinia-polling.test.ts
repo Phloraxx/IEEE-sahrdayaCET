@@ -1,0 +1,108 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  checkoutDisplay,
+  checkCollector,
+  pollingWire,
+} from "@/server/payments/polling";
+import { validateProviderPayment } from "@/server/payments/paygate";
+import { claimError } from "@/lib/festival-claim";
+
+const order = {
+  id: "pay_lab",
+  reference: "lab:pass1",
+  status: "pending",
+  created_at: "2026-12-30T10:00:00Z",
+  expires_at: "2026-12-30T10:10:00Z",
+  paid_at: null,
+  upi_id: "demo@invalid",
+  amount: "1400.00",
+  payable_amount: "1400.01",
+};
+const decode = (patch: Record<string, unknown> = {}) =>
+  pollingWire({ ...order, ...patch }, "lab", "pass1", "pay_lab");
+
+describe("INFINIA polling v1", () => {
+  beforeEach(() => {
+    vi.stubEnv("PAYGATE_MODE", "polling");
+    vi.stubEnv("PAYGATE_BENEFICIARY", "Test College");
+  });
+  afterEach(() => vi.unstubAllEnvs());
+  it("uses the exact UPI amount and server beneficiary, never a response-supplied link", () => {
+    const payment = decode({ upi_uri: "unexpected" });
+    expect(payment).toBeTruthy();
+    const params = new URL(payment!.upi_uri).searchParams;
+    expect(Object.fromEntries(params)).toMatchObject({
+      am: "1400.01",
+      pa: "demo@invalid",
+      pn: "Test College",
+      cu: "INR",
+      tr: "pay_lab",
+    });
+    expect(validateProviderPayment(payment, 1400).ok).toBe(true);
+    expect(validateProviderPayment(payment, 1600).ok).toBe(false);
+  });
+  it("checks namespace and order identity, status and matching window", () => {
+    for (const invalid of [
+      { reference: "lab:pass2" },
+      { reference: "prod:pass1" },
+      { id: "pay_other" },
+      { amount: 1400 },
+      { paid_at: order.created_at },
+      { status: "paid", paid_at: order.expires_at },
+      { expires_at: order.created_at },
+      { status: "unknown" },
+    ])
+      expect(decode(invalid)).toBeNull();
+    expect(
+      decode({ status: "paid", paid_at: "2026-12-30T10:09:59Z" }),
+    ).toMatchObject({ status: "paid" });
+  });
+  it("hides the QR after five minutes, without changing the ten-minute matching window", () => {
+    const saved = {
+      providerStatus: "pending",
+      polling: true,
+      createdAt: order.created_at,
+      expiresAt: order.expires_at,
+      upiUri: "upi://pay?test",
+    };
+    const cutoff = Date.parse(order.created_at) + 300000;
+    expect(checkoutDisplay(saved, cutoff - 1).upiUri).toBe(saved.upiUri);
+    expect(checkoutDisplay({ ...saved }, cutoff)).toEqual({
+      upiUri: "",
+      expiresAt: new Date(cutoff).toISOString(),
+    });
+    expect(
+      checkoutDisplay({ ...saved, providerStatus: "paid" }, cutoff - 1).upiUri,
+    ).toBe("");
+    expect(
+      checkoutDisplay({ ...saved, createdAt: "" }, cutoff - 1).upiUri,
+    ).toBe("");
+    expect(
+      checkoutDisplay({ ...saved, polling: false }, cutoff).expiresAt,
+    ).toBe(order.expires_at);
+    expect(saved.expiresAt).toBe(order.expires_at);
+  });
+  it("cannot create a live payment from a lab or vice versa", async () => {
+    const lab = async () =>
+      Response.json({ ok: true, polling: true, lab: true, pilot: false });
+    await expect(
+      checkCollector(lab, "http://localhost", true),
+    ).rejects.toThrow();
+    await expect(
+      checkCollector(lab, "http://localhost", false),
+    ).resolves.toBeUndefined();
+    const live = async () =>
+      Response.json({ ok: true, polling: true, lab: false });
+    await expect(
+      checkCollector(live, "https://example.test", false),
+    ).rejects.toThrow();
+  });
+  it("accepts optional claims without treating a referral as membership", () => {
+    for (const id of ["", "12345678", "012345678"])
+      expect(claimError(id, "PIP_26-1")).toBe("");
+    for (const bad of ["12", "ieee12345", true, {}, "1234567890"])
+      expect(claimError(bad, "")).not.toBe("");
+    for (const bad of ["ABC 123", "a".repeat(33), true])
+      expect(claimError("", bad)).not.toBe("");
+  });
+});

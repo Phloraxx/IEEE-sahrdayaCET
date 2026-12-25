@@ -1,24 +1,24 @@
 body:has(.desk),
 .desk {
-  --background: #fffefa;
-  --foreground: #242321;
+  --background: #f7f8fb;
+  --foreground: #171829;
   --card: white;
-  --muted: #f5f4ef;
-  --muted-foreground: #686660;
-  --border: #e6e4dd;
+  --muted: #f1f2f7;
+  --muted-foreground: #595f73;
+  --border: #e2e5ee;
   --input: #aca99f;
-  --primary: #242321;
+  --primary: #171829;
   --primary-foreground: white;
-  --navy: #f7f6f1;
-  --nav-hover: #efeee9;
-  --nav-selected: #eae9e3;
+  --navy: #ffffff;
+  --nav-hover: #f3f4fa;
+  --nav-selected: #e8e5ff;
   --nav-text: var(--foreground);
   --nav-ink: var(--foreground);
   --nav-label: var(--muted-foreground);
   --nav-line: var(--border);
-  --nav-spark: #cd622d;
+  --nav-spark: #694fc2;
   --radius: 10px;
-  font-family: "DM Sans Variable", system-ui, sans-serif;
+  font-family: "Geist Variable", system-ui, sans-serif;
 }
 body:has(.desk.dark),
 .desk.dark {
@@ -134,8 +134,7 @@ body:has(.desk.dark),
 .desk .bd-hero h2,
 .desk .scan-desk h1 {
   font:
-    400 clamp(43px, 4.2vw, 62px)/1.09 "Instrument Serif",
-    serif;
+    620 clamp(28px, 3vw, 42px)/1.13 "Geist Variable", system-ui;
   letter-spacing: -0.025em;
 }
 .bd-hero {
@@ -704,8 +703,7 @@ body:has(.desk.dark),
 }
 .desk .records h1 {
   font:
-    400 clamp(38px, 4vw, 55px)/1.1 "Instrument Serif",
-    serif;
+    620 clamp(26px, 2.8vw, 38px)/1.16 "Geist Variable", system-ui;
   letter-spacing: -0.03em;
   gap: 15px;
 }
@@ -1052,3 +1050,5 @@ body:has(.desk.dark),
   outline-offset: 3px;
   border-radius: 6px;
 }
+
+.desk{--bd-serif:"Geist Variable",system-ui}.desk .bd-hero h2{font-size:clamp(26px,2.55vw,38px)}.desk :is(.bd-hello h1,.records h1,.scan-desk h1){letter-spacing:-.045em}.desk .bd-panel{border-radius:14px}.desk .bd-row{border-radius:9px;transition:background .15s}.desk .bd-row:focus-visible,.desk .bd-row:hover{background:var(--muted)}.desk .mast [aria-current=page]{font-weight:620;box-shadow:inset 3px 0 #8472dd}

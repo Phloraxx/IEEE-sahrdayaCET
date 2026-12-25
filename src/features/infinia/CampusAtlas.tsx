@@ -1,165 +1,129 @@
-import { useEffect, useState } from "react";
-import { ArrowUpRight, Check, Copy, Search, MoonStar, Sun } from "lucide-react";
-import { useReducedMotion } from "framer-motion";
+import { useLocation } from "react-router";
+import { useState, useEffect } from "react";
+import { Search } from "lucide-react";
+import { motion, useReducedMotion } from "framer-motion";
+import { RadioGroup } from "radix-ui";
 import { venues, findVenues } from "./venues";
 import "./campus.css";
-const idOf = (n: number) => `block-${n}`;
-export function CampusAtlas({ embedded = false }: { embedded?: boolean }) {
-  const [query, setQuery] = useState("");
-  const [id, select] = useState(1);
-  const [day, setDay] = useState(false);
-  const [copy, copied] = useState("");
+export function CampusAtlas() {
+  const [query, setQuery] = useState(""),
+    [id, select] = useState(1);
+  const matches = findVenues(query),
+    choice = matches.find((v) => v.id === id) ?? matches[0];
+  const route = useLocation();
   const quiet = useReducedMotion();
-  const matches = findVenues(query);
-  const choice = matches.find((v) => v.id === id) ?? matches[0];
   useEffect(() => {
-    if (embedded) return;
     function follow() {
-      const v = venues.find((v) => location.hash === `#${idOf(v.id)}`);
+      const v = venues.find((v) => location.hash === `#block-${v.id}`);
       if (v) {
         setQuery("");
         select(v.id);
-        copied("");
-        document.getElementById("atlas")?.scrollIntoView({ block: "nearest" });
       }
+      if (
+        v ||
+        (!location.hash && new URLSearchParams(location.search).has("map"))
+      )
+        requestAnimationFrame(() =>
+          document.getElementById("atlas")?.scrollIntoView({ block: "center" }),
+        );
     }
     follow();
     window.addEventListener("hashchange", follow);
     return () => window.removeEventListener("hashchange", follow);
-  }, [embedded]);
-  function pick(n: number) {
+  }, [route.key, route.hash]);
+  function pick(n: string) {
     try {
       localStorage.setItem("infinia-3-navigator", "1");
     } catch {
-      /* Guide works without storage. */
+      /* optional */
     }
-    select(n);
-    copied("");
-    if (embedded) return;
-    window.history.replaceState(window.history.state, "", `#${idOf(n)}`);
-    document.getElementById("atlas")?.scrollIntoView({
-      block: "nearest",
-      behavior: quiet ? "instant" : "smooth",
-    });
-  }
-  async function share(n: number) {
-    const url = `${location.origin}/infinia/campus#${idOf(n)}`;
-    try {
-      await navigator.clipboard.writeText(url);
-      copied("Copied");
-    } catch {
-      copied(url);
-    }
+    select(+n);
+    setQuery("");
   }
   return (
-    <div
-      className={embedded ? "atlas-grid inlineAtlas" : "atlas-grid"}
-      id="atlas"
-    >
+    <div id="atlas" className="atlas-grid inlineAtlas">
       <label className="atlas-search">
-        <Search size={19} />
+        <Search size={18} />
         <input
           type="search"
           aria-label="Find a room, lab or building"
+          placeholder="Find a room, lab or building"
           value={query}
-          placeholder="Try 3207, AI Lab or the library"
-          onChange={(e) => {
-            setQuery(e.target.value);
-            copied("");
-          }}
+          onChange={(e) => setQuery(e.target.value)}
         />
       </label>
-      <div className="atlas-map">
+      <RadioGroup.Root
+        value={String(choice?.id ?? "")}
+        onValueChange={pick}
+        aria-label="Select a building"
+        className="atlas-map"
+      >
         <img
-          loading={embedded ? "lazy" : "eager"}
-          decoding="async"
-          width="720"
-          height="768"
-          className={day ? "day" : "night"}
-          src={`/media/infinia/3/campus-${day ? "day.webp" : "pixel.png"}`}
-          alt="Sahrdaya campus from above. The main road runs along the bottom. Building names and rooms follow in the directory."
+          width="300"
+          height="320"
+          loading="lazy"
+          src="/media/infinia/3/campus-pixel.png"
+          alt="Illustrated campus. Main road at the bottom."
         />
-        <button
-          type="button"
-          className="atlas-toggle"
-          aria-pressed={day}
-          onClick={() => setDay(!day)}
-        >
-          {day ? <MoonStar size={17} /> : <Sun size={17} />}{" "}
-          {day ? "Pixel map" : "Daylight"}
-        </button>
         {venues.map((v) => (
-          <a
+          <RadioGroup.Item
             key={v.id}
-            className="atlas-marker"
-            aria-current={choice?.id === v.id ? "location" : undefined}
-            href={`${embedded ? "/infinia/campus" : ""}#${idOf(v.id)}`}
-            title={v.name}
-            aria-label={`${v.id} · Locate ${v.name}`}
+            value={String(v.id)}
             style={{ left: `${v.x}%`, top: `${v.y}%` }}
-            onClick={(e) => {
-              e.preventDefault();
-              setQuery("");
-              pick(v.id);
+            aria-label={`${v.id} · Locate ${v.name}`}
+            title={v.name}
+            className="atlas-marker"
+            onClick={() => {
+              if (choice?.id === v.id) pick(String(v.id));
             }}
           >
             <span>{v.id}</span>
-          </a>
+          </RadioGroup.Item>
         ))}
-        <small>Main road</small>
-      </div>
-      <aside aria-label="Building details">
-        <div aria-live="polite">
-          {query && (
-            <div className="atlas-note">
-              {matches.length === 0
-                ? "No match. Try the number or the building name."
-                : matches.length > 1
-                  ? `${matches.length} buildings match. Check the block on your pass.`
-                  : "1 building matches."}
-            </div>
-          )}
-          {choice && (
-            <div className="atlas-info">
+      </RadioGroup.Root>
+      <aside aria-label="Building details" aria-live="polite">
+        {!choice ? (
+          <p>No match. Try the room number or building name.</p>
+        ) : (
+          <>
+            {query && matches.length > 1 && (
+              <>
+                <p>Check your block. {matches.length} buildings match.</p>
+                <div className="atlas-picks">
+                  {matches.map((v) => (
+                    <button
+                      key={v.id}
+                      aria-pressed={choice.id === v.id}
+                      onClick={() => select(v.id)}
+                    >
+                      {v.name}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            <motion.div
+              className="atlas-info"
+              key={choice.id}
+              initial={quiet ? false : { opacity: 0, y: 7 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.2 }}
+            >
               <h2>
                 <b>{choice.id}</b>
                 {choice.name}
               </h2>
               <dl>
-                {choice.floors.map(([floor, rooms]) => (
-                  <div key={floor}>
-                    <dt>{floor} floor</dt>
+                {choice.floors.map(([f, rooms]) => (
+                  <div key={f}>
+                    <dt>{f} floor</dt>
                     <dd>{rooms}</dd>
                   </div>
                 ))}
               </dl>
-              <button className="atlas-copy" onClick={() => share(choice.id)}>
-                {copy === "Copied" ? <Check size={16} /> : <Copy size={16} />}
-                {copy || "Copy building link"}
-              </button>
-            </div>
-          )}
-        </div>
-        {embedded && (
-          <a
-            className="directoryLink"
-            href={`/infinia/campus${choice ? `#${idOf(choice.id)}` : ""}`}
-          >
-            Full campus guide <ArrowUpRight size={17} />
-          </a>
+            </motion.div>
+          </>
         )}
-        <div className="atlas-picks">
-          {matches.map((v) => (
-            <button
-              key={v.id}
-              aria-pressed={v.id === choice?.id}
-              onClick={() => pick(v.id)}
-            >
-              <b>{v.id}</b>
-              {v.name}
-            </button>
-          ))}
-        </div>
       </aside>
     </div>
   );

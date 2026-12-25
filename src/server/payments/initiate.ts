@@ -1,3 +1,4 @@
+import {pollingMode,pollingWire,referenceFor,checkCollector,checkoutDisplay} from "./polling";
 import { checkoutBlocked } from "@/server/festival/edition.server";
 /**
  * Payment initiation — port of `createPaymentForRegistration` and
@@ -142,6 +143,7 @@ export function sameCreateRequest(left: unknown, right: unknown): boolean {
 
 /** The create body, exactly as the provider's strict decoder expects it. */
 export function buildCreateBody(registration: PaymentRegistration): Record<string, unknown> {
+	if (pollingMode()) return { amount: payableAmountString(finalFeePaise(registration)),reference:referenceFor(deploymentNamespace(), registration.id) };
 	return {
 		// Whole rupees: the provider multiplies by 100 itself.
 		amount: finalFeePaise(registration) / 100,
@@ -200,8 +202,7 @@ function sessionFrom(
 		amount: finalPaise / 100,
 		paymentId: String(data.paymentId ?? ""),
 		providerStatus: options.providerStatus,
-		upiUri: String(data.upiUri ?? ""),
-		expiresAt: String(data.expiresAt ?? ""),
+		...checkoutDisplay(data),
 		alreadyPaid: options.alreadyPaid,
 		createdAt: String(data.createdAt ?? ""),
 		transactionNote: String(data.transactionNote ?? ""),
@@ -242,9 +243,10 @@ async function createAtProvider(
 	if(await checkoutBlocked(registration.event_id)) return null;
 	const config = getConfig();
 	const fetchImpl = options.fetchImpl;
+	if(pollingMode()) await callProvider(async()=>{await checkCollector(fetchImpl,config.url,config.production); return new Response()});
 	const response = await callProvider(() =>
 		fetchImpl(`${config.url}${PAYGATE_STATUS_PATH}`, {
-			method: "POST",
+			method: "POST",redirect:"error",
 			headers: {
 				"Content-Type": "application/json",
 				Accept: "application/json",
@@ -264,8 +266,8 @@ async function createAtProvider(
 		operation: "PayGate create",
 		acceptStatus: (status) => status === 200 || status === 201,
 	});
-	const checked = validateProviderPayment(raw, Number(body.amount), {
-		externalId: registration.event_id,
+	const checked = validateProviderPayment(pollingMode()?pollingWire(raw,deploymentNamespace(),registration.id):raw, Number(body.amount), {
+		externalId: pollingMode()?referenceFor(deploymentNamespace(),registration.id):registration.event_id,
 		registrationId: registration.id,
 		environment: deploymentNamespace(),
 	});
@@ -525,7 +527,9 @@ async function rememberPaidSession(
 /**
  * Create a session, replacing a terminal one exactly once.
  *
- * The key is derived from the durable `previousPaymentId`, so:
+ * In polling mode the immutable UUID and request are durably saved before POST;
+ * a competing caller must re-read the saved attempt. In legacy mode only,
+ * the key is derived from the durable `previousPaymentId`, so:
  *   - an ambiguous create replays the same key and cannot double-charge;
  *   - concurrent retries compute the same key and the provider returns one
  *     session to both;
@@ -541,7 +545,12 @@ async function createFresh(
 	let previous = String(data.previousPaymentId ?? "");
 
 	for (let index = 0; index < 2; index += 1) {
-		const key = idempotencyKeyFor(body, previous);
+		const key = pollingMode()? crypto.randomUUID():idempotencyKeyFor(body, previous);
+		if(pollingMode()) {
+			const saved=await saveSession(registration,{...data,polling:true,createAttempt:{idempotencyKey:key,request:body,requestedAt:new Date().toISOString()},providerStatus:'unverified',sessionUnverified:true});
+			if(!saved)return paymentNoLongerAvailable();
+			registration=saved;
+		}
 		let outcome: CreateOutcome | null;
 		try {
 			outcome = await createAtProvider(registration, body, { idempotencyKey: key, fetchImpl });
@@ -702,9 +711,9 @@ async function verifyKnownSession(
 		throw error;
 	}
 
-	const checked = validateProviderPayment(raw, finalFeePaise(registration) / 100, {
+	const checked = validateProviderPayment(pollingMode()?pollingWire(raw,deploymentNamespace(),registration.id,paymentId):raw, finalFeePaise(registration) / 100, {
 		paymentId,
-		externalId: registration.event_id,
+		externalId: pollingMode()?referenceFor(deploymentNamespace(),registration.id):registration.event_id,
 		registrationId: registration.id,
 		environment: deploymentNamespace(),
 	});
@@ -719,7 +728,7 @@ async function verifyKnownSession(
 			providerStatus: "pending",
 			payableAmountPaise: checked.payment.payableAmountPaise,
 			payableAmount: checked.payment.payableAmount,
-			upiUri: String(raw.upi_uri ?? data.upiUri ?? ""),
+			upiUri: checked.payment.upiUri || String(data.upiUri ?? ""),
 			expiresAt: String(raw.expires_at ?? data.expiresAt ?? ""),
 			createAttempt: undefined,
 			attemptReview: undefined,

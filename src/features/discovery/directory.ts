@@ -40,7 +40,7 @@ export const commands: Destination[] = [
   },
   {
     title: "Campus map · INFINIA",
-    href: "/infinia/campus",
+    href: "/infinia#campus",
     section: "Campus guide",
     aliases: "floor directory find room Kodakara",
   },
@@ -103,7 +103,7 @@ export const commands: Destination[] = [
   { title: "Home", href: "/", section: "Branch" },
   ...venues.map((v) => ({
     title: `${v.name} · ${v.id}`,
-    href: `/infinia/campus#block-${v.id}`,
+    href: `/infinia#block-${v.id}`,
     section: "Campus guide",
     aliases: `room ${v.floors.flat().join(" ")}`,
   })),

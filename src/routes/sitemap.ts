@@ -55,7 +55,6 @@ export async function loader() {
     urlEntry("/"),
     urlEntry("/events"),
     urlEntry("/infinia", INFINIA_LAST_MODIFIED),
-    urlEntry("/infinia/campus", INFINIA_LAST_MODIFIED),
     ...FLAGSHIPS.filter(flagship => flagship.slug === "altair").map(flagship => urlEntry(`/flagships/${flagship.slug}`)),
     ...FLAGSHIP_TIMELINE.map(item => urlEntry(item.href)),
     urlEntry("/societies"),

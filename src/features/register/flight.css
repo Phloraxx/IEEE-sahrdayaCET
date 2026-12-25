@@ -1,0 +1,635 @@
+@import "../infinia/pixel-action.css";
+.boarding {
+  --violet: #d3b7fc;
+  --dash: #c190fe40;
+  --ink: #fcf7ff;
+  --sky: #0b0813;
+  --soft: #c1b9d1;
+  --mono: ui-monospace, monospace;
+  --cut: polygon(
+    0 6px,
+    6px 6px,
+    6px 0,
+    calc(100% - 6px) 0,
+    calc(100% - 6px) 6px,
+    100% 6px,
+    100% calc(100% - 6px),
+    calc(100% - 6px) calc(100% - 6px),
+    calc(100% - 6px) 100%,
+    6px 100%,
+    6px calc(100% - 6px),
+    0 calc(100% - 6px)
+  );
+  font:
+    400 16px/1.55 "Space Grotesk",
+    sans-serif;
+  letter-spacing: -0.015em;
+  min-height: 100dvh;
+  color: var(--ink);
+  background:
+    radial-gradient(ellipse at 15% 0, #21153366, transparent 58%), var(--sky);
+  color-scheme: dark;
+}
+.boarding :focus-visible {
+  outline: 2px solid #ffc89b;
+  outline-offset: 4px;
+}
+.boarding section[tabindex]:focus {
+  outline: 0;
+}
+.boarding > header,
+.boarding > main {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  max-width: 1320px;
+  padding: 0 5%;
+  margin: auto;
+  gap: 15px;
+}
+.boarding > header {
+  height: 90px;
+}
+.boarding > header a {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.boarding > header span,
+.boarding small,
+.boarding .comms b {
+  font: 500 12px/1.6 var(--mono);
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--violet);
+}
+.boarding header i,
+.comms i {
+  color: #ffcf94;
+  margin: 0 6px;
+}
+.boarding > main {
+  display: grid;
+  align-items: start;
+  grid-template-columns: 42% 1fr;
+  column-gap: 9%;
+}
+.boarding .lookout {
+  position: sticky;
+  top: 8vh;
+  max-height: 90svh;
+  display: grid;
+  align-content: center;
+}
+.skyScene {
+  background:
+    radial-gradient(ellipse at 50% 63%, #55297666, transparent 56%),
+    radial-gradient(#e2caff 1px, transparent 1.2px) 5px 21px/87px 113px,
+    radial-gradient(#c2a1ec77 1px, transparent 1px) 2px 3px/49px 39px;
+  position: relative;
+  aspect-ratio: 1.1;
+  max-height: 49vh;
+  overflow: hidden;
+  clip-path: var(--cut);
+}
+.horizon,
+.pilot,
+.sailing {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  image-rendering: pixelated;
+  width: 100%;
+}
+.sailing {
+  width: 54%;
+  left: 23%;
+  bottom: 39%;
+}
+.boarding .flightPlanet {
+  background: url(/media/infinia/3/orbits.png) no-repeat;
+  background-size: 600% 100%;
+  image-rendering: pixelated;
+  display: block;
+  aspect-ratio: 96/70;
+  width: 100%;
+  filter: drop-shadow(0 0 28px #ec9bf528);
+}
+.pilot {
+  bottom: 6%;
+  left: 46%;
+  width: 8%;
+  filter: drop-shadow(0 0 5px #ffc0db55);
+}
+.comms {
+  background: linear-gradient(105deg, #251a36, #191325);
+  clip-path: var(--cut);
+  min-height: 104px;
+  padding: 20px 24px;
+  color: #e6dbf6;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.comms img {
+  display: none;
+  image-rendering: pixelated;
+}
+.comms b {
+  display: block;
+  margin-bottom: 6px;
+}
+.lookout nav {
+  margin-top: 28px;
+  display: flex;
+  position: relative;
+  border-top: 2px solid var(--dash);
+  justify-content: space-between;
+}
+.lookout nav a {
+  display: flex;
+  gap: 6px;
+  padding: 15px 0;
+  font-size: 14px;
+  color: var(--soft);
+}
+.lookout nav [aria-current] {
+  color: #ffdb9c;
+}
+.lookout a span {
+  opacity: 0.75;
+  font: 12px/1.9 var(--mono);
+}
+.lookout .trail {
+  position: absolute;
+  top: -2px;
+  background: #ffc7ac;
+  height: 2px;
+  width: 100%;
+  transform-origin: left;
+}
+.boardingBody,
+.boardingBody * {
+  min-width: 0;
+}
+.boardingBody {
+  padding-bottom: 14vh;
+}
+.boardingBody form > section,
+.boardingBody > section {
+  padding: 70px 0 80px;
+  scroll-margin: 0;
+  border-top: 1px dashed var(--dash);
+}
+.boardingBody form > section:first-child,
+.boardingBody > section {
+  border: 0;
+  padding-top: 4vh;
+}
+.boarding section :is(h1, h2) {
+  font:
+    400 clamp(38px, 4.3vw, 68px)/1.02 Sneak,
+    "Space Grotesk",
+    sans-serif;
+  letter-spacing: -0.061em;
+  text-wrap: balance;
+  margin: 14px 0 18px;
+  color: #f6eefe;
+}
+.boardingBody p {
+  color: var(--soft);
+  line-height: 1.6;
+  text-wrap: pretty;
+  margin: 10px 0;
+}
+.boardingBody label {
+  display: block;
+  color: #ece6fb;
+  font-size: 15px;
+  font-weight: 500;
+  margin-top: 22px;
+}
+.boarding .flightFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 18px;
+}
+.boarding .flightFields label {
+  font-size: 14px;
+}
+.flightFields label > span,
+.flightFields label > span span {
+  color: inherit;
+  font-size: 14px;
+}
+.boardingBody label em {
+  font-size: 12px;
+  font-style: normal;
+  color: var(--soft);
+  margin-left: 6px;
+}
+.boardingBody label :is(input:not([type="radio"], [type="checkbox"]), select),
+.flightFields
+  :is(textarea, input:not([type="radio"], [type="checkbox"]), select) {
+  background: #1a1426;
+  border: 1px solid #473852;
+  border-radius: 9px;
+  color: white;
+  outline-offset: 1px;
+  margin-top: 8px;
+  padding: 12px 14px;
+  display: block;
+  width: 100%;
+  height: 50px;
+  font:
+    400 16px "Space Grotesk",
+    sans-serif;
+  box-shadow: none;
+}
+.boardingBody input:read-only {
+  color: #c7b7d5;
+}
+.boardingBody label > span:has(+ input) svg {
+  color: #88ebc5;
+}
+.boardingBody input::placeholder {
+  color: #a49bb0;
+}
+.boardingBody .flightFields label > span:last-child {
+  color: var(--soft);
+  font-size: 12px;
+}
+.boardingBody input[aria-invalid="true"] {
+  border-color: #fac;
+}
+.boardingBody :is(.flightError, .flightFields label [id$="-error"]) {
+  color: #ffb5c9;
+}
+.flightError a {
+  display: block;
+  text-decoration: underline;
+  margin-top: 10px;
+}
+.boarding .depart {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 20px;
+  margin: 28px 0 0;
+  background: #d7bfff;
+  color: #130b20;
+  border-radius: 0;
+  clip-path: var(--cut);
+  padding: 0 24px;
+  min-height: 52px;
+  font:
+    600 16px "Space Grotesk",
+    sans-serif;
+  letter-spacing: -0.025em;
+  transition:
+    background 0.2s,
+    translate 0.2s;
+  cursor: pointer;
+  white-space: normal;
+}
+.boarding .depart:is(:hover, :focus-visible) {
+  background: #ffdaa1;
+  translate: 0 -2px;
+}
+.worldGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin: 26px 0;
+}
+.world {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  background: linear-gradient(#251938, #181322);
+  padding: 14px 8px 20px;
+  border-radius: 12px;
+  border: 1px solid var(--dash);
+  font-size: 16px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.world small {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  margin-top: 7px;
+}
+.boarding .world .flightPlanet {
+  max-width: 120px;
+  margin-bottom: 6px;
+  transition: transform 0.32s;
+}
+.world[aria-checked="true"] {
+  border-color: #ffd193;
+  box-shadow: inset 0 0 0 1px #ffd193;
+  background: #332342;
+}
+.world[aria-checked="true"] span {
+  color: #ffe0ab;
+}
+.world span:has(svg) {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  position: absolute;
+  right: 9px;
+  top: 9px;
+  background: #ffda93;
+  color: #190c2f !important;
+}
+.world:is(:hover, :focus-visible, [aria-checked="true"]) i {
+  transform: translateY(-5px) scale(1.1);
+}
+.world:disabled {
+  filter: grayscale(0.85);
+  opacity: 0.68;
+  cursor: not-allowed;
+}
+.draftLine > div {
+  background: none;
+  padding: 0;
+  font-size: 13px;
+  color: var(--violet);
+}
+.draftLine p {
+  margin: 4px 0;
+}
+.trackDetails {
+  padding: 20px;
+  background: #191124;
+  border-radius: 9px;
+  margin-bottom: 18px;
+}
+.fare,
+.termTrigger,
+.editLeg {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  color: var(--violet);
+  width: 100%;
+  padding: 17px 0;
+  border-top: 1px dashed var(--dash);
+  margin-top: 22px;
+}
+.fare b {
+  font-size: 28px;
+  letter-spacing: -0.04em;
+}
+.boardingPass {
+  background:
+    radial-gradient(circle at 98% 18%, #fbe0f3, transparent 40%),
+    linear-gradient(125deg, #c7b0fb, #fbcec5);
+  color: #170e27;
+  padding: 26px;
+  margin-top: 32px;
+  border-radius: 12px;
+  mask:
+    radial-gradient(12px at 0 66%, transparent 95%, #000) left / 51% 100%
+      no-repeat,
+    radial-gradient(12px at 100% 66%, transparent 95%, #000) right / 51% 100%
+      no-repeat;
+  overflow-wrap: anywhere;
+}
+.boardingPass img {
+  filter: brightness(0);
+}
+.boardingPass small {
+  color: inherit;
+  display: block;
+  margin: 15px 0;
+}
+.boardingPass strong {
+  font-size: 29px;
+  letter-spacing: -0.04em;
+}
+.boardingPass .fare {
+  border-color: #51306477;
+  color: inherit;
+}
+.editLeg {
+  font-size: 14px;
+  text-decoration: underline;
+  margin-top: 0;
+  border: 0;
+}
+.termTrigger {
+  margin: 0;
+}
+.boardingBody .lockIn {
+  display: flex;
+  gap: 13px;
+  font-weight: 400;
+  align-items: flex-start;
+}
+.boarding .lockIn button {
+  width: 21px;
+  height: 21px;
+  margin-top: 3px;
+  border: 1px solid #c8abd8;
+}
+.boarding .lockIn button[data-state="checked"] {
+  background: var(--violet);
+  color: #201335;
+}
+.boarding .returning {
+  padding: 40px 0;
+}
+.boarding .returning > div {
+  color: #160b23;
+  background: #e6dbfa;
+  border-radius: 15px;
+  padding: 30px;
+}
+.boarding .returning > div p {
+  color: #443356;
+}
+@media (max-width: 900px) {
+  .boarding > main {
+    column-gap: 5%;
+    grid-template-columns: 38% 1fr;
+  }
+  .boarding .flightFields {
+    display: block;
+  }
+  .worldGrid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .lookout nav a span {
+    display: none;
+  }
+  .comms {
+    padding: 18px;
+  }
+  .boarding .lookout {
+    top: 12vh;
+  }
+  .boarding > header {
+    height: 74px;
+  }
+}
+@media (max-width: 720px) {
+  .boarding > header {
+    height: 64px;
+  }
+  .boarding > header img {
+    width: 104px;
+  }
+  .boarding > header span {
+    font-size: 9px;
+    letter-spacing: 0.02em;
+    text-align: right;
+  }
+  .boarding > main {
+    display: block;
+    max-width: 540px;
+  }
+  .boarding .lookout {
+    top: 0;
+    z-index: 2;
+    position: relative;
+    display: contents;
+  }
+  .skyScene {
+    aspect-ratio: 1.8;
+    max-height: 270px;
+  }
+  .sailing {
+    width: 43%;
+    left: 29%;
+    bottom: 36%;
+  }
+  .pilot {
+    width: 7%;
+    bottom: 9%;
+  }
+  .horizon {
+    bottom: -7%;
+  }
+  .boarding .lookout nav {
+    position: sticky;
+    top: 0;
+    margin: 0;
+    padding: 0 4px;
+    z-index: 4;
+    background: #0b0813f7;
+    border-top: 0;
+    border-bottom: 1px solid var(--dash);
+  }
+  .lookout nav .trail {
+    bottom: -1px;
+    top: auto;
+  }
+  .comms {
+    min-height: 84px;
+    font-size: 14px;
+    margin-top: 6px;
+  }
+  .comms img {
+    display: block;
+    width: 22px;
+  }
+  .comms b {
+    display: inline;
+  }
+  .boardingBody form > section {
+    scroll-margin-top: 54px;
+    padding: 44px 0 56px;
+  }
+  .boardingBody .depart {
+    width: 100%;
+    padding: 0 10px;
+  }
+  .boardingBody .editLeg {
+    font-size: 13px;
+  }
+  .boarding .flightFields label {
+    margin-top: 16px;
+  }
+  .worldGrid {
+    gap: 10px;
+  }
+  .boardingPass {
+    padding: 24px 20px;
+  }
+  .lookout nav a {
+    font-size: 14px;
+  }
+  .boardingBody {
+    padding-bottom: 120px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .boarding * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.codeDock {
+  display: flex;
+  gap: 22px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 18px 0;
+  padding: 18px 0;
+  border-block: 1px dashed var(--dash);
+  overflow-wrap: anywhere;
+}
+.codeDock strong {
+  font-size: 22px;
+  display: block;
+  font-variant-numeric: tabular-nums;
+}
+.codeDock progress {
+  height: 6px;
+  accent-color: #c39ef9;
+  max-width: 100%;
+}
+.flightCheckout .depart {
+  margin-right: 10px;
+}
+.flightCheckout p a {
+  text-decoration: underline;
+}
+.codeDock img {
+  background: white;
+  padding: 8px;
+  border-radius: 6px;
+}
+
+.pipMobile {
+  display: none;
+}
+@media (max-width: 720px) {
+  .pipMobile {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: #ebd5ff;
+    font-size: 14px;
+    line-height: 1.42;
+    margin: 18px 0 12px;
+  }
+  .pipMobile img {
+    width: 18px;
+    flex: none;
+    image-rendering: pixelated;
+  }
+  .boarding :is(input, button, [role="alert"]) {
+    scroll-margin-top: 68px;
+  }
+}

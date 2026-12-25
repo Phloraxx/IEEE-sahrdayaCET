@@ -1,3 +1,4 @@
+import {pollingMode,referenceFor} from "./polling";
 /**
  * Apply a provider state to a registration and its payment ledger.
  *
@@ -250,7 +251,7 @@ export async function applyProviderPaymentToRegistration(input: {
 		if (input.revalidate !== false) {
 			const validated = validateProviderPayment(input.payment, finalPaise / 100, {
 				paymentId: input.payment.id,
-				externalId: registration.event_id,
+				externalId: pollingMode()?referenceFor(deploymentNamespace(),registration.id):registration.event_id,
 				registrationId: registration.id,
 				environment: deploymentNamespace(),
 			});
