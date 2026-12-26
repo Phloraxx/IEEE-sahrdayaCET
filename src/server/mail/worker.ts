@@ -90,12 +90,13 @@ export async function runOutboxPass(options: { limit?: number } = {}): Promise<O
     const allow = process.env.MAIL_DELIVERY_MODE?.trim().toLowerCase() === "allowlist" ? parseEmailList(process.env.MAIL_ALLOWLIST) : null;
     const due = await query<OutboxRow>(
 		`SELECT * FROM notification_outbox
-		  WHERE (? IS NULL OR lower(trim(recipient)) IN (SELECT value FROM json_each(?))) AND (status = 'pending'
+		  WHERE (status = 'pending'
 		     OR (status = 'failed' AND attempts < ? AND next_attempt_at IS NOT NULL AND next_attempt_at <> '' AND next_attempt_at <= ?)
 		     OR (status = 'sending' AND (last_attempt_at IS NULL OR last_attempt_at = '' OR last_attempt_at <= ?)))
-		  ORDER BY CASE WHEN kind IN ('ticket','receipt') THEN 0 WHEN kind='announcement' THEN 2 ELSE 1 END, created_at ASC, id ASC
+		  ORDER BY CASE WHEN ? IS NULL OR lower(trim(recipient)) IN (SELECT value FROM json_each(?)) THEN 0 ELSE 1 END,
+                   CASE WHEN kind IN ('ticket','receipt') THEN 0 WHEN kind='announcement' THEN 2 ELSE 1 END, created_at ASC, id ASC
 		  LIMIT ?`,
-		[allow && JSON.stringify(allow),allow && JSON.stringify(allow),MAX_ATTEMPTS, nowIso, leaseCutoff, limit],
+		[MAX_ATTEMPTS, nowIso, leaseCutoff, allow && JSON.stringify(allow),allow && JSON.stringify(allow), limit],
 	);
 
 	const result: OutboxPassResult = {
