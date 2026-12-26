@@ -25,7 +25,9 @@ export async function checkCollector(
     info?.ok !== true ||
     info.polling !== true ||
     info.lab !== !(production || pilot) ||
-    (pilot ? (production || info.pilot !== true || info.scope !== "infinia-3-staging") : info.pilot)
+    (pilot
+      ? production || info.pilot !== true || info.scope !== "infinia-3-staging"
+      : info.pilot)
   )
     throw Error("Unexpected PayGate mode");
 }
@@ -68,14 +70,14 @@ export function pollingWire(
     !beneficiary()
   )
     return null;
+  // The internal provider note is validated separately from the scan-facing memo.
   const note = `PayGate ${d.id}`;
   const params = {
     pa: d.upi_id,
     pn: beneficiary(),
     am: d.payable_amount,
     cu: "INR",
-    tn: note,
-    tr: d.id,
+    tn: "IEEE Sahrdaya",
   };
   return {
     id: d.id,
@@ -100,11 +102,16 @@ export function checkoutDisplay(
   const uri = String(data.upiUri ?? "");
   if (!data.polling)
     return { upiUri: uri, expiresAt: String(data.expiresAt ?? "") };
+  // Previously saved, locally composed UPI links can outlive a release.
+  // Do not modify externally issued links or their signatures.
+  const cleanUri = uri
+    .replace(/&tr=[^&]*/gi, "")
+    .replace(/&tn=PayGate(?:%20|\+)[^&]*/i, "&tn=IEEE%20Sahrdaya");
   const start = Date.parse(String(data.createdAt ?? ""));
   if (!Number.isFinite(start)) return { upiUri: "", expiresAt: "" };
   const until = start + 5 * 60_000;
   return {
-    upiUri: data.providerStatus === "pending" && now < until ? uri : "",
+    upiUri: data.providerStatus === "pending" && now < until ? cleanUri : "",
     expiresAt: new Date(until).toISOString(),
   };
 }

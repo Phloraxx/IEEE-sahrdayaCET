@@ -1,3 +1,5 @@
+import { offlinePayment } from "@/lib/offline-payment";
+import { paymentCopy, paymentLabel } from "@/lib/payment-copy";
 import { programmeLabel } from "@/lib/academic-options";
 import { AttendeeEditor } from "./attendee-editor";
 import { Disclosure } from "@/components/admin/disclosure";
@@ -251,8 +253,8 @@ export function RegistrationDetail({
                 This registration needs an organizer decision
               </p>
               <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                {reg.reviewReason ||
-                  payGateRecord?.reviewReason ||
+                {paymentCopy(reg.reviewReason || "") ||
+                  paymentCopy(payGateRecord?.reviewReason || "") ||
                   "The registration is cancelled but the payment is recorded as paid."}
               </p>
               <Button variant="outline" size="sm" className="mt-3" asChild>
@@ -298,11 +300,12 @@ export function RegistrationDetail({
         {reg.ticketId && <TicketCode value={reg.ticketId} />}
         <div className="pass-actions">
           {canFinance &&
+            offlinePayment(reg) && !payGateRecord &&
             reg.registrationStatus === "pending" &&
             reg.paymentStatus === "pending" &&
             (reg.amount ?? 0) > 0 && (
               <ConfirmButton
-                label="Confirm payment"
+                label="Confirm offline payment"
                 confirmMessage={`Confirm ₹${reg.amount ?? 0} received? This will issue the ticket and queue the confirmation email.`}
                 icon={<BadgeCheck className="h-3.5 w-3.5" />}
                 className="border-success/30 text-success hover:bg-success/8"
@@ -532,18 +535,18 @@ export function RegistrationDetail({
               </p>
             </div>
             <dl className="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[max-content_1fr]">
-              <dt className="text-muted-foreground">Rail</dt>
-              <dd className="font-medium">{reg.provider || "legacy"}</dd>
-              <dt className="text-muted-foreground">Provider status</dt>
-              <dd className="font-medium">{reg.providerStatus || "—"}</dd>
+              <dt className="text-muted-foreground">Method</dt>
+              <dd className="font-medium">{paymentLabel(reg.provider)}</dd>
+              <dt className="text-muted-foreground">Gateway status</dt>
+              <dd className="font-medium">{paymentCopy(reg.providerStatus || "—")}</dd>
               <dt className="text-muted-foreground">Confirmation</dt>
               <dd>
                 {reg.manualConfirmation
                   ? "Admin confirmed"
-                  : "Provider / automatic"}
+                  : reg.provider === "manual" ? "Awaiting receipt" : "Automatic"}
               </dd>
               <dt className="text-muted-foreground">Internal note</dt>
-              <dd className="break-words">{reg.internalNotes || "—"}</dd>
+              <dd className="break-words">{paymentCopy(reg.internalNotes || "—")}</dd>
             </dl>
           </CardContent>
         </Card>
@@ -556,14 +559,14 @@ export function RegistrationDetail({
               <CreditCard className="h-4 w-4 text-primary" />
               <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
                 {payGateRecord.provider === "legacy_paygate"
-                  ? "Legacy PayGate record"
-                  : "PayGate payment record"}
+                  ? "Legacy UPI record"
+                  : "UPI payment record"}
               </p>
             </div>
             <dl className="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[max-content_1fr]">
-              <dt className="text-muted-foreground">Provider status</dt>
+              <dt className="text-muted-foreground">Gateway status</dt>
               <dd className="font-medium text-foreground">
-                {payGateRecord.providerStatus}
+                {paymentCopy(payGateRecord.providerStatus)}
               </dd>
               <dt className="text-muted-foreground">Payment ID</dt>
               <dd className="break-all font-mono text-xs text-foreground">

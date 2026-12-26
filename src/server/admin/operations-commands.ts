@@ -36,7 +36,7 @@ import {
 	updateRefundAttempt,
 	withdrawRefund,
 } from "@/server/payments/refunds";
-import { findLedgerForRegistration } from "@/server/payments/ledger";
+import { offlinePayment } from "@/lib/offline-payment";
 import { eventHasSessions } from "@/server/attendance/service";
 import { enqueueForRegistration } from "@/server/notifications/outbox";
 import {
@@ -308,28 +308,13 @@ async function applyConfirmPayment(ctx: RegistrationCommandContext): Promise<boo
 		if (regStatus !== "pending" || payStatus !== "pending" || num(reg.amount) <= 0) {
 			fail(409, "PAYMENT_NOT_PENDING", "This registration is not awaiting payment");
 		}
-		const existing = await findLedgerForRegistration(registrationId);
-		if (existing && existing.status !== "cancelled" && existing.final_fee_paise > 0) {
-			// A provider-backed row must be reconciled, never overwritten by hand.
-			const providerRow = await query<{ provider: string; provider_order_id: string | null }>(
-				`SELECT provider, provider_order_id FROM payments WHERE registration_id = ? ORDER BY created_at DESC LIMIT 1`,
-				[registrationId],
-			);
-			const provider = providerRow.rows[0];
-			if (provider && provider.provider !== "manual" && provider.provider_order_id) {
-				fail(
-					409,
-					"PROVIDER_PAYMENT_EXISTS",
-					"A provider-backed payment already exists. Reconcile or resolve that online payment instead of manually confirming it.",
-				);
-			}
-		}
-		if (data.provider === "paygate" && data.paymentId) {
-			fail(
-				409,
-				"PAYGATE_PAYMENT_EXISTS",
-				"A PayGate payment session already exists. Reconcile or resolve that online payment instead of manually confirming it.",
-			);
+		// Only a pending offline booking entered at the desk can be settled here.
+		// Check the ledger as well as the snapshot, inside the same transaction.
+		if (!offlinePayment({ ...data, registrationSource: reg.registration_source }) ||
+			data.paymentId || await getEdition(event.id) ||
+			(await query(`SELECT 1 FROM payments WHERE registration_id = ?
+				AND (provider <> 'manual' OR status <> 'cancelled') LIMIT 1`, [registrationId])).rows.length) {
+			fail(409, "PROVIDER_PAYMENT_EXISTS", "Online payments are verified automatically.");
 		}
 
 		const finalPaise = num(reg.final_fee_paise) || num(reg.amount) * 100;
@@ -572,6 +557,7 @@ async function applyReopenManualPayment(ctx: RegistrationCommandContext): Promis
 		previous,
 	};
 	delete data.manualConfirmation;
+	data.providerStatus = "manual_pending";
 	await query(
 		`UPDATE payments SET status = 'cancelled', collected_paise = 0, manual_review = 0, updated_at = ?
 		  WHERE registration_id = ? AND provider = 'manual' AND status != 'cancelled'`,

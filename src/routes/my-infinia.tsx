@@ -1,14 +1,22 @@
 import { FestivalPass } from "@/features/ticket/FestivalTicket";
+import { workshopRequirements } from "@/lib/festival";
 import { Passport } from "@/features/infinia/Passport";
 import { venueUrl } from "@/features/infinia/venues";
 import { formatDateTime } from "@/lib/dates";
 import { GateView } from "@/features/ticket/GateView";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Link, useLoaderData, type LoaderFunctionArgs } from "react-router";
 import { requireUser } from "@/server/auth/session.server";
 import { personalSchedule } from "@/server/festival/account.server";
 import "@/features/infinia/pass.css";
-import { MapPin, CalendarPlus, ArrowUpRight } from "lucide-react";
+import {
+  MapPin,
+  CalendarPlus,
+  ReceiptText,
+  CalendarDays,
+  Ticket,
+  Award,
+} from "lucide-react";
 import { StarsBackground } from "@/components/ui/stars-background";
 export const meta = () => [
   { title: "My INFINIA · IEEE Sahrdaya" },
@@ -23,7 +31,11 @@ const stamp = (s: string) => `${formatDateTime(s)} IST`;
 function Admission({
   ticket,
   state,
+  name,
+  track,
 }: {
+  name?: string;
+  track?: string;
   ticket: string;
   state: Awaited<ReturnType<typeof personalSchedule>>["qrState"];
 }) {
@@ -51,58 +63,34 @@ function Admission({
             ? "Check-in has ended."
             : state === "disabled"
               ? "Your entry QR will appear here when check-in opens."
-              : "QR unavailable. Give the help desk your support ID."}
+              : "Show your ticket ID to the help desk."}
         </p>
       )}
       {failed && state === "eligible" && (
         <button
           type="button"
-          className="min-h-11 font-semibold underline"
+          className="min-h-11 font-semibold"
           onClick={() => setFailed(false)}
         >
           Retry QR code
         </button>
       )}
-      {available && <GateView festival id={ticket} />}
-      <Link
-        className="pass-ticket"
-        to={`/ticket/${encodeURIComponent(ticket)}`}
-      >
-        Open ticket <ArrowUpRight size={15} />
-      </Link>
+      {available && <GateView festival id={ticket} name={name} track={track} />}
     </div>
   );
 }
-function NextUp({ items }: { items: { label: string; at: string }[] }) {
-  const [now, tick] = useState<number>();
-  useEffect(() => {
-    tick(Date.now());
-    const timer = setInterval(() => tick(Date.now()), 30000);
-    return () => clearInterval(timer);
-  }, []);
-  if (!now) return null;
-  const next = items
-    .filter((i) => Date.parse(i.at) > now)
-    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))[0];
-  if (!next) return null;
-  const minutes = Math.ceil((Date.parse(next.at) - now) / 60000);
-  return (
-    <div className="border-l-2 border-violet-300 pl-4">
-      <p className="pass-label">
-        Up next ·{" "}
-        {minutes >= 1440
-          ? `${Math.floor(minutes / 1440)}d ${Math.floor(minutes / 60) % 24}h`
-          : minutes >= 60
-            ? `${Math.floor(minutes / 60)}h ${minutes % 60}m`
-            : `${minutes} min`}
-      </p>
-      <strong>{next.label}</strong>
-      <p>
-        <time dateTime={next.at}>{stamp(next.at)}</time>
-      </p>
-    </div>
-  );
+function registrationLabel(d: Awaited<ReturnType<typeof personalSchedule>>) {
+  if (d.manualReview) return "Payment under review";
+  if (d.paymentStatus === "refunded") return "Payment refunded";
+  if (d.registrationStatus === "cancelled") return "Registration cancelled";
+  if (d.paymentRequired) return "Payment pending";
+  if (d.wait) return `Seat offer expires ${stamp(d.wait)}`;
+  if (d.waiting) return "On the waitlist";
+  if (d.paymentStatus === "failed") return "Payment failed";
+  if (d.registration) return "Registration not confirmed";
+  return "INFINIA 3.0 · 16–17 January 2027";
 }
+
 export default function MyInfinia() {
   const d = useLoaderData<typeof loader>();
   const finished = ["post-event", "archived"].includes(d.mode);
@@ -123,53 +111,47 @@ export default function MyInfinia() {
                 height="30"
               />
             </Link>
-            <h1>
-              My <span>INFINIA.</span>
-            </h1>
+            <h1>My INFINIA</h1>
           </header>
-          <NextUp
-            items={[
-              ...(d.wait ? [{ label: "Seat offer expires", at: d.wait }] : []),
-              ...(d.ticket && d.event && !d.event.time_tbc
-                ? [{ label: "Festival starts", at: d.event.date }]
-                : []),
-              ...(d.session?.starts_at
-                ? [{ label: d.session.title, at: d.session.starts_at }]
-                : []),
-            ]}
-          />
-          <section className="pass-slip" data-issued={!!d.ticket}>
-            <div className="pass-summary">
-              {d.ticket ? (
-                <FestivalPass
-                  status={d.checkedIn ? "Checked in" : "Festival pass"}
-                  id={d.ticket}
-                  name={d.name}
-                  track={d.session?.title}
-                  venue={d.event?.venue}
-                />
-              ) : (
-                <h2 className="pass-label">
-                  {d.wait
-                    ? `Offer expires ${stamp(d.wait)}`
-                    : d.waiting
-                      ? "On the waitlist"
-                      : d.registration
-                        ? "Registration status"
-                        : "Festival guide"}
-                </h2>
-              )}
-              {d.paymentRequired && (
+          {d.ticket ? (
+            <FestivalPass
+              id={d.ticket}
+              name={d.name}
+              status={
+                finished
+                  ? "Past event"
+                  : d.checkedIn
+                    ? "Checked in"
+                    : "Confirmed"
+              }
+              track="16–17 January 2027"
+              venue={d.event?.venue}
+            >
+              <Admission
+                key={d.ticket}
+                ticket={d.ticket}
+                state={d.qrState}
+                name={d.name}
+                track={d.session?.title}
+              />
+            </FestivalPass>
+          ) : (
+            <section className="pass-summary">
+              <h2>{registrationLabel(d)}</h2>
+              {(d.paymentRequired || d.manualReview) && (
                 <p>
-                  If you sent money, do not pay twice. Check your payment status
-                  or contact support.{" "}
-                  {d.checkoutPaused ? "Checkout is paused." : ""}
+                  If you’ve already paid, don’t pay again.{" "}
+                  {d.checkoutPaused && "Checkout is paused."}
                 </p>
               )}
-              {!d.ticket && d.reference && <p>Support ID: {d.reference}</p>}
-              {!d.ticket && d.lastCheck && (
-                <p>Last checked: {stamp(d.lastCheck)}</p>
-              )}
+              {d.registrationStatus === "cancelled" &&
+                d.paymentStatus === "paid" && (
+                  <p>
+                    Payment received. Contact the organisers about your refund.
+                  </p>
+                )}
+              {d.reference && <p>Support ID: {d.reference}</p>}
+              {d.lastCheck && <p>Last checked: {stamp(d.lastCheck)}</p>}
               {d.paymentRequired ? (
                 <Link
                   className="festival-action"
@@ -184,54 +166,77 @@ export default function MyInfinia() {
                   </Link>
                 )
               )}
-              <div className="pass-links">
-                {d.event && (
-                  <a href="/my-infinia/calendar.ics">
-                    <CalendarPlus size={17} />
-                    Add to calendar
-                  </a>
-                )}
-                {d.receipt && (
-                  <a href={`/registrations/${d.registration}/receipt.pdf`}>
-                    Download receipt
-                  </a>
+            </section>
+          )}
+          <nav className="pass-links" aria-label="Festival actions">
+            {d.ticket && (
+              <Link to={`/ticket/${encodeURIComponent(d.ticket)}`}>
+                <Ticket size={17} />
+                Open ticket
+              </Link>
+            )}
+            {d.receipt && (
+              <a href={`/registrations/${d.registration}/receipt.pdf`}>
+                <ReceiptText size={17} />
+                Download receipt
+              </a>
+            )}
+            {d.event && (
+              <a href="/my-infinia/calendar.ics">
+                <CalendarPlus size={17} />
+                Add to calendar
+              </a>
+            )}
+            {d.certificate && (
+              <a href={`/c/${d.certificate}/certificate.pdf`}>
+                <Award size={17} />
+                Download certificate
+              </a>
+            )}
+            <Link to="/infinia#days">
+              <CalendarDays size={17} />
+              Programme
+            </Link>
+            {!d.session?.venue && (
+              <Link to="/infinia#campus">
+                <MapPin size={17} />
+                Campus map
+              </Link>
+            )}
+          </nav>
+          {d.ticket && (
+            <section className="pass-workshop">
+              <div>
+                <h2 className="pass-label">My workshop</h2>
+                {d.session ? (
+                  <>
+                    <h3>{d.session.title}</h3>
+                    {d.session.instructor && <p>{d.session.instructor}</p>}
+                    {workshopRequirements(d.session.prerequisites) && (
+                      <p>Requirements: {d.session.prerequisites}</p>
+                    )}
+                  </>
+                ) : (
+                  <p>Workshop unavailable. Contact the organisers.</p>
                 )}
               </div>
-            </div>
-            {d.ticket && (
-              <Admission key={d.ticket} ticket={d.ticket} state={d.qrState} />
-            )}
-          </section>
-          <div className="pass-links">
-            <Link to={venueUrl(d.session?.venue ?? "")}>
-              <MapPin size={18} />
-              {d.session?.venue ? "Find my workshop" : "Campus map & rooms"}
-            </Link>
-            <Link to="/infinia#days">
-              Programme <ArrowUpRight size={15} />
-            </Link>
-          </div>
-          {d.ticket && (
-            <section className="space-y-2">
-              <h2 className="text-xl font-bold">My workshop</h2>
-              {d.session ? (
-                <>
-                  <p>
-                    {d.session.title} · {d.session.instructor}
-                  </p>
-                  <p>
-                    {d.session.starts_at
-                      ? `${stamp(d.session.starts_at)} · ${d.session.venue}`
-                      : "Room and time to be announced."}
-                  </p>
-                  <p>Requirements: {d.session.prerequisites}</p>
-                </>
-              ) : (
-                <p>
-                  Workshop details unavailable. Please contact the help desk.
-                </p>
+              {d.session && (
+                <div>
+                  {d.session.starts_at ? (
+                    <time dateTime={d.session.starts_at}>
+                      {stamp(d.session.starts_at)}
+                    </time>
+                  ) : (
+                    <p>Time to be announced</p>
+                  )}
+                  {d.session.venue && (
+                    <Link to={venueUrl(d.session.venue)}>
+                      <MapPin size={17} />
+                      {d.session.venue}
+                    </Link>
+                  )}
+                </div>
               )}
-              <p>Workshop choices are final.</p>
             </section>
           )}
           {d.ticket && (
@@ -240,25 +245,13 @@ export default function MyInfinia() {
               credit={d.workshopCredit}
               finished={finished}
               title={d.session?.title}
-              starts={d.session?.starts_at}
-              ends={d.session?.ends_at}
             />
           )}
-          {d.certificate ? (
-            <a
-              className="block underline"
-              href={`/c/${d.certificate}/certificate.pdf`}
-            >
-              Download certificate
-            </a>
-          ) : (
-            d.ticket &&
-            finished && (
-              <p>
-                No certificate is available yet. Contact organisers for an
-                eligibility review.
-              </p>
-            )
+          {!d.certificate && d.ticket && finished && (
+            <p>
+              Certificate not available yet. Contact the organisers to check
+              eligibility.
+            </p>
           )}
           <footer className="pass-foot">
             <Link viewTransition to="/my-events">

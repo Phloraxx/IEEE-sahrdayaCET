@@ -1,14 +1,17 @@
+import { paymentCopy, gatewayFees } from "@/lib/payment-copy";
 import { infiniaQrUrl } from "@/lib/infinia-qr";
 import "@/features/infinia/qr.css";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Progress } from "radix-ui";
 import { FlightShell } from "@/features/register/Flight";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   CheckCircle2,
   Clock3,
+  Download,
   ExternalLink,
   Loader2,
   LockKeyhole,
@@ -55,10 +58,18 @@ interface PageProps {
   /** The session the route loader already resolved, when signed in. */
   initialSession: RegistrationPaymentSession | null;
   whatsappUrl: string;
-  journey?: { planet: number; title: string; pilot?: boolean; simulate?: boolean } | null;
+  journey?: {
+    planet: number;
+    title: string;
+    pilot?: boolean;
+  } | null;
 }
 
 function paymentErrorMessage(error: unknown): string {
+  return paymentCopy(rawPaymentError(error));
+}
+
+function rawPaymentError(error: unknown): string {
   if (error && typeof error === "object") {
     const response = (error as { response?: unknown }).response;
     if (response && typeof response === "object") {
@@ -74,6 +85,19 @@ function paymentErrorMessage(error: unknown): string {
     : "We couldn't check the payment right now.";
 }
 
+// Local ledger reads only. Provider reconciliation retains its independent backoff.
+const FESTIVAL_STATUS_POLL_MS = 1_500;
+
+function needsPreparation(session: RegistrationPaymentSession | null) {
+  return (
+    !session ||
+    (session.registrationStatus === "pending" &&
+      session.paymentStatus === "pending" &&
+      session.provider !== "paygate" &&
+      !session.manualReview)
+  );
+}
+
 export default function PaymentPage({
   registrationId,
   initialSession,
@@ -85,26 +109,21 @@ export default function PaymentPage({
   const [session, setSession] = useState<RegistrationPaymentSession | null>(
     initialSession,
   );
-  const [loading, setLoading] = useState(!initialSession);
+  const [loading, setLoading] = useState(() =>
+    needsPreparation(initialSession),
+  );
   const [error, setError] = useState<string | null>(null);
   const [preparationRun, setPreparationRun] = useState(0);
   const [willRetry, setWillRetry] = useState(false);
   const reconcileInFlight = useRef(false);
   const [now, setNow] = useState(() => Date.now());
-  const [isMobileUpi, setIsMobileUpi] = useState(false);
-  const [qrDataUrl, setQrDataUrl] = useState("");
+  const [qr, setQr] = useState<{ uri: string; image: string } | null>(null);
   const [qrGenerationFailed, setQrGenerationFailed] = useState(false);
   const [reconciling, setReconciling] = useState(false);
   const [providerCheckDelayed, setProviderCheckDelayed] = useState(false);
   const successWhatsappUrl = whatsappUrl;
   const confirmedHeadingRef = useRef<HTMLHeadingElement>(null);
   const reduceMotion = useReducedMotion();
-
-  useEffect(() => {
-    setIsMobileUpi(
-      /Android|iPhone|iPad|iPod/i.test(window.navigator.userAgent),
-    );
-  }, []);
 
   const applyStatus = useCallback((next: RegistrationPaymentSession) => {
     setSession((current) => {
@@ -125,7 +144,7 @@ export default function PaymentPage({
   }, []);
 
   const reconcilePayment = useCallback(
-    async (surfaceError = false, simulate = false) => {
+    async (surfaceError = false) => {
       if (
         !registrationId ||
         authStatus !== "authenticated" ||
@@ -135,7 +154,7 @@ export default function PaymentPage({
       reconcileInFlight.current = true;
       setReconciling(true);
       try {
-        const next = await reconcilePaymentSession(registrationId, simulate);
+        const next = await reconcilePaymentSession(registrationId);
         applyStatus(next);
         setProviderCheckDelayed(!next.providerReachable);
         if (next.providerReachable) setError(null);
@@ -261,7 +280,8 @@ export default function PaymentPage({
     return () => window.clearInterval(timer);
   }, []);
 
-  const paymentPending = session?.registrationStatus === "pending";
+  const paymentPending =
+    !loading && !willRetry && session?.registrationStatus === "pending";
   useEffect(() => {
     if (!paymentPending) return;
     const controller = new AbortController();
@@ -286,7 +306,10 @@ export default function PaymentPage({
         /* A failed read leaves the current status in place. */
       });
     };
-    const timer = window.setInterval(pollLocal, LOCAL_PAYMENT_STATUS_POLL_MS);
+    const timer = window.setInterval(
+      pollLocal,
+      journey ? FESTIVAL_STATUS_POLL_MS : LOCAL_PAYMENT_STATUS_POLL_MS,
+    );
     const onVisibility = () => {
       if (document.visibilityState !== "visible") return;
       pollLocal();
@@ -297,7 +320,7 @@ export default function PaymentPage({
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [applyStatus, paymentPending, registrationId]);
+  }, [applyStatus, paymentPending, registrationId, journey]);
 
   // Provider reconciliation is a fallback, not the primary status channel.
   // It starts slowly, backs off to once per minute, and honors provider 429 hints.
@@ -399,14 +422,15 @@ export default function PaymentPage({
   const payGateUpiUri =
     session?.provider === "paygate" ? session.upiUri || "" : "";
 
+  const qrDataUrl = qr?.uri === payGateUpiUri ? qr.image : "";
   useEffect(() => {
     if (session?.provider !== "paygate" || !payGateUpiUri) {
-      setQrDataUrl("");
+      setQr(null);
       setQrGenerationFailed(false);
       return;
     }
     let disposed = false;
-    setQrDataUrl("");
+    setQr(null);
     setQrGenerationFailed(false);
     const festival = !!journey;
     void import("qrcode")
@@ -422,13 +446,13 @@ export default function PaymentPage({
             }),
       )
       .then((dataUrl) => {
-        if (!disposed) setQrDataUrl(dataUrl);
+        if (!disposed) setQr({ uri: payGateUpiUri, image: dataUrl });
       })
       .catch(() => {
         if (!disposed) {
           setQrGenerationFailed(true);
           setError(
-            "The UPI payment is ready but its QR could not be displayed. Open it in a UPI app or retry.",
+            "The UPI payment is ready but its QR could not be displayed. Refresh to retry.",
           );
         }
       });
@@ -448,149 +472,198 @@ export default function PaymentPage({
       !needsReview &&
       !locallyExpired &&
       session.providerStatus === "pending" &&
-      payGateUpiUri &&
-      payable &&
+      !!payGateUpiUri &&
+      !!payable &&
       secondsLeft > 0;
     const lab =
       payGateUpiUri &&
-      new URLSearchParams(payGateUpiUri.split("?")[1]).get("pa")?.endsWith("@invalid");
-    const simulate = Boolean(canPay && lab && journey.simulate);
+      new URLSearchParams(payGateUpiUri.split("?")[1])
+        .get("pa")
+        ?.endsWith("@invalid");
     const incomplete =
       !waiting &&
       !needsReview &&
       (!session ||
         (pending && !session.paymentId && session.providerStatus !== "paid"));
-    const title = confirmed
-      ? "Payment approved"
-      : waiting
-        ? "Preparing your pass…"
-        : incomplete
-          ? "Waiting for PayGate."
-          : needsReview
-            ? "Under review."
-            : session?.registrationStatus === "cancelled"
-              ? "Reservation closed."
-              : canPay
-                ? "Pay by UPI"
-                : locallyExpired
-                  ? "Payment window ended."
-                  : "Checking payment.";
-    const adjustment = session
+    const success = confirmed;
+    const fee = session
       ? (
           (session.payableAmountPaise - session.requestedAmountPaise) /
           100
         ).toFixed(2)
       : "";
+    const preparing = waiting || (incomplete && willRetry);
+    const title = success
+      ? "Payment received"
+      : preparing || canPay
+        ? "UPI payment"
+        : incomplete
+          ? "Checkout interrupted"
+          : !session
+            ? "Checkout unavailable"
+            : needsReview
+              ? "Payment under review"
+              : session.registrationStatus === "cancelled"
+                ? "Reservation closed"
+                : session.paymentStatus === "refunded"
+                  ? "Payment refunded"
+                  : locallyExpired
+                    ? "Payment window ended"
+                    : "Checking payment";
+    const ready = !!(canPay && qrDataUrl);
     return (
-      <FlightShell
-        step={confirmed ? 6 : 5}
-        planet={journey.planet}
-        tip={
-          confirmed
-            ? issuedTicket
-              ? "Here comes your pass…"
-              : "Your payment went through. Check My INFINIA for your pass."
-            : canPay
-              ? lab
-                ? simulate ? "Use Simulate payment for this test." : "This is a test QR. Don’t send money."
-                : "Pay the exact amount. I’ll watch for it."
-              : waiting
-                ? "I’m getting your checkout ready."
-                : "Already paid? Don’t pay again. Keep your UPI reference."
-        }
-      >
-        <motion.section
-          key={title}
-          initial={reduceMotion ? false : { opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="flightCheckout"
-        >
-          <h1 ref={confirmedHeadingRef} tabIndex={-1} aria-live="polite">
+      <FlightShell checkout planet={journey.planet}>
+        <section className="payFlight" aria-labelledby="paymentHeading">
+          <h1
+            id="paymentHeading"
+            ref={confirmedHeadingRef}
+            tabIndex={-1}
+            aria-live="polite"
+          >
             {title}
           </h1>
-          {confirmed ? (
-            <>
-              {session?.ticketId && (
-                <Button asChild className="depart">
-                  <a href={`/ticket/${encodeURIComponent(session.ticketId)}`}>
-                    <TicketCheck />
-                    Open my ticket
-                  </a>
-                </Button>
+          <p className="checkoutWorkshop">{journey.title}</p>
+          {success ? (
+            <motion.div
+              role="status"
+              initial={reduceMotion ? false : { opacity: 0.6 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.16 }}
+              className="checkoutSuccess"
+            >
+              <CheckCircle2 size={48} aria-hidden="true" />
+              {issuedTicket ? (
+                <Link
+                  replace
+                  to={`/ticket/${encodeURIComponent(issuedTicket)}`}
+                >
+                  Opening your ticket…
+                </Link>
+              ) : (
+                <Link to="/my-infinia">My INFINIA</Link>
               )}
-              <a
-                className={session?.ticketId ? "secondaryLink" : "depart"}
-                href="/my-infinia"
-              >
-                My INFINIA
-              </a>
               {successWhatsappUrl && (
-                <p>
-                  <a href={successWhatsappUrl}>Join event updates</a>
-                </p>
+                <a href={successWhatsappUrl}>Join event updates</a>
               )}
-            </>
+            </motion.div>
           ) : (
             <>
-              {canPay && (
-                <>
-                  <div className="flightTotal">
-                    ₹
-                    {Number(payable).toLocaleString("en-IN", {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
-                  </div>
-                  <p>
-                    ₹{session.amount} pass + ₹{adjustment} for payment matching
-                  </p>
-                  <div className="codeDock">
-                    {qrDataUrl ? (
-                      <span className="orbitCode">
-                        <img
-                          width="226"
-                          height="226"
-                          src={qrDataUrl}
-                          alt={
-                            lab
-                              ? "Test PayGate QR. No real payment."
-                              : "Scan with a UPI app to pay the exact total"
-                          }
-                        />
-                      </span>
-                    ) : qrGenerationFailed ? (
-                      "Couldn’t display the QR. Check your connection."
+              {(canPay || preparing) && (
+                <div
+                  className="checkoutGrid"
+                  aria-busy={!ready && !qrGenerationFailed}
+                >
+                  <div className="checkoutAmount">
+                    {canPay ? (
+                      <>
+                        {lab && (
+                          <span className="pilotLabel">
+                            Test UPI QR · No money moves
+                          </span>
+                        )}
+                        {journey.pilot && !lab && (
+                          <span className="pilotLabel">
+                            Staging · Real UPI payment
+                          </span>
+                        )}
+                        <strong>
+                          ₹{(session.payableAmountPaise / 100).toFixed(2)}
+                        </strong>
+                        {session.payableAmountPaise >
+                          session.requestedAmountPaise && (
+                          <p>
+                            ₹{(session.requestedAmountPaise / 100).toFixed(2)}{" "}
+                            pass + ₹{fee} {gatewayFees}
+                          </p>
+                        )}
+                      </>
                     ) : (
-                      "Generating QR…"
+                      <>
+                        <Skeleton className="mx-auto h-10 w-44" />
+                        <Skeleton className="mx-auto mt-2 h-4 w-64 max-w-full" />
+                      </>
                     )}
-                    {journey.pilot && !lab && <strong>Real UPI · Staging pass only</strong>}
-                    {lab && <strong>Test only · No money moves</strong>}
                   </div>
-                  <div className="flightTimer">
-                    <Progress.Root
-                      value={remainingPercent}
-                      max={100}
-                      aria-label="Payment time remaining"
-                    >
-                      <Progress.Indicator
-                        style={{
-                          transform: `scaleX(${remainingPercent / 100})`,
-                        }}
+                  <div className="orbitCode" data-qr="payment">
+                    {ready ? (
+                      <motion.img
+                        key={session.paymentId}
+                        src={qrDataUrl}
+                        width={220}
+                        height={220}
+                        alt="UPI payment QR code"
+                        initial={reduceMotion ? false : { opacity: 0.65 }}
+                        animate={{ opacity: 1 }}
+                        transition={{ duration: 0.14 }}
                       />
-                    </Progress.Root>
-                    <time>
-                      {Math.floor(secondsLeft / 60)}:
-                      {String(secondsLeft % 60).padStart(2, "0")}
-                    </time>
+                    ) : qrGenerationFailed ? (
+                      <p role="alert">
+                        QR unavailable. Refresh to retry. If debited, don’t pay
+                        again.
+                      </p>
+                    ) : (
+                      <Skeleton className="h-full w-full rounded-xl" />
+                    )}
                   </div>
-                  {isMobileUpi && !lab && (
-                    <a className="depart" href={payGateUpiUri}>
-                      Open UPI app ↗
-                    </a>
-                  )}
-                </>
+                  <div className="checkoutTimer">
+                    {canPay ? (
+                      <>
+                        <Progress.Root
+                          value={remainingPercent}
+                          aria-label="Payment window remaining"
+                        >
+                          <Progress.Indicator
+                            style={{
+                              transform: `scaleX(${remainingPercent / 100})`,
+                            }}
+                          />
+                        </Progress.Root>
+                        <time>
+                          {Math.floor(secondsLeft / 60)}:
+                          {String(secondsLeft % 60).padStart(2, "0")}
+                        </time>
+                      </>
+                    ) : (
+                      <Skeleton className="h-1 w-full" />
+                    )}
+                  </div>
+                  <p role="status">
+                    {ready
+                      ? "Pay the exact amount once. We’ll check automatically."
+                      : qrGenerationFailed
+                        ? ""
+                        : willRetry
+                          ? "Reconnecting to checkout…"
+                          : "Preparing your QR…"}
+                  </p>
+                  <div className="checkoutActions">
+                    {ready ? (
+                      <Button asChild size="lg">
+                        <a href={qrDataUrl} download="INFINIA-UPI.png">
+                          <Download aria-hidden="true" /> Download QR
+                        </a>
+                      </Button>
+                    ) : (
+                      !qrGenerationFailed && (
+                        <Skeleton className="h-12 w-full rounded-xl" />
+                      )
+                    )}
+                    {canPay ? (
+                      <Button
+                        variant="outline"
+                        size="lg"
+                        disabled={reconciling}
+                        onClick={() => void reconcilePayment(true)}
+                      >
+                        {reconciling ? "Checking…" : "Check payment"}
+                      </Button>
+                    ) : (
+                      <Skeleton className="h-12 w-full rounded-xl" />
+                    )}
+                  </div>
+                </div>
               )}
-              {!canPay && !waiting && !incomplete && (
+              {session && !canPay && !preparing && !incomplete && (
                 <p>
                   {needsReview
                     ? "An organiser will check the payment."
@@ -599,11 +672,11 @@ export default function PaymentPage({
                       : "We’ll check any transfer already made. Please don’t pay again."}
                 </p>
               )}
-              {error && <p role="alert">{error}</p>}
+              {error && !preparing && <p role="alert">{error}</p>}
               {providerCheckDelayed && (
                 <p>Confirmation is taking longer than usual.</p>
               )}
-              {incomplete && (
+              {incomplete && !preparing && (
                 <>
                   <p>
                     {willRetry
@@ -624,32 +697,25 @@ export default function PaymentPage({
                   )}
                 </>
               )}
-              {pending && !waiting && !incomplete && (
+              {pending && !canPay && !preparing && !incomplete && (
                 <Button
                   className="depart"
                   type="button"
                   disabled={reconciling}
-                  onClick={() => void reconcilePayment(true, simulate)}
+                  onClick={() => void reconcilePayment(true)}
                 >
-                  {reconciling ? "Checking…" : simulate ? "Simulate payment" : "Check payment"}
+                  {reconciling ? "Checking…" : "Check payment"}
                 </Button>
               )}
-              {canPay && (
-                <details className="flightSave">
-                  <summary>PayGate details</summary>
-                  <p>{session.providerDisplayName}</p>
-                  <p>{session.transactionNote}</p>
-                </details>
-              )}
-              {!waiting && !canPay && (
+              {!preparing && !canPay && (
                 <p>
-                  <a href="/my-infinia">View status in My INFINIA →</a> ·{" "}
+                  <a href="/my-infinia">My INFINIA</a> ·{" "}
                   <a href="/contact">Get help</a>
                 </p>
               )}
             </>
           )}
-        </motion.section>
+        </section>
       </FlightShell>
     );
   }
@@ -691,9 +757,18 @@ export default function PaymentPage({
   // A loader snapshot may exist before the first provider session does.
   // A temporary create failure is not a retired legacy route. Never mask
   // payment evidence or terminal outcomes with a retry action.
-  if (!session || (error && willRetry && !session.provider && !session.paymentId &&
-      !needsReview && !confirmed && !locallyExpired && session.providerStatus !== "paid" &&
-      (paymentPending || session.paymentStatus === "not_required"))) {
+  if (
+    !session ||
+    (error &&
+      willRetry &&
+      !session.provider &&
+      !session.paymentId &&
+      !needsReview &&
+      !confirmed &&
+      !locallyExpired &&
+      session.providerStatus !== "paid" &&
+      (paymentPending || session.paymentStatus === "not_required"))
+  ) {
     return (
       <PassiveState
         icon={<TriangleAlert className="h-8 w-8" />}
@@ -880,8 +955,6 @@ export default function PaymentPage({
       <PaymentProviderPanel
         session={session}
         payable={payable}
-        payGateUpiUri={payGateUpiUri}
-        isMobileUpi={isMobileUpi}
         qrDataUrl={qrDataUrl}
         qrGenerationFailed={qrGenerationFailed}
         providerCheckDelayed={providerCheckDelayed}

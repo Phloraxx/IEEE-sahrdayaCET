@@ -9,8 +9,6 @@ type Pass = {
   credit: boolean;
   finished: boolean;
   title?: string;
-  starts?: string;
-  ends?: string;
 };
 const stamps = [
   { name: "Planner", destination: "/infinia#days", Icon: Orbit },
@@ -35,45 +33,22 @@ function souvenirs() {
     return [];
   }
 }
-export function Passport({
-  checkedIn,
-  credit,
-  finished,
-  starts,
-  ends,
-  title,
-}: Pass) {
+export function Passport({ checkedIn, credit, finished, title }: Pass) {
   const [earned, setEarned] = useState<boolean[]>([]);
-  const [now, setNow] = useState(0);
   const [notice, setNotice] = useState("");
   const reduced = useReducedMotion();
   useEffect(() => {
     const sync = () => {
       setEarned(souvenirs());
-      setNow(Date.now());
     };
     sync();
-    const timer = setInterval(() => setNow(Date.now()), 30000);
     window.addEventListener("pageshow", sync);
     window.addEventListener("focus", sync);
     return () => {
       window.removeEventListener("pageshow", sync);
       window.removeEventListener("focus", sync);
-      clearInterval(timer);
     };
   }, []);
-  const until = starts ? Math.ceil((Date.parse(starts) - now) / 60000) : null;
-  const hint = finished
-    ? "Check your attendance below. Something missing? Contact the organisers."
-    : !now || until === null
-      ? "Keep your pass handy for check-in."
-      : until <= 0 && ends && Date.parse(ends) > now
-        ? `${title} is happening now. Check the room on your pass.`
-        : until > 0 && until <= 60
-          ? `Your workshop starts in ${until} min. Time to find your room.`
-          : checkedIn
-            ? "You’re checked in. Try a game between sessions."
-            : "Check what to bring, then find your room on the campus map.";
   const count = earned.filter(Boolean).length;
   async function download() {
     try {
@@ -130,35 +105,30 @@ export function Passport({
   }
   return (
     <section className="pip-log">
-      <div className="pip-hint">
-        <motion.img
-          src="/media/infinia/3/pip.png"
-          width={39}
-          height={51}
-          alt="Pip"
-          animate={reduced ? {} : { y: [0, -5, 0] }}
-          transition={{ duration: 1.6, repeat: 1 }}
-        />
-        <p>{hint}</p>
-      </div>
-      <h2 className="pass-label">Official attendance</h2>
-      <p>
-        Festival · {checkedIn ? "Checked in" : "Not recorded"} <br />
-        Workshop · {credit ? "Recorded" : "Not recorded"}
-      </p>
+      {(finished || checkedIn || credit) && (
+        <div className="pass-attendance">
+          <h2 className="pass-label">Official attendance</h2>
+          <span>Festival · {checkedIn ? "Checked in" : "Not recorded"}</span>
+          <span>Workshop · {credit ? "Recorded" : "Not recorded"}</span>
+        </div>
+      )}
       <h2 className="pass-label">Festival passport · {count}/4</h2>
-      <div className="pip-stamps">
+      <motion.div
+        className="pip-stamps"
+        initial={reduced ? false : { opacity: 0.5 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: reduced ? 0 : 0.2 }}
+      >
         {stamps.map(({ name, destination, Icon }, i) => (
           <Link key={name} to={destination} data-earned={!!earned[i]}>
             <Icon size={24} />
             <span>{name}</span>
-            <small>{earned[i] ? "Collected" : "Explore ↗"}</small>
+            {earned[i] && <small>Collected</small>}
           </Link>
         ))}
-      </div>
+      </motion.div>
       <p className="text-sm">
-        Save a plan, pick a building and win both games. Stamps stay on this
-        device and don’t count as attendance.
+        Stamps stay on this device and don’t count as attendance.
       </p>
       {finished && (
         <>

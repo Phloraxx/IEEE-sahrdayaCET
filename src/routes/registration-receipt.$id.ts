@@ -25,7 +25,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     [registrationId],
   );
   const registration = found.rows[0];
-  if (!registration) throw new Response("Receipt not found", { status: 404 });
+  if (!registration || !["paid", "refunded"].includes(registration.payment_status ?? "")) throw new Response("Receipt not found", { status: 404 });
   if (registration.user_id !== context.user.id && context.user.role !== "admin") {
     throw new Response("Receipt not found", { status: 404 });
   }

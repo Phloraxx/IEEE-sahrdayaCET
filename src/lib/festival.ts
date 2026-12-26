@@ -45,6 +45,11 @@ export type Campaign = {
   waitlist: boolean;
   eventId?: string;
 };
+/** Suppress empty logistics, not instructions such as “No laptop required”. */
+export function workshopRequirements(value?: string | null) {
+  return value && !/^(none|n\/a|nil)[.]?$/i.test(value.trim()) ? value.trim() : "";
+}
+
 export type Participant = {
   admitted?: boolean;
   qrUnavailable?: boolean;

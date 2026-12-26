@@ -440,35 +440,6 @@
 .boarding .flyBack:active {
   transform: scale(0.98);
 }
-.boarding .flightSave {
-  text-align: center;
-  font-size: 13px;
-  margin: 10px 0 0;
-  color: var(--soft);
-}
-.boarding .flightSave summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 8px;
-  cursor: pointer;
-}
-.boarding .flightSave summary::-webkit-details-marker {
-  display: none;
-}
-.boarding .flightSave summary:after {
-  content: "";
-  width: 6px;
-  height: 6px;
-  transform: rotate(45deg);
-  border: solid currentColor;
-  border-width: 0 1px 1px 0;
-  margin-top: -3px;
-}
-.boarding .flightSave[open] summary:after {
-  transform: rotate(225deg);
-  margin: 3px 0 0;
-}
 .boarding .worldGrid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -624,7 +595,7 @@
   font-size: 14px;
 }
 .boarding .flightError button {
-  text-decoration: underline;
+  font-weight: 650;
 }
 .boarding .flightCheckout {
   text-align: center;
@@ -675,8 +646,7 @@
 .boarding .flightCheckout p a,
 .boarding .secondaryLink {
   color: var(--lav);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  font-weight: 650;
 }
 .boarding .secondaryLink {
   display: block;
@@ -795,9 +765,6 @@
   .boarding .flightFields {
     gap: 10px;
   }
-  .boarding .flightSave {
-    margin-top: 4px;
-  }
   .boarding .flightNav {
     margin-top: 14px;
   }
@@ -843,9 +810,6 @@
   .boarding .flightTotal + p {
     margin: 4px 0 8px;
   }
-  .boarding .flightSave summary {
-    padding: 4px 8px;
-  }
   .boarding .flightNav {
     margin-top: 10px;
   }
@@ -879,10 +843,23 @@
 
 .boarding .world { min-width:0; }
 .boarding .monitorTitle { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; max-width:100%; }
-.boarding .chosenTrack { display:flex; justify-content:center; align-items:center; gap:8px; width:100%; min-height:44px; color:var(--lav); }
-.boarding .chosenTrack span { max-width:84%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
-.boarding .reviewEdit { max-width:100%; text-align:left; overflow-wrap:anywhere; color:inherit; min-height:30px; transition:color .2s; }
-.boarding .reviewEdit:is(:hover,:focus-visible){color:#edcaff;text-decoration:underline;}
+.boarding .trackDetails {
+  margin-top: 16px;
+  color: #d9c8ef;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.boarding .trackDetails strong { color: #fff; font-size: 16px; }
+.reviewContact { display: grid; margin-top: 12px; }
+.boarding .reviewContact button, .boarding .reviewEdit {
+  display: inline-flex; align-items: center; gap: 10px; text-align: left;
+  cursor: pointer; min-height: 44px; overflow-wrap: anywhere;
+}
+.boarding .reviewContact button { justify-content: space-between; font-size: 14px; }
+.reviewContact svg, .reviewEdit svg { flex: none; color: #d7bcff; }
+.boarding .reviewEdit { max-width:100%; text-align:left; overflow-wrap:anywhere; color:inherit; min-height:44px; transition:color .2s; }
+.boarding .reviewEdit:is(:hover,:focus-visible){color:#edcaff;}
 .boarding .flightNav { position:sticky; bottom:0; z-index:5; padding-block:6px max(6px,env(safe-area-inset-bottom)); background:linear-gradient(transparent,#000 28%); }
 @media (max-height:680px) {
   .boarding .world .flightMonitor {max-width:48px;margin-bottom:1px}

@@ -3,9 +3,9 @@ import { useEffect, useState, type RefObject } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { createPortal } from "react-dom";
 import { useFestival, type Workshop } from "./Action";
-import { launch } from "@/lib/festival";
+import { launch, workshopRequirements } from "@/lib/festival";
 import { formatDateTime } from "@/lib/dates";
-import { MapPin, ArrowUpRight } from "lucide-react";
+import { MapPin } from "lucide-react";
 import { CampusAtlas } from "./CampusAtlas";
 import { venueUrl } from "./venues";
 import "./launch.css";
@@ -74,7 +74,9 @@ function Tracks({
             >
               <strong>{track.title}</strong>
               {track.instructor && ` · ${track.instructor}`}
-              <p>Requirements: {track.prerequisites}</p>
+              {workshopRequirements(track.prerequisites) && (
+                <p>Requirements: {track.prerequisites}</p>
+              )}
               {track.start && track.end && (
                 <p>
                   {formatDateTime(track.start)} IST ·{" "}
@@ -97,7 +99,6 @@ function Tracks({
           {action.href !== "/infinia" && (
             <a className="trackLink" href={action.href}>
               {action.label.split(" • ")[0]}
-              <ArrowUpRight size={16} />
             </a>
           )}
         </div>
@@ -195,7 +196,9 @@ export function Launch({ host }: { host: RefObject<HTMLDivElement | null> }) {
     explore.hidden = !actionable;
     primary.href = actionable ? target : "#ask";
     primary.querySelector("span")!.textContent = actionable
-      ? label === "Register for INFINIA" ? "Register now" : label
+      ? label === "Register for INFINIA"
+        ? "Register now"
+        : label
       : "Explore the fest";
     primary.toggleAttribute("data-forward", actionable);
     root.querySelectorAll<HTMLAnchorElement>("[data-pass]").forEach((a) => {
@@ -203,7 +206,8 @@ export function Launch({ host }: { host: RefObject<HTMLDivElement | null> }) {
       if (hero) a.hidden = target === launch.calendar;
       if (hero && a.hidden) return;
       a.href = target;
-      a.querySelector("span")!.textContent = hero && label === "Register for INFINIA" ? "Register" : label;
+      a.querySelector("span")!.textContent =
+        hero && label === "Register for INFINIA" ? "Register" : label;
       a.setAttribute("aria-label", fallback ? label : action.label);
       a.toggleAttribute("data-calendar", target === launch.calendar);
     });
@@ -226,7 +230,7 @@ export function Launch({ host }: { host: RefObject<HTMLDivElement | null> }) {
             : "Registration closed";
       preview.querySelector("p")!.textContent = past
         ? "Check your attendance and recap in My INFINIA."
-        : "Already registered? Your workshop details are in My INFINIA.";
+        : "See My INFINIA for your workshop.";
     }
     // Keep the original animated heading for the teaser, not an open or past lab.
     const title = root.querySelector<HTMLElement>("#decode")!;

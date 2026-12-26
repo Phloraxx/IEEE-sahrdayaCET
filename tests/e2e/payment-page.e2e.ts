@@ -20,7 +20,10 @@ test.describe("pending PayGate checkout", () => {
     await expect(page.getByRole("heading", { name: fixture.eventTitle })).toBeVisible();
     await expect(page.getByText("UPI payment", { exact: true })).toBeVisible();
     await expect(page.getByText(`₹${fixture.payable}`, { exact: true })).toBeVisible();
-    await expect(page.getByText("₹160.00 fee + ₹0.37 matching adjustment")).toBeVisible();
+    await expect(page.getByText("₹160.00 fee + ₹0.37 gateway fees (inclusive of GST)")).toBeVisible();
+    await expect(page.locator("body")).not.toContainText(/paygate|matching adjustment/i);
+    await expect(page.locator('a[href^="upi:"]')).toHaveCount(0);
+    await expect(page.getByRole("link", {name:"Download QR"})).toHaveAttribute("download", "upi-payment.png");
     await expect(page.getByText(/Pay the exact amount shown/)).toBeVisible();
     await expect(page.getByRole("img", { name: "UPI payment QR code" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Check payment" })).toBeVisible();

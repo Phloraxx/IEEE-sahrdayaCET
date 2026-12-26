@@ -136,7 +136,7 @@
   animation: arcade-arrive 0.35s ease-out;
 }
 .infinia3 #prize:hover {
-  text-decoration: underline;
+  color: white;
 }
 .infinia3 #arcade .subhead {
   max-width: 29ch;

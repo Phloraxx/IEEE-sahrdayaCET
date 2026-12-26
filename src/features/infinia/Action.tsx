@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import "./pixel-action.css";
-import { ArrowUpRight } from "lucide-react";
 import { Link } from "react-router";
 import { useAuth } from "@/lib/auth-context";
 import { explore, type Mode } from "@/lib/festival";
@@ -98,12 +97,6 @@ export function FestivalAction() {
           height="18"
           alt="INFINIA 3.0"
         />
-        <svg viewBox="0 0 12 12" aria-hidden="true">
-          <path
-            d="M5 0h2v8h2V6h2v2H9v2H7v2H5v-2H3V8H1V6h2v2h2Z"
-            fill="currentColor"
-          />
-        </svg>
       </Link>
       {!siteOnly ? (
         <Link
@@ -112,7 +105,6 @@ export function FestivalAction() {
           aria-label={action.label}
         >
           {action.label.split(" • ")[0]}
-          <ArrowUpRight size={17} aria-hidden="true" />
         </Link>
       ) : action.label !== explore.label ? (
         <span className="festival-home-note">

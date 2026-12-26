@@ -1464,7 +1464,6 @@ export function mountFestival(host, signal) {
       lit = 0;
     const live = $("#show"),
       show = live.getContext("2d"),
-      bill = $("#headline"),
       stageColors = [
         ["#a370fd", "#6c33c8", "#f8deff"],
         ["#f297cf", "#984bcd", "#ffcf9f"],
@@ -1591,21 +1590,9 @@ export function mountFestival(host, signal) {
     ).observe(live);
     $("#lights").onclick = () => {
       lit = (lit + 1) % stageColors.length;
+      mode = 1 - mode;
       stage(0);
     };
-    const notice = $("#announce");
-    const titles = host.querySelectorAll("#live .switch button");
-    function showLineup(i) {
-      mode = i;
-      const { title, notice: copy } = titles[i].dataset;
-      bill.textContent = title;
-      notice.textContent = copy;
-      stage(0);
-      change(bill);
-      change(notice);
-    }
-    showLineup(0);
-    choices("#live", showLineup);
     starCatch({ $, quiet, spaceman, stamp, unlocked: badges.has("stars"), schedule, unschedule, track, listen, reduced, beat });
   })();
 

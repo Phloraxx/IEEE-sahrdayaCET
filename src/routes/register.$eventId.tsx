@@ -1,3 +1,4 @@
+import { registrationAction } from "@/lib/registration-state";
 import {getEdition} from '@/server/festival/edition.server';
 import {offer} from '@/server/festival/booking.server';
 /**
@@ -60,6 +61,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   ]);
 
   const myRegistration = toMyEventRegistration(rawRegistration);
+  if (festival && myRegistration.registrationId && registrationAction(myRegistration, event.registrationOpen) === "payment") {
+    throw redirect(`/payment/${encodeURIComponent(myRegistration.registrationId)}`);
+  }
 
   let waitlist: EventWaitlistResponse | null = null;
   if (event.waitlistEnabled && event.maxCapacity > 0) {
@@ -80,6 +84,9 @@ export async function clientAction({ serverAction, request }: ClientActionFuncti
   }
 }
 export function shouldRevalidate({ actionResult, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs) {
+  // Successful registrations already navigate. Do not refetch the saved-state
+  // card while the destination loader is still resolving.
+  if (actionResult?.ok && (actionResult.ticketId || (actionResult.registrationId && actionResult.paymentRequired))) return false;
   return actionResult?.code === "CHECK_BOOKING" ? false : defaultShouldRevalidate;
 }
 

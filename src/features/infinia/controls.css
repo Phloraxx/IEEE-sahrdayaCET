@@ -129,10 +129,6 @@
   align-items: center;
   font-weight: 720;
 }
-.infinia3 #itinerary.empty #editPlan::after {
-  content: "→";
-  font-size: 19px;
-}
 .infinia3 #itinerary:not(.empty) .emptyOrbit {
   display: none;
 }
@@ -264,7 +260,7 @@
 .infinia3 #start header nav :is(a,button,#myroute,.quick,.navExtra) {color:#fff; font:500 clamp(15px,1.2vw,20px)/1.25 var(--sans);letter-spacing:-.025em;}
 .infinia3 #start header nav :is(a,button):hover { color:#d4b5ff; }
 .infinia3 #start header nav .heroPass[hidden] { display:none; }
-.infinia3 #start header nav .heroPass:not([hidden]) { color:#dfcbff; text-decoration:underline;text-underline-offset:5px; }
+.infinia3 #start header nav .heroPass:not([hidden]) { color:#dfcbff; font-weight:600; }
 .infinia3 #start .lead { top:48%; }
 .infinia3 #start .lead h1 {font:400 clamp(22px,min(2.52vw,4.3svh),54px)/1.16 Sneak, var(--sans);letter-spacing:-.012em;padding:0;}
 .infinia3 #start .festivalMark { display:block; width:min(48vw,78svh,1060px);height:auto;margin:0 auto clamp(24px,4.1svh,58px); }
