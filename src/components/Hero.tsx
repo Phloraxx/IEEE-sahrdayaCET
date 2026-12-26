@@ -39,7 +39,7 @@ export const Hero: React.FC = () => {
   useHydratedReducedMotion();
 
   return (
-    <section className="relative min-h-dvh flex flex-col items-center justify-center z-0 px-4 py-20 sm:py-24 overflow-hidden">
+    <section className="relative min-h-dvh flex flex-col items-center justify-center z-0 px-4 py-20 sm:py-24 overflow-hidden [@media(max-height:500px)_and_(orientation:landscape)]:pt-12 [@media(max-height:500px)_and_(orientation:landscape)]:md:pt-24 [@media(max-height:500px)_and_(orientation:landscape)]:md:pb-3">
       {/* Softens the brand wash under the wordmark so the centre stays white
           and the stars keep a little air. It is a lift now, not a ground: the
           paper and its blue wash are painted by .hero-stage in globals.css. */}
@@ -74,7 +74,7 @@ export const Hero: React.FC = () => {
           {/* Main title. Mask clips, inner div rises, headings stay static and
               opaque. The mask's clip margin is the room the stepped shadow
               needs. */}
-          <div className="flex flex-col items-center justify-center gap-2 md:gap-4 mb-8">
+          <div className="flex flex-col items-center justify-center gap-2 md:gap-4 mb-8 [@media(max-height:500px)]:mb-3">
             <div className="hero-line-mask">
               <div className="hero-line">
                 <h1
@@ -100,7 +100,7 @@ export const Hero: React.FC = () => {
 
           {/* Subtitle / Divider: the rules draw outward while the wordmark
               lands, then the three words settle in sequence. */}
-          <div className="flex items-center justify-center gap-4 md:gap-6 mt-8 md:mt-12 opacity-70">
+          <div className="flex items-center justify-center gap-4 md:gap-6 mt-8 md:mt-12 opacity-70 [@media(max-height:500px)]:mt-3">
             <div className="hero-rule h-px bg-gray-400 w-12 md:w-32 hidden sm:block" />
 
             <div className="flex gap-4 font-sans text-[10px] md:text-xs font-bold tracking-[0.2em] md:tracking-[0.4em] text-gray-600">
