@@ -81,10 +81,18 @@ export async function loader({ request }: LoaderFunctionArgs) {
     mailMode:
       process.env.MAIL_DELIVERY_MODE?.trim().toLowerCase() || "disabled",
     stats,
-    missing,
+    missing:
+      !event.registration_open && event.registration_mode === "internal"
+        ? missing.filter(
+            (item) => item !== "Internal registration enabled on event",
+          )
+        : missing,
     display,
     waitlist: Boolean(event.waitlist_enabled),
-    enabled: !!e.sales_enabled,
+    enabled: !!e.sales_enabled && !!event.registration_open,
+    scanners: tracks.filter(
+      (t) => t.released && t.attendance_enabled && t.check_in_enabled,
+    ).length,
     start: event.registration_start,
     plan: e.sales_enabled || occupied ? null : await previewLineup(event.id),
     capacity,
@@ -149,16 +157,12 @@ export default function InfiniaDesk() {
   const submit = useSubmit();
   const [stale, setStale] = useState(false);
   useEffect(() => {
-    const check = () =>
-      setStale(
-        !navigator.onLine || Date.now() - Date.parse(data.now) > 120_000,
-      );
+    const check = () => setStale(!navigator.onLine);
     check();
-    const poll = setInterval(check, 15_000);
+
     window.addEventListener("offline", check);
     window.addEventListener("online", check);
     return () => {
-      clearInterval(poll);
       window.removeEventListener("offline", check);
       window.removeEventListener("online", check);
     };
@@ -227,6 +231,7 @@ export default function InfiniaDesk() {
     | "sales"
     | "checkout"
     | "reservation"
+    | "scanners"
     | "entry"
     | "waitlist"
     | keyof typeof data.display;
@@ -314,8 +319,7 @@ export default function InfiniaDesk() {
           role="status"
           className="rounded-xl bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900"
         >
-          Totals may be out of date. Check your connection and refresh before
-          acting.
+          You’re offline. Reconnect to make changes.
         </p>
       )}
       <nav className="flex flex-wrap gap-2" aria-label="Festival tools">
@@ -355,13 +359,29 @@ export default function InfiniaDesk() {
           <small>Updated {formatDateTime(data.now)} IST</small>
         </div>
         <div>
-          {" "}
           {switchRow(
             "sales",
             "Registration",
             data.enabled,
             "Follows the booking window",
-            !data.enabled && !!data.missing.length,
+            false,
+          )}
+          {switchRow(
+            "entry",
+            "Entry QR",
+            event.checkIn,
+            "Show QR codes and allow check-in",
+          )}
+          {switchRow(
+            "scanners",
+            "Workshop scanners",
+            event.checkIn &&
+              data.scanners > 0 &&
+              data.scanners === data.workshops.length,
+            !event.checkIn
+              ? "Enable Entry QR first"
+              : `${data.scanners} of ${data.workshops.length} enabled`,
+            !data.workshops.length || !event.checkIn,
           )}
           <small>
             Standard ₹{data.fee} · IEEE ₹{data.memberFee}
@@ -557,12 +577,6 @@ export default function InfiniaDesk() {
                 "Waitlist",
                 data.waitlist,
                 "Accept requests when sold out",
-              )}
-              {switchRow(
-                "entry",
-                "Entry QR & scanning",
-                event.checkIn,
-                "Show QRs on tickets",
               )}
             </Card>
             <Card>

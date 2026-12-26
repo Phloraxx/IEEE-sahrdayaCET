@@ -40,6 +40,8 @@ export type FestivalEvent = EventRow & {
   checked_in_count: number;
 };
 export type Track = {
+  attendance_enabled?:number;
+  check_in_enabled?:number;
   session_id: string;
   title: string;
   venue: string;
@@ -54,7 +56,7 @@ export type Track = {
 export async function tracks(id: string) {
   return (
     await query<Track>(
-      `SELECT t.*,s.title,s.venue,s.starts_at,s.ends_at,
+      `SELECT t.*,s.title,s.venue,s.starts_at,s.ends_at,s.attendance_enabled,s.check_in_enabled,
     (SELECT count(*) FROM festival_assignments a JOIN registrations r ON a.registration_id=r.id WHERE a.session_id=s.id AND r.registration_status IN ('pending','confirmed')) used
     FROM festival_tracks t JOIN festival_editions e ON e.id=t.edition JOIN event_sessions s ON s.id=t.session_id AND s.event_id=e.event_id
     WHERE t.edition=? ORDER BY s.starts_at,s.sort_order,s.id`,

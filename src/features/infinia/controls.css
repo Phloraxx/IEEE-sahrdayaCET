@@ -253,3 +253,44 @@
     opacity: 0;
   }
 }
+
+/* The masthead shares its top row with the site's fixed primary navigation. */
+.infinia3 #start header { top: 0; height: 98px; padding-inline: 4.8vw; }
+.infinia3 #start header img.collegeMark:not(.ieee) { width:clamp(116px,12.6vw,224px); height:auto; }
+.infinia3 #start header .ieee { width:clamp(92px,9.85vw,178px); height:auto; }
+.infinia3 #start header nav {top:calc(100% + 15px);transform:translate(-50%,-50%); gap:clamp(18px,1.9vw,36px);}
+.infinia3 #start header nav :is(a,button,#myroute,.quick,.navExtra) {color:#fff; font:500 clamp(15px,1.2vw,20px)/1.25 var(--sans);letter-spacing:-.025em;}
+.infinia3 #start header nav :is(a,button):hover { color:#d4b5ff; }
+.infinia3 #start header nav .heroPass[hidden] { display:none; }
+.infinia3 #start header nav .heroPass:not([hidden]) { color:#dfcbff; text-decoration:underline;text-underline-offset:5px; }
+.infinia3 #start .lead { top:48%; }
+.infinia3 #start .lead h1 {font:400 clamp(22px,min(2.52vw,4.3svh),54px)/1.16 Sneak, var(--sans);letter-spacing:-.012em;padding:0;}
+.infinia3 #start .festivalMark { display:block; width:min(48vw,78svh,1060px);height:auto;margin:0 auto clamp(24px,4.1svh,58px); }
+.infinia3 #start .lead h1 span {display:inline-block; color:#fff;}
+.infinia3 #start .lead h1 span + span {font-style:italic; background:linear-gradient(104deg,#c398ff,#ffb7de); color:transparent; background-clip:text; padding-right:.1em; }
+.infinia3 #start .lead .go {margin-top:clamp(30px,7.6svh,92px);font-size:clamp(16px,1.46vw,25px);min-height:clamp(48px,3.56vw,64px);padding-inline:1.32em;gap:.75em;background:linear-gradient(117deg,#dfbcff,#c297fa 70%,#deb9ff);color:#110b1d;}
+.infinia3 #start .lead .go svg {width:.95em;}
+@media (min-width:768px) and (max-width:1000px) {
+ .infinia3 #start header {padding-inline:1.5vw;}
+ .infinia3 #start header img.collegeMark:not(.ieee) {width:11vw;}
+ .infinia3 #start header .ieee {width:9vw;}
+}
+@media(max-width:767px){
+ .infinia3 #start header {height:70px;}
+ .infinia3 #start header img.collegeMark:not(.ieee) {width:36vw;max-width:172px;}
+ .infinia3 #start header .ieee {width:26vw;max-width:128px;}
+ .infinia3 #start header nav {top:90%;transform:translateX(-50%);width:min(91%,420px);justify-content:space-between;gap:0;}
+ .infinia3 #start header nav :is(a,button,#myroute,.quick,.navExtra){font-size:clamp(13px,3.65vw,16px);}
+ .infinia3 #start header nav .navExtra:not([href="#workshop"]) {display:none;}
+ .infinia3 #start header nav .heroPass:not([hidden]) {max-width:25vw;white-space:normal;text-align:center;}
+ .infinia3 #start .lead {top:47%;}
+ .infinia3 #start .lead h1 {font-size:clamp(23px,6.35vw,32px);line-height:1.13;}
+ .infinia3 #start .lead h1 span {display:block;}
+ .infinia3 #start .festivalMark {width:min(85vw,510px);margin-bottom:3.6svh;}
+ .infinia3 #start .lead .go {margin-top:5svh;}
+}
+@media(max-height:640px){
+ .infinia3 #start .lead {top:50%;}
+ .infinia3 #start .lead .go {margin-top:22px;}
+ .infinia3 #start .festivalMark {margin-bottom:18px;}
+}

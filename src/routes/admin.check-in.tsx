@@ -1,7 +1,7 @@
 import { Roster } from "@/features/admin/roster";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { attendanceDesk } from "@/server/attendance/desk";
-import { useLoaderData, useSearchParams } from "react-router";
+import { Link, useLoaderData, useSearchParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Camera,
@@ -844,7 +844,7 @@ export default function AdminCheckIn() {
                           disabled={!session.attendanceEnabled}
                         >
                           {session.title}
-                          {session.checkInEnabled ? "" : " · scanner paused"}
+                          {session.attendanceEnabled && session.checkInEnabled ? "" : " · scanner paused"}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -873,11 +873,8 @@ export default function AdminCheckIn() {
             (!selectedSession.attendanceEnabled ||
               !selectedSession.checkInEnabled) && (
               <div className="rounded-xl border border-warning/30 bg-warning/5 px-4 py-3 text-sm text-muted-foreground">
-                Scanner check-in is paused for{" "}
-                <strong className="text-foreground">
-                  {selectedSession.title}
-                </strong>
-                .
+                {selectedSession.attendanceEnabled?"Scanning":"Attendance"} is off for <strong className="text-foreground">{selectedSession.title}</strong>.{" "}
+                {canCorrect && selectedEvent && <Link className="font-semibold underline" to={selectedEvent.festival?"/admin/infinia":`/admin/events/${selectedEvent.id}?tab=attendance`}>{selectedEvent.festival?"Manage workshop scanners":"Manage attendance"}</Link>}
               </div>
             )}
 

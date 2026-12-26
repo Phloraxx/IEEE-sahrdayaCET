@@ -82,6 +82,7 @@ export interface AdminCancellationRequest {
 export type RegistrationAdminAction =
   | "check-in"
   | "cancel"
+  | "cancel-paid"
   | "confirm-payment"
   | "restore"
   | "approve-review-refund"

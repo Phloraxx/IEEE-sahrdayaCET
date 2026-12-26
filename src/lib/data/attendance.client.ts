@@ -53,6 +53,7 @@ export interface AttendanceSessionInput {
 }
 
 export interface AttendanceContextEvent {
+  festival?: boolean;
   id: string;
   title: string;
   date: string;

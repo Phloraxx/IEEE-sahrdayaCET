@@ -3,6 +3,7 @@
  * dispatched (`applyRegistrationAction`) inside one audited transaction.
  */
 
+import { getEdition, readyTrack, tracks } from "@/server/festival/edition.server";
 import { query, withTransaction } from "@/lib/db.server";
 import { parseJsonObject } from "@/lib/json";
 import { audit } from "@/server/audit";
@@ -54,6 +55,7 @@ import {
 const ACTION_CAPABILITY: Record<RegistrationAdminAction, Capability> = {
 	"check-in": "checkin.manage",
 	cancel: "registrations.manage",
+	"cancel-paid": "registrations.manage",
 	"confirm-payment": "finance.manage",
 	restore: "registrations.manage",
 	"approve-review-refund": "finance.manage",
@@ -87,7 +89,11 @@ export async function runRegistrationCommand(
 	const context = { id: event.id, societyId: event.society_id };
 
 	const action = str(input.action).trim() as RegistrationAdminAction;
-	const note = str(input.note).trim();
+	const note =
+		str(input.note).trim() ||
+		(actor.role === "admin" && action === "restore" ? "Restored by administrator" : "");
+	if (action === "cancel-paid" && actor.role !== "admin")
+		fail(403, "FORBIDDEN", "Only a branch admin can cancel a paid pass.");
 	const capacityOverride = input.capacityOverride === true;
 
 	// Unknown action: reject before consulting capabilities, so a typo is a 400
@@ -148,7 +154,7 @@ export async function runRegistrationCommand(
 			assignments: liveAssignments, reg, regStatus, payStatus, data, now, input,
 		});
 		if (commandSettled) return;
-		if (action === "cancel" || action === "restore" || action === "mark-refunded") {
+		if (action === "cancel" || action === "cancel-paid" || action === "restore" || action === "mark-refunded") {
 			await reconcileEventWaitlist(event.id, now);
 		}
 
@@ -216,6 +222,51 @@ async function applyCheckIn(ctx: RegistrationCommandContext): Promise<boolean> {
 	return false;
 }
 
+// Only the pass changes. A captured payment stays on the ledger until a separate refund.
+async function applyCancelPaid(ctx: RegistrationCommandContext): Promise<boolean> {
+	const { reg, actor, registrationId, event, now, data, regStatus, payStatus } = ctx;
+	if (regStatus !== "confirmed" || payStatus !== "paid")
+		fail(409, "STATUS_CHANGED", "Reopen the registration to see its current status.");
+	if (
+		data.manualReview ||
+		reg.active_refund ||
+		num(reg.refunded_paise) > 0 ||
+		(
+			await query(
+				"SELECT 1 FROM registration_cancellation_requests WHERE registration_id=? AND status IN ('open','accepted')",
+				[registrationId],
+			)
+		).rows.length
+	)
+		fail(409, "REFUND_REVIEW", "Resolve the existing payment or refund review first.");
+	if (
+		num(reg.checked_in) ||
+		(await query("SELECT 1 FROM attendance_records WHERE registration_id=? LIMIT 1", [registrationId])).rows
+			.length ||
+		(
+			await query(
+				"SELECT 1 FROM events WHERE id=? AND (is_deleted=1 OR status IN ('completed','archived','cancelled') OR attendance_qualification_locked=1)",
+				[event.id],
+			)
+		).rows.length
+	)
+		fail(409, "ATTENDANCE_LOCKED", "A checked-in pass or closed event cannot be cancelled here.");
+	if (
+		(
+			await query(
+				"SELECT 1 FROM notification_outbox WHERE registration_id=? AND kind='ticket' AND status='sending'",
+				[registrationId],
+			)
+		).rows.length
+	)
+		fail(409, "SENDING", "Ticket email is being sent. Retry shortly.");
+	data.adminCancellation = { cancelledAt: now, cancelledBy: actor.id, refund: false };
+	await query(
+		`UPDATE registrations SET registration_status='cancelled', payment_data=?,updated_at=? WHERE id=?`,
+		[JSON.stringify(data), now, registrationId],
+	);
+	return false;
+}
 async function applyCancelRegistration(ctx: RegistrationCommandContext): Promise<boolean> {
 	const { actor, note, now, reg, regStatus, registrationId } = ctx;
 	if (regStatus !== "cancelled") {
@@ -326,13 +377,45 @@ async function applyRestoreRegistration(ctx: RegistrationCommandContext): Promis
 
 	const nowMs = Date.now();
 	const restoreUserId = str(reg.user_id);
+	if (
+		reg.active_refund ||
+		num(reg.refunded_paise) > 0 ||
+		(
+			await query(
+				"SELECT 1 FROM registration_cancellation_requests WHERE registration_id=? AND status IN ('open','accepted')",
+				[registrationId],
+			)
+		).rows.length
+	)
+		fail(409, "REFUND_REVIEW", "Check the existing refund before restoring.");
+	if (
+		(
+			await query(
+				`SELECT 1 FROM registrations WHERE event_id=? AND id<>? AND registration_status<>'cancelled' AND ((user_id IS NOT NULL AND user_id=?) OR (lower(trim(user_email))=lower(trim(?)) AND trim(user_email)<>'') OR (ieee_member_id=? AND ieee_member_id<>'')) LIMIT 1`,
+				[event.id, registrationId, restoreUserId, str(reg.user_email), str(reg.ieee_member_id)],
+			)
+		).rows.length
+	)
+		fail(409, "DUPLICATE", "An active registration already exists for this attendee.");
+	const edition = await getEdition(event.id);
+	if (edition?.selection === "required") {
+		const assignment = (
+			await query<{ session_id: string }>(
+				"SELECT session_id FROM festival_assignments WHERE registration_id=?",
+				[registrationId],
+			)
+		).rows[0];
+		const t = (await tracks(edition.id)).find((t) => t.session_id === assignment?.session_id);
+		if (!t || !readyTrack(t) || t.used >= t.capacity || Date.parse(t.ends_at) <= nowMs)
+			fail(409, "WORKSHOP_UNAVAILABLE", "The original workshop is full or unavailable.");
+	}
 	const capacity = await reserveEventCapacity(
 		event.id,
 		num(row.max_capacity),
 		restoreUserId || null,
 		nowMs,
 		new Date(nowMs).toISOString(),
-		capacityOverride,
+		edition ? false : capacityOverride,
 	);
 	if (!capacity.available) {
 		fail(409, "EVENT_FULL", "Event is full. Use an explicit capacity override to restore this attendee.");
@@ -508,6 +591,7 @@ async function applyRegistrationAction(ctx: RegistrationCommandContext): Promise
 	switch (ctx.action) {
 		case "check-in": return applyCheckIn(ctx);
 		case "cancel": return applyCancelRegistration(ctx);
+        case "cancel-paid": return applyCancelPaid(ctx);
 		case "confirm-payment": return applyConfirmPayment(ctx);
 		case "restore": return applyRestoreRegistration(ctx);
 		case "approve-review-refund": return applyApproveReviewRefund(ctx);

@@ -53,3 +53,23 @@ test("filtering registrations keeps the selected member until cleared", async ({
   await expect(page).not.toHaveURL(/member=/);
   await expect(page).toHaveURL(/status=confirmed/);
 });
+
+test("admin changes a registration status from the queue and restores it", async ({
+  page,
+  context,
+}) => {
+  await signIn(context);
+  const ticket = requireFixture(fixtures().registrations.attendance, "ticket");
+  await page.goto(`/admin/events/registrations?detail=${ticket.id}`);
+  const drawer = page.getByRole("dialog");
+  const alert = page.getByRole("alertdialog");
+  await drawer.getByRole("button", { name: "Cancel registration" }).click();
+  await alert.getByRole("button", { name: "Cancel registration" }).click();
+  await drawer
+    .getByRole("button", { name: "Restore registration" })
+    .click({ timeout: 6000 });
+  await alert.getByRole("button", { name: "Confirm" }).click();
+  await expect(
+    drawer.getByRole("button", { name: "Cancel registration" }),
+  ).toBeVisible();
+});
