@@ -1,3 +1,5 @@
+import { offlinePayment } from "@/lib/offline-payment";
+import { paymentCopy, paymentLabel } from "@/lib/payment-copy";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useState, type ComponentType } from "react";
 import { Link } from "react-router";
@@ -47,17 +49,9 @@ export function OpsMetric({
 }
 
 export function ProviderPill({ provider }: { provider: string }) {
-  const labels: Record<string, string> = {
-    razorpay: "Historical provider",
-    legacy_paygate: "Legacy PayGate",
-    paygate: "PayGate",
-    manual: "Manual",
-    not_required: "No payment",
-    unknown: "Legacy",
-  };
   return (
     <span className="inline-flex rounded-full border border-border bg-muted/40 px-2.5 py-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-      {labels[provider] || provider}
+      {paymentLabel(provider)}
     </span>
   );
 }
@@ -326,7 +320,7 @@ export function ResolutionDialog({
         <DialogHeader>
           <DialogTitle>{state?.title || "Registration action"}</DialogTitle>
           <DialogDescription>
-            {state ? `${state.row.userName} · ${money(state.row.amount ?? 0)} · ${state.row.provider ?? "unknown"}` : ""}
+            {state ? `${state.row.userName} · ${money(state.row.amount ?? 0)} · ${paymentLabel(state.row.provider)}` : ""}
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
@@ -443,7 +437,7 @@ export function OperationRow({
   onImmediate: (action: RegistrationAdminAction) => void;
 }) {
   const isPaidCancelled = canViewFinance && row.registrationStatus === "cancelled" && row.paymentStatus === "paid";
-  const canConfirm = canViewFinance && Boolean(permissions["finance.manage"]) && row.registrationStatus === "pending" && row.paymentStatus === "pending" && (row.amount ?? 0) > 0 && (!row.providerStatus || row.providerStatus === "not_initialized");
+  const canConfirm = canViewFinance && Boolean(permissions["finance.manage"]) && row.registrationStatus === "pending" && row.paymentStatus === "pending" && (row.amount ?? 0) > 0 && offlinePayment(row);
   const canRestore = eventRegistrationActive && Boolean(permissions["registrations.manage"]) && row.registrationStatus === "cancelled";
   const canRefund = canViewFinance && Boolean(permissions["finance.manage"]) && (row.collectedAmount ?? 0) > (row.refundedAmount ?? 0);
   const canReopenManual = canViewFinance && Boolean(permissions["finance.manage"]) && Boolean(row.manualConfirmation) && row.paymentStatus === "paid";
@@ -474,15 +468,15 @@ export function OperationRow({
         )}
         <div className="min-w-0">
           <p className="font-mono text-sm font-semibold tabular-nums">{canViewFinance ? ((row.amount ?? 0) > 0 ? money(row.amount ?? 0) : "Free") : "Registration record"}</p>
-          <p className="mt-0.5 truncate text-xs text-muted-foreground">{row.ticketId || (canViewFinance ? row.providerStatus : "") || "No ticket yet"}</p>
+          <p className="mt-0.5 truncate text-xs text-muted-foreground">{row.ticketId || (canViewFinance ? paymentCopy(row.providerStatus || "") : "") || "No ticket yet"}</p>
         </div>
         <div className="flex flex-wrap items-center justify-start gap-1 lg:justify-end">
           <Button variant="ghost" size="sm" asChild className="h-8 px-2 text-xs">
             <Link to={`/admin/events/${row.event}?tab=attendees&registration=${row.id}`}>View</Link>
           </Button>
           {canConfirm && (
-            <Button size="sm" className="h-8 gap-1.5 text-xs" disabled={pending} onClick={() => onAction("confirm-payment", "Confirm payment manually")}>
-              <BadgeCheck className="h-3.5 w-3.5" /> Confirm paid
+            <Button size="sm" className="h-8 gap-1.5 text-xs" disabled={pending} onClick={() => onAction("confirm-payment", "Confirm offline payment")}>
+              <BadgeCheck className="h-3.5 w-3.5" /> Confirm offline payment
             </Button>
           )}
           {checkInAction === "check-in" && (
@@ -513,9 +507,9 @@ export function OperationRow({
           )}
         </div>
       </div>
-      {canViewFinance && (row.reviewReason || row.internalNotes) && (
+      {canViewFinance && (paymentCopy(row.reviewReason || "") || row.internalNotes) && (
         <div className="mt-3 border-t border-border/70 pt-3 text-xs text-muted-foreground">
-          {row.reviewReason && <p><strong className="text-foreground">Review:</strong> {row.reviewReason}</p>}
+          {row.reviewReason && <p><strong className="text-foreground">Review:</strong> {paymentCopy(row.reviewReason)}</p>}
           {row.internalNotes && <p className="mt-1"><strong className="text-foreground">Note:</strong> {row.internalNotes}</p>}
         </div>
       )}

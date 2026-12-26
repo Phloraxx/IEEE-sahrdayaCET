@@ -25,7 +25,6 @@ import {
   type LoaderFunctionArgs,
 } from "react-router";
 import {
-  ArrowRight,
   ChevronRight,
   Ticket,
   UserCheck,
@@ -222,7 +221,7 @@ export default function InfiniaDesk() {
           <small>Use a closed INFINIA draft dated 16 January 2027.</small>
           <p role="status">{reply?.message}</p>
           <Link className="bd-row" to="/admin/events">
-            View events <ArrowRight size={16} />
+            View events
           </Link>
         </section>
       </div>
@@ -393,7 +392,7 @@ export default function InfiniaDesk() {
       <div className="setupLine">
         <small>
           {data.pilot ? "Real UPI · staging-only passes" : data.lab
-            ? "PayGate sandbox · No real payments"
+            ? "UPI sandbox · No real payments"
             : data.start
               ? `Opens ${formatDateTime(data.start)} IST`
               : "Opens when scheduled"}{" "}
@@ -613,7 +612,7 @@ export default function InfiniaDesk() {
           </div>
           <div className="deskFoot">
             <Link to="/infinia" target="_blank">
-              Preview festival <ArrowRight size={15} />
+              Preview festival
             </Link>
             <details>
               <summary>Recent changes</summary>

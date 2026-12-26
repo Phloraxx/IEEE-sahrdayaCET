@@ -206,9 +206,9 @@ function StatusCard({ event, state }: {
     return (
       <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="border-y border-[#00629B]/35 py-8">
         <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-[#00629B]">Registration status</p>
-        <h2 className="mt-4 text-4xl font-semibold tracking-[-0.055em]">Your details are saved.</h2>
+        <h2 className="mt-4 text-4xl font-semibold tracking-[-0.055em]">Payment pending</h2>
         <p className="mt-3 max-w-xl text-sm leading-6 text-black/58">Payment is the only step left. Continue the existing registration instead of starting again.</p>
-        <Link viewTransition to={`/payment/${state.registrationId}`} className="group mt-7 flex max-w-md items-center justify-between border-y border-[#00629B] py-4 text-lg font-bold text-[#00629B]">Continue payment <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" /></Link>
+        <Link viewTransition to={`/payment/${state.registrationId}`} className="group mt-7 flex max-w-md items-center justify-between border-y border-[#00629B] py-4 text-lg font-bold text-[#00629B]">Continue payment</Link>
       </motion.section>
     );
   }
@@ -219,7 +219,7 @@ function StatusCard({ event, state }: {
       <h2 className="mt-4 text-4xl font-semibold tracking-[-0.055em]">Your place is confirmed.</h2>
       <p className="mt-3 max-w-xl text-sm leading-6 text-black/58">{isPast ? "This event has ended, but your ticket and receipt remain available." : "Keep your ticket ready for check-in."}</p>
       <div className="mt-7 flex flex-wrap items-center gap-5">
-        <Link viewTransition to={`/ticket/${state.ticketId}`} className="group inline-flex items-center gap-3 font-bold text-[#00629B]">View ticket <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></Link>
+        <Link viewTransition to={`/ticket/${state.ticketId}`} className="group inline-flex items-center gap-3 font-bold text-[#00629B]">View ticket</Link>
         {state.receiptAvailable && <a href={`/registrations/${state.registrationId}/receipt.pdf`} download className="text-sm font-bold text-black/58 hover:text-[#00629B]">Download receipt</a>}
       </div>
     </motion.section>
@@ -515,8 +515,8 @@ export default function RegisterPage({ festival,owner,eventId, initialEvent, ini
   useEffect(() => {
     const data = registerFetcher.data;
     if (!data || registerFetcher.state !== "idle") return;
-    setSubmitting(false);
     if (!data.ok) {
+      setSubmitting(false);
       if (festival && data.code === "CHECK_BOOKING") setCheckBooking(true);
       const lostSeat = festival && data.code === "FESTIVAL_UNAVAILABLE" && !festival.deferred &&
         !festival.choices.some(t => t.session_id === workshop && t.used < t.capacity);
@@ -539,13 +539,13 @@ export default function RegisterPage({ festival,owner,eventId, initialEvent, ini
       clearRegistrationDraft(user.id, event.id);
     }
     if (data.paymentRequired && data.registrationId) {
-      if (!festival) toast.info("Details saved. Complete payment to confirm your registration.");
       navigate(`/payment/${data.registrationId}`, { replace: true });
     } else if (data.ticketId) {
       toast.success("Registration confirmed");
       navigate(`/ticket/${data.ticketId}`, { replace: true });
     } else {
-      setSubmitError("Registration was saved but no ticket was returned");
+      setSubmitting(false);
+      setSubmitError("No ticket was returned. Check your registration before retrying.");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per registration answer
   }, [registerFetcher.data, registerFetcher.state]);
@@ -618,8 +618,8 @@ export default function RegisterPage({ festival,owner,eventId, initialEvent, ini
                         ))}</>;
   const rate=festival?.memberPrice&&memberPattern.test(ieeeMembershipId)?festival.memberPrice:event.price;
   if(festival){
-    if(!user)return <FlightShell><section><h1>Come aboard.</h1><p>Sign in to register. Unfinished edits stay in this browser.</p><a className="depart" href={`/auth/google?next=${encodeURIComponent(`/register/${eventId}`)}`}>Sign in with Google <ArrowRight/></a></section></FlightShell>;
-    if(registrationState?.found && !submitting)return <FlightShell><div className="returning"><StatusCard event={event} state={registrationState}/><a href="/my-infinia">My INFINIA →</a></div></FlightShell>;
+    if(!user)return <FlightShell><section><h1>Register for INFINIA</h1><a className="depart" href={`/auth/google?next=${encodeURIComponent(`/register/${eventId}`)}`}>Sign in with Google</a></section></FlightShell>;
+    if(registrationState?.found && !submitting)return <FlightShell><div className="returning"><StatusCard event={event} state={registrationState}/><a href="/my-infinia">My INFINIA</a></div></FlightShell>;
     if(action==="closed")return <FlightShell><section><h1>{waitlistState?.state?.status==='waiting'?"You’re in line.":capacityFull?"All seats taken.":"Registration closed."}</h1>{capacityFull&&event.waitlistEnabled&&(waitlistState?.state?.status==='waiting'?<button className="depart" disabled={waitlistBusy} onClick={handleLeaveWaitlist}>Leave waitlist</button>:<><div className="flightFields"><AcademicSelectors event={event} programmeCode={programmeCode} branch={branch} semester={semester} onProgrammeCode={setProgrammeCode} onBranch={setBranch} onSemester={setSemester}/></div><button className="depart" disabled={waitlistBusy} onClick={handleJoinWaitlist}>Join waitlist</button></>)}</section></FlightShell>;
     return <Flight key={festival.revision} booking={festival} checkBooking={checkBooking} phone={phone} college={college} details={<>{hasWaitlistOffer&&<p>Reserved until {istInput(waitlistState?.state?.offerExpiresAt||'')} IST</p>}<div className="flightFields">{identityFields}</div></>} validate={validate} academic={<div className="flightFields">{academicFields}{additionalFields}</div>} step={flightStepIndex} setStep={setFlightStepIndex} workshop={workshop} choose={choose} identity={name.trim()} rate={rate} member={ieeeMembershipId} onID={setIeeeMembershipId} referral={referral} onReferral={setReferral} accepted={acceptedTerms} onAccept={setAcceptedTerms} resetErrors={()=>{setErrors({});setSubmitError(null)}} busy={submitting} errors={errors} failure={submitError} submit={handleSubmit}/>;
   }
@@ -813,7 +813,7 @@ export default function RegisterPage({ festival,owner,eventId, initialEvent, ini
                         <p className="mt-3 text-lg font-semibold leading-tight">{event.title}</p>
                         <p className="mt-2">{name.trim() || "Enter your name above"}</p>
                         <div className="mt-4 flex justify-between gap-2 border-t border-dashed border-sky-900/25 pt-3 font-bold" aria-live="polite"><span>Registration fee</span><span>{effectivePaid ? `₹${effectiveAmount}` : "Free"}</span></div>
-                        {effectivePaid && <p className="mt-2 text-xs leading-5">Your exact UPI total, including the payment matching adjustment, appears at checkout. Don’t send money yet.</p>}
+                        {effectivePaid && <p className="mt-2 text-xs leading-5">Your exact UPI total, including gateway fees (inclusive of GST), appears at checkout. Don’t send money yet.</p>}
                       </div>
                       <RegistrationPolicies refundPolicy={event.refundPolicy} />
                       <label className="flex cursor-pointer items-start gap-3"><input type="checkbox" checked={acceptedTerms} onChange={(e) => setAcceptedTerms(e.target.checked)} className="mt-1 h-4 w-4 accent-[#00629B]" /><span className="text-sm leading-6 text-black/70">I confirm that the information above is accurate and agree to the event terms.</span></label>

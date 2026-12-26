@@ -233,163 +233,7 @@
 }
 .arrivalHub :is(a, button):hover,
 .arrivalLinks :is(a, button):hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-.flyIn {
-  position: fixed;
-  inset: 0;
-  z-index: 5;
-  text-align: center;
-  display: grid;
-  place-content: center;
-  padding: 22px;
-  overflow: hidden;
-  background:
-    radial-gradient(ellipse at 50% 115%, #46207799, transparent 63%), #000b;
-}
-.arrival:has(.flyIn) .nightFlight {
-  mask: none;
-}
-.approachCopy {
-  position: relative;
-  animation: jumpGate 3.35s both;
-}
-.approachCopy > svg {
-  margin: 0 auto 20px;
-  color: #cbb2ff;
-  background: #bc98ff14;
-  border-radius: 100%;
-  box-shadow: 0 0 50px #ab7aff42;
-}
-.approachCopy > [role="status"] {
-  font-size: clamp(28px, 5vw, 52px);
-  font-weight: 720;
-  letter-spacing: -0.055em;
-  animation: approval 0.38s 0.35s both;
-}
-.arrivalPip {
-  margin: 26px auto 0;
-  max-width: 364px;
-  text-align: left;
-  animation: pilotLands 0.62s 0.74s both;
-}
-.flyIn > button {
-  position: absolute;
-  bottom: 6%;
-  left: 50%;
-  translate: -50%;
-  min-height: 44px;
-  padding: 0 15px;
-  border-radius: 24px;
-  background: #090614a6;
-  font-size: 14px;
-}
-.approach {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-}
-.approach i {
-  position: absolute;
-  width: 3px;
-  height: 5px;
-  background: #e7d6ff;
-  animation: passSpeed 0.78s ease-in both;
-  transform-origin: top;
-}
-.approachRidge {
-  position: absolute;
-  inset: 0;
-  background: url(/media/infinia/3/ridge.png) bottom center/100% 44% no-repeat;
-  image-rendering: pixelated;
-  animation: ridgeDive 3.35s both;
-  transform-origin: 50% 67%;
-}
-.arrival[data-flight="true"] :is(main, header) {
-  animation: passLanding 3.45s both;
-}
-.arrival[data-flight="true"] .pass-pilot {
-  animation: landPip 0.64s 2.9s both;
-}
-@keyframes jumpGate {
-  0%,
-  58% {
-    opacity: 1;
-    transform: none;
-  }
-  77%,
-  100% {
-    transform: scale(0.4) translateY(-15%);
-    opacity: 0;
-  }
-}
-@keyframes ridgeDive {
-  0% {
-    opacity: 0.25;
-    transform: scale(1);
-  }
-  60% {
-    opacity: 0.74;
-    transform: scale(1.12);
-  }
-  85%,
-  100% {
-    opacity: 0;
-    transform: scale(5) translateY(12%);
-  }
-}
-@keyframes approval {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-}
-@keyframes pilotLands {
-  from {
-    opacity: 0;
-    transform: translate(-95px, 48px) rotate(-9deg);
-  }
-  70% {
-    transform: translateY(-6px);
-  }
-}
-@keyframes passSpeed {
-  0% {
-    opacity: 0;
-    transform: translateY(7vmin);
-  }
-  40% {
-    opacity: 0.94;
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(80vmax) scaleY(24);
-  }
-}
-@keyframes passLanding {
-  0%,
-  72% {
-    opacity: 0;
-    transform: perspective(900px) translateY(80px) rotateX(19deg) scale(0.66);
-  }
-  94% {
-    opacity: 1;
-    transform: scale(1.014);
-  }
-  100% {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes landPip {
-  from {
-    translate: -75px -65px;
-    rotate: -18deg;
-  }
-  75% {
-    translate: 0 4px;
-  }
+  color: white;
 }
 @media (max-width: 750px) {
   .orbitPass {
@@ -489,9 +333,6 @@
   .arrival > main {
     max-width: 486px;
   }
-  .approachRidge {
-    background-size: auto 31%;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .arrival * {
@@ -507,7 +348,6 @@
     :is(
       .nightFlight,
       header,
-      .flyIn,
       .arrivalLinks,
       .arrivalHub,
       button,
@@ -528,41 +368,6 @@
     border: 1px solid black;
     break-inside: avoid;
   }
-}
-
-.sealStars {
-  position: absolute;
-  left: 50%;
-  top: 44px;
-}
-.sealStars i {
-  position: absolute;
-  width: 5px;
-  height: 5px;
-  background: #e2d7ff;
-  transform-origin: top center;
-  animation: sparks 0.82s ease-out both;
-}
-.sealStars i:nth-child(odd) {
-  background: #cea1ff;
-  width: 4px;
-  height: 4px;
-}
-@keyframes sparks {
-  0% {
-    opacity: 0;
-    transform: translateY(39px) scale(0.5);
-  }
-  24% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(98px) rotate(80deg);
-  }
-}
-body:has(.arrival[data-flight="true"]) {
-  overflow: hidden;
 }
 
 @media (max-height: 710px) and (max-width: 750px) {
@@ -639,3 +444,7 @@ body:has(.arrival[data-flight="true"]) {
     font-size: 13px;
   }
 }
+.arrivalHub > section > div:last-child:empty { display: none; }
+.arrivalHub > section > div:last-child > :only-child { grid-column: 1 / -1; }
+.arrivalSupport { display: inline-flex; padding-block: 14px; color: #d7c3f7; font-size: 14px; }
+@media print { .arrivalSupport { display: none; } }

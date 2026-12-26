@@ -1,3 +1,4 @@
+import { gatewayFees } from "@/lib/payment-copy";
 import "@/features/ticket/journey.css";
 import { RegistrationPolicies } from "@/components/legal/RegistrationPolicies";
 import type { ReactNode } from "react";
@@ -9,7 +10,6 @@ import {
   QrCode,
   RefreshCw,
   ShieldCheck,
-  Smartphone,
 } from "lucide-react";
 
 import type { RegistrationPaymentSession } from "@/lib/data/payment.client";
@@ -159,8 +159,6 @@ export function PassiveState({
 export interface PaymentProviderPanelProps {
   session: RegistrationPaymentSession;
   payable: string;
-  payGateUpiUri: string;
-  isMobileUpi: boolean;
   qrDataUrl: string;
   qrGenerationFailed: boolean;
   providerCheckDelayed: boolean;
@@ -173,7 +171,7 @@ export interface PaymentProviderPanelProps {
 }
 
 export function PaymentProviderPanel({
-  session, payable, payGateUpiUri, isMobileUpi, qrDataUrl, qrGenerationFailed,
+  session, payable, qrDataUrl, qrGenerationFailed,
   providerCheckDelayed, reconciling, reduceMotion, error, secondsLeft,
   remainingPercent, reconcilePayment,
 }: PaymentProviderPanelProps) {
@@ -190,7 +188,7 @@ export function PaymentProviderPanel({
             <PaymentProgress />
 
             <div className="mx-auto mt-5 hidden h-12 w-12 lg:flex items-center justify-center rounded-2xl bg-ieee-blue/10 text-ieee-blue">
-              {isMobileUpi ? <Smartphone className="h-8 w-8" /> : <QrCode className="h-8 w-8" />}
+              <QrCode className="h-8 w-8" />
             </div>
             <p className="mt-6 text-[10px] font-black uppercase tracking-[0.2em] text-ieee-blue">
               UPI payment
@@ -208,12 +206,12 @@ export function PaymentProviderPanel({
             </p>
             {session.requestedAmountPaise > 0 && session.payableAmountPaise >= session.requestedAmountPaise && (
               <p className="mx-auto mt-3 rounded-xl bg-sky-50 px-3 py-2 text-sm font-semibold tabular-nums text-sky-950">
-                ₹{(session.requestedAmountPaise/100).toFixed(2)} fee + ₹{((session.payableAmountPaise-session.requestedAmountPaise)/100).toFixed(2)} matching adjustment
+                ₹{(session.requestedAmountPaise/100).toFixed(2)} fee + ₹{((session.payableAmountPaise-session.requestedAmountPaise)/100).toFixed(2)} {gatewayFees}
               </p>
             )}
-            {session.transactionNote && (
+            {session.paymentId && (
               <p className="mt-2 font-mono text-xs text-slate-500">
-                Payment reference: {session.transactionNote}
+                Payment reference: {session.paymentId}
               </p>
             )}
 
@@ -260,43 +258,19 @@ export function PaymentProviderPanel({
                   </p>
                   <a
                     href={qrDataUrl}
-                    download="paygate-payment.png"
+                    download="upi-payment.png"
                     className="mt-3 inline-flex items-center justify-center gap-2 text-xs font-black text-ieee-blue"
                   >
-                    <Download className="h-3.5 w-3.5" /> Save QR
+                    <Download className="h-3.5 w-3.5" /> Download QR
                   </a>
                 </motion.div>
-              ) : qrGenerationFailed ? null : (
+              ) : qrGenerationFailed ? (
+                <p role="alert">QR unavailable. Refresh to retry. If debited, don’t pay again.</p>
+              ) : (
                 <div className="rounded-2xl border border-slate-200 bg-white p-6">
                   <Loader2 className="mx-auto h-6 w-6 animate-spin text-ieee-blue" />
                   <p className="mt-3 text-xs font-bold text-slate-500">Preparing your UPI QR…</p>
                 </div>
-              )}
-
-              {payGateUpiUri && (isMobileUpi || qrGenerationFailed) && (
-                <motion.div
-                  initial={reduceMotion ? undefined : { opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="mt-3 space-y-2"
-                >
-                  {qrGenerationFailed && (
-                    <p className="rounded-xl bg-amber-50 px-3 py-2.5 text-xs leading-5 text-amber-800">
-                      The QR is unavailable. Use the exact UPI link below instead.
-                    </p>
-                  )}
-                  <motion.a
-                    href={payGateUpiUri}
-                    whileTap={reduceMotion ? undefined : { scale: 0.985 }}
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-ieee-blue px-5 py-4 text-sm font-black text-white shadow-lg shadow-sky-100"
-                  >
-                    <Smartphone className="h-4 w-4" /> Open in UPI app
-                  </motion.a>
-                  {qrGenerationFailed && (
-                    <code className="block break-all rounded-xl bg-slate-100 px-3 py-2 text-left text-[10px] leading-4 text-slate-600">
-                      {payGateUpiUri}
-                    </code>
-                  )}
-                </motion.div>
               )}
 
               <button
@@ -338,7 +312,7 @@ export function PaymentProviderPanel({
                 />
               </div>
               <p className="mt-4 inline-flex items-center justify-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-600">
-                <ShieldCheck className="h-3.5 w-3.5" /> {session.expiresAt ? `Expires ${formatDateTime(session.expiresAt)} IST` : "Awaiting PayGate"}
+                <ShieldCheck className="h-3.5 w-3.5" /> {session.expiresAt ? `Expires ${formatDateTime(session.expiresAt)} IST` : "Preparing payment"}
               </p>
               <RegistrationPolicies />
             </div>

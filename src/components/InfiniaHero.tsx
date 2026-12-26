@@ -1,5 +1,4 @@
 import { useId } from "react";
-import { ArrowDown, ArrowUpRight } from "lucide-react";
 import { motion, useTransform } from "framer-motion";
 import { Link } from "react-router";
 import { type FlagshipImage } from "@/lib/flagships";
@@ -37,24 +36,24 @@ export function InfiniaHero({ latest, title, date, photo }: {
           <SceneMedia scene={scene} file="techx-2024-film-3" companion={1} label="A model aircraft flying above campus at TechX Infinia in 2024" priority loopEnd={3} />
         </motion.div>
       </div> : <div className="infinia-hero-screen"><img src={photo.src} alt={photo.alt} width={photo.width} height={photo.height} fetchPriority="high" /></div>}
-      <div className="infinia-hero-meta"><Link to="/">IEEE Sahrdaya SB <ArrowUpRight size={15} aria-hidden="true" /></Link><span>Sahrdaya, Kerala</span></div>
+      <div className="infinia-hero-meta"><Link to="/">IEEE Sahrdaya SB</Link><span>Sahrdaya, Kerala</span></div>
       <div className="infinia-hero-layout">
         <motion.div className="infinia-hero-story" style={animate ? { y: titleY } : undefined}>
           <p className="infinia-eyebrow">The flagship technical event</p>
           <h1 className="infinia-edition-wordmark"><span className="infinia-rainbow-word">{title}</span></h1>
           <p className="infinia-hero-description">Workshops · Expos · Campus nights</p>
-          {film && <a href="#expo-floor" className="infinia-hero-watch">See it in motion<ArrowDown size={18} aria-hidden="true" /></a>}
+          {film && <a href="#expo-floor" className="infinia-hero-watch">See it in motion</a>}
         </motion.div>
         <div className="infinia-hero-invite">
           <p className="infinia-eyebrow">This edition</p>
           <p className="infinia-hero-date">{latest ? "26–28 September 2025" : "27–29 September 2024"}</p>
-          <a href="#experience" className="infinia-hero-enter"><span>Explore the programme</span><ArrowDown size={21} aria-hidden="true" /></a>
+          <a href="#experience" className="infinia-hero-enter"><span>Explore the programme</span></a>
         </div>
       </div>
       <div className="infinia-hero-caption"><p>{film ? "Lanterns, RC cars and flight at TechX Infinia, 2024" : date}</p>
         <div className="infinia-scene-progress" aria-hidden="true"><motion.span style={scene.allowed && !scene.paused ? { scaleX: scene.progress } : { scaleX: 0 }} /></div>
         {film && <SceneControl scene={scene} name="hero films" />}
-        {film && <Link to="#film" className="infinia-hero-watch">Watch the 2024 film<ArrowUpRight size={16} aria-hidden="true" /></Link>}
+        {film && <Link to="#film" className="infinia-hero-watch">Watch the 2024 film</Link>}
       </div>
       <svg className="infinia-rainbow-ribbon" viewBox="0 0 1440 75" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id={rainbow}><stop stopColor="#ff86b7" /><stop offset=".25" stopColor="#ffe29a" /><stop offset=".5" stopColor="#97e8c8" /><stop offset=".75" stopColor="#99c9ff" /><stop offset="1" stopColor="#dab0ff" /></linearGradient></defs><path d="M-10,53 C240,6 390,76 650,40 S1100,0 1450,50" fill="none" stroke={`url(#${rainbow})`} strokeWidth="8" /></svg>
     </div>

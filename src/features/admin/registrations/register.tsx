@@ -1,3 +1,4 @@
+import { paymentCopy } from "@/lib/payment-copy";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ChevronRight } from "lucide-react";
@@ -216,7 +217,7 @@ export function Register({
               <strong className="col-span-full text-danger">
                 {conflict
                   ? "Paid but cancelled. Check the refund before releasing funds."
-                  : r.reviewReason || "Payment needs review"}
+                  : paymentCopy(r.reviewReason || "") || "Payment needs review"}
               </strong>
             )}
           </div>

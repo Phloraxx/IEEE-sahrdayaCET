@@ -10,62 +10,24 @@ export function flightLines(
   price: number | null,
   invalid: boolean,
 ) {
-  if (invalid)
-    return [
-      "My scanner spotted a gap. Check the fields in pink.",
-      "Tiny detour! Check the bits I marked in pink.",
-      "One little hiccup. The pink text has the clues.",
-    ];
+  if (invalid) return "Check the highlighted fields.";
   switch (step) {
     case 0:
-      return [
-        "Hi, I’m Pip! What name goes on your space pass?",
-        "I’m Pip. You’re…? I need a name for the ticket.",
-        "Pip here! Real name, please. “Captain Cool” was taken.",
-      ];
+      return "Use the name on your photo ID.";
     case 1:
-      return [
-        "Where do you study? I went to the School of Hard Rocks.",
-        "Which college? Mine was online. Terrible Wi-Fi on Mars.",
-        "Your college? I majored in space. Lots of room to grow.",
-      ];
+      return "Enter your current college and course.";
     case 2:
       return planet < 0
-        ? [
-            "Six planets, one workshop. Where shall we land?",
-            "Pick one workshop. My cloning machine’s still in beta.",
-            "Each planet is a workshop. Tap one for a closer look.",
-          ]
-        : [
-            [
-              "Nice rings. No commitment yet! You can still switch.",
-              "Blue looks good on you. Still free to switch planets!",
-              "Toasty pick. Want to switch? Tap another planet.",
-              "Gold rings! You can still change your orbit.",
-              "Minty fresh. You can still pick a different planet.",
-              "Pink skies it is! You can still change your mind.",
-            ][planet] ?? "You can still switch planets before payment.",
-            "Want to switch? Tap another planet. I’ll steer.",
-            "I’ll pencil that in. You can switch before checkout.",
-          ];
+        ? "Choose one workshop for day two."
+        : "You can switch until checkout.";
     case 3:
       return member
-        ? [
-            "Pack active IEEE proof for check-in. I’ll pack snacks.",
-            "Bring active IEEE proof to check-in. Jetpack optional.",
-            "Active IEEE proof at check-in, please. No moon rocks.",
-          ]
-        : [
-            `IEEE member? Your ID gets you the ₹${price} pass.`,
-            `Tiny digits, big perk. IEEE ID for a ₹${price} pass.`,
-            `IEEE ID for ₹${price}. No ID? Fly right past this bit.`,
-          ];
+        ? "Bring your active IEEE membership card and photo ID for entry."
+        : price
+          ? `IEEE member? Enter your ID for the ₹${price} pass.`
+          : "Both fields are optional.";
     default:
-      return [
-        "Last orbit! Your workshop locks when you go to payment.",
-        "Final check! No switching workshops once payment starts.",
-        "Happy with your planet? Going to payment locks it in.",
-      ];
+      return "Your workshop is final once you continue to payment.";
   }
 }
 

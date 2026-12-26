@@ -97,8 +97,10 @@ describe("INFINIA polling v1", () => {
       pa: "demo@invalid",
       pn: "Test College",
       cu: "INR",
-      tr: "pay_lab",
+      tn: "IEEE Sahrdaya",
     });
+    expect(params.has("tr")).toBe(false);
+    expect(payment?.id).toBe("pay_lab");
     expect(validateProviderPayment(payment, 1400).ok).toBe(true);
     expect(validateProviderPayment(payment, 1600).ok).toBe(false);
   });
@@ -117,6 +119,21 @@ describe("INFINIA polling v1", () => {
     expect(
       decode({ status: "paid", paid_at: "2026-12-30T10:09:59Z" }),
     ).toMatchObject({ status: "paid" });
+  });
+  it("cleans resumed local links without rewriting provider-supplied links", () => {
+    const old =
+      "upi://pay?pa=demo%40invalid&tn=PayGate%20pay_lab&tr=pay_lab&am=1400.01";
+    const saved = {
+      polling: true,
+      providerStatus: "pending",
+      upiUri: old,
+      createdAt: order.created_at,
+    };
+    const now = Date.parse(order.created_at) + 1000;
+    expect(checkoutDisplay(saved, now).upiUri).toBe(
+      "upi://pay?pa=demo%40invalid&tn=IEEE%20Sahrdaya&am=1400.01",
+    );
+    expect(checkoutDisplay({ ...saved, polling: false }, now).upiUri).toBe(old);
   });
   it("hides the QR after five minutes, without changing the ten-minute matching window", () => {
     const saved = {

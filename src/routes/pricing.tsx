@@ -84,7 +84,7 @@ export default function PricingPage() {
           <section className="mt-12 rounded-2xl border border-gray-200 bg-white p-6 text-sm leading-7 text-gray-600">
             <h2 className="text-lg font-semibold text-gray-950">Payment Information</h2>
             <p className="mt-2">Fees are in Indian rupees (INR). “Free” means no registration fee. For registrations here, eligible IEEE member discounts and coupons do not combine. The better applicable discount determines your registration fee.</p>
-            <p className="mt-2">PayGate adds ₹0.01 to ₹5.99 to identify your UPI payment. Review the total at checkout and pay the exact amount shown only once. Paid registrations are confirmed after payment verification. For external forms, follow the organizer’s instructions.</p>
+            <p className="mt-2">The gateway fees (inclusive of GST) shown at checkout include a variable amount that helps us match your UPI payment to your registration. Where applicable, the processing fee is 2% of the registration fee, with 18% GST on the processing fee only. Pay the exact checkout total once. We confirm registration after verification. For external forms, follow the organizer’s instructions.</p>
             <p className="mt-2">If you cannot attend, request an approved ticket swap or transfer. Refunds for personal cancellations are at the organisers’ discretion.</p>
             <nav aria-label="Pricing policies" className="mt-2 flex flex-wrap gap-x-6 gap-y-1">
               <Link to="/shipping-and-delivery-policy" className="inline-flex min-h-11 items-center font-semibold text-ieee-blue hover:underline">Shipping & Delivery Policy</Link>

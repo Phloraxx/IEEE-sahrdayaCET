@@ -25,8 +25,8 @@ test.describe("Infinia showcase and independent Altair archive", () => {
       await expect(page.locator(".infinia-vitals-stats dd")).toHaveText(["724", "270+", "150+", "12"]);
       await expect(page.getByText(/Registrations are separate from Infinia 2.0 attendance/)).toBeVisible();
       const workshop = page.locator(".infinia-workshop-grid article").first();
-      await workshop.locator("summary").click();
-      await expect(workshop.getByText(/63 attendees reported for this workshop/)).toBeVisible();
+      await expect(workshop.locator("details")).toHaveCount(0);
+      await expect(workshop.getByText(/63 attendees/)).toBeVisible();
       await page.getByRole("navigation", { name: "Infinia editions" }).getByRole("link", { name: /TechX Infinia/ }).click();
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("TechX Infinia");
       await expect(page.locator(".infinia-video-chapter h2")).toHaveText(["Robot football."]);
@@ -504,7 +504,7 @@ test("homepage keeps the illustrated festival site link distinct from registrati
   await expect(site).toHaveCSS('background-color','rgb(87, 49, 166)');
   await expect(site).toHaveCSS('color','rgb(255, 255, 255)');
   await expect(site).toHaveCSS('min-height','48px');
-  await expect(site.locator('svg')).toHaveCSS('rotate','-90deg');
+  await expect(site.locator('svg')).toHaveCount(0);
   await site.hover();
   await expect(site).toHaveCSS('background-color','rgb(65, 33, 126)');
   await site.click();
@@ -529,14 +529,10 @@ test("Flight Plan cycles the exact stage palettes and keeps workshop saves separ
     await page.locator("#lights").click();
     await expect.poll(colours).toEqual(expected);
   }
-  await expect(page.locator("#announce")).toHaveText("Artist lineup coming soon.");
-  await page.getByRole("button", { name: "Speakers", exact: true }).click();
-  await expect(page.locator("#announce")).toHaveText("Speaker lineup coming soon.");
+  await expect(page.locator("#announce")).toHaveText("Artist and speaker lineups coming soon.");
+  await expect(page.locator("#live .switch")).toHaveCount(0);
   await expect(page.locator("#fly")).toBeHidden();
-  await expect(page.locator("#headline")).toHaveText("Tune in.");
-  await page.getByRole("button", { name: "Artists", exact: true }).click();
   await expect(page.locator("#headline")).toHaveText("Turn it up.");
-  await expect(page.locator("#announce")).toHaveText("Artist lineup coming soon.");
   await expect(page.locator("#workshop")).not.toContainText(/prompt|warm-up|folder/i);
   await expect(page.locator("#saveLab")).toHaveAttribute("aria-pressed", "false");
   await page.locator("#saveLab").click();

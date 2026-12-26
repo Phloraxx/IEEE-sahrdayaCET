@@ -1,3 +1,5 @@
+import { festivalPassEmail } from "../../src/server/mail/templates/infinia";
+import { receiptAmounts } from "../../src/server/mail/templates/receipt";
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
@@ -208,4 +210,23 @@ describe("mail templates", () => {
 		expect(mail.html).toContain("SAMPLE DATA ONLY");
 		expect(mail.text).toContain("NO CREDENTIAL WAS ISSUED");
 	});
+});
+
+describe("INFINIA admission mail and fees", () => {
+  it("escapes ticket content and omits unavailable attachments", () => {
+    const off = festivalPassEmail({ ...registration, user_name: "<guest>" }, "A & B", "Hall", false, false);
+    expect(off.html).toContain("&lt;guest&gt;");
+    expect(off.html).toContain("A &amp; B");
+    expect(off.html).not.toMatch(/cid:infinia-entry|receipt attached/);
+    const on = festivalPassEmail(registration, "Lab", "Hall", true, true);
+    expect(on.html).toContain("cid:infinia-entry@ieeesahrdaya.com");
+    expect(on.text).toContain("Paid ₹500.00");
+    expect(on.text).toContain(registration.ticket_id);
+  });
+  it("separates the recorded fee without changing the settled total", () => {
+    const paid = {...registration, payment_data: JSON.stringify({requestedAmountPaise: 50000, payableAmountPaise: 50237})};
+    expect(receiptAmounts(paid)).toEqual({base:50000,fee:237,total:50237});
+    expect(receiptEmail(paid,event).text).toContain("gateway fees (inclusive of GST): ₹2.37");
+    expect(receiptAmounts({...registration,final_fee_paise:null})).toEqual({base:50000,fee:0,total:50000});
+  });
 });

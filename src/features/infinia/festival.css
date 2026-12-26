@@ -354,12 +354,6 @@
 .infinia3 .go:hover {
   color: var(--highlight);
 }
-.infinia3 .go svg {
-  transition: transform 0.25s;
-}
-.infinia3 .go:hover svg {
-  transform: translateY(3px);
-}
 .infinia3 #land {
   position: absolute;
   bottom: 0;
@@ -2163,7 +2157,6 @@ html:has(.infinia3 dialog[open]) {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .infinia3 .go:hover svg,
   .infinia3 footer nav :is(a, button):hover {
     transform: none;
     translate: none;
@@ -3602,13 +3595,6 @@ html:has(.infinia3 dialog[open]) {
   margin-top: clamp(14px, 2.8svh, 35px);
   gap: 0.8em;
 }
-.infinia3 #start .go svg {
-  width: 1em;
-  height: 1em;
-}
-.infinia3 #start .go:hover svg {
-  transform: translateY(2px);
-}
 .infinia3 #start header nav a {
   display: inline-flex;
   align-items: center;
@@ -3673,24 +3659,6 @@ html:has(.infinia3 dialog[open]) {
   align-items: center;
   gap: 0.6em;
   min-height: 44px;
-}
-.infinia3 #choice a:after,
-.infinia3 .session .plain:after,
-.infinia3 #end a:after,
-.infinia3 .plain:after {
-  content: "↗";
-  display: inline-block;
-  transition: transform 0.22s ease;
-}
-.infinia3 #choice a:after,
-.infinia3 .plain:after {
-  content: "↓";
-}
-.infinia3 #choice a:hover:after,
-.infinia3 .session .plain:hover:after,
-.infinia3 #end a:hover:after,
-.infinia3 .plain:hover:after {
-  transform: translate(2px, -2px);
 }
 .infinia3 #post .buttons button[aria-pressed="true"] {
   color: var(--highlight);
@@ -3813,9 +3781,7 @@ html:has(.infinia3 dialog[open]) {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .infinia3 .routeArt canvas,
-  .infinia3 #start .go svg,
-  .infinia3 .plain:after {
+  .infinia3 .routeArt canvas {
     transition: none !important;
     transform: none !important;
   }

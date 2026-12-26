@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { ArrowUpRight, Maximize2, X } from "lucide-react";
+import { Maximize2, X } from "lucide-react";
 import { Link } from "react-router";
 import { trapDialogTab } from "@/lib/dialog-focus-trap";
 import Footer from "@/components/Footer";
@@ -34,7 +34,7 @@ function MediaView({ photo, poster = false, compact = false }: { photo: Flagship
   }, [open]);
   return <figure className={`${poster ? "infinia-poster" : "infinia-photo"}${compact ? " infinia-poster-compact" : ""}`}>
     <a ref={triggerRef} href={photo.src} onClick={event => { event.preventDefault(); setOpen(true); }} aria-label={compact ? `View original poster — ${photo.caption}` : `View ${photo.caption}`} className="infinia-media-trigger">
-      <Photo photo={photo} decorative />{compact ? <span className="infinia-poster-label" aria-hidden="true">Original poster <ArrowUpRight size={16} /></span> : <span className="infinia-expand" aria-hidden="true"><Maximize2 size={16} /></span>}
+      <Photo photo={photo} decorative />{compact ? <span className="infinia-poster-label" aria-hidden="true">Original poster</span> : <span className="infinia-expand" aria-hidden="true"><Maximize2 size={16} /></span>}
     </a>
     {open && (
       /* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- backdrop click is a pointer enhancement; Esc (cancel) and the labelled close button are the keyboard paths */
@@ -62,9 +62,9 @@ function Heading({ label, title, id }: { label: string; title: string; id: strin
 }
 function Editions({ year }: { year: string }) {
   return <nav className="infinia-editions" aria-label="Infinia editions">
-    <div><p className="infinia-eyebrow">Infinia editions</p><Link to="/flagships/altair" className="infinia-editions-archive">Altair archive <ArrowUpRight size={13} aria-hidden="true" /></Link></div>
+    <div><p className="infinia-eyebrow">Infinia editions</p><Link to="/flagships/altair" className="infinia-editions-archive">Altair archive</Link></div>
     {INFINIA.editions.map(edition => <Link key={edition.year} to={`/infinia/${edition.year}`} aria-current={year === edition.year ? "page" : undefined}>
-      <span>{edition.title}</span><span className="infinia-edition-year">{edition.year}</span><ArrowUpRight size={18} aria-hidden="true" />
+      <span>{edition.title}</span><span className="infinia-edition-year">{edition.year}</span>
     </Link>)}
   </nav>;
 }
@@ -96,7 +96,7 @@ export function InfiniaShowcase({ year }: { year: string }) {
           <span className="infinia-workshop-number">{String(index + 1).padStart(2, "0")}</span>
           <div className="infinia-workshop-photo"><MediaView photo={workshop.photo} /></div>
           <div className="infinia-workshop-info"><p className="infinia-eyebrow">{workshop.topic}</p><h3>{workshop.name}</h3><p className="infinia-workshop-description">{workshop.text}</p><p className="infinia-host">{workshop.host}</p>
-            <details><summary>Inside {workshop.name}</summary><p>{workshop.detail}</p><p className="infinia-attendance">{workshop.count} attendees reported for this workshop · 2025</p></details>
+            <p className="infinia-workshop-description">{workshop.detail}</p><p className="infinia-attendance">{workshop.count} attendees</p>
           </div>
           <MediaView photo={infiniaPoster(workshop.poster, `${workshop.name} · ${workshop.topic}`)} poster compact />
         </article>)}</div><p className="infinia-source-note">Workshop attendance is reported per session and is separate from the event’s overall participant figure.</p></>
@@ -132,12 +132,12 @@ export function InfiniaShowcase({ year }: { year: string }) {
       </section>
       {!latest && <section id="film" className="infinia-section infinia-film" aria-labelledby="film-heading">
         <div><p className="infinia-eyebrow">TechX Infinia 2024</p><h2 id="film-heading">The 2024<br />highlights.</h2><p>Expo tables, drone flights, outdoor activities and the closing ceremony from the first edition.</p><p className="infinia-source-note">43-second silent highlights · TechX Infinia, 2024</p><details><summary>Read the visual description</summary><p>The film opens on expo tables and student demonstrations, moves through outdoor activities and drone flights, then shows speakers at the podium. It closes with the TechX Infinia identity and sponsor board.</p></details>
-          {edition.recap && <Link to={edition.recap.href} className="infinia-link">{edition.recap.label}<ArrowUpRight size={18} aria-hidden="true" /></Link>}
+          {edition.recap && <Link to={edition.recap.href} className="infinia-link">{edition.recap.label}</Link>}
         </div>
         <video controls playsInline preload="none" poster="/media/infinia/techx-2024-video-poster.webp" width="360" height="640" aria-label="TechX Infinia 2024 silent highlights"><source src="/media/infinia/techx-2024-highlights.webm" type="video/webm" /><source src="/media/infinia/techx-2024-highlights.mp4" type="video/mp4" /><track kind="captions" src="/media/infinia/techx-2024-highlights.vtt" srcLang="en" label="Visual descriptions" default />Your browser does not support video. The visual description is available beside the player.</video>
       </section>}
       <section id={latest ? "edition-2024" : "edition-2025"} className="infinia-next-edition" aria-labelledby="next-edition-heading">
-        <div><p className="infinia-eyebrow">{latest ? "The first edition" : "The next edition"}</p><h2 id="next-edition-heading">{latest ? "2024" : "2025"}</h2><Link to={latest ? "/infinia/2024" : "/infinia/2025"} className="infinia-next-link">{latest ? "TechX Infinia" : "Infinia 2.0"} <ArrowUpRight aria-hidden="true" /></Link><p>{latest ? "Nine workshop tracks, four expos and the beginning of the Infinia story." : "Six workshop tracks and a new meeting between campus learning and industry practice."}</p>{latest && <Link className="infinia-link" to="/infinia/2024#film">Watch the 2024 highlights <ArrowUpRight size={18} aria-hidden="true" /></Link>}</div>
+        <div><p className="infinia-eyebrow">{latest ? "The first edition" : "The next edition"}</p><h2 id="next-edition-heading">{latest ? "2024" : "2025"}</h2><Link to={latest ? "/infinia/2024" : "/infinia/2025"} className="infinia-next-link">{latest ? "TechX Infinia" : "Infinia 2.0"}</Link><p>{latest ? "Nine workshop tracks, four expos and the beginning of the Infinia story." : "Six workshop tracks and a new meeting between campus learning and industry practice."}</p>{latest && <Link className="infinia-link" to="/infinia/2024#film">Watch the 2024 highlights</Link>}</div>
         <Link to={latest ? "/infinia/2024" : "/infinia/2025"} aria-label={latest ? "Explore TechX Infinia 2024" : "Explore Infinia 2.0 2025"}><Photo photo={INFINIA.editions[latest ? 1 : 0]!.image!} /></Link>
       </section>
     </main>

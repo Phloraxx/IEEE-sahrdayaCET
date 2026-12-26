@@ -210,7 +210,7 @@ export async function paymentsSummary(actor: Actor) {
 			attentionCount: num(row?.attention_count),
 		},
 		financeDisclaimer:
-			"Gross collection, refunds and net collection are application ledger values from PayGate, manual confirmations and preserved historical provider evidence; they are not a live bank settlement balance.",
+			"Gross collection, refunds and net collection are application ledger values from the UPI gateway, manual confirmations and preserved historical provider evidence; they are not a live bank settlement balance.",
 	};
 }
 

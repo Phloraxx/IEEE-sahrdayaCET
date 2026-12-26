@@ -4,16 +4,16 @@ import { useRef, useState, type ReactNode } from "react";
 import { motion, useReducedMotion, AnimatePresence } from "framer-motion";
 import { RadioGroup, Accordion, Progress } from "radix-ui";
 import NumberFlow from "@number-flow/react";
-import { ArrowLeft, ArrowRight, Check, ChevronDown } from "lucide-react";
+import { ArrowLeft, Pencil, Check, ChevronDown } from "lucide-react";
 import type { offer } from "@/server/festival/booking.server";
 import { Input } from "@/components/ui/input";
-import { Dialog, DialogTrigger, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { StarsBackground } from "@/components/ui/stars-background";
 import { TicketScene } from "@/features/my-events/ticket-scene";
 import "@/features/my-events/wallet.css";
-import { istInput } from "@/lib/festival";
+import { workshopRequirements } from "@/lib/festival";
+import { formatDateTime } from "@/lib/dates";
 import { memberPattern } from "@/lib/festival-claim";
 import "@fontsource-variable/manrope";
 import "./flight.css";
@@ -38,11 +38,13 @@ export function flightStep(key: string) {
 export function FlightShell({
   children,
   step,
+  checkout = false,
   planet = 0,
   tip,
 }: {
   children: ReactNode;
   step?: number;
+  checkout?: boolean;
   planet?: number;
   tip?: string | string[];
 }) {
@@ -67,7 +69,7 @@ export function FlightShell({
         />
         <div className="lunarRange" />
       </div>
-      <header>
+      {!checkout && <header>
         <a href="/infinia" aria-label="Back to INFINIA">
           <img src={`${art}wordmark.svg`} width="128" alt="INFINIA 3.0" />
         </a>
@@ -84,7 +86,7 @@ export function FlightShell({
             />
           </Progress.Root>
         )}
-      </header>
+      </header>}
       <main className="boardingBody">
         {tip && <Pip step={step ?? 0} tip={tip} />}
         {children}
@@ -113,7 +115,9 @@ export function PassPreview({
 }
 export function Flight({
   booking,
-  checkBooking, phone, college,
+  checkBooking,
+  phone,
+  college,
   details,
   academic,
   validate,
@@ -167,14 +171,18 @@ export function Flight({
   const track = booking.choices[index];
   const discount = memberPattern.test(member);
 
-  const inlineErrors = Object.entries(errors).filter(([k]) => flightStep(k) !== step || step > 1 || k === "email");
-  const tips = checkBooking ? "Lost contact with Earth. Let’s check what landed." : flightLines(
-    step,
-    index,
-    discount,
-    booking.memberPrice,
-    Object.keys(errors).length > 0,
+  const inlineErrors = Object.entries(errors).filter(
+    ([k]) => flightStep(k) !== step || step > 1 || k === "email",
   );
+  const tips = checkBooking
+    ? "Check your registration before trying again."
+    : flightLines(
+        step,
+        index,
+        discount,
+        booking.memberPrice,
+        Object.keys(errors).length > 0,
+      );
   function go(n: number) {
     if (n === step || busy) return;
     if (n < step) resetErrors();
@@ -229,15 +237,19 @@ export function Flight({
           animate={{ opacity: 1, y: 0 }}
           aria-live="polite"
         >
-          <Dialog>
-            <DialogTrigger className="chosenTrack" type="button"><span>{track.title}</span> <ChevronDown size={16} /></DialogTrigger>
-            <DialogContent className="border-white/15 bg-[#15111e] text-white motion-reduce:animate-none">
-              <DialogTitle className="pr-8 leading-snug break-words">{track.title}</DialogTitle>
-              <DialogDescription className="text-[#decdf7]">{track.instructor && track.instructor !== "Coming soon" ? `With ${track.instructor}` : "Workshop details coming soon"}</DialogDescription>
-              {track.prerequisites && <p>Requirements: {track.prerequisites}</p>}
-              {track.starts_at && <p>{istInput(track.starts_at).replace("T", " ")} IST · {track.venue}</p>}
-            </DialogContent>
-          </Dialog>
+          <strong>{track.title}</strong>
+          {track.instructor && track.instructor !== "Coming soon" && (
+            <p>With {track.instructor}</p>
+          )}
+          {track.starts_at && (
+            <p>
+              {formatDateTime(track.starts_at)} IST
+              {track.venue && ` · ${track.venue}`}
+            </p>
+          )}
+          {workshopRequirements(track.prerequisites) && (
+            <p>Requirements: {track.prerequisites}</p>
+          )}
         </motion.div>
       )}
     </div>,
@@ -264,7 +276,6 @@ export function Flight({
           placeholder="From a friend or campus rep"
         />
       </label>
-      {discount && <motion.p initial={quiet ? false : {opacity:0}} animate={{opacity:1}}>Bring your active IEEE membership card and photo ID for entry.</motion.p>}
       <div className="fare" aria-live="polite">
         {discount ? "IEEE member pass" : "Standard pass"}
         <NumberFlow value={rate} locales="en-IN" prefix="₹" animated={!quiet} />
@@ -272,20 +283,53 @@ export function Flight({
     </div>,
     <div key="review">
       <PassPreview
-        name={<button type="button" className="reviewEdit" aria-label={`Edit details: ${identity}`} onClick={() => go(0)}>{identity} ↗</button>}
-        track={<button type="button" className="reviewEdit" aria-label={`Change workshop: ${track?.title}`} onClick={() => go(2)}>{track?.title} ↗</button>}
+        name={
+          <button
+            type="button"
+            className="reviewEdit"
+            aria-label={`Edit details: ${identity}`}
+            onClick={() => go(0)}
+          >
+            {identity} <Pencil size={14} aria-hidden="true" />
+          </button>
+        }
+        track={
+          <button
+            type="button"
+            className="reviewEdit"
+            aria-label={`Change workshop: ${track?.title}`}
+            onClick={() => go(2)}
+          >
+            {track?.title} <Pencil size={14} aria-hidden="true" />
+          </button>
+        }
         summary={
           <>
-            <button type="button" className="reviewEdit" onClick={() => go(3)}>{discount ? "IEEE member" : "Standard pass"} ↗</button>
+            <button type="button" className="reviewEdit" onClick={() => go(3)}>
+              {discount ? "IEEE member" : "Standard pass"}{" "}
+              <Pencil size={14} aria-hidden="true" />
+            </button>
             <b>₹{rate.toLocaleString("en-IN")}</b>
           </>
         }
       />
+      <div className="reviewContact">
+        <button
+          type="button"
+          onClick={() => go(0)}
+          aria-label={`Edit phone: ${phone}`}
+        >
+          {phone} <Pencil size={14} />
+        </button>
+        <button
+          type="button"
+          onClick={() => go(1)}
+          aria-label={`Edit college: ${college}`}
+        >
+          {college} <Pencil size={14} />
+        </button>
+      </div>
       <Accordion.Root type="single" collapsible>
-        <Accordion.Item value="contact">
-          <Accordion.Header><Accordion.Trigger className="termTrigger">Contact & college <ChevronDown size={16} /></Accordion.Trigger></Accordion.Header>
-          <Accordion.Content><Button type="button" variant="ghost" onClick={() => go(0)}>{phone} ↗</Button><Button type="button" className="max-w-full truncate" variant="ghost" onClick={() => go(1)}>{college} ↗</Button></Accordion.Content>
-        </Accordion.Item>
         <Accordion.Item value="terms">
           <Accordion.Header>
             <Accordion.Trigger className="termTrigger">
@@ -306,12 +350,11 @@ export function Flight({
           checked={accepted}
           onCheckedChange={(v) => onAccept(v === true)}
         />
-        {booking.pilot ? "I agree to pay real money for a staging-only booking. This is not a production pass." : "I agree to the terms and confirm my workshop."}
+        {booking.pilot
+          ? "I agree to pay real money for a staging-only booking. This is not a production pass."
+          : "I agree to the terms and confirm my workshop."}
       </label>
-      <p>
-        PayGate adds a few paise for matching. You’ll see the exact amount
-        before paying.
-      </p>
+      <p>Checkout includes gateway fees (inclusive of GST).</p>
     </div>,
   ];
   return (
@@ -383,7 +426,9 @@ export function Flight({
             tabIndex={-1}
             role="alert"
           >
-            {checkBooking ? "We couldn’t confirm whether your seat was reserved." : failure}
+            {checkBooking
+              ? "We couldn’t confirm whether your seat was reserved."
+              : failure}
           </div>
         )}
         <div className="flightNav">
@@ -400,16 +445,17 @@ export function Flight({
             </Button>
           )}
           <Button type="submit" disabled={busy} className="depart">
-            {checkBooking ? "Check registration" : busy
-              ? "Reserving…"
-              : [
-                  "Continue",
-                  "Find a workshop",
-                  "Continue",
-                  "Review my pass",
-                  "Continue to payment",
-                ][step]}{" "}
-            <ArrowRight />
+            {checkBooking
+              ? "Check registration"
+              : busy
+                ? "Reserving…"
+                : [
+                    "Continue",
+                    "Find a workshop",
+                    "Continue",
+                    "Review my pass",
+                    "Continue to payment",
+                  ][step]}{" "}
           </Button>
         </div>
       </form>
