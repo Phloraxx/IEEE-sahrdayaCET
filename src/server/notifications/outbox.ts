@@ -76,10 +76,10 @@ export async function enqueue(
 	try {
 		await query(
 			`INSERT INTO notification_outbox
-			   (id, registration_id, kind, status, recipient, dedupe_key, attempts,
+			   (id, registration_id, event_id, kind, status, recipient, dedupe_key, attempts,
 			    next_attempt_at, last_attempt_at, sent_at, last_error, created_at, updated_at)
-			 VALUES (?, ?, ?, 'pending', ?, ?, 0, ?, '', '', '', ?, ?)`,
-			[id, input.registrationId, kind, recipient, `${input.registrationId}:${kind}`, now, now, now],
+			 VALUES (?, ?, (SELECT event_id FROM registrations WHERE id=?), ?, 'pending', ?, ?, 0, ?, '', '', '', ?, ?)`,
+			[id, input.registrationId, input.registrationId, kind, recipient, `${input.registrationId}:${kind}`, now, now, now],
 		);
 	} catch (error) {
 		// Only the unique dedupe race is benign. A CHECK or write failure must
@@ -106,8 +106,10 @@ export async function enqueueForRegistration(registrationId: string): Promise<{ 
 		ticket_id: string | null;
 		user_email: string | null;
 		final_fee_paise: number;
+        combined: number;
 	}>(
-		`SELECT id, registration_status, payment_status, ticket_id, user_email, final_fee_paise
+		`SELECT id, registration_status, payment_status, ticket_id, user_email, final_fee_paise,
+         EXISTS(SELECT 1 FROM festival_editions f WHERE f.event_id=registrations.event_id AND f.id='infinia-3') combined
 		   FROM registrations WHERE id = ?`,
 		[registrationId],
 	);
@@ -124,7 +126,8 @@ export async function enqueueForRegistration(registrationId: string): Promise<{ 
 	};
 
 	const ticket = await enqueue(input, "ticket");
-	const receipt = await enqueue(input, "receipt");
+	// One pass with the PDF attached. Standalone receipt resends remain available.
+	const receipt = row.combined && ticket && row.payment_status === "paid" ? null : await enqueue(input, "receipt");
 	return { ticket, receipt };
 }
 

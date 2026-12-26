@@ -47,7 +47,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     user: {
       id: user.id,
       email: user.email,
-      name: user.name ?? user.display_name ?? undefined,
+      name: user.display_name ?? user.name ?? undefined,
       role: user.role,
       avatar: user.avatar
         ? `/files/users/${user.id}/${user.avatar}`

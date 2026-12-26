@@ -22,6 +22,7 @@ export interface OutboxRow {
 }
 
 export interface MailAttachment {
+	cid?: string;
 	filename: string;
 	content: Buffer;
 	contentType: string;

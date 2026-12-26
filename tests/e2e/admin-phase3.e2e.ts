@@ -107,7 +107,7 @@ test("people: one search, one-person inspector, and role consequences before sav
   if ((await person.count()) > 0) {
     await person.click();
     await expect(
-      page.getByRole("heading", { name: "One person" }),
+      page.getByRole("heading", { name: "Edit member" }),
     ).toBeVisible();
     await page.getByRole("button", { name: "Done" }).click();
   }

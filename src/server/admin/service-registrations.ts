@@ -14,6 +14,7 @@ import { accessibleEventIds } from "./service-shared";
 // ---------------------------------------------------------------------------
 
 export interface RegistrationFilters {
+ memberId?:string;
 	eventId?: string;
 	status?: string;
 	paymentStatus?: string;
@@ -35,6 +36,8 @@ export interface RegistrationFilters {
  * rename silently turns into `[object Object]` on screen.
  */
 export interface AdminRegistrationRow {
+    updatedAt?: string;
+    editor?: { festival:boolean; assigned:string; workshops:{id:string;title:string;full:boolean}[] };
 	id: string;
 	event: string;
 	eventId: string;
@@ -94,6 +97,7 @@ function registrationProjection(
 	const snap = registrationSnapshot(row)!;
 	const base: AdminRegistrationRow = {
 		id: snap.id,
+        updatedAt:String(row.updated_at??""),
 		event: snap.event,
 		eventId: snap.event,
 		eventTitle,
@@ -248,7 +252,8 @@ export async function listRegistrations(actor: Actor, filters: RegistrationFilte
 		);
 		params.push(staleCutoff);
 	}
-	if (filters.q) {
+	if(filters.memberId){where.push("r.user_id=?");params.push(filters.memberId);}
+ if (filters.q) {
 		// `instr`, not `LIKE`: a search term containing `%` or `_` must not become
 		// a wildcard. The payment ledger already works this way.
 		const term = filters.q.toLowerCase();

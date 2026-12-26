@@ -368,29 +368,133 @@ try {
   assert.deepEqual(stats, {
     tickets: 300,
     seats: 300,
-    messages: 600,
+    messages: 300,
     amounts: 300,
     collected: 48000000 + adjustments.slice(0, 300).reduce((a, b) => a + b),
   });
-  assert.equal((await runOutboxPass()).blocked, 25);
+  {
+    const admin = { id: "test-admin", role: "admin" };
+    const { editAttendee, editMember } =
+      await import("../src/server/admin/corrections.server.ts");
+    const { listAdminUsers } =
+      await import("../src/server/admin/service-users.ts");
+    const { getRegistration } =
+      await import("../src/server/admin/service-registrations.ts");
+    const asForm = (fields) => {
+      const form = new FormData();
+      for (const [k, v] of Object.entries(fields)) form.set(k, v);
+      return form;
+    };
+    const member = (await listAdminUsers(admin, { q: "u0@example.invalid" }))
+      .users[0];
+    const profile = asForm({
+      userId: member.id,
+      name: "Corrected name",
+      email: member.email,
+      version: member.updatedAt,
+    });
+    await assert.rejects(editMember({ id: "u1", role: "user" }, profile), {
+      code: "FORBIDDEN",
+    });
+    await editMember(admin, profile);
+    await assert.rejects(editMember(admin, profile), { code: "STALE" });
+    assert.equal(
+      (await listAdminUsers(admin, { q: "Corrected name" })).users[0].id,
+      member.id,
+    );
+    const regId = repeat.registrationId;
+    const pass = (await getRegistration(admin, regId)).registration;
+    const correction = asForm({
+      version: pass.updatedAt,
+      name: "New Test",
+      email: "new@example.invalid",
+      phone: "9000000000",
+      college: "New College",
+      semester: "S2",
+      programmeCode: "CSE",
+      branch: "CSE",
+      workshop: "1",
+      referralCode: "FEST",
+    });
+    await assert.rejects(
+      editAttendee({ id: "u0", role: "user" }, regId, correction),
+      { code: "FORBIDDEN" },
+    );
+    await assert.rejects(editAttendee(admin, regId, correction), {
+      code: "WORKSHOP",
+    });
+    correction.set("workshop", "0");
+    await editAttendee(admin, regId, correction);
+    await assert.rejects(editAttendee(admin, regId, correction), {
+      code: "STALE",
+    });
+    const changed = (await getRegistration(admin, regId)).registration;
+    assert.equal(changed.userName, "New Test");
+    assert.equal(changed.ticketId, pass.ticketId);
+    assert.equal(
+      changed.formResponses.termsRevision,
+      pass.formResponses.termsRevision,
+    );
+    assert.equal(
+      (
+        await row(
+          `SELECT recipient FROM notification_outbox WHERE registration_id=(SELECT id FROM registrations WHERE user_id='u0')`,
+        )
+      ).recipient,
+      "new@example.invalid",
+    );
+    assert.equal((await runOutboxPass()).blocked, 25);
+    process.env.MAIL_DELIVERY_MODE = "allowlist";
+    process.env.MAIL_ALLOWLIST = "capture@example.invalid";
+    assert.equal((await runOutboxPass()).sent, 0);
+    process.env.MAIL_ALLOWLIST = "new@example.invalid";
+    const { setTransportForTesting: mockSmtp } =
+      await import("../src/server/mail/transport.server.ts");
+    mockSmtp({
+      sendMail: async (m) => {
+        assert.equal(m.to, "new@example.invalid");
+        assert(m.text.includes("New Test"));
+        return { accepted: [m.to] };
+      },
+    });
+    assert.equal((await runOutboxPass({ limit: 1 })).sent, 1);
+    assert.equal((await runOutboxPass()).sent, 0);
+  }
   const { setTransportForTesting } =
     await import("../src/server/mail/transport.server.ts");
   let captured = 0;
   setTransportForTesting({
     sendMail: async (mail) => {
       assert.equal(mail.to, "capture@example.invalid");
-      assert(mail.html && mail.text);
+      assert(
+        mail.html.includes("cid:infinia-entry") &&
+          mail.text.includes("16–17 January 2027"),
+      );
+      assert.equal(
+        mail.attachments.filter((a) => a.contentType === "application/pdf")
+          .length,
+        1,
+      );
+      assert(
+        mail.attachments.some(
+          (a) => a.cid === "infinia-entry@ieeesahrdaya.com",
+        ),
+      );
       captured++;
       return { accepted: [mail.to] };
     },
   });
   process.env.MAIL_DELIVERY_MODE = "redirect";
   const start = performance.now();
-  for (let i = 0; i < 24; i++) {
+  for (let i = 0; i < 12; i++) {
     const pass = await runOutboxPass();
-    assert.equal(pass.sent, 25, JSON.stringify(pass.errors.slice(0, 1)));
+    assert.equal(
+      pass.sent,
+      i === 11 ? 24 : 25,
+      JSON.stringify(pass.errors.slice(0, 1)),
+    );
   }
-  assert.equal(captured, 600);
+  assert.equal(captured, 299);
   console.log("mail", { ms: Math.round(performance.now() - start), captured });
   assert.equal(
     (

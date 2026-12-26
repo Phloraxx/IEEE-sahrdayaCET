@@ -333,7 +333,7 @@ function DeskShell({
             Sahrdaya{" "}<small>Student Branch</small>
           </span>
         </Link>
-        {create && (
+        {create && !["/admin/events", "/admin/events/new"].includes(pathname) && (
           <Link
             to="/admin/events/new"
             className="bd-new"
@@ -504,7 +504,7 @@ function DeskShell({
       >
         {panel === "Workspace" && (
           <>
-            {create && (
+            {create && !["/admin/events", "/admin/events/new"].includes(pathname) && (
               <Link
                 className="bd-new"
                 to="/admin/events/new"

@@ -1,7 +1,7 @@
 import type { LoaderFunctionArgs } from "react-router";
 import QRCode from "qrcode";
 
-import { infiniaPixels } from "@/lib/infinia-qr";
+import { festivalEntryPng } from "@/server/festival/entry-qr.server";
 import { getEdition } from "@/server/festival/edition.server";
 import { ticketQrDetails } from "@/server/public/ticket-qr.server";
 import { publicRequestOrigin } from "@/server/public-origin.server";
@@ -30,16 +30,7 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
   try {
     const festival = await getEdition().catch(() => null);
     if (festival?.event_id && details.eventId === festival.event_id) {
-      const { default: sharp } = await import("sharp");
-      const { pixels, size, width } = infiniaPixels(
-        QRCode.create(ticketUrl, { errorCorrectionLevel: "M" }),
-      );
-      png = await sharp(pixels, {
-        raw: { width: size, height: size, channels: 4 },
-      })
-        .resize(width, width, { kernel: "nearest" })
-        .png()
-        .toBuffer();
+      png = await festivalEntryPng(ticketUrl);
     } else
       png = await QRCode.toBuffer(ticketUrl, {
         type: "png",

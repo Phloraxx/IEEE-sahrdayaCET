@@ -20,6 +20,8 @@ export interface AdminUserRow {
 	id: string;
 	name: string;
 	email: string;
+	updatedAt: string;
+	canEditEmail: boolean;
 	role: string;
 	avatar: string;
 	createdAt: string;
@@ -84,9 +86,12 @@ export async function listAdminUsers(
     role: string | null;
     avatar: string | null;
     created_at: string | null;
+    updated_at: string;
+    can_edit_email: number;
     registrations_count: number;
   }>(
-    `SELECT u.id, COALESCE(NULLIF(u.display_name,''),u.name) name, u.email, u.role, u.avatar, u.created_at,
+    `SELECT u.id, COALESCE(NULLIF(u.display_name,''),u.name) name, u.email, u.role, u.avatar, u.created_at, u.updated_at,
+        (u.google_sub IS NULL AND u.email_verified=0 AND u.role='user' AND NOT EXISTS (SELECT 1 FROM organization_assignments a WHERE a.user_id=u.id)) can_edit_email,
 		        (SELECT COUNT(*) FROM registrations r WHERE r.user_id = u.id) AS registrations_count
 		   FROM users u${whereSql}
 		  ORDER BY name, u.email
@@ -99,6 +104,7 @@ export async function listAdminUsers(
       id: row.id,
       name: row.name ?? "",
       email: row.email ?? "",
+      updatedAt:row.updated_at, canEditEmail:!!row.can_edit_email,
       role: row.role ?? "user",
       avatar: row.avatar ? `/files/users/${row.id}/${row.avatar}` : "",
       createdAt: row.created_at ?? "",

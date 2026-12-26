@@ -53,7 +53,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     return { event,festival, user: null, myRegistration: null, waitlist: null, memory: null };
   }
 
-  const user = { id: context.user.id, email: context.user.email, name: context.user.name ?? context.user.display_name ?? "" };
+  const user = { id: context.user.id, email: context.user.email, name: context.user.display_name ?? context.user.name ?? "" };
   const [rawRegistration, memory] = await Promise.all([
     getMyRegistration(event.id, user.id).catch(() => null),
     getRegistrationMemory(user.id).catch(() => null),

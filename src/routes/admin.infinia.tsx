@@ -78,6 +78,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
   return {
     event: { id: event.id, checkIn: Boolean(event.check_in_enabled) },
     lab: infiniaLab(event.id),
+    mailMode:
+      process.env.MAIL_DELIVERY_MODE?.trim().toLowerCase() || "disabled",
     stats,
     missing,
     display,
@@ -165,7 +167,7 @@ export default function InfiniaDesk() {
   const title = (
     <div className="bd-line bd-hello flex-wrap">
       <div>
-        <small>Festival desk · 16–17 Jan 2027</small>
+        <small>16–17 Jan 2027</small>
         <h1>INFINIA 3.0</h1>
       </div>
       <Button
@@ -282,29 +284,25 @@ export default function InfiniaDesk() {
     {
       to: `/admin/events/registrations?event=${id}`,
       title: "Registrations",
-      note: "Find a participant or check a payment",
       Icon: Ticket,
+    },
+    {
+      to: `/admin/events/${id}?tab=settings`,
+      title: "Edit event",
+      Icon: CalendarDays,
     },
     ...(event.checkIn
       ? [
           {
             to: `/admin/check-in?event=${id}`,
             title: "Check-in",
-            note: "Scan a ticket or look up a name",
             Icon: ScanLine,
           },
         ]
       : []),
     {
-      to: `/admin/events/${id}`,
-      title: "Event and sessions",
-      note: "View the programme and attendance",
-      Icon: CalendarDays,
-    },
-    {
       to: `/admin/events/certificates?event=${id}`,
       title: "Certificates",
-      note: "Review eligibility",
       Icon: BadgeCheck,
     },
   ];
@@ -320,6 +318,16 @@ export default function InfiniaDesk() {
           acting.
         </p>
       )}
+      <nav className="flex flex-wrap gap-2" aria-label="Festival tools">
+        {links.map(({ to, title, Icon }) => (
+          <Button key={to} asChild size="sm" variant="outline">
+            <Link to={to}>
+              <Icon size={15} />
+              {title}
+            </Link>
+          </Button>
+        ))}
+      </nav>
       <Card className="gateBar">
         <div>
           <span
@@ -344,9 +352,7 @@ export default function InfiniaDesk() {
             used={data.occupied}
             max={data.capacity}
           />
-          <small>
-            Includes pending payments · Updated {formatDateTime(data.now)} IST
-          </small>
+          <small>Updated {formatDateTime(data.now)} IST</small>
         </div>
         <div>
           {" "}
@@ -364,8 +370,11 @@ export default function InfiniaDesk() {
       </Card>
       <div className="setupLine">
         <small>
-          {data.lab ? "PayGate sandbox · No real payments" : data.start ? `Opens ${formatDateTime(data.start)} IST` : "Opens when scheduled"}{" "}
-          · One workshop per pass
+          {data.lab
+            ? "PayGate sandbox · No real payments"
+            : data.start
+              ? `Opens ${formatDateTime(data.start)} IST`
+              : "Opens when scheduled"}{" "}
         </small>{" "}
         {!!data.missing.length && (
           <details>
@@ -449,71 +458,49 @@ export default function InfiniaDesk() {
               </Card>
             ))}
           </div>
-          <div className="bd-grid">
-            <Card className="trackBoard">
-              <h2>Workshop places</h2>
-              {!data.workshops.length && <p>Complete setup to see tracks.</p>}
-              {data.workshops.map((t, i) => (
-                <div className="orbitRow" key={i}>
-                  <i
-                    aria-hidden="true"
-                    style={{ backgroundPosition: `${i * 20}% center` }}
-                  />
-                  <div>
-                    <div className="bd-line">
-                      <strong>{t.title}</strong>
-                      <span>
-                        {t.used} / {t.capacity}
-                      </span>
-                    </div>
-                    <Meter label={t.title} used={t.used} max={t.capacity} />
+          <Card className="trackBoard">
+            <h2>Workshop places</h2>
+            {!data.workshops.length && <p>Complete setup to see tracks.</p>}
+            {data.workshops.map((t, i) => (
+              <div className="orbitRow" key={i}>
+                <i
+                  aria-hidden="true"
+                  style={{ backgroundPosition: `${i * 20}% center` }}
+                />
+                <div>
+                  <div className="bd-line">
+                    <strong>{t.title}</strong>
+                    <span>
+                      {t.used} / {t.capacity}
+                    </span>
                   </div>
+                  <Meter label={t.title} used={t.used} max={t.capacity} />
                 </div>
-              ))}
-            </Card>
-            <div>
-              <Card>
-                <h2>Participant desk</h2>{" "}
-                {links.map(({ to, title, note, Icon }) => (
-                  <Link className="bd-row" to={to} key={to}>
-                    <Icon size={18} />
-                    <div>
-                      {title}
-                      <small>{note}</small>
-                    </div>
-                    <ChevronRight size={16} />
-                  </Link>
-                ))}
-              </Card>
-              <Card className="moneyStrip">
-                <span>Net after refunds</span>
-                <strong>
-                  {((stats.collected - stats.refunded) / 100).toLocaleString(
-                    "en-IN",
-                    { style: "currency", currency: "INR" },
-                  )}
-                </strong>
-                {stats.review > 0 && (
-                  <Link to={`/admin/events/${id}?tab=payments`}>
-                    {stats.review} payments need review →
-                  </Link>
-                )}
-              </Card>
-            </div>
-          </div>
+              </div>
+            ))}
+          </Card>
         </Tabs.Content>
         <Tabs.Content value="money">
           {" "}
           <section className="bd-panel">
             <h2>Payments and mail</h2>
+            {data.mailMode !== "live" && (
+              <p className="text-sm text-muted-foreground">
+                {data.mailMode === "allowlist"
+                  ? "Test mail only. Other addresses stay queued."
+                  : data.mailMode === "redirect"
+                    ? "Mail goes to the test inbox."
+                    : "Email delivery is off."}
+              </p>
+            )}
             {stats.review > 0 && (
               <Link className="bd-row" to={`/admin/events/${id}?tab=payments`}>
                 Review payment evidence <ChevronRight size={16} />
               </Link>
             )}
             {stats.queued > 0 && (
-              <Link className="bd-row" to="/admin/mail">
-                Open branch mail queue <ChevronRight size={16} />
+              <Link className="bd-row" to={`/admin/mail?event=${id}`}>
+                Open mail queue <ChevronRight size={16} />
               </Link>
             )}
             <div className="bd-line py-3">
@@ -557,13 +544,13 @@ export default function InfiniaDesk() {
                 "reservation",
                 "Reservations",
                 !data.reservation,
-                "Accept new seat holds",
+                "Hold seats during checkout",
               )}
               {switchRow(
                 "checkout",
                 "Checkout",
                 !data.checkout,
-                "Start new PayGate payments",
+                "Start new payments",
               )}
               {switchRow(
                 "waitlist",
@@ -575,11 +562,8 @@ export default function InfiniaDesk() {
                 "entry",
                 "Entry QR & scanning",
                 event.checkIn,
-                "Show QR codes and allow check-in",
+                "Show QRs on tickets",
               )}
-              <small>
-                Pausing keeps issued passes and payment verification active.
-              </small>
             </Card>
             <Card>
               <h2>
@@ -595,24 +579,20 @@ export default function InfiniaDesk() {
                 "seats",
                 "Seats remaining",
                 data.display.seats,
-                "Show live counts on each computer",
+                "Show availability by workshop",
               )}
               {switchRow(
                 "instructors",
                 "Instructor names",
                 data.display.instructors,
-                "Include teachers in the workshop preview",
+                "Show on workshop cards",
               )}
               {switchRow(
                 "timetable",
                 "Rooms & timings",
                 data.display.timetable,
-                "Publish all six sessions and personal schedules",
+                "Show the schedule",
               )}
-              <small>
-                Workshops open with registration. Pricing is always shown before
-                payment.
-              </small>
             </Card>
           </div>
           <div className="deskFoot">

@@ -5,6 +5,7 @@
  * named command the drawer sends back. It was the last administrative surface
  * reading through the browser API, and it no longer does.
  */
+import { editAttendee } from "@/server/admin/corrections.server";
 import { useFetcher, useLoaderData } from "react-router";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 
@@ -32,6 +33,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
   const registrationId = params.id ?? "";
 
   try {
+    if(intent==="attendee") {
+      await editAttendee(actor,registrationId,form);
+      return {ok:true,message:"Registration saved"};
+    }
     if (intent === "resend") {
       const kind = String(form.get("kind") ?? "");
       if (kind !== "ticket" && kind !== "receipt") return { ok: false, error: "Invalid notification kind" };

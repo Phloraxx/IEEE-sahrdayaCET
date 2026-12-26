@@ -1,7 +1,8 @@
 import type { MembersResult } from "./shared";
 import { Link, useFetcher, useSearchParams } from "react-router";
 import { useEffect, useState } from "react";
-import { Users, UserRound } from "lucide-react";
+import { toast } from "sonner";
+import { Users, UserRound, Pencil } from "lucide-react";
 
 import { RecordSheet } from "@/components/admin/record-sheet";
 import { Badge } from "@/components/ui/badge";
@@ -108,7 +109,7 @@ export function MembersTab({
             <span>Name</span>
             <span>Email</span>
             <span>Role</span>
-            <span>Joined</span>
+            <span>Manage</span>
           </div>
           {members.users.map((user) => (
             <div
@@ -162,7 +163,15 @@ export function MembersTab({
                 </Button>
               </div>
               <div className="font-mono text-xs tabular-nums text-muted-foreground">
-                {formatDateCell(user.createdAt)}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIdentityUser(user)}
+                >
+                  <Pencil size={14} />
+                  Edit
+                </Button>
                 <button
                   type="button"
                   className="mt-1 block text-xs font-medium text-foreground/70 underline-offset-2 hover:underline"
@@ -194,7 +203,7 @@ export function MembersTab({
             ? "Confirm role change"
             : membershipUser
               ? "IEEE membership verification"
-              : "One person"
+              : "Edit member"
         }
         icon={<UserRound size={18} />}
         onClose={() => {
@@ -217,6 +226,7 @@ export function MembersTab({
         ) : (
           identityUser && (
             <PersonInspector
+              key={identityUser.id}
               user={identityUser}
               committee={committee.find(
                 (c) =>
@@ -262,12 +272,59 @@ function PersonInspector({
   onChangeRole: () => void;
   onMembership: () => void;
 }) {
+  const save = useFetcher<{ ok: boolean; error?: string }>();
+  const pending = save.state !== "idle";
+  useEffect(() => {
+    if (!pending && save.data?.ok) {
+      toast.success("Member updated");
+      onClose();
+    }
+  }, [save.data, pending, onClose]);
   return (
-    <div className="grid gap-3 text-sm">
-      <div>
-        <p className="text-base font-semibold">{user.name || user.email}</p>
-        <p className="text-muted-foreground">{user.email}</p>
-      </div>
+    <div className="grid gap-5 text-sm">
+      <save.Form
+        method="post"
+        className="grid gap-4 border-b pb-5"
+        preventScrollReset
+      >
+        <input type="hidden" name="intent" value="profile" />
+        <input type="hidden" name="userId" value={user.id} />
+        <input type="hidden" name="version" value={user.updatedAt} />
+        <label className="grid gap-2">
+          Display name
+          <Input
+            name="name"
+            maxLength={150}
+            required
+            defaultValue={user.name}
+          />
+        </label>
+        <label className="grid gap-2">
+          {user.canEditEmail ? "Email" : "Sign-in email"}
+          <Input
+            name="email"
+            type="email"
+            maxLength={254}
+            required
+            readOnly={!user.canEditEmail}
+            className="read-only:bg-muted read-only:text-muted-foreground"
+            defaultValue={user.email}
+          />
+        </label>
+        {!user.canEditEmail && (
+          <small className="text-muted-foreground">
+            Change the ticket email on the registration.
+          </small>
+        )}
+        {!pending && save.data?.error && (
+          <p role="alert" className="text-destructive">
+            {save.data.error}
+          </p>
+        )}
+        <Button type="submit" disabled={pending}>
+          {pending ? "Saving…" : "Save member"}
+        </Button>
+      </save.Form>
       <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-2">
         <dt className="text-muted-foreground">Account role</dt>
         <dd>
@@ -278,7 +335,18 @@ function PersonInspector({
         <dt className="text-muted-foreground">Joined</dt>
         <dd className="tabular-nums">{formatDateCell(user.createdAt)}</dd>
         <dt className="text-muted-foreground">Registrations</dt>
-        <dd className="tabular-nums">{user.registrationsCount}</dd>
+        <dd>
+          {user.registrationsCount ? (
+            <Link
+              className="font-medium text-primary underline"
+              to={`/admin/events/registrations?member=${encodeURIComponent(user.id)}`}
+            >
+              View registrations ({user.registrationsCount})
+            </Link>
+          ) : (
+            "None"
+          )}
+        </dd>
         <dt className="text-muted-foreground">Committee</dt>
         <dd>
           {committee
@@ -293,17 +361,14 @@ function PersonInspector({
           >
             Open in Access &amp; roles
           </Link>
-          <span className="block text-xs text-muted-foreground">
-            Appointments, terms and revocation live there for this same person.
-          </span>
         </dd>
       </dl>
       <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4">
         <Button type="button" variant="outline" onClick={onMembership}>
-          Membership evidence
+          Membership
         </Button>
         <Button type="button" variant="outline" onClick={onChangeRole}>
-          Change role…
+          Change role
         </Button>
         <Button type="button" onClick={onClose}>
           Done

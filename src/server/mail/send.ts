@@ -145,6 +145,7 @@ export async function sendClaimedRow(row: OutboxRow): Promise<SendOutcome> {
 			text: prepared.text,
 			attachments: rendered.attachments.map((attachment) => ({
 				filename: attachment.filename,
+				...(attachment.cid ? {cid:attachment.cid, contentDisposition: "inline" as const} : {}),
 				content: attachment.content,
 				contentType: attachment.contentType,
 			})),

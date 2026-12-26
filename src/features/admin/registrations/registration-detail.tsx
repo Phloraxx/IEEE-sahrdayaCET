@@ -1,3 +1,5 @@
+import { programmeLabel } from "@/lib/academic-options";
+import { AttendeeEditor } from "./attendee-editor";
 import { Disclosure } from "@/components/admin/disclosure";
 import { Fragment, useState } from "react";
 import { Link } from "react-router";
@@ -194,6 +196,8 @@ export function RegistrationDetail({
   onCommand,
   onResend,
 }: RegistrationDetailProps) {
+  const answers = Object.entries(reg.formResponses??{}).filter(([key,value])=>
+    value!=="" && value!=null && !["email","name","phone","programmeCode","semester","ieeeMembershipId","isIeeeMember","quotePaise","termsRevision"].includes(key) && !(key==="workshop"&&reg.editor?.assigned) && !(key==="branch"&&reg.programmeCode&&reg.programmeCode!=="OTHER"));
   const canViewFinance =
     permissions.viewFinance &&
     Boolean(
@@ -283,7 +287,7 @@ export function RegistrationDetail({
             (reg.amount ?? 0) > 0 && (
               <ConfirmButton
                 label="Confirm payment"
-                confirmMessage={`Confirm ₹${reg.amount ?? 0} received? This will issue the ticket and queue the confirmation and receipt emails.`}
+                confirmMessage={`Confirm ₹${reg.amount ?? 0} received? This will issue the ticket and queue the confirmation email.`}
                 icon={<BadgeCheck className="h-3.5 w-3.5" />}
                 className="border-success/30 text-success hover:bg-success/8"
                 onConfirm={() => {
@@ -326,6 +330,7 @@ export function RegistrationDetail({
           </Button>
         </div>
       </section>
+      {reg.editor&&<AttendeeEditor key={`${reg.id}:${reg.updatedAt}`} reg={reg}/>}
       <dl className="pass-facts">
         <div>
           <dt>Status</dt>
@@ -368,7 +373,7 @@ export function RegistrationDetail({
                 [
                   [
                     "ticket",
-                    "Ticket email",
+                    reg.editor?.festival&&notifications.receiptAvailable?"Pass & PDF receipt":"Ticket email",
                     notifications.notifications.ticket,
                     notifications.ticketAvailable,
                     Send,
@@ -384,7 +389,7 @@ export function RegistrationDetail({
               )
                 .filter(
                   ([kind, , state, available]) =>
-                    kind === "ticket" || available || state,
+                    kind === "ticket" || state || (available&&!reg.editor?.festival),
                 )
                 .map(([kind, label, state, available, Icon]) => (
                   <div key={kind} className="rounded-xl bg-muted p-3">
@@ -412,7 +417,7 @@ export function RegistrationDetail({
                           variant="outline"
                           type="button"
                           onClick={() => onResend(kind as "ticket" | "receipt")}
-                          disabled={pending}
+                          disabled={pending||state?.status==="pending"||state?.status==="sending"}
                           className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold hover:bg-muted disabled:opacity-50"
                         >
                           Resend
@@ -439,12 +444,7 @@ export function RegistrationDetail({
           <dl className="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[max-content_1fr]">
             <dt className="text-muted-foreground">Programme</dt>
             <dd className="font-medium">
-              {reg.programme || "—"}
-              {reg.programmeCode && (
-                <span className="ml-2 font-mono text-xs text-muted-foreground">
-                  {reg.programmeCode}
-                </span>
-              )}
+              {programmeLabel(reg.programmeCode)||reg.programme||"—"}
             </dd>
             <dt className="text-muted-foreground">Semester</dt>
             <dd className="font-medium">
@@ -469,7 +469,7 @@ export function RegistrationDetail({
             <div className="flex items-center gap-2">
               <CreditCard className="h-4 w-4 text-primary" />
               <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
-                Payment provenance
+                Payment details
               </p>
             </div>
             <dl className="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[max-content_1fr]">
@@ -591,20 +591,16 @@ export function RegistrationDetail({
       </Card>
 
       {/* Form responses */}
-      {reg.formResponses &&
-        typeof reg.formResponses === "object" &&
-        Object.keys(reg.formResponses).length > 0 && (
+      {answers.length > 0 && (
           <Card>
             <CardContent className="p-0">
               <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
                 Form responses
               </p>
               <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-                {Object.entries(
-                  reg.formResponses as Record<string, unknown>,
-                ).map(([k, v]) => (
+                {answers.map(([k, v]) => (
                   <Fragment key={k}>
-                    <dt className="text-muted-foreground capitalize">{k}</dt>
+                    <dt className="text-muted-foreground capitalize">{k==="referralCode"?"Referral code":k}</dt>
                     <dd className="text-foreground break-words">
                       {typeof v === "string" || typeof v === "number"
                         ? String(v)
