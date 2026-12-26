@@ -350,8 +350,23 @@ try {
     const r = await action({ request, params: {}, context: {} });
     assert.equal(r.status, 200, await r.text());
   }
+  // A finance confirmation and the later automatic callback must share one order.
+  const {runRegistrationCommand} = await import('../src/server/admin/operations-commands.ts');
+  const finance = {id:'test-admin',role:'admin'};
+  const order = results[250].registrationId;
+  const proof = {action:'confirm-payment', orderId:'fixture-250', amountPaise:160000+adjustments[250], reference:'UTR-250'};
+  await assert.rejects(runRegistrationCommand({id:'u250',role:'user'}, order, proof));
+  await assert.rejects(runRegistrationCommand(finance,order,{...proof,reference:''}),{code:'REFERENCE_REQUIRED'});
+  await assert.rejects(runRegistrationCommand(finance,order,{...proof,amountPaise:160000}),{code:'CHECKOUT_CHANGED'});
+  await assert.rejects(runRegistrationCommand(finance,order,{...proof,orderId:'other'}),{code:'CHECKOUT_CHANGED'});
+  const manuallyPaid = await runRegistrationCommand(finance,order,proof);
+  assert.equal(manuallyPaid.registration.manualConfirmation.reference,proof.reference);
+  assert.equal(manuallyPaid.registration.provider,'manual');
+  assert(manuallyPaid.registration.ticketId);
+  await assert.rejects(runRegistrationCommand(finance,results[251].registrationId,{...proof,orderId:'fixture-251',amountPaise:160000+adjustments[251]}),{code:'REFERENCE_USED'});
   await burst("signed fake payments", 300, notify);
   await burst("replays", 300, notify);
+  assert.deepEqual(await row(`SELECT COUNT(*) AS n, SUM(collected_paise) AS total, confirmation_source AS source FROM payments WHERE provider_order_id='fixture-250'`),{n:1,total:proof.amountPaise,source:'admin'});
   await query(
     `UPDATE festival_editions SET override_mode='live',override_until=?`,
     [iso(400)],

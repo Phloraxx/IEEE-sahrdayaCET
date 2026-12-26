@@ -189,6 +189,7 @@ export function Register({
               {r.paymentStatus && r.paymentStatus !== "not_required" && (
                 <StatusBadge kind="payment" status={r.paymentStatus} />
               )}
+              {r.manualConfirmation && <span>Manual</span>}
               {r.amount !== undefined && r.amount > 0 && (
                 <span className="tabular-nums">
                   ₹{r.amount.toLocaleString("en-IN")}

@@ -1,5 +1,7 @@
 import { Pip } from "@/features/register/Pip";
-import { useState, type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { RotateCcw } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigationType } from "react-router";
 import { motion, useReducedMotion } from "framer-motion";
 import { Download, Printer, ReceiptText, Ticket } from "lucide-react";
@@ -56,6 +58,79 @@ export function FestivalPass({
   );
 }
 
+function FlyIn({ finish }: { finish: () => void }) {
+  return (
+    <motion.div
+      className="flyIn"
+      initial={{ opacity: 1 }}
+      animate={{ opacity: 0 }}
+      transition={{ delay: 2.32, duration: 0.43 }}
+      onAnimationComplete={finish}
+    >
+      <div className="approach" aria-hidden="true">
+        {Array.from({ length: 36 }, (_, i) => (
+          <i
+            key={i}
+            style={{
+              rotate: `${i * 137.5}deg`,
+              animationDelay: `${1.5 + (i % 7) * 0.04}s`,
+            }}
+          />
+        ))}
+      </div>
+      <div className="approachRidge" />
+      <div className="approachCopy">
+        <div className="sealStars" aria-hidden="true">
+          {Array.from({ length: 14 }, (_, i) => (
+            <i
+              key={i}
+              style={{
+                rotate: `${(i * 360) / 14}deg`,
+                animationDelay: `${0.58 + (i % 3) * 0.055}s`,
+              }}
+            />
+          ))}
+        </div>
+        <svg
+          viewBox="0 0 88 88"
+          width="88"
+          height="88"
+          aria-hidden="true"
+          fill="none"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <motion.circle
+            cx="44"
+            cy="44"
+            r="40"
+            stroke="currentColor"
+            strokeWidth="2"
+            initial={{ pathLength: 0, rotate: -90 }}
+            animate={{ pathLength: 1 }}
+            transition={{ duration: 0.46 }}
+          />
+          <motion.path
+            d="M26 44l12 12 24-25"
+            stroke="currentColor"
+            strokeWidth="6"
+            initial={{ pathLength: 0 }}
+            animate={{ pathLength: 1 }}
+            transition={{ duration: 0.32, delay: 0.33 }}
+          />
+        </svg>
+        <div role="status">Payment approved</div>
+        <div className="arrivalPip">
+          <Pip step={6} tip="I’ve got your ticket. Hold on to your helmet!" />
+        </div>
+      </div>
+      <Button type="button" variant="outline" onClick={finish}>
+        Skip to ticket
+      </Button>
+    </motion.div>
+  );
+}
+
 export function FestivalTicket({
   data,
   track,
@@ -85,6 +160,28 @@ export function FestivalTicket({
     !reduced &&
     navType === "REPLACE" &&
     location.state?.arrival === ticket?.id;
+  const [flight, setFlight] = useState(() => Boolean(arrival));
+  const playing = flight && celebrate && !reduced;
+  const heading = useRef<HTMLHeadingElement>(null);
+  const wasPlaying = useRef(playing);
+  useEffect(() => {
+    if (!playing) {
+      if (wasPlaying.current) heading.current?.focus({ preventScroll: true });
+      wasPlaying.current = false;
+      return;
+    }
+    wasPlaying.current = true;
+    const skip = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setFlight(false);
+    };
+    document.addEventListener("keydown", skip);
+    // Fallback only: the motion completion normally reveals the pass first.
+    const timer = window.setTimeout(() => setFlight(false), 3000);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("keydown", skip);
+    };
+  }, [playing]);
   if (!ticket) return null;
   const code = `/ticket/${encodeURIComponent(ticket.id)}/qr.png`;
   const label = valid
@@ -101,25 +198,34 @@ export function FestivalTicket({
           ? "Pending"
           : "Unavailable";
   return (
-    <div className="boarding arrival">
+    <div className="boarding arrival" data-flight={playing}>
       <div className="nightFlight" aria-hidden="true">
         <StarsBackground starDensity={0.0002} starColor="#dacaff" />
         <div className="lunarRange" />
       </div>
-      <header>
+      {playing && <FlyIn finish={() => setFlight(false)} />}
+      <header inert={playing}>
         <Link to={isOwner ? "/my-infinia" : "/infinia"}>
           {isOwner ? "My INFINIA" : "Explore the fest"}
         </Link>
+        {celebrate && !reduced && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              window.scrollTo({ top: 0, behavior: "instant" });
+              setFlight(true);
+            }}
+          >
+            <RotateCcw size={15} /> Replay arrival
+          </Button>
+        )}
       </header>
-      <motion.main
-        initial={arrival ? { opacity: 0.85, y: 5 } : false}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.18 }}
-        data-page-content
-        tabIndex={-1}
-      >
+      <main inert={playing} data-page-content tabIndex={-1}>
         <div className="arrivalIntro">
-          <h1 tabIndex={-1}>{valid ? "Your festival pass" : label}</h1>
+          <h1 ref={heading} tabIndex={-1}>
+            {valid ? "Your festival pass" : label}
+          </h1>
           {state === "eligible" && (
             <GateView
               festival
@@ -216,7 +322,7 @@ export function FestivalTicket({
         <section className="arrivalHub" aria-label="Participant information">
           {children}
         </section>
-      </motion.main>
+      </main>
     </div>
   );
 }

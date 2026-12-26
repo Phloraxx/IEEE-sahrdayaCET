@@ -1,4 +1,4 @@
-import { offlinePayment } from "@/lib/offline-payment";
+import { ManualPayment } from "@/features/admin/registrations/manual-payment";
 import { paymentCopy, paymentLabel } from "@/lib/payment-copy";
 import { programmeLabel } from "@/lib/academic-options";
 import { AttendeeEditor } from "./attendee-editor";
@@ -11,7 +11,6 @@ import {
   ArrowUpRight,
   Check,
   Copy,
-  BadgeCheck,
   CreditCard,
   Mail,
   Phone,
@@ -299,23 +298,9 @@ export function RegistrationDetail({
         </div>
         {reg.ticketId && <TicketCode value={reg.ticketId} />}
         <div className="pass-actions">
-          {canFinance &&
-            offlinePayment(reg) && !payGateRecord &&
-            reg.registrationStatus === "pending" &&
-            reg.paymentStatus === "pending" &&
-            (reg.amount ?? 0) > 0 && (
-              <ConfirmButton
-                label="Confirm offline payment"
-                confirmMessage={`Confirm ₹${reg.amount ?? 0} received? This will issue the ticket and queue the confirmation email.`}
-                icon={<BadgeCheck className="h-3.5 w-3.5" />}
-                className="border-success/30 text-success hover:bg-success/8"
-                onConfirm={() => {
-                  onCommand("confirm-payment");
-                  return true;
-                }}
-                disabled={pending}
-              />
-            )}
+          {canFinance && reg.manualQuote && (
+            <ManualPayment key={reg.manualQuote.orderId} id={reg.id} name={reg.userName} quote={reg.manualQuote} disabled={pending}/>
+          )}
           {canCheckIn &&
             !reg.checkedIn &&
             reg.registrationStatus === "confirmed" && (
@@ -536,15 +521,19 @@ export function RegistrationDetail({
             </div>
             <dl className="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[max-content_1fr]">
               <dt className="text-muted-foreground">Method</dt>
-              <dd className="font-medium">{paymentLabel(reg.provider)}</dd>
-              <dt className="text-muted-foreground">Gateway status</dt>
-              <dd className="font-medium">{paymentCopy(reg.providerStatus || "—")}</dd>
+              <dd className="font-medium">{reg.manualConfirmation?.method === "upi" ? "UPI" : paymentLabel(reg.provider)}</dd>
+              <dt className="text-muted-foreground">Payment status</dt>
+              <dd className="font-medium">{reg.manualConfirmation && reg.paymentStatus === "paid" ? "Paid · Manual" : paymentCopy(reg.providerStatus || "—")}</dd>
               <dt className="text-muted-foreground">Confirmation</dt>
               <dd>
                 {reg.manualConfirmation
-                  ? "Admin confirmed"
+                  ? "Confirmed by admin"
                   : reg.provider === "manual" ? "Awaiting receipt" : "Automatic"}
               </dd>
+              {Boolean(reg.manualConfirmation?.reference) && <>
+                <dt className="text-muted-foreground">Payment reference</dt>
+                <dd className="break-all font-mono">{String(reg.manualConfirmation?.reference)}</dd>
+              </>}
               <dt className="text-muted-foreground">Internal note</dt>
               <dd className="break-words">{paymentCopy(reg.internalNotes || "—")}</dd>
             </dl>
@@ -564,7 +553,7 @@ export function RegistrationDetail({
               </p>
             </div>
             <dl className="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[max-content_1fr]">
-              <dt className="text-muted-foreground">Gateway status</dt>
+              <dt className="text-muted-foreground">Payment status</dt>
               <dd className="font-medium text-foreground">
                 {paymentCopy(payGateRecord.providerStatus)}
               </dd>
