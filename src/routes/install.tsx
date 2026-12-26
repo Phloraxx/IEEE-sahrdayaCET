@@ -84,7 +84,7 @@ export default function InstallPage() {
                   <Download size={18} aria-hidden="true" />
                   {state !== "ready" && ios
                     ? "Add to Home Screen"
-                    : "Install app"}
+                    : state==="ready"? "Install app" : "Show install steps"}
                 </button>
                 <p className="mt-2 text-center text-xs text-slate-600">
                   {state === "ready"

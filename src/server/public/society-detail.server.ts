@@ -1,3 +1,4 @@
+import { branchTeams } from "@/lib/branch-teams";
 import { buildFileUrl } from "@/lib/records";
 import { isPublicDisplayEvent } from "@/lib/public-event-filter";
 import { publicDataUnavailable } from "./errors.server";
@@ -47,6 +48,7 @@ export interface SocietyPageData {
     batch: string;
     photoUrl: string;
     linkedin: string;
+    portfolio: string;
     instagram: string;
     email: string;
     phone: string;
@@ -117,7 +119,7 @@ export async function fetchSocietyData(slug: string): Promise<SocietyPageData> {
       contactEmail: row.contact_email ?? "",
       contactPhone: row.contact_phone ?? "",
     })),
-    members: members.map((row) => ({
+    members: members.filter(row =>  !branchTeams.has(row.section_id?.trim().toLowerCase() || "")).map((row) => ({
       id: row.id,
       name: row.name ?? "",
       position: row.position ?? "",
@@ -125,6 +127,7 @@ export async function fetchSocietyData(slug: string): Promise<SocietyPageData> {
       batch: row.batch ?? "",
       photoUrl: row.photo ? buildFileUrl("execom", row.id, row.photo) : "",
       linkedin: row.linkedin ?? "",
+      portfolio: row.portfolio ?? "",
       instagram: row.instagram ?? "",
       email: row.email ?? "",
       phone: row.phone ?? "",

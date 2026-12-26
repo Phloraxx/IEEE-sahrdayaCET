@@ -4,6 +4,7 @@ import {
   Download,
   Search,
   BadgeCheck,
+  Users,
   Building2,
   ReceiptText,
   MessageCircle,
@@ -43,9 +44,10 @@ const navItems = [
 
 
 const mobileHelpItems = [
+  { label: "Branch teams", short: "Teams", href: "/teams", Glyph: Users },
   { label: "Contact & support", short: "Contact", href: "/contact", Glyph: MessageCircle },
   { label: "Verify a certificate", short: "Verify", href: "/verify", Glyph: BadgeCheck },
-  { label: "Programme fees", short: "Fees", href: "/pricing", Glyph: ReceiptText },
+  { label: "Workshop & seminar fees", short: "Fees", href: "/pricing", Glyph: ReceiptText },
   { label: "Install website", short: "Install", href: "/install", Glyph: Download },
   { label: "About the branch", short: "About", href: "/about", Glyph: Building2 },
 ] as const;
@@ -150,6 +152,7 @@ export default function Navbar() {
         pathname === "/" && activeSection.includes(item.href.replace("/#", ""))
       );
     }
+    if (item.href === "/societies" && pathname === "/teams") return true;
     if (item.href === "/") return pathname === "/";
     return pathname === item.href || pathname.startsWith(`${item.href}/`);
   };
@@ -161,7 +164,7 @@ export default function Navbar() {
   const isMoreActive =
     pathname === "/flagships" || pathname.startsWith("/flagships/") ||
     pathname.startsWith("/my-events") ||
-    mobileHelpItems.some((item) => pathname === item.href);
+    (pathname !== "/teams" && mobileHelpItems.some((item) => pathname === item.href));
 
   const more = navItems.length;
   const active = isMoreActive ? more : navItems.findIndex(isNavItemActive);

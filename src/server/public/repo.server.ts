@@ -16,6 +16,7 @@
  * mappers and domain rules (lifecycle, pricing, eligibility) untouched.
  */
 
+import { branchTeams } from "@/lib/branch-teams";
 import { query } from "@/lib/db.server";
 import { ttlMemo } from "./cache.server";
 
@@ -337,13 +338,15 @@ export const listExecom = ttlMemo(async function listExecom(): Promise<ExecomRow
 
 /** Batch the visible society profiles. Unassigned core members have no public contact profile. */
 export async function listSocietyTeams() {
-	const result = await query<Pick<ExecomRow, "id" | "society_id" | "section_id" | "name" | "position" | "photo" | "linkedin" | "instagram" | "portfolio" | "email" | "phone">>(
+	const result = await query<Pick<ExecomRow, "id" | "society_id" | "section_id" | "name" | "position" | "photo" | "linkedin" | "instagram" | "portfolio" | "sort_order" | "batch" | "department" | "email" | "phone"> & { slug:string|null; society_name:string|null }>(
 		`SELECT e.id, e.society_id, e.section_id, e.name, e.position, e.photo, e.linkedin, e.instagram, e.portfolio,
+		        s.slug, s.name AS society_name, e.sort_order, e.batch, e.department,
 		        CASE WHEN s.id IS NOT NULL THEN e.email END AS email,
 		        CASE WHEN s.id IS NOT NULL THEN e.phone END AS phone
 		   FROM execom e LEFT JOIN societies s ON s.id = e.society_id AND s.is_hidden = 0
-		  WHERE s.id IS NOT NULL OR (e.society_id IS NULL AND e.section_id = 'core')
+		  WHERE s.id IS NOT NULL OR (e.society_id IS NULL AND lower(trim(e.section_id)) IN (${Array.from(branchTeams, () => "?").join(",")} ))
 		  ORDER BY e.sort_order, e.name`,
+        [...branchTeams.keys()],
 	);
 	return result.rows;
 }

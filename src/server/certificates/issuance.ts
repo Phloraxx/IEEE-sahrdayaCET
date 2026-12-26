@@ -494,6 +494,9 @@ export function batchPayload(batch: BatchRow): Record<string, unknown> {
 		issuedCount: batch.issued_count ?? 0,
 		emailEligibleCount: batch.email_eligible_count ?? 0,
 		missingEmailCount: batch.missing_email_count ?? 0,
+    queuedCount: batch.queued_count ?? 0,
+    sentCount: batch.sent_count ?? 0,
+    failedCount: batch.failed_count ?? 0,
 		issuedAt: batch.issued_at ?? "",
 		note: batch.note ?? "",
 	};

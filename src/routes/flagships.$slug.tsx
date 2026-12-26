@@ -30,7 +30,7 @@ export default function FlagshipStoryPage() {
   return (
     <FlagshipLayout path={`/flagships/${flagship.slug}`}>
       <nav aria-label="Breadcrumb" className="text-xs text-slate-500">
-        <Link to="/flagships" className="inline-flex min-h-11 items-center gap-2 hover:text-ieee-blue"><ArrowLeft className="h-3 w-3" aria-hidden="true" />Flagship Events</Link>
+        <Link to="/events" className="inline-flex min-h-11 items-center gap-2 hover:text-ieee-blue"><ArrowLeft className="h-3 w-3" aria-hidden="true" />Events</Link>
         <span aria-hidden="true" className="mx-3">/</span><span aria-current="page">{flagship.name}</span>
       </nav>
       <header className="mb-8 mt-5 grid gap-6 lg:grid-cols-[1.15fr_1fr] lg:items-end lg:gap-16">

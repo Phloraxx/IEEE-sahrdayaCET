@@ -152,14 +152,6 @@ export function WIEPage({ data }: { data: SocietyPageData }) {
     () => data.members.filter((member) => member.id !== advisor?.id),
     [advisor?.id, data.members],
   );
-  const archiveYears = useMemo(() => {
-    const years = [
-      ...new Set(
-        visibleEvents.map((event) => eventYear(event.date)).filter(Boolean),
-      ),
-    ];
-    return years.sort((a, b) => Number(b) - Number(a)).join(", ") || "Current";
-  }, [visibleEvents]);
 
   const organizationSchema = {
     "@context": "https://schema.org",
@@ -235,9 +227,7 @@ export function WIEPage({ data }: { data: SocietyPageData }) {
                   )}
                   IEEE WIE Sahrdaya
                 </span>
-                <span className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[#625568]">
-                  ACTIVITY ARCHIVE · {archiveYears}
-                </span>
+                <Link to="/societies#wie" className="inline-flex min-h-11 items-center text-sm font-semibold text-[#632572] hover:underline">All societies</Link>
               </motion.div>
 
               <motion.h1

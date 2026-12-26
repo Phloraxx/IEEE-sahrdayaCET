@@ -7,7 +7,9 @@ import { personInitials } from "@/lib/society-presentation";
 import { buildSrcSet } from "@/lib/image-srcset";
 import type { loader } from "@/routes/societies";
 
-type Members = Awaited<ReturnType<typeof loader>>[number]["members"];
+type Members = Awaited<
+  ReturnType<typeof loader>
+>["chapters"][number]["members"];
 export function MemberCard({
   member: m,
   core = false,

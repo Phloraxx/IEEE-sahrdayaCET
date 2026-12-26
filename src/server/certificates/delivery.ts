@@ -188,7 +188,7 @@ async function loadBatch(batchId: string): Promise<BatchRow | null> {
 
 async function outboxRows(batchId: string): Promise<OutboxRow[]> {
 	const result = await query<OutboxRow>(
-		`SELECT * FROM notification_outbox WHERE certificate_batch_id = ?`,
+		`SELECT * FROM notification_outbox WHERE certificate_batch_id = ? ORDER BY updated_at, id`,
 		[batchId],
 	);
 	return result.rows;
@@ -247,13 +247,15 @@ export async function deliveryPayload(batchId: string) {
 	for (const row of rows) byStatus[row.status] = (byStatus[row.status] ?? 0) + 1;
 
 	const recipients = await query<{
-		id: string;
+    verification_token:string; certificate_type:string; template_id:string; revoked_at:string;
+    revocation_reason:string; supersedes:string; superseded_by:string;
+    id: string;
 		recipient_name_snapshot: string | null;
 		recipient_email_snapshot: string | null;
 		credential_id: string | null;
 		status: string | null;
 	}>(
-		`SELECT id, recipient_name_snapshot, recipient_email_snapshot, credential_id, status
+		`SELECT id, recipient_name_snapshot, recipient_email_snapshot, credential_id, status, verification_token, certificate_type, template_id, revoked_at, revocation_reason, supersedes, superseded_by
 		   FROM certificates WHERE batch_id = ? ORDER BY credential_id`,
 		[batchId],
 	);
@@ -278,11 +280,17 @@ export async function deliveryPayload(batchId: string) {
 			const outbox = outboxByCertificate.get(row.id);
 			return {
 				certificateId: row.id,
-				name: row.recipient_name_snapshot ?? "",
-				email: row.recipient_email_snapshot ?? "",
+				recipientName: row.recipient_name_snapshot ?? "",
+        recipientEmail: row.recipient_email_snapshot ?? "",
+        certificateType: row.certificate_type ?? '',
+        templateId:row.template_id,
+        revokedAt:row.revoked_at ?? '', revocationReason:row.revocation_reason ?? '',
+        supersedesId:row.supersedes ?? '', supersededById:row.superseded_by ?? '',
+        verificationUrl:row.verification_token ? `/c/${encodeURIComponent(row.verification_token)}` : `/verify?id=${encodeURIComponent(row.credential_id ?? '')}`,
+        sentAt:outbox?.sent_at ?? '',
 				credentialId: row.credential_id ?? "",
 				certificateStatus: row.status ?? "active",
-				deliveryStatus: outbox?.status ?? "not_queued",
+				deliveryStatus: outbox?.status ?? (row.status !== "active" ? "not_active" : row.recipient_email_snapshot?.trim() ? "not_queued" : "missing_email"),
 				attempts: outbox?.attempts ?? 0,
 				lastError: outbox?.last_error ?? "",
 			};

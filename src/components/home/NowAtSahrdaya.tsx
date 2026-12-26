@@ -49,7 +49,7 @@ export function NowAtSahrdaya({ events, societies, upcomingCount, pastCount, soc
   const stats = [
     ["Societies", "Societies", societyCount],
     ["Events held", "Events held", pastCount],
-    ["Execom roster", "Execom", execomCount],
+    ["Team members", "Team", execomCount],
   ] as const;
 
   return (
@@ -57,9 +57,8 @@ export function NowAtSahrdaya({ events, societies, upcomingCount, pastCount, soc
       <div className="mx-auto max-w-[1320px] px-5 sm:px-6 lg:px-10">
         <HomeSectionHeading
           label="Now at Sahrdaya"
-          title={<>What&apos;s happening <span className="text-ieee-blue">right now.</span></>}
-          description={<p className="text-pretty text-gray-700">Faculty-guided technical learning at Sahrdaya College of Engineering and Technology, Kodakara. Explore workshops, seminars and hands-on learning opportunities.</p>}
-          action={<Link to="/events" className="group inline-flex min-h-11 items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-gray-700 transition hover:text-ieee-blue">View programme <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" /></Link>}
+          title={lead ? <>Coming <span className="text-ieee-blue">up.</span></> : <>Around the <span className="text-ieee-blue">branch.</span></>}
+          action={<Link to="/events" className="group inline-flex min-h-11 items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-gray-700 transition hover:text-ieee-blue">Browse all events <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" /></Link>}
         />
 
         {lead ? (

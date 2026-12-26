@@ -13,11 +13,12 @@ import {
 } from "lucide-react";
 
 import type { RegistrationPaymentSession } from "@/lib/data/payment.client";
-import { formatDate, formatDateTime } from "@/lib/dates";
+import { formatEventTime, formatDate, formatDateTime } from "@/lib/dates";
 import { MOTION_DURATION, MOTION_EASE } from "@/lib/motion";
 
 export function formatCountdown(seconds: number): string {
   const safe = Math.max(0, Math.floor(seconds));
+  if(safe>=3600)return `${Math.floor(safe/3600)}h ${String(Math.floor(safe/60)%60).padStart(2,"0")}m`;
   return `${String(Math.floor(safe / 60)).padStart(2, "0")}:${String(safe % 60).padStart(2, "0")}`;
 }
 
@@ -116,7 +117,7 @@ export function EventVisual({
       <div className="grid grid-cols-2 gap-6 border-t border-black/10 pt-6 text-sm">
         <div>
           <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-black/58">Date</p>
-          <p className="mt-2 font-semibold">{event?.date ? formatDate(event.date) : "—"}</p>{event?.timeTbc && <p className="mt-1 text-xs font-medium text-[#00629B]">Time to be confirmed</p>}
+          <p className="mt-2 font-semibold">{event?.date ? `${formatDate(event.date)}${event.timeTbc ? "" : ` · ${formatEventTime(event.date)} IST`}` : "—"}</p>{event?.timeTbc && <p className="mt-1 text-xs font-medium text-[#00629B]">Time to be confirmed</p>}
         </div>
         <div>
           <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-black/58">Venue</p>

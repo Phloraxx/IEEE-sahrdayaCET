@@ -1,5 +1,6 @@
 import { publicMeta } from "@/lib/public-meta";
-import { useLoaderData } from "react-router";
+import { branchTeams, isBranch } from "@/lib/branch-teams";
+import { Navigate, useLoaderData, useLocation } from "react-router";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import SocietiesClient from "@/features/societies/SocietiesClient";
 import { publicDataUnavailable } from "@/server/public/errors.server";
@@ -42,30 +43,17 @@ export async function loader() {
     ),
   ]);
   const now = Date.now();
-  const profile = societies.find((s) =>
-    ["ieee-student-branch", "ieee-sb"].includes(s.slug),
-  );
-  // The main branch profile may be hidden while its independent teams are public.
-  const branch: (typeof societies)[number] | undefined =
-    profile ??
-    (roster.some((row) => !row.society_id)
-      ? { id: "branch-teams", slug: "branch-teams", name: "Student Branch" }
-      : undefined);
-  const ordered = branch
-    ? [branch, ...societies.filter((s) => s !== branch)]
-    : societies;
-  return ordered.map((society) => ({
+  const isTeamMember = (row: (typeof roster)[number]) =>
+    !row.slug || isBranch(row.slug) || branchTeams.has(row.section_id?.trim().toLowerCase() || "");
+  const branchAnchors = roster.filter(isTeamMember).map(row => `#member-${encodeURIComponent(row.id)}`);
+  const chapters = societies.filter(s => !isBranch(s.slug)).map((society) => ({
     ...society,
     bio: undefined,
     summary: chapterSummary(society.bio),
-    core: society === branch,
-    anchor: society === branch ? "core-team" : society.slug,
+    core: false,
+    anchor: society.slug,
     members: roster
-      .filter((row) =>
-        society === branch
-          ? row.section_id === "core"
-          : row.society_id === society.id && row.section_id !== "core",
-      )
+      .filter(row => row.society_id === society.id && !isTeamMember(row))
       .map(
         ({
           id,
@@ -103,9 +91,12 @@ export async function loader() {
           (a.past ? -1 : 1) * a.date.localeCompare(b.date),
       ),
   }));
+  return { chapters, branchAnchors };
 }
 export default function SocietiesPage() {
-  const chapters = useLoaderData<typeof loader>();
+  const { chapters, branchAnchors } = useLoaderData<typeof loader>();
+  const { hash } = useLocation();
+  if (hash === "#core-team" || branchAnchors.includes(hash)) return <Navigate replace to={`/teams${hash}`} />;
   return (
     <>
       <CanonicalLink path="/societies" />

@@ -33,7 +33,7 @@ export default function FlagshipEditionPage() {
   return (
     <FlagshipLayout path={href}>
       <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-x-3 text-xs text-slate-500">
-        <Link to="/infinia" className={flagshipLinkClass}><ArrowLeft className="h-3 w-3" aria-hidden="true" />Infinia showcase</Link>
+        <Link to="/events" className={flagshipLinkClass}><ArrowLeft className="h-3 w-3" aria-hidden="true" />Events</Link>
         <span aria-hidden="true">/</span><Link to={`/flagships/${flagship.slug}`} className={flagshipLinkClass}>{flagship.name}</Link>
         <span aria-hidden="true">/</span><span aria-current="page">{edition.year}</span>
       </nav>

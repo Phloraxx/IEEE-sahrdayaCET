@@ -71,7 +71,7 @@ describe("WIE society page architecture", () => {
   it("does not publish an unsupported affinity-group code", () => {
     const page = read("src/features/societies/wie/WIEPage.tsx");
     expect(page).not.toContain("SBA65601");
-    expect(page).toContain("ACTIVITY ARCHIVE · {archiveYears}");
+    expect(page).toContain('to="/societies#wie"');
   });
 
   it("does not render the old society banner", () => {

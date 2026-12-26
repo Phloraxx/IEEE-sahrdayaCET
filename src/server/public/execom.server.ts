@@ -1,23 +1,21 @@
-import { buildFileUrl } from "@/lib/records";
-import { listExecom } from "./repo.server";
+import { directoryMembers } from "./team-directory.server";
 import type { ExecomMemberDoc } from "@/types/execom";
 
 export async function fetchExecomData(): Promise<ExecomMemberDoc[]> {
-  const rows = await listExecom();
-
-  return rows.map((row, index) => ({
+  const members = await directoryMembers();
+  return members.map((row, index) => ({
     id: row.id,
-    order: Number(row.sort_order) || 0,
-    slNo: Number(row.sort_order) || index + 1,
-    name: String(row.name || ""),
-    department: String(row.department || ""),
-    semester: String(row.batch || ""),
-    position: String(row.position || ""),
-    section: String(row.section || ""),
-    sectionId: String(row.section_id || ""),
-    photoUrl: row.photo ? buildFileUrl("execom", row.id, String(row.photo)) : "",
-    linkedin: row.linkedin ? String(row.linkedin) : undefined,
-    instagram: row.instagram ? String(row.instagram) : undefined,
-    portfolio: row.portfolio ? String(row.portfolio) : undefined,
+    name: row.name,
+    order: row.order,
+    slNo: row.order || index + 1,
+    department: row.department,
+    semester: row.semester,
+    position: row.position,
+    section: row.group,
+    sectionId: row.sectionId,
+    photoUrl: row.photoUrl,
+    linkedin: row.linkedin || undefined,
+    instagram: row.instagram || undefined,
+    portfolio: row.portfolio || undefined,
   }));
 }

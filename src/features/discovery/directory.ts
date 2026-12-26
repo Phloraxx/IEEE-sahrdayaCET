@@ -76,10 +76,10 @@ export const commands: Destination[] = [
     aliases: "pwa application home screen offline",
   },
   {
-    title: "ExeCom · Core team",
-    href: "/societies#core-team",
+    title: "Branch teams",
+    href: "/teams",
     section: "Branch",
-    aliases: "student leadership executive committee team",
+    aliases: "student leadership executive committee execom core team tech design media documentation content epd qrt",
   },
   { title: "Flagships", href: "/flagships", section: "Programme" },
   { title: "Fees and pricing", href: "/pricing", section: "Help" },
