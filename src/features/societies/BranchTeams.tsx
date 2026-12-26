@@ -1,7 +1,8 @@
-import { type CSSProperties, useRef } from "react";
+import { type CSSProperties, type PropsWithChildren, useRef } from "react";
 import {
   motion,
   useScroll,
+  useSpring,
   useTransform,
   useReducedMotion,
 } from "framer-motion";
@@ -36,6 +37,35 @@ const labels: Record<string, string> = {
 };
 const colour = (id: string) => colours[id] ?? "#102a52";
 
+// Keep Motion out of the shared Societies page bundle.
+function TeamOrbit({ children }: PropsWithChildren) {
+  const reduced = useReducedMotion();
+  const swivel = useSpring(0, { stiffness: 74, damping: 16 });
+  const spread = useSpring(1, { stiffness: 94, damping: 15 });
+  return (
+    <g
+      onPointerMove={
+        !reduced
+          ? (event) => {
+              if (event.pointerType !== "mouse") return;
+              const box = event.currentTarget.getBoundingClientRect();
+              const x = (event.clientX - box.left) / box.width - 0.5;
+              const y = (event.clientY - box.top) / box.height - 0.5;
+              swivel.set(62 * x);
+              spread.set(1.045 - Math.hypot(x, y) * 0.16);
+            }
+          : undefined
+      }
+      onPointerLeave={() => {
+        swivel.set(0);
+        spread.set(1);
+      }}
+    >
+      <circle r="265" fill="transparent" />
+      <motion.g style={{ rotate: swivel, scale: spread }}>{children}</motion.g>
+    </g>
+  );
+}
 function Film({ groups }: { groups: Groups }) {
   const photos = groups
     .flatMap((g) => g.members)
@@ -152,6 +182,7 @@ export function Teams({ groups }: { groups: Groups }) {
   return (
     <Gallery
       teams
+      OrbitFrame={TeamOrbit}
       firstColour={colour(groups[0]?.id ?? "")}
       strip={<Film groups={groups} />}
       chapters={groups.map((g) => ({

@@ -5,6 +5,8 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type ComponentType,
+  type PropsWithChildren,
   type CSSProperties,
 } from "react";
 import { Link, useLocation } from "react-router";
@@ -76,6 +78,7 @@ type GalleryProps = {
   chapters: { anchor: string; name: string; label: string }[];
   firstColour: string;
   teams?: boolean;
+  OrbitFrame?: ComponentType<PropsWithChildren>;
   strip: ReactNode;
   children: ReactNode;
 };
@@ -83,6 +86,7 @@ type GalleryProps = {
 export function Gallery({
   chapters,
   teams = false,
+  OrbitFrame,
   firstColour,
   strip,
   children,
@@ -305,7 +309,11 @@ export function Gallery({
         )}
         <header id="overview">
           <div className="sb-stage">
-            <ChapterOrbit labels={chapters.map((c) => c.label)} woven={teams} />
+            <ChapterOrbit
+              labels={chapters.map((c) => c.label)}
+              woven={teams}
+              Frame={OrbitFrame}
+            />
             <div className="sb-heading">
               <p>IEEE Sahrdaya</p>
               <h1>

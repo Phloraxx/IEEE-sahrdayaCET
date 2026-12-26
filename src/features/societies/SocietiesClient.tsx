@@ -1,7 +1,7 @@
 import { type CSSProperties } from "react";
 import { Link } from "react-router";
 import { SocietyStrip, logoSrc } from "@/components/SocietyStrip";
-import { CoreTeam, MemberCard } from "./Team";
+import { MemberCard } from "./Team";
 import type { loader } from "@/routes/societies";
 import { Gallery } from "./Gallery";
 
@@ -78,15 +78,11 @@ function Chapter({ chapter: c }: { chapter: Chapters[number] }) {
           </h3>
         )}
         {c.members.length ? (
-          c.core ? (
-            <CoreTeam members={c.members} />
-          ) : (
-            <div className="sb-roster">
-              {c.members.map((m) => (
-                <MemberCard key={m.id} member={m} />
-              ))}
-            </div>
-          )
+          <div className="sb-roster">
+            {c.members.map((m) => (
+              <MemberCard key={m.id} member={m} />
+            ))}
+          </div>
         ) : (
           <p>Committee details are not published yet.</p>
         )}
