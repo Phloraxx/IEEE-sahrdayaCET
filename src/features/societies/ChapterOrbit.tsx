@@ -1,5 +1,9 @@
-import { memo } from "react";
-import { motion, useReducedMotion, useSpring } from "framer-motion";
+import {
+  Fragment,
+  memo,
+  type ComponentType,
+  type PropsWithChildren,
+} from "react";
 
 // Whole units keep the 132 decorative paths compact in SSR and match on hydration.
 function polar(angle: number, radius: number) {
@@ -27,46 +31,21 @@ const lace = threads.map(({ x, y }, i) => {
 export const ChapterOrbit = memo(function ChapterOrbit({
   labels,
   woven = false,
+  Frame = Fragment,
 }: {
   labels: string[];
   woven?: boolean;
+  Frame?: ComponentType<PropsWithChildren>;
 }) {
-  const reduced = useReducedMotion();
-  const swivel = useSpring(0, { stiffness: 74, damping: 16 });
-  const spread = useSpring(1, { stiffness: 94, damping: 15 });
   return (
-    <svg
-      className="sb-orbit"
-      viewBox="-320 -320 640 640"
-      aria-hidden="true"
-      onPointerMove={
-        woven && !reduced
-          ? (event) => {
-              if (event.pointerType !== "mouse") return;
-              const box = event.currentTarget.getBoundingClientRect();
-              const x = (event.clientX - box.left) / box.width - 0.5;
-              const y = (event.clientY - box.top) / box.height - 0.5;
-              swivel.set(62 * x);
-              spread.set(1.045 - Math.hypot(x, y) * 0.16);
-            }
-          : undefined
-      }
-      onPointerLeave={
-        woven
-          ? () => {
-              swivel.set(0);
-              spread.set(1);
-            }
-          : undefined
-      }
-    >
+    <svg className="sb-orbit" viewBox="-320 -320 640 640" aria-hidden="true">
       <defs>
         <radialGradient id="sb-light">
           <stop stopColor="white" stopOpacity=".86" />
           <stop offset="1" stopColor="#99efff" stopOpacity="0" />
         </radialGradient>
       </defs>
-      <motion.g style={{ rotate: swivel, scale: spread }}>
+      <Frame>
         <g className="sb-fibres">
           {threads.map(({ d, x, y }, i) => (
             <g key={i}>
@@ -92,7 +71,7 @@ export const ChapterOrbit = memo(function ChapterOrbit({
             </g>
           ))}
         </g>
-      </motion.g>
+      </Frame>
       {woven && (
         <g className="sb-halo" fill="none" stroke="#9ddaff" strokeWidth=".9">
           <circle r="68" strokeDasharray="1 5" />

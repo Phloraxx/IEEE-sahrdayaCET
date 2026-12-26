@@ -1,8 +1,7 @@
-import { useLocation } from "react-router";
 import { Portrait } from "./Portrait";
 import { Mail, Phone, Globe2 } from "lucide-react";
 import { Instagram, Linkedin } from "@/components/icons";
-import { DragCarousel } from "@/components/Execom";
+
 import { personInitials } from "@/lib/society-presentation";
 import { buildSrcSet } from "@/lib/image-srcset";
 import type { loader } from "@/routes/societies";
@@ -93,28 +92,5 @@ export function MemberCard({
         {!core && m.position}
       </figcaption>
     </figure>
-  );
-}
-export function CoreTeam({ members }: { members: Members }) {
-  const { hash } = useLocation();
-  // A permalink should not move out of view with the auto-scrolling carousel.
-  if (members.some((m) => hash === `#member-${encodeURIComponent(m.id)}`))
-    return (
-      <div className="sb-roster sb-linked-team">
-        {members.map((m) => (
-          <MemberCard member={m} key={m.id} core />
-        ))}
-      </div>
-    );
-  return (
-    <div className="sb-roster">
-      <DragCarousel
-        members={members}
-        controls={false}
-        renderCard={(member, _, duplicate) => (
-          <MemberCard member={member} core duplicate={duplicate} />
-        )}
-      />
-    </div>
   );
 }
