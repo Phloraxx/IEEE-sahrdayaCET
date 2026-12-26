@@ -472,33 +472,38 @@ test.describe("Infinia showcase and independent Altair archive", () => {
   });
 });
 
-test("homepage uses the festival silhouette in dark purple without changing the festival page", async ({page})=>{
+test("homepage keeps the illustrated festival site link distinct from registration and account actions", async ({page})=>{
   await page.emulateMedia({reducedMotion:"reduce"});
-  const style = (selector:string)=>page.locator(selector).evaluate(el=>{
-    const css=getComputedStyle(el);
-    return [css.fontFamily,css.fontWeight,css.fontSize,css.clipPath,css.gap,css.paddingInline,el.querySelector('path')?.getAttribute('d')];
-  });
-  await page.goto('/');
-  const cta=page.locator('.festival-action');
-  await expect(cta).toHaveAttribute('href','/infinia');
-  for(const [width,height] of [[320,568],[390,844],[430,932],[768,1024],[1440,960]] as const){
-    await page.setViewportSize({width,height});
-    await expect(cta).toBeInViewport({ratio:1});
+  const site = page.getByRole("link", {name:"Explore INFINIA 3.0", exact:true});
+  const next = page.locator(".festival-home-next");
+  for (const action of [
+    {label:"Register for INFINIA", href:"/register/synthetic"},
+    {label:"Complete payment", href:"/my-infinia"},
+    {label:"Show my ticket", href:"/my-infinia"},
+    {label:"Explore INFINIA 3.0", href:"/infinia"},
+  ]) {
+    await page.route("**/api/session?festival=3", route=>route.fulfill({json:{owner:"unauthenticated",action,mode:"registration"}}),{times:1});
+    await page.goto("/");
+    await expect(site).toHaveAttribute("href","/infinia");
+    await expect(site.locator(".festival-home-logo")).toBeVisible();
+    if (action.href==="/infinia") { await expect(next).toHaveCount(0); continue; }
+    await expect(next).toHaveAccessibleName(action.label);
+    await expect(next).toHaveAttribute("href",action.href);
+    for(const [width,height] of [[320,568],[390,844],[430,932],[568,320],[844,390],[768,1024],[1440,960]] as const){
+      await page.setViewportSize({width,height});
+      await expect(site).toBeInViewport({ratio:1});
+      await expect(next).toBeInViewport({ratio:1});
+    }
   }
-  await expect(cta).toHaveCSS('background-color','rgb(87, 49, 166)');
-  await expect(cta).toHaveCSS('color','rgb(255, 255, 255)');
-  await expect(cta).toHaveCSS('min-height','48px');
-  await expect(cta.locator('svg')).toHaveCSS('rotate','-90deg');
-  const before=await style('.festival-action');
-  await cta.hover();
-  await expect(cta).toHaveCSS('background-color','rgb(65, 33, 126)');
-  const hovered=await style('.festival-action');
-  await cta.click(); await page.mouse.move(0,0); await page.keyboard.press('Escape');
-  await expect(page.locator('#start .go')).toBeAttached();
-  await expect(page.locator('#start .go')).toHaveCSS('background-color','rgb(214, 195, 255)');
-  await expect.poll(()=>style('#start .go')).toEqual(before);
-  await page.locator('#start .go').hover();
-  await expect.poll(()=>style('#start .go')).toEqual(hovered);
+  await expect(site).toHaveCSS('background-color','rgb(87, 49, 166)');
+  await expect(site).toHaveCSS('color','rgb(255, 255, 255)');
+  await expect(site).toHaveCSS('min-height','48px');
+  await expect(site.locator('svg')).toHaveCSS('rotate','-90deg');
+  await site.hover();
+  await expect(site).toHaveCSS('background-color','rgb(65, 33, 126)');
+  await site.click();
+  await expect(page).toHaveURL(/\/infinia$/);
+  await expect(page.locator('#start .go')).toHaveText("Explore the fest");
   await expect(page.getByText('Festival updates',{exact:true})).toHaveCount(0);
   await expect(page.locator('#festival-news')).toHaveCount(0);
 });

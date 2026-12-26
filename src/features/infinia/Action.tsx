@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import "./pixel-action.css";
+import { ArrowUpRight } from "lucide-react";
 import { Link } from "react-router";
 import { useAuth } from "@/lib/auth-context";
 import { explore, type Mode } from "@/lib/festival";
@@ -73,14 +74,30 @@ export function useFestival(guide = false) {
 export function FestivalAction() {
   const { action, mode } = useFestival();
   if (mode === "archived") return null;
+  const siteOnly = action.href === explore.href;
   return (
-    <div className="relative z-10 -mt-3 max-w-full text-center [@media(max-height:480px)]:hidden">
+    <div className="festival-home-links">
       <Link
-        to={action.href}
+        to={explore.href}
         className="festival-action festival-action-home"
-        aria-label={action.label}
+        aria-label={explore.label}
+        viewTransition
       >
-        {action.label.split(" • ")[0]}
+        <img
+          className="festival-home-pip"
+          src="/media/infinia/3/pip.png"
+          width="28"
+          height="37"
+          alt=""
+        />
+        <span>Explore</span>
+        <img
+          className="festival-home-logo"
+          src="/media/infinia/3/wordmark.svg"
+          width="150"
+          height="18"
+          alt="INFINIA 3.0"
+        />
         <svg viewBox="0 0 12 12" aria-hidden="true">
           <path
             d="M5 0h2v8h2V6h2v2H9v2H7v2H5v-2H3V8H1V6h2v2h2Z"
@@ -88,6 +105,20 @@ export function FestivalAction() {
           />
         </svg>
       </Link>
+      {!siteOnly ? (
+        <Link
+          className="festival-home-next"
+          to={action.href}
+          aria-label={action.label}
+        >
+          {action.label.split(" • ")[0]}
+          <ArrowUpRight size={17} aria-hidden="true" />
+        </Link>
+      ) : action.label !== explore.label ? (
+        <span className="festival-home-note">
+          {action.label.split(" • ")[0]}
+        </span>
+      ) : null}
     </div>
   );
 }
