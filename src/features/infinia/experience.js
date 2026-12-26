@@ -1102,7 +1102,7 @@ export function mountFestival(host, signal) {
       }
     }
     rect(0, 0, 1080, 1920, white);
-    let logo = $("header img");
+    let logo = $(".festivalMark");
     if (logo.complete && logo.naturalWidth) {
       c.save();
       c.drawImage(logo, 68, 65, 322, (322 * logo.naturalHeight) / logo.naturalWidth);

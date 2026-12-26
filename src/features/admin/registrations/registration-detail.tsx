@@ -196,8 +196,24 @@ export function RegistrationDetail({
   onCommand,
   onResend,
 }: RegistrationDetailProps) {
-  const answers = Object.entries(reg.formResponses??{}).filter(([key,value])=>
-    value!=="" && value!=null && !["email","name","phone","programmeCode","semester","ieeeMembershipId","isIeeeMember","quotePaise","termsRevision"].includes(key) && !(key==="workshop"&&reg.editor?.assigned) && !(key==="branch"&&reg.programmeCode&&reg.programmeCode!=="OTHER"));
+  const answers = Object.entries(reg.formResponses ?? {}).filter(
+    ([key, value]) =>
+      value !== "" &&
+      value != null &&
+      ![
+        "email",
+        "name",
+        "phone",
+        "programmeCode",
+        "semester",
+        "ieeeMembershipId",
+        "isIeeeMember",
+        "quotePaise",
+        "termsRevision",
+      ].includes(key) &&
+      !(key === "workshop" && reg.editor?.assigned) &&
+      !(key === "branch" && reg.programmeCode && reg.programmeCode !== "OTHER"),
+  );
   const canViewFinance =
     permissions.viewFinance &&
     Boolean(
@@ -323,6 +339,39 @@ export function RegistrationDetail({
                 </Link>
               </Button>
             )}
+          {canManage &&
+            !reg.checkedIn &&
+            reg.registrationStatus !== "cancelled" &&
+            reg.paymentStatus !== "refunded" &&
+            (reg.paymentStatus !== "paid" ||
+              (reg.editor && reg.registrationStatus === "confirmed")) && (
+              <ConfirmButton
+                label="Cancel registration"
+                variant="destructive"
+                disabled={pending}
+                confirmMessage={`Release ${reg.userName}’s seat and disable their ticket?${reg.paymentStatus === "paid" ? " The payment stays recorded. This does not issue a refund." : ""}`}
+                onConfirm={() => {
+                  onCommand(
+                    reg.paymentStatus === "paid" ? "cancel-paid" : "cancel",
+                  );
+                  return true;
+                }}
+              />
+            )}
+          {canManage &&
+            reg.editor &&
+            reg.registrationStatus === "cancelled" &&
+            ["paid", "not_required"].includes(reg.paymentStatus ?? "") && (
+              <ConfirmButton
+                label="Restore registration"
+                disabled={pending}
+                confirmMessage={`Confirm ${reg.userName} again if a seat is available? No new payment will be taken.`}
+                onConfirm={() => {
+                  onCommand("restore");
+                  return true;
+                }}
+              />
+            )}
           <Button variant="outline" asChild>
             <Link to={`/admin/events/${reg.eventId}`}>
               Event workspace <ArrowUpRight size={15} />
@@ -330,7 +379,9 @@ export function RegistrationDetail({
           </Button>
         </div>
       </section>
-      {reg.editor&&<AttendeeEditor key={`${reg.id}:${reg.updatedAt}`} reg={reg}/>}
+      {reg.editor && (
+        <AttendeeEditor key={`${reg.id}:${reg.updatedAt}`} reg={reg} />
+      )}
       <dl className="pass-facts">
         <div>
           <dt>Status</dt>
@@ -373,7 +424,9 @@ export function RegistrationDetail({
                 [
                   [
                     "ticket",
-                    reg.editor?.festival&&notifications.receiptAvailable?"Pass & PDF receipt":"Ticket email",
+                    reg.editor?.festival && notifications.receiptAvailable
+                      ? "Pass & PDF receipt"
+                      : "Ticket email",
                     notifications.notifications.ticket,
                     notifications.ticketAvailable,
                     Send,
@@ -389,7 +442,9 @@ export function RegistrationDetail({
               )
                 .filter(
                   ([kind, , state, available]) =>
-                    kind === "ticket" || state || (available&&!reg.editor?.festival),
+                    kind === "ticket" ||
+                    state ||
+                    (available && !reg.editor?.festival),
                 )
                 .map(([kind, label, state, available, Icon]) => (
                   <div key={kind} className="rounded-xl bg-muted p-3">
@@ -417,7 +472,11 @@ export function RegistrationDetail({
                           variant="outline"
                           type="button"
                           onClick={() => onResend(kind as "ticket" | "receipt")}
-                          disabled={pending||state?.status==="pending"||state?.status==="sending"}
+                          disabled={
+                            pending ||
+                            state?.status === "pending" ||
+                            state?.status === "sending"
+                          }
                           className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold hover:bg-muted disabled:opacity-50"
                         >
                           Resend
@@ -444,7 +503,7 @@ export function RegistrationDetail({
           <dl className="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[max-content_1fr]">
             <dt className="text-muted-foreground">Programme</dt>
             <dd className="font-medium">
-              {programmeLabel(reg.programmeCode)||reg.programme||"—"}
+              {programmeLabel(reg.programmeCode) || reg.programme || "—"}
             </dd>
             <dt className="text-muted-foreground">Semester</dt>
             <dd className="font-medium">
@@ -592,42 +651,28 @@ export function RegistrationDetail({
 
       {/* Form responses */}
       {answers.length > 0 && (
-          <Card>
-            <CardContent className="p-0">
-              <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
-                Form responses
-              </p>
-              <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-                {answers.map(([k, v]) => (
-                  <Fragment key={k}>
-                    <dt className="text-muted-foreground capitalize">{k==="referralCode"?"Referral code":k}</dt>
-                    <dd className="text-foreground break-words">
-                      {typeof v === "string" || typeof v === "number"
-                        ? String(v)
-                        : JSON.stringify(v)}
-                    </dd>
-                  </Fragment>
-                ))}
-              </dl>
-            </CardContent>
-          </Card>
-        )}
-      {canManage &&
-        reg.registrationStatus !== "cancelled" &&
-        reg.paymentStatus !== "paid" &&
-        reg.paymentStatus !== "refunded" &&
-        !reg.checkedIn && (
-          <ConfirmButton
-            label="Cancel registration"
-            confirmMessage={`Cancel ${reg.userName}’s seat at ${reg.eventTitle}? Their ticket will no longer admit them.`}
-            variant="destructive"
-            onConfirm={() => {
-              onCommand("cancel");
-              return true;
-            }}
-            disabled={pending}
-          />
-        )}
+        <Card>
+          <CardContent className="p-0">
+            <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
+              Form responses
+            </p>
+            <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+              {answers.map(([k, v]) => (
+                <Fragment key={k}>
+                  <dt className="text-muted-foreground capitalize">
+                    {k === "referralCode" ? "Referral code" : k}
+                  </dt>
+                  <dd className="text-foreground break-words">
+                    {typeof v === "string" || typeof v === "number"
+                      ? String(v)
+                      : JSON.stringify(v)}
+                  </dd>
+                </Fragment>
+              ))}
+            </dl>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

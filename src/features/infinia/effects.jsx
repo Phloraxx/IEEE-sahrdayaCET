@@ -82,7 +82,7 @@ export function effects({
       </div>
     );
   }
-  const labels = Array.from(host.querySelectorAll("#start nav a,footer nav a")).map((link) => [
+  const labels = Array.from(host.querySelectorAll("#start nav a:not([data-pass]),footer nav a")).map((link) => [
     link,
     link.textContent,
   ]);

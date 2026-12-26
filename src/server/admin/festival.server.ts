@@ -170,7 +170,33 @@ export async function editFestival(
         const on = value("enable") === "yes";
         const { event } = await readiness(before, now);
         if (!event || event.is_deleted) reject("Event unavailable.");
-        if (key === "entry" || key === "waitlist") {
+        if (key === "scanners") {
+          const sessions = (await tracks(edition)).filter((t) => t.released);
+          if (!sessions.length) reject("Set up workshops first.");
+          if (on && (!event.check_in_enabled || event.status !== "published"))
+            reject("Enable event entry first.");
+          if (
+            on &&
+            (
+              await query(
+                "SELECT 1 FROM events WHERE id=? AND attendance_qualification_locked=1",
+                [event.id],
+              )
+            ).rows.length
+          )
+            reject("Attendance has been locked.");
+          const active = sessions.filter(
+            (s) => s.attendance_enabled && s.check_in_enabled,
+          ).length;
+          if (active === (on ? sessions.length : 0))
+            reject("Scanner settings changed. Refresh the desk.");
+          prior = { key, active };
+          await query(
+            `UPDATE event_sessions SET check_in_enabled=?,attendance_enabled=CASE WHEN ?=1 THEN 1 ELSE attendance_enabled END WHERE event_id=? AND id IN (SELECT session_id FROM festival_tracks WHERE edition=? AND released=1)`,
+            [Number(on), Number(on), event.id, edition],
+          );
+          note = "Workshop scanners";
+        } else if (key === "entry" || key === "waitlist") {
           const entry = key === "entry";
           if (on && event.status !== "published")
             reject("Publish the event first.");
@@ -234,6 +260,14 @@ export async function editFestival(
       }
       case "sales": {
         const enable = value("enable") === "yes";
+        // A closed event gate must not prevent its own re-opening. Validate all
+        // other prerequisites in this transaction before committing either flag.
+        if (!["yes", "no"].includes(value("enable")))
+          reject("Choose on or off.");
+        await query(
+          "UPDATE events SET registration_open=? WHERE id=? AND registration_mode='internal' AND status='published' AND is_deleted=0",
+          [Number(enable), before.event_id],
+        );
         const { missing } = await readiness(before, now);
         if (enable && missing.length) reject(missing.join(" · "));
         await query("UPDATE festival_editions SET sales_enabled=? WHERE id=?", [

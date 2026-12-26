@@ -220,7 +220,26 @@ try {
   );
   await toggle("entry", true);
   assert.equal((await dashboard()).event.check_in_enabled, 1);
+  await edit("sales", { enable: "no" });
+  assert.equal((await dashboard()).event.registration_open, 0);
+  assert.equal((await dashboard()).open, false);
+  await edit("sales", { enable: "yes" });
+  assert.equal((await dashboard()).event.registration_open, 1);
+  assert.equal((await dashboard()).open, true);
+  await toggle("scanners", true);
+  assert.equal(
+    (await dashboard()).tracks.filter(
+      (t) => t.attendance_enabled && t.check_in_enabled,
+    ).length,
+    6,
+  );
+  await toggle("scanners", false);
+  assert.equal(
+    (await dashboard()).tracks.filter((t) => t.check_in_enabled).length,
+    0,
+  );
   await toggle("entry", false);
+  await assert.rejects(toggle("scanners", true));
   const noChoice = input(0);
   delete noChoice.formResponses.workshop;
   assert(!(await createRegistration(noChoice)).ok);
@@ -403,6 +422,24 @@ try {
       member.id,
     );
     const regId = repeat.registrationId;
+    const { runRegistrationCommand: command } =
+      await import("../src/server/admin/operations-commands.ts");
+    await assert.rejects(
+      command({ id: "u0", role: "user" }, regId, { action: "cancel-paid" }),
+      { code: "FORBIDDEN" },
+    );
+    const initial = (await getRegistration(admin, regId)).registration;
+    await command(admin, regId, { action: "cancel-paid" });
+    const cancelled = (await getRegistration(admin, regId)).registration;
+    assert.equal(cancelled.registrationStatus, "cancelled");
+    assert.equal(cancelled.paymentStatus, "paid");
+    assert.equal((await dashboard()).occupied, 299);
+    await command(admin, regId, { action: "restore" });
+    assert.equal((await dashboard()).occupied, 300);
+    assert.equal(
+      (await getRegistration(admin, regId)).registration.ticketId,
+      initial.ticketId,
+    );
     const pass = (await getRegistration(admin, regId)).registration;
     const correction = asForm({
       version: pass.updatedAt,

@@ -21,8 +21,9 @@ export async function attendanceDesk(actor: Actor) {
     society_id: string | null;
     status: string | null;
     check_in_enabled: number;
+    festival:number;
   }>(
-    `SELECT id,date,end_date,venue,checked_in_count,title, society_id, status, check_in_enabled FROM events
+    `SELECT id,date,end_date,venue,checked_in_count,title, society_id, status, check_in_enabled, EXISTS(SELECT 1 FROM festival_editions f WHERE f.id='infinia-3' AND f.event_id=events.id) festival FROM events
 			  WHERE is_deleted = 0 AND (? = 1 OR status='published') ORDER BY date DESC`,
     [actor.role === 'admin' ? 1 : 0],
   );
@@ -61,6 +62,7 @@ export async function attendanceDesk(actor: Actor) {
       title: event.title ?? "",
       status: event.status ?? "",
       checkInEnabled: event.check_in_enabled === 1,
+      festival:!!event.festival,
       mode: summaries.length ? ("sessions" as const) : ("legacy" as const),
       sessions: summaries,
     });

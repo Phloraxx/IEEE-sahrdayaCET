@@ -190,14 +190,11 @@ export function Launch({ host }: { host: RefObject<HTMLDivElement | null> }) {
             : "Save the dates"
       : action.label.split(" • ")[0]!;
     root.querySelectorAll<HTMLAnchorElement>("[data-pass]").forEach((a) => {
-      if (a.closest("#start") && target === launch.calendar) {
-        a.href = "#ask";
-        a.querySelector("span")!.textContent = "Explore the fest";
-        a.removeAttribute("aria-label");
-        return;
-      }
+      const hero = a.classList.contains("heroPass");
+      if (hero) a.hidden = target === launch.calendar;
+      if (hero && a.hidden) return;
       a.href = target;
-      a.querySelector("span")!.textContent = label;
+      a.querySelector("span")!.textContent = hero && target.startsWith("/register/") ? "Register" : label;
       a.setAttribute("aria-label", fallback ? label : action.label);
       a.toggleAttribute("data-calendar", target === launch.calendar);
     });
