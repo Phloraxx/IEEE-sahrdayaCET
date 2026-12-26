@@ -428,12 +428,18 @@ test.describe("Infinia showcase and independent Altair archive", () => {
         await page.goto(path);
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-        for (const image of await page.locator("main img").all()) {
-          await image.scrollIntoViewIfNeeded();
-          await expect.poll(() => image.evaluate(element => (element as HTMLImageElement).complete && (element as HTMLImageElement).naturalWidth > 0)).toBe(true);
-        }
+        // Responsive layouts also include collapsed images; decode all assets,
+        // not just the visible ones. Avoid stale nth() locators during hydration.
+        await page.locator("main img").evaluateAll(async nodes => {
+          await Promise.all(nodes.map(async element => {
+            const image = element as HTMLImageElement;
+            image.loading = "eager";
+            await image.decode();
+            if (!image.naturalWidth) throw Error(image.src);
+          }));
+        });
         const heights = await page.locator("main a:visible, main button:visible, main summary:visible").evaluateAll(elements => elements.map(element => element.getBoundingClientRect().height));
-        expect(heights.every(height => height >= 44)).toBe(true);
+        expect(heights.every(height => height >= 44), `${path}: ${  await page.locator("main a:visible, main button:visible, main summary:visible").evaluateAll(nodes=>nodes.filter(n=>n.getBoundingClientRect().height<44).map(n=>n.outerHTML.slice(0,88)).join(","))}`).toBe(true);
       }
     });
   }

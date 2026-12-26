@@ -261,6 +261,11 @@ export async function listRegistrations(actor: Actor, filters: RegistrationFilte
 			"(instr(lower(r.id), ?) > 0 OR instr(COALESCE(r.user_phone, ''), ?) > 0 OR instr(lower(COALESCE(r.user_name, '')), ?) > 0 OR instr(lower(COALESCE(r.user_email, '')), ?) > 0 OR instr(lower(COALESCE(r.ticket_id, '')), ?) > 0)",
 		);
 		params.push(term, term, term, term, term);
+        if (actor.role === "admin") {
+            const base = where.pop();
+            where.push(`(${base} OR r.ieee_member_id = ? OR lower(json_extract(r.form_responses, '$.referralCode')) = ?)`);
+            params.push(term,term);
+        }
 	}
 
 	const whereSql = where.length ? ` WHERE ${where.join(" AND ")}` : "";

@@ -11,7 +11,7 @@ import {offer} from '@/server/festival/booking.server';
  */
 import { logWarn } from "@/lib/logger";
 import { redirect, useLoaderData, useParams } from "react-router";
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
+import type { ActionFunctionArgs, LoaderFunctionArgs, ClientActionFunctionArgs, ShouldRevalidateFunctionArgs } from "react-router";
 
 import RegisterPage from "@/features/register/RegisterPage";
 import { Toaster } from "@/components/ui/sonner";
@@ -55,7 +55,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   const user = { id: context.user.id, email: context.user.email, name: context.user.display_name ?? context.user.name ?? "" };
   const [rawRegistration, memory] = await Promise.all([
-    getMyRegistration(event.id, user.id).catch(() => null),
+    getMyRegistration(event.id, user.id),
     getRegistrationMemory(user.id).catch(() => null),
   ]);
 
@@ -67,6 +67,20 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   }
 
   return { event,festival, user, myRegistration, waitlist, memory };
+}
+
+// A dropped POST response is ambiguous. Keep the form mounted and ask for
+// a fresh, session-scoped loader read before allowing any further submission.
+export async function clientAction({ serverAction, request }: ClientActionFunctionArgs) {
+  try {
+    return await serverAction();
+  } catch (error) {
+    if (request.signal.aborted || (error instanceof Response && error.status < 500)) throw error;
+    return { ok: false, code: "CHECK_BOOKING", error: "Connection lost. Check your registration before trying again." };
+  }
+}
+export function shouldRevalidate({ actionResult, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs) {
+  return actionResult?.code === "CHECK_BOOKING" ? false : defaultShouldRevalidate;
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {

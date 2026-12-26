@@ -1,3 +1,5 @@
+import { infiniaPilot } from "@/server/payments/paygate";
+import { festivalPhone } from "@/lib/festival-claim";
 import { displaySettings } from "./display.server";
 import { memberFeeINR } from "./lineup.server";
 import { query } from "@/lib/db.server";
@@ -13,6 +15,8 @@ export async function offer(e: Edition, now: number) {
     .filter((x) => ["Eligibility", "Pass terms"].includes(x.section))
     .map((x) => x.copy);
   if (event?.refund_policy) terms.push(event.refund_policy);
+  const pilot = infiniaPilot(event?.id);
+  if (pilot) terms.push("Staging only. Real UPI payment. This is not a production event pass.");
   const revision = createHash("sha256")
     .update(
       JSON.stringify([
@@ -53,6 +57,7 @@ export async function offer(e: Edition, now: number) {
     .digest("hex");
   return {
     open,
+    pilot,
     full,
     capacity,
     occupied,
@@ -77,8 +82,9 @@ export async function verifyBooking(
   if (responses.termsRevision !== details.revision)
     return "Review the current terms and accept them before continuing.";
   const owner = (
-    await query<{ email: string }>("SELECT email FROM users WHERE id=?", [user])
+    await query<{ email: string; email_verified: number }>("SELECT email,email_verified FROM users WHERE id=?", [user])
   ).rows[0];
+  if (details.pilot && !owner?.email_verified) return "Sign in with a verified email for a real UPI booking.";
   if (typeof responses.college !== "string" || !responses.college.trim())
     return "College or institution is required.";
   if (
@@ -86,8 +92,7 @@ export async function verifyBooking(
     responses.email !== owner.email ||
     typeof responses.name !== "string" ||
     !responses.name.trim() ||
-    typeof responses.phone !== "string" ||
-    !/^\d{10,15}$/.test(responses.phone.replace(/\D/g, ""))
+    !festivalPhone(responses.phone)
   )
     return "Check your account email, name and phone.";
   for (const field of parseFormFields(template)) {

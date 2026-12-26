@@ -18,6 +18,8 @@
  */
 
 import { query, withTransaction } from "@/lib/db.server";
+import { createHash } from "node:crypto";
+import { verifiedMembership } from "@/server/registration/membership";
 import { audit } from "@/server/audit";
 import { hasEventCapability, type Actor } from "@/server/authz/capabilities";
 import { loadAssignments } from "@/server/workspace/service";
@@ -521,6 +523,7 @@ export async function deleteSession(actor: Actor, sessionId: string) {
 // ---------------------------------------------------------------------------
 
 export interface CheckInInput {
+	memberProof?: unknown;
 	ticketId?: unknown;
 	eventId?: unknown;
 	sessionId?: unknown;
@@ -530,11 +533,12 @@ export interface CheckInInput {
 
 /** Called under the same writer lock as each new attendance credit. General
  * entry sessions don't require a track. A booking pause never revokes a pass. */
-async function requireFestivalCredit(actor: Actor, eventId: string, sessionId: string, registrationId: string) {
+async function requireFestivalCredit(actor: Actor, eventId: string, sessionId: string, registrationId: string, proof?: unknown) {
 	const result = await query<{
+		member: string | null; owner: string; name: string;
 		locked: number; valid: number; track: string | null; released: number | null; assignment: string | null;
 	}>(
-		`SELECT ev.attendance_qualification_locked locked,
+		`SELECT r.ieee_member_id member, r.user_id owner, r.user_name name, ev.attendance_qualification_locked locked,
 		        (ev.is_deleted = 0 AND r.payment_status IN ('paid','not_required')
 		         AND COALESCE(json_extract(r.payment_data, '$.manualReview'), 0) = 0) valid,
 		        t.session_id track, t.released, a.session_id assignment
@@ -554,6 +558,19 @@ async function requireFestivalCredit(actor: Actor, eventId: string, sessionId: s
 	if (row.track !== null && (row.released !== 1 || row.assignment !== sessionId)) {
 		fail(409, "WRONG_WORKSHOP", "This pass has no confirmed place in this workshop. Check My INFINIA.");
 	}
+	// An active People verification takes precedence. Otherwise the gate operator
+	// must actually read the full ID off the attendee's current card. Never persist
+	// the proof value or grant an account-wide verification from a gate scan.
+	if (!row.member || (await verifiedMembership(row.owner)) === row.member) return;
+	const fingerprint = createHash("sha256").update(JSON.stringify([registrationId,row.owner,row.name,row.member])).digest("hex");
+	const previous = await query(`SELECT 1 FROM admin_audit_log WHERE registration_id=? AND action='festival.member-proof'
+		AND outcome='success' AND json_extract(after,'$.claim')=? LIMIT 1`,[registrationId,fingerprint]);
+	if (previous.rows.length) return;
+	if (typeof proof !== "string" || proof !== row.member) {
+		fail(409,"MEMBER_PROOF_REQUIRED",`${row.name} · IEEE ••••${row.member.slice(-4)}. ${proof ? "Number doesn’t match. " : ""}Check the active IEEE card and photo ID. If they don’t match, refer to the help desk.`);
+	}
+	await audit({ actorId:actor.id, action:"festival.member-proof", eventId, registrationId, entityType:"registration", entityId:registrationId,
+		after:{claim:fingerprint, sessionId, source:"card-and-photo-id"} });
 }
 
 export async function attendanceCheckIn(actor: Actor, input: CheckInInput) {
@@ -648,7 +665,7 @@ export async function attendanceCheckIn(actor: Actor, input: CheckInInput) {
 			fail(409, "SESSION_CHECKIN_DISABLED", "Check-in is disabled for this session");
 		}
 
-		await requireFestivalCredit(actor, eventId, session.id, registration.id);
+		await requireFestivalCredit(actor, eventId, session.id, registration.id, input.memberProof);
 		const state = await registrationSessionState(session.id, registration.id);
 		if (state.present) {
 			fail(409, "ALREADY_PRESENT", "Attendee is already present for this session");

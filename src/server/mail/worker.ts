@@ -13,6 +13,7 @@
  */
 
 import { query } from "@/lib/db.server";
+import { pilotMailEnabled, pilotTicket } from "./pilot.server";
 import { currentResolution, parseEmailList } from "./policy";
 import { sendClaimedRow } from "./send";
 import type { OutboxRow } from "./types";
@@ -93,10 +94,16 @@ export async function runOutboxPass(options: { limit?: number } = {}): Promise<O
 		  WHERE (status = 'pending'
 		     OR (status = 'failed' AND attempts < ? AND next_attempt_at IS NOT NULL AND next_attempt_at <> '' AND next_attempt_at <= ?)
 		     OR (status = 'sending' AND (last_attempt_at IS NULL OR last_attempt_at = '' OR last_attempt_at <= ?)))
-		  ORDER BY CASE WHEN ? IS NULL OR lower(trim(recipient)) IN (SELECT value FROM json_each(?)) THEN 0 ELSE 1 END,
+		  ORDER BY CASE WHEN ?=1 AND kind='ticket' AND EXISTS (
+                     SELECT 1 FROM registrations r JOIN users u ON r.user_id=u.id WHERE r.id=notification_outbox.registration_id
+                     AND r.event_id='infinia-3-staging' AND r.registration_status='confirmed' AND r.payment_status='paid'
+                     AND u.email_verified=1 AND r.user_email=notification_outbox.recipient AND lower(u.email)=lower(r.user_email)
+                     AND json_extract(r.payment_data,'$.infiniaPilot')=1 AND json_extract(r.payment_data,'$.providerStatus')='paid'
+                     AND coalesce(json_extract(r.payment_data,'$.manualReview'),0)=0) THEN 0
+                   WHEN ? IS NULL OR lower(trim(recipient)) IN (SELECT value FROM json_each(?)) THEN 0 ELSE 1 END,
                    CASE WHEN kind IN ('ticket','receipt') THEN 0 WHEN kind='announcement' THEN 2 ELSE 1 END, created_at ASC, id ASC
 		  LIMIT ?`,
-		[MAX_ATTEMPTS, nowIso, leaseCutoff, allow && JSON.stringify(allow),allow && JSON.stringify(allow), limit],
+		[MAX_ATTEMPTS, nowIso, leaseCutoff, Number(pilotMailEnabled()), allow && JSON.stringify(allow),allow && JSON.stringify(allow), limit],
 	);
 
 	const result: OutboxPassResult = {
@@ -115,7 +122,7 @@ export async function runOutboxPass(options: { limit?: number } = {}): Promise<O
 	for (const row of due.rows) {
 		// A blocked intent must not spend attempts: staging and disabled
 		// environments leave real intents untouched until they are allowed.
-		if (!currentResolution(row.recipient ?? "").allowed) {
+		if (!currentResolution(row.recipient ?? "").allowed && !(await pilotTicket(row))) {
 			result.blocked += 1;
 			continue;
 		}

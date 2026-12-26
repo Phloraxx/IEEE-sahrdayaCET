@@ -189,12 +189,21 @@ export function Launch({ host }: { host: RefObject<HTMLDivElement | null> }) {
             ? "Campus map"
             : "Save the dates"
       : action.label.split(" • ")[0]!;
+    const primary = root.querySelector<HTMLAnchorElement>("#start .go")!;
+    const explore = root.querySelector<HTMLAnchorElement>(".heroExplore")!;
+    const actionable = !fallback || past || mode === "live";
+    explore.hidden = !actionable;
+    primary.href = actionable ? target : "#ask";
+    primary.querySelector("span")!.textContent = actionable
+      ? label === "Register for INFINIA" ? "Register now" : label
+      : "Explore the fest";
+    primary.toggleAttribute("data-forward", actionable);
     root.querySelectorAll<HTMLAnchorElement>("[data-pass]").forEach((a) => {
       const hero = a.classList.contains("heroPass");
       if (hero) a.hidden = target === launch.calendar;
       if (hero && a.hidden) return;
       a.href = target;
-      a.querySelector("span")!.textContent = hero && target.startsWith("/register/") ? "Register" : label;
+      a.querySelector("span")!.textContent = hero && label === "Register for INFINIA" ? "Register" : label;
       a.setAttribute("aria-label", fallback ? label : action.label);
       a.toggleAttribute("data-calendar", target === launch.calendar);
     });

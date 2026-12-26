@@ -1,3 +1,4 @@
+import { infiniaPilot } from "@/server/payments/paygate";
 import {claimError} from "@/lib/festival-claim";
 import {memberFeeINR,passFeeINR} from "@/server/festival/lineup.server";
 import {getEdition} from '@/server/festival/edition.server';
@@ -316,7 +317,7 @@ export async function createRegistration(input: CreateInput): Promise<CreateResu
 				ticketId,
 				paymentTicketId,
 				paymentData: needsPayment
-					? JSON.stringify({ provider: "paygate", providerStatus: "not_initialized", ...(edition ? {acceptedTerms} : {}), refundPolicyText: currentEvent.refund_policy ?? "", refundDeadline: cancellationDeadline(currentEvent, true) })
+					? JSON.stringify({ provider: "paygate", providerStatus: "not_initialized", ...(edition ? {acceptedTerms} : {}), ...(edition && infiniaPilot(input.eventId) ? {pilotConsent:true} : {}), refundPolicyText: currentEvent.refund_policy ?? "", refundDeadline: cancellationDeadline(currentEvent, true) })
 					: edition ? JSON.stringify({acceptedTerms}) : null,
 				registrationSource: "self_service",
 				nowIso: nowIsoValue,

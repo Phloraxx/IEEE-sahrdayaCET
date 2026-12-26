@@ -61,6 +61,8 @@ export function replayCompatible(stored: unknown, incoming: unknown): boolean {
 	const storedObject = jsonObject(stored);
 	const incomingObject = jsonObject(incoming);
 	for (const key of Object.keys(incomingObject)) {
+		// Standard festival passes omit the empty optional ID when serialized.
+		if (key === "ieeeMembershipId" && incomingObject[key] === "" && storedObject[key] === undefined) continue;
 		if (canonicalJson(storedObject[key]) !== canonicalJson(incomingObject[key])) return false;
 	}
 	return true;

@@ -876,3 +876,18 @@
 .flightStub .pass-orbit {
   mask-image: radial-gradient(ellipse closest-side, #000 58%, transparent 100%);
 }
+
+.boarding .world { min-width:0; }
+.boarding .monitorTitle { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; max-width:100%; }
+.boarding .chosenTrack { display:flex; justify-content:center; align-items:center; gap:8px; width:100%; min-height:44px; color:var(--lav); }
+.boarding .chosenTrack span { max-width:84%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.boarding .reviewEdit { max-width:100%; text-align:left; overflow-wrap:anywhere; color:inherit; min-height:30px; transition:color .2s; }
+.boarding .reviewEdit:is(:hover,:focus-visible){color:#edcaff;text-decoration:underline;}
+.boarding .flightNav { position:sticky; bottom:0; z-index:5; padding-block:6px max(6px,env(safe-area-inset-bottom)); background:linear-gradient(transparent,#000 28%); }
+@media (max-height:680px) {
+  .boarding .world .flightMonitor {max-width:48px;margin-bottom:1px}
+  .boarding .world {font-size:12px;padding:5px 4px}
+  .boarding .worldGrid {gap:6px}
+  .boarding .flightNav {margin-top:6px}
+  .boarding .termTrigger {min-height:40px}
+}

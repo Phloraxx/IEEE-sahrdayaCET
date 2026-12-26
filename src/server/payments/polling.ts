@@ -13,6 +13,7 @@ export async function checkCollector(
   fetchImpl: typeof fetch,
   url: string,
   production: boolean,
+  pilot = false,
 ) {
   const r = await fetchImpl(`${url}/health`, {
     signal: AbortSignal.timeout(4000),
@@ -23,8 +24,8 @@ export async function checkCollector(
     !r.ok ||
     info?.ok !== true ||
     info.polling !== true ||
-    info.lab !== !production ||
-    info.pilot
+    info.lab !== !(production || pilot) ||
+    (pilot ? (production || info.pilot !== true || info.scope !== "infinia-3-staging") : info.pilot)
   )
     throw Error("Unexpected PayGate mode");
 }

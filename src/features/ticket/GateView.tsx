@@ -13,16 +13,19 @@ import {
 export function GateView({
   id,
   festival = false,
+  name, track,
 }: {
   id: string;
   festival?: boolean;
+  name?: string;
+  track?: string | null;
 }) {
   const [failed, setFailed] = useState(false);
   return (
     <Dialog onOpenChange={() => setFailed(false)}>
       <DialogTrigger className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#0c1522] px-4 font-semibold text-white">
         <Maximize size={16} />
-        Enlarge QR
+        {festival ? "Entry QR" : "Enlarge QR"}
       </DialogTrigger>
       <DialogContent
         className={
@@ -42,6 +45,8 @@ export function GateView({
             "Event check-in"
           )}
         </DialogTitle>
+        {name && <strong className="max-w-[90vw] truncate">{name}</strong>}
+        {track && <span className="max-w-[90vw] text-sm">{track}</span>}
         {failed ? (
           <p role="alert">Code unavailable. Show the ID below to staff.</p>
         ) : (
@@ -51,7 +56,7 @@ export function GateView({
               alt="Admission QR"
               width="420"
               height="420"
-              className="w-[min(94vw,63dvh,540px)]"
+              className="w-[min(86vw,54dvh,540px)]"
               onError={() => setFailed(true)}
             />
           </span>

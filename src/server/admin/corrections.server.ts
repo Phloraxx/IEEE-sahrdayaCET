@@ -1,7 +1,7 @@
 import { query, withTransaction } from "@/lib/db.server";
 import { evaluateAudienceEligibility } from "@/lib/event-audience";
 import { parseJsonStringArray } from "@/lib/json";
-import { claimError } from "@/lib/festival-claim";
+import { claimError, festivalPhone } from "@/lib/festival-claim";
 import { audit } from "@/server/audit";
 import type { Actor } from "@/server/authz/capabilities";
 import { fail } from "@/server/http/errors";
@@ -132,7 +132,7 @@ export async function editAttendee(actor: Actor, id: string, form: FormData) {
         "ACADEMICS",
         academic.message || "Check the semester and programme.",
       );
-    if ((phone || edition) && !/^\d{10,15}$/.test(phone.replace(/\D/g, "")))
+    if (edition ? !festivalPhone(phone) : phone && !/^\d{10,15}$/.test(phone.replace(/\D/g, "")))
       fail(400, "PHONE", "Enter a phone number with 10–15 digits.");
     if (edition && !college) fail(400, "COLLEGE", "Enter the college.");
     const oldEmail = r.userEmail.toLowerCase();

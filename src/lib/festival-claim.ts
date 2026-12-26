@@ -11,3 +11,10 @@ export function claimError(id: unknown, referral: unknown) {
     return "Use up to 32 letters, numbers, dashes or underscores for the referral code.";
   return "";
 }
+
+/** Allow international numbers and common formatting, not pasted prose. */
+export function festivalPhone(input: unknown): boolean {
+  if (typeof input !== "string" || !/^\+?[\d ()-]+$/.test(input.trim())) return false;
+  const digits = input.replace(/\D/g, "");
+  return /^\d{10,15}$/.test(digits) && !/^0+$/.test(digits);
+}

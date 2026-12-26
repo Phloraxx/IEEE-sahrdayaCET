@@ -255,7 +255,7 @@
 }
 
 /* The masthead shares its top row with the site's fixed primary navigation. */
-.infinia3 #start header { top: 0; height: 98px; padding-inline: 4.8vw; }
+.infinia3 #start header { top: 0; height: 92px; padding-inline: 4.8vw; }
 /* Match the IEEE mark’s visual height with the wider college crest. */
 @media (min-width:768px) {
   .infinia3 #start header img.collegeMark:not(.ieee) { width:min(11.1vw,144px,var(--space-beside-dock)); height:auto; }
@@ -294,3 +294,8 @@
  .infinia3 #start .lead .go {margin-top:22px;}
  .infinia3 #start .festivalMark {margin-bottom:18px;}
 }
+
+.infinia3 #start .lead .heroExplore:not([hidden]) {display:flex;align-items:center;justify-content:center;margin:4px auto 0;font:600 15px var(--sans);color:white;width:fit-content;}
+.infinia3 #start .lead .heroExplore[hidden] {display:none}
+.infinia3 #start .go[data-forward] svg {rotate:-90deg}
+.infinia3 #start .lead .go[data-forward] {margin-top:clamp(16px,4svh,48px)}

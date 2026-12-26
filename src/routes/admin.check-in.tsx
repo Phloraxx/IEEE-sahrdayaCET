@@ -67,6 +67,7 @@ type FeedbackKind =
   | "unknown"
   | "error";
 interface ScanFeedback {
+  verifyFor?: string;
   kind: FeedbackKind;
   decision?: "Recorded" | "Retry confirmed" | "Correction saved";
   title: string;
@@ -189,7 +190,7 @@ function feedbackFromError(error: unknown): ScanFeedback {
       recovery: "This person is already in. Do not record them again — direct them in and move to the next ticket.",
     };
   }
-  if (parsed.code === "WRONG_EVENT" || parsed.code === "WRONG_SESSION") {
+  if (parsed.code === "WRONG_WORKSHOP" || parsed.code === "WRONG_EVENT" || parsed.code === "WRONG_SESSION") {
     return {
       kind: "wrong",
       title: "Wrong event or session",
@@ -383,7 +384,7 @@ export default function AdminCheckIn() {
   }, [queryClient, selectedSession?.id]);
 
   const submitTicket = useCallback(
-    async (value: string, camera = false) => {
+    async (value: string, camera = false, memberProof?: string) => {
       const id = ticketIdFromScan(value) || value.trim();
       if (!id || busyRef.current) return;
       if (!selectedEvent) {
@@ -420,6 +421,7 @@ export default function AdminCheckIn() {
       try {
         if (selectedEvent.mode === "sessions" && selectedSession) {
           const result = await recordSessionAttendance({
+            memberProof,
             ticketId: id,
             eventId: selectedEvent.id,
             sessionId: selectedSession.id,
@@ -463,6 +465,11 @@ export default function AdminCheckIn() {
         refreshAttendance();
       } catch (error) {
         if (camera) stopScanner();
+        const parsed = attendanceRequestError(error);
+        if (parsed.code === "MEMBER_PROOF_REQUIRED") {
+          setFeedback({kind:"review", title:"Verify IEEE membership",message:parsed.message, ticketId:id,verifyFor:selectedSession?.id});
+          return;
+        }
         const next = feedbackFromError(error);
         setFeedback(next);
         operatorFeedback(
@@ -473,7 +480,7 @@ export default function AdminCheckIn() {
       } finally {
         busyRef.current = false;
         setSubmitting(false);
-        if (!camera)
+        if (!camera && !memberProof)
           window.requestAnimationFrame(() => {
             ticketInputRef.current?.focus();
             ticketInputRef.current?.select();
@@ -906,6 +913,15 @@ export default function AdminCheckIn() {
                         <p className="mt-1 text-sm text-foreground/80">
                           {feedback.recovery}
                         </p>
+                      )}
+                      {feedback.verifyFor && feedback.verifyFor === selectedSession?.id && feedback.ticketId === ticketId && (
+                        <form className="mt-3 grid max-w-sm gap-2 animate-in fade-in slide-in-from-bottom-1 motion-reduce:animate-none" onSubmit={e=>{
+                          e.preventDefault();
+                          void submitTicket(ticketId,false,String(new FormData(e.currentTarget).get("proof")));
+                        }}>
+                          <Input aria-label="IEEE number on current card" placeholder="Number on current card" name="proof" autoComplete="off" inputMode="numeric" pattern="[0-9]{8,9}" maxLength={9} required />
+                          <Button type="submit" disabled={submitting}>Card and ID match · Admit</Button>
+                        </form>
                       )}
                       {feedback.ticketId && (
                         <p className="mt-2 font-mono text-xs text-muted-foreground">

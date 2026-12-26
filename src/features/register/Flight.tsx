@@ -7,6 +7,7 @@ import NumberFlow from "@number-flow/react";
 import { ArrowLeft, ArrowRight, Check, ChevronDown } from "lucide-react";
 import type { offer } from "@/server/festival/booking.server";
 import { Input } from "@/components/ui/input";
+import { Dialog, DialogTrigger, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { StarsBackground } from "@/components/ui/stars-background";
@@ -96,8 +97,8 @@ export function PassPreview({
   track,
   summary,
 }: {
-  name: string;
-  track: string;
+  name: ReactNode;
+  track: ReactNode;
   summary?: ReactNode;
 }) {
   return (
@@ -112,6 +113,7 @@ export function PassPreview({
 }
 export function Flight({
   booking,
+  checkBooking, phone, college,
   details,
   academic,
   validate,
@@ -134,6 +136,9 @@ export function Flight({
   submit,
 }: {
   booking: Booking;
+  checkBooking: boolean;
+  phone: string;
+  college: string;
   details: ReactNode;
   academic: ReactNode;
   validate: (step: number) => boolean;
@@ -162,7 +167,8 @@ export function Flight({
   const track = booking.choices[index];
   const discount = memberPattern.test(member);
 
-  const tips = flightLines(
+  const inlineErrors = Object.entries(errors).filter(([k]) => flightStep(k) !== step || step > 1 || k === "email");
+  const tips = checkBooking ? "Lost contact with Earth. Let’s check what landed." : flightLines(
     step,
     index,
     discount,
@@ -172,6 +178,7 @@ export function Flight({
   function go(n: number) {
     if (n === step || busy) return;
     if (n < step) resetErrors();
+    if (step === 4) onAccept(false);
     setDirection(n > step ? 1 : -1);
     setStep(n);
     requestAnimationFrame(() => {
@@ -187,6 +194,7 @@ export function Flight({
         name="workshop"
         value={workshop}
         onValueChange={(id) => {
+          resetErrors();
           choose(id);
           onAccept(false);
         }}
@@ -203,7 +211,7 @@ export function Flight({
             <span className="flightMonitor">
               <PlanetMonitor planet={i} />
             </span>
-            <span>{t.title}</span>
+            <span className="monitorTitle">{t.title}</span>
             <small>
               {t.used >= t.capacity ? "Full" : `${t.capacity - t.used} left`}
             </small>
@@ -221,15 +229,15 @@ export function Flight({
           animate={{ opacity: 1, y: 0 }}
           aria-live="polite"
         >
-          {track.instructor === "Coming soon" ? <p>Workshop details coming soon</p> : <>
-            {track.instructor && <p>With {track.instructor}</p>}
-            {track.prerequisites && <p>Bring: {track.prerequisites}</p>}
-          </>}
-          {track.starts_at && (
-            <p>
-              {istInput(track.starts_at).replace("T", " ")} IST · {track.venue}
-            </p>
-          )}
+          <Dialog>
+            <DialogTrigger className="chosenTrack" type="button"><span>{track.title}</span> <ChevronDown size={16} /></DialogTrigger>
+            <DialogContent className="border-white/15 bg-[#15111e] text-white motion-reduce:animate-none">
+              <DialogTitle className="pr-8 leading-snug break-words">{track.title}</DialogTitle>
+              <DialogDescription className="text-[#decdf7]">{track.instructor && track.instructor !== "Coming soon" ? `With ${track.instructor}` : "Workshop details coming soon"}</DialogDescription>
+              {track.prerequisites && <p>Requirements: {track.prerequisites}</p>}
+              {track.starts_at && <p>{istInput(track.starts_at).replace("T", " ")} IST · {track.venue}</p>}
+            </DialogContent>
+          </Dialog>
         </motion.div>
       )}
     </div>,
@@ -256,6 +264,7 @@ export function Flight({
           placeholder="From a friend or campus rep"
         />
       </label>
+      {discount && <motion.p initial={quiet ? false : {opacity:0}} animate={{opacity:1}}>Bring your active IEEE membership card and photo ID for entry.</motion.p>}
       <div className="fare" aria-live="polite">
         {discount ? "IEEE member pass" : "Standard pass"}
         <NumberFlow value={rate} locales="en-IN" prefix="₹" animated={!quiet} />
@@ -263,16 +272,20 @@ export function Flight({
     </div>,
     <div key="review">
       <PassPreview
-        name={identity}
-        track={track?.title || ""}
+        name={<button type="button" className="reviewEdit" aria-label={`Edit details: ${identity}`} onClick={() => go(0)}>{identity} ↗</button>}
+        track={<button type="button" className="reviewEdit" aria-label={`Change workshop: ${track?.title}`} onClick={() => go(2)}>{track?.title} ↗</button>}
         summary={
           <>
-            {discount ? "IEEE member" : "Standard pass"}
+            <button type="button" className="reviewEdit" onClick={() => go(3)}>{discount ? "IEEE member" : "Standard pass"} ↗</button>
             <b>₹{rate.toLocaleString("en-IN")}</b>
           </>
         }
       />
       <Accordion.Root type="single" collapsible>
+        <Accordion.Item value="contact">
+          <Accordion.Header><Accordion.Trigger className="termTrigger">Contact & college <ChevronDown size={16} /></Accordion.Trigger></Accordion.Header>
+          <Accordion.Content><Button type="button" variant="ghost" onClick={() => go(0)}>{phone} ↗</Button><Button type="button" className="max-w-full truncate" variant="ghost" onClick={() => go(1)}>{college} ↗</Button></Accordion.Content>
+        </Accordion.Item>
         <Accordion.Item value="terms">
           <Accordion.Header>
             <Accordion.Trigger className="termTrigger">
@@ -293,7 +306,7 @@ export function Flight({
           checked={accepted}
           onCheckedChange={(v) => onAccept(v === true)}
         />
-        I agree to the terms and confirm my workshop.
+        {booking.pilot ? "I agree to pay real money for a staging-only booking. This is not a production pass." : "I agree to the terms and confirm my workshop."}
       </label>
       <p>
         PayGate adds a few paise for matching. You’ll see the exact amount
@@ -314,7 +327,7 @@ export function Flight({
             e.preventDefault();
             return;
           }
-          if (step === 4) {
+          if (step === 4 || checkBooking) {
             submit(e);
             return;
           }
@@ -345,14 +358,14 @@ export function Flight({
             {chapters[step]}
           </motion.section>
         </AnimatePresence>
-        {Object.keys(errors).length > 0 && (
+        {inlineErrors.length > 0 && (
           <div
             id="registration-errors"
             role="alert"
             className="flightError"
             tabIndex={-1}
           >
-            {Object.entries(errors).map(([k, v]) =>
+            {inlineErrors.map(([k, v]) =>
               flightStep(k) !== step ? (
                 <button key={k} type="button" onClick={() => go(flightStep(k))}>
                   {v}
@@ -363,18 +376,18 @@ export function Flight({
             )}
           </div>
         )}
-        {failure && step === 4 && (
+        {(failure || checkBooking) && (
           <div
             className="flightError"
             id="registration-submit-error"
             tabIndex={-1}
             role="alert"
           >
-            {failure}
+            {checkBooking ? "We couldn’t confirm whether your seat was reserved." : failure}
           </div>
         )}
         <div className="flightNav">
-          {step > 0 && (
+          {step > 0 && !checkBooking && (
             <Button
               type="button"
               variant="outline"
@@ -387,7 +400,7 @@ export function Flight({
             </Button>
           )}
           <Button type="submit" disabled={busy} className="depart">
-            {busy
+            {checkBooking ? "Check registration" : busy
               ? "Reserving…"
               : [
                   "Continue",

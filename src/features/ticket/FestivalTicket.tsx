@@ -224,6 +224,7 @@ export function FestivalTicket({
           <h1 ref={heading} tabIndex={-1}>
             {valid ? "Your festival pass" : label}
           </h1>
+          {state === "eligible" && <GateView festival id={ticket.id} name={isOwner ? registration?.name : undefined} track={track} />}
           {hydrated && celebrate && !reduced && (
             <button
               type="button"
@@ -283,7 +284,7 @@ export function FestivalTicket({
                   <>
                     <p>Show only at check-in.</p>
                     <div className="gateTools">
-                      <GateView festival id={ticket.id} />
+
                       <a download="infinia-entry.png" href={code}>
                         <Download size={16} /> Save QR
                       </a>
@@ -315,10 +316,10 @@ export function FestivalTicket({
           <button onClick={() => window.print()}>
             <Printer size={16} /> Print ticket
           </button>
-          {event?.slug &&
+          {isOwner && valid && event?.slug &&
             !event.isArchived &&
             ["published", "completed"].includes(event.status) && (
-              <a href={`/events/${event.slug}/calendar.ics`}>Add to calendar</a>
+              <a href="/my-infinia/calendar.ics">Add to calendar</a>
             )}
         </nav>
         <details className="arrivalHub">
