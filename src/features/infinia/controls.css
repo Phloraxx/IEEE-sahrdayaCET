@@ -256,8 +256,10 @@
 
 /* The masthead shares its top row with the site's fixed primary navigation. */
 .infinia3 #start header { top: 0; height: 98px; padding-inline: 4.8vw; }
-.infinia3 #start header img.collegeMark:not(.ieee) { width:clamp(116px,12.6vw,224px); height:auto; }
-.infinia3 #start header .ieee { width:clamp(92px,9.85vw,178px); height:auto; }
+/* Match the IEEE mark’s visual height with the wider college crest. */
+@media (min-width:768px) {
+  .infinia3 #start header img.collegeMark:not(.ieee) { width:min(11.1vw,144px,var(--space-beside-dock)); height:auto; }
+}
 .infinia3 #start header nav {top:calc(100% + 15px);transform:translate(-50%,-50%); gap:clamp(18px,1.9vw,36px);}
 .infinia3 #start header nav :is(a,button,#myroute,.quick,.navExtra) {color:#fff; font:500 clamp(15px,1.2vw,20px)/1.25 var(--sans);letter-spacing:-.025em;}
 .infinia3 #start header nav :is(a,button):hover { color:#d4b5ff; }
@@ -272,13 +274,11 @@
 .infinia3 #start .lead .go svg {width:.95em;}
 @media (min-width:768px) and (max-width:1000px) {
  .infinia3 #start header {padding-inline:1.5vw;}
- .infinia3 #start header img.collegeMark:not(.ieee) {width:11vw;}
- .infinia3 #start header .ieee {width:9vw;}
 }
 @media(max-width:767px){
  .infinia3 #start header {height:70px;}
- .infinia3 #start header img.collegeMark:not(.ieee) {width:36vw;max-width:172px;}
- .infinia3 #start header .ieee {width:26vw;max-width:128px;}
+ .infinia3 #start header img.collegeMark:not(.ieee) {width:min(28vw,120px);height:auto;}
+ .infinia3 #start header .ieee {width:min(21vw,86px);}
  .infinia3 #start header nav {top:90%;transform:translateX(-50%);width:min(91%,420px);justify-content:space-between;gap:0;}
  .infinia3 #start header nav :is(a,button,#myroute,.quick,.navExtra){font-size:clamp(13px,3.65vw,16px);}
  .infinia3 #start header nav .navExtra:not([href="#workshop"]) {display:none;}
