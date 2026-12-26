@@ -42,6 +42,7 @@ import {
 import { cancelEvent, recomputeEvent, archiveEvent, listRegistrations } from "@/server/admin/service";
 import { runEventWorkflow } from "@/server/workspace/service";
 import { saveEventFromEditor } from "@/server/admin/events";
+import { getEdition } from "@/server/festival/edition.server";
 import { getEventForEditor } from "@/server/admin/events";
 import { getPrivateDetails } from "@/server/registration/attendee-surfaces";
 import type { Coupon } from "@/types";
@@ -197,6 +198,9 @@ export const loader = ({ request, params }: LoaderFunctionArgs) =>
         "settings",
       ] as Tab[]
     ).filter((tab) => allowed.includes(tab));
+    const edition=await getEdition(eventId);
+    const festival=edition?.id==="infinia-3" && edition.selection==="required";
+    if(festival) tabs=tabs.filter(t=>t!=="coupons");
     const requested = url.searchParams.get("tab");
     const showFinance = Boolean(
       operations.event.price ||
@@ -304,6 +308,7 @@ export const loader = ({ request, params }: LoaderFunctionArgs) =>
       now: Date.now(),
     });
     return {
+      festival,
       showFinance,
       mail: actor.role === "admin",
       event: operations,
@@ -484,13 +489,14 @@ export default function EventWorkspace() {
             {event.status === "published" && (
               <Link
                 className="flex gap-2 items-center"
-                to={`/events/${event.slug}`}
+                to={data.festival?"/infinia":`/events/${event.slug}`}
               >
                 Public page <ArrowUpRight size={16} />
               </Link>
             )}
           </div>
           <nav className="tabs" aria-label="Event tools">
+            {data.festival&&data.mail&&<Link className="event-mail" to="/admin/infinia">INFINIA controls <ArrowUpRight size={14}/></Link>}
             {data.tabs.map((tab) => (
               <button
                 key={tab}
@@ -760,6 +766,7 @@ export default function EventWorkspace() {
         {data.tab === "settings" && data.editor && (
           <EventForm
             mode="edit"
+            festival={data.festival}
             eventId={id}
             initial={data.editor.event}
             bannerUrl={

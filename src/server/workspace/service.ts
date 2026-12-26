@@ -506,7 +506,7 @@ export async function searchUsers(
 	return {
 		users: rows.rows.map((user) => ({
 			id: user.id,
-			name: user.name || user.display_name || "",
+			name: user.display_name || user.name || "",
 			email: user.email || "",
 		})),
 	};

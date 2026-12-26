@@ -60,6 +60,7 @@ export const loader = ({ request }: LoaderFunctionArgs) =>
     }
     const [registrations, events] = await Promise.all([
       listRegistrations(actor, {
+        memberId:actor.role==="admin"?url.searchParams.get("member")||undefined:undefined,
         page,
         perPage: 10,
         deliveryFailed: url.searchParams.get("delivery") === "failed",
@@ -259,6 +260,7 @@ export default function AdminRegistrations() {
   );
   return (
     <div className="space-y-6 registrations-queue">
+      {searchParams.has("member")&&<Button type="button" variant="outline" onClick={()=>{const params=new URLSearchParams(searchParams);params.delete("member");params.delete("page");setSearchParams(params)}}>Clear member filter ×</Button>}
       <div className="title-line">
         <div>
           <h1>Registrations</h1>

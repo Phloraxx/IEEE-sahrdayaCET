@@ -13,7 +13,7 @@
  */
 
 import { query } from "@/lib/db.server";
-import { currentResolution } from "./policy";
+import { currentResolution, parseEmailList } from "./policy";
 import { sendClaimedRow } from "./send";
 import type { OutboxRow } from "./types";
 
@@ -86,14 +86,16 @@ export async function runOutboxPass(options: { limit?: number } = {}): Promise<O
 		};
 	}
 
-	const due = await query<OutboxRow>(
+	// A backlog of unapproved staging recipients cannot starve the approved inbox.
+    const allow = process.env.MAIL_DELIVERY_MODE?.trim().toLowerCase() === "allowlist" ? parseEmailList(process.env.MAIL_ALLOWLIST) : null;
+    const due = await query<OutboxRow>(
 		`SELECT * FROM notification_outbox
-		  WHERE status = 'pending'
+		  WHERE (? IS NULL OR lower(trim(recipient)) IN (SELECT value FROM json_each(?))) AND (status = 'pending'
 		     OR (status = 'failed' AND attempts < ? AND next_attempt_at IS NOT NULL AND next_attempt_at <> '' AND next_attempt_at <= ?)
-		     OR (status = 'sending' AND (last_attempt_at IS NULL OR last_attempt_at = '' OR last_attempt_at <= ?))
+		     OR (status = 'sending' AND (last_attempt_at IS NULL OR last_attempt_at = '' OR last_attempt_at <= ?)))
 		  ORDER BY CASE WHEN kind IN ('ticket','receipt') THEN 0 WHEN kind='announcement' THEN 2 ELSE 1 END, created_at ASC, id ASC
 		  LIMIT ?`,
-		[MAX_ATTEMPTS, nowIso, leaseCutoff, limit],
+		[allow && JSON.stringify(allow),allow && JSON.stringify(allow),MAX_ATTEMPTS, nowIso, leaseCutoff, limit],
 	);
 
 	const result: OutboxPassResult = {
@@ -120,9 +122,9 @@ export async function runOutboxPass(options: { limit?: number } = {}): Promise<O
 		const claim = await query<{ id: string }>(
 			`UPDATE notification_outbox
 			    SET status = 'sending', attempts = attempts + 1, last_attempt_at = ?, updated_at = ?
-			  WHERE id = ? AND status = ?
+			  WHERE id = ? AND status = ? AND updated_at = ?
 			  RETURNING id`,
-			[nowIso, nowIso, row.id, row.status],
+			[nowIso, nowIso, row.id, row.status, row.updated_at],
 		);
 		if (!claim.rows.length) {
 			result.skipped += 1;
