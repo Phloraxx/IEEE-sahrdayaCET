@@ -226,6 +226,10 @@ export default function AdminRegistrations() {
   ) => {
     const merged = { ...filters, ...next };
     const params = new URLSearchParams();
+    for (const key of ["member", "delivery"]) {
+      const value = searchParams.get(key);
+      if (value) params.set(key, value);
+    }
     if (merged.q) params.set("q", merged.q);
     if (merged.event && merged.event !== "all")
       params.set("event", merged.event);

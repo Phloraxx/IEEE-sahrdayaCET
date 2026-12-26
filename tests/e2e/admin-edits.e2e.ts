@@ -11,14 +11,14 @@ test("admin corrects a profile and attendee independently", async ({
   const drawer = page.getByRole("dialog");
   const field = drawer.getByLabel("Display name");
   const original = await field.inputValue();
-  await field.fill(`${original  } A`);
+  await field.fill(`${original} A`);
   await drawer.getByRole("button", { name: "Save member" }).click();
   await expect(drawer).toBeHidden();
   await page
-    .getByRole("button", { name: `${original  } A`, exact: true })
+    .getByRole("button", { name: `${original} A`, exact: true })
     .first()
     .click();
-  await expect(field).toHaveValue(`${original  } A`);
+  await expect(field).toHaveValue(`${original} A`);
   await field.fill(original);
   await drawer.getByRole("button", { name: "Save member" }).click();
   await expect(drawer).toBeHidden();
@@ -35,4 +35,21 @@ test("admin corrects a profile and attendee independently", async ({
       drawer.getByRole("heading", { name, exact: true }),
     ).toBeVisible();
   }
+});
+
+test("filtering registrations keeps the selected member until cleared", async ({
+  page,
+  context,
+}) => {
+  await signIn(context);
+  await page.goto("/admin/events/registrations?member=test-profile");
+  await page
+    .getByRole("combobox", { name: "Filter by registration state" })
+    .click();
+  await page.getByRole("option", { name: "Confirmed" }).click();
+  await expect(page).toHaveURL(/status=confirmed/);
+  await expect(page).toHaveURL(/member=test-profile/);
+  await page.getByRole("button", { name: /Clear member filter/ }).click();
+  await expect(page).not.toHaveURL(/member=/);
+  await expect(page).toHaveURL(/status=confirmed/);
 });
