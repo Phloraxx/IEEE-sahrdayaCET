@@ -200,6 +200,11 @@ export function Launch({ host }: { host: RefObject<HTMLDivElement | null> }) {
         ? "Register now"
         : label
       : "Explore the fest";
+    const warning=root.querySelector('[data-pilot-warning]') ?? document.createElement('p');
+    warning.setAttribute('data-pilot-warning','');
+    warning.textContent=notice?.includes('Real UPI')?notice:'';
+    if(warning.textContent)primary.parentElement!.after(warning);
+    else warning.remove();
     primary.toggleAttribute("data-forward", actionable);
     root.querySelectorAll<HTMLAnchorElement>("[data-pass]").forEach((a) => {
       const hero = a.classList.contains("heroPass");
@@ -216,19 +221,19 @@ export function Launch({ host }: { host: RefObject<HTMLDivElement | null> }) {
     });
     const node = root.querySelector<HTMLElement>("#trackList")!;
     const preview = node.querySelector<HTMLElement>(".soon")!;
-    preview.hidden = released || soon;
+    preview.hidden = released;
     const button = root.querySelector<HTMLButtonElement>("#showTracks")!;
     button.hidden = !preview.hidden;
     if (!preview.hidden) {
       node.querySelector<HTMLDialogElement>("dialog")!.close();
-      preview.querySelector("strong")!.textContent = past
+      preview.querySelector("strong")!.textContent = soon ? "Six tracks" : past
         ? "Workshops complete"
         : workshopState === "offline"
           ? "Status unavailable"
           : workshopState === "paused"
             ? "Registration paused"
             : "Registration closed";
-      preview.querySelector("p")!.textContent = past
+      preview.querySelector("p")!.textContent = soon ? "Workshop details coming soon." : past
         ? "Check your attendance and recap in My INFINIA."
         : "See My INFINIA for your workshop.";
     }

@@ -328,6 +328,7 @@ export function ErrorBoundary({ error }: { error: unknown }) {
   } as Record<number,string[]>)[status] ?? ["Content temporarily unavailable", "Please try again in a moment. If you already paid, check My Events before making another payment."];
   const discovery = status===404 || status===410;
   return <main data-page-content tabIndex={-1} className="branch-error">
+    <title>{title} | IEEE Sahrdaya</title>
     <link rel="stylesheet" href={recoveryStyles} precedence="recovery" />
     <header>
       <Link to="/" aria-label="IEEE Sahrdaya home"><img src="/Ieee.svg" width="127" height="38" alt="IEEE Sahrdaya" /></Link>

@@ -1,3 +1,5 @@
+import { Portrait } from "../Portrait";
+import { buildSrcSet } from "@/lib/image-srcset";
 import type { ReactNode } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { ExternalLink, HeartHandshake, Mail, Phone, Users } from "lucide-react";
@@ -41,7 +43,7 @@ function SocialLink({
 function TeamCard({ member, index }: { member: WIEMember; index: number }) {
   const reduceMotion = useReducedMotion();
   return (
-    <motion.article
+    <motion.article id={`member-${encodeURIComponent(member.id)}`} tabIndex={-1} style={{scrollMarginTop:100}}
       variants={{
         hidden: { y: reduceMotion ? 0 : 20 },
         visible: { y: 0, transition: WIE_REVEAL_TRANSITION },
@@ -52,7 +54,7 @@ function TeamCard({ member, index }: { member: WIEMember; index: number }) {
     >
       <div className="relative aspect-[4/5] overflow-hidden bg-[#ded3e1]">
         {member.photoUrl ? (
-          <img
+          <Portrait srcSet={buildSrcSet(member.photoUrl)} sizes="(min-width:768px) 360px, 85vw" fallback={<span>{initials(member.name)}</span>}
             src={member.photoUrl}
             alt={member.name}
             className="h-full w-full object-cover object-top transition duration-500 group-hover:scale-[1.025]"
@@ -190,7 +192,7 @@ export function WIETeamContactSections({
           )}
 
           {advisor && (
-            <article className="mt-10 overflow-hidden rounded-[2rem] border border-[#2c1a31]/10 bg-[#24152a] text-white shadow-[0_28px_80px_rgba(50,25,58,0.17)]">
+            <article id={`member-${encodeURIComponent(advisor.id)}`} tabIndex={-1} style={{scrollMarginTop:100}} className="mt-10 overflow-hidden rounded-[2rem] border border-[#2c1a31]/10 bg-[#24152a] text-white shadow-[0_28px_80px_rgba(50,25,58,0.17)]">
               <div className="grid md:grid-cols-[260px_1fr_auto] md:items-center">
                 <div className="aspect-square overflow-hidden bg-[#3b2542] md:aspect-[5/4]">
                   {advisor.photoUrl ? (

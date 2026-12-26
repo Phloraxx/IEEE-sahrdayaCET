@@ -21,8 +21,9 @@ describe("generic society detail system", () => {
     expect(view).toContain('data-testid="society-profile-hero"');
     expect(view).toContain('id="people"');
     expect(view).toContain('id="activity"');
-    expect(view).toContain('to={`/events/${featuredEvent.slug}`}');
-    expect(view).toContain("Continue through the directory");
+    expect(view).toContain('to={`/events/${e.slug}`}');
+    expect(view).toContain('aria-label="Other societies"');
+    expect(view).toContain('to={`/societies/${s.slug}`}');
     expect(view).not.toContain("Faculty Advisor Message");
     expect(view).not.toContain("Our goal is to provide a nurturing environment");
   });

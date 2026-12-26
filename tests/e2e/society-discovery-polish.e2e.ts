@@ -5,9 +5,9 @@ test("chapter links survive reload and Back from another page", async ({
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/societies", { waitUntil: "networkidle" });
-  await page.locator('.sb-rail a[href="#core-team"]').click();
-  await expect(page).toHaveURL(/\/societies#core-team$/);
-  const title = page.locator("#core-team h2");
+  await page.locator('.sb-rail a[href="#ras"]').click();
+  await expect(page).toHaveURL(/\/societies#ras$/);
+  const title = page.locator("#ras h2");
   await expect(title).toBeInViewport();
   await page.reload();
   await expect(title).toBeInViewport();
@@ -23,7 +23,7 @@ test("every desktop index link targets a distinct chapter or overview", async ({
   const ids = await page
     .locator(".sb-chapter")
     .evaluateAll((nodes) => nodes.map((node) => node.id));
-  expect(ids).toContain("core-team");
+  expect(ids).not.toContain("core-team");
   expect(new Set(ids).size).toBe(ids.length);
   await expect(page.locator("#overview")).toHaveCount(1);
   expect(
@@ -43,8 +43,8 @@ test.describe("server-rendered society directory", () => {
     await expect(page.getByRole("heading", { level: 1 })).toContainText(
       "Societies & affinity groups",
     );
-    await page.locator('.sb-rail a[href="#core-team"]').click();
-    await expect(page.locator("#core-team h2")).toBeInViewport();
+    await page.locator('.sb-rail a[href="#ras"]').click();
+    await expect(page.locator("#ras h2")).toBeInViewport();
   });
 });
 
@@ -68,8 +68,8 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     const picker = page.locator(".sb-picker");
     if (width < 768) await picker.click();
     const index = page.getByRole("navigation", { name: "Society index" });
-    await index.getByRole("link", { name: "Core team" }).click();
-    await expect(page.locator("#core-team h2")).toBeInViewport();
+    await index.getByRole("link", { name: "Robotics & Automation" }).click();
+    await expect(page.locator("#ras h2")).toBeInViewport();
     if (width < 768) {
       await expect(
         page.getByRole("dialog", { name: "Societies" }),
@@ -77,7 +77,7 @@ for (const width of [320, 390, 768, 1024, 1440]) {
       await picker.click();
     }
     await expect(
-      index.getByRole("link", { name: "Core team" }),
+      index.getByRole("link", { name: "Robotics & Automation" }),
     ).toHaveAttribute("aria-current", "location");
     expect(
       await page.evaluate(

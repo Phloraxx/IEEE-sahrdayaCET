@@ -26,7 +26,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/lib/auth-context";
 import type { PricingPreview, EventWaitlistResponse, PublicRegistrationEvent } from "@/server/registration/attendee-types";
 import type { getRegistrationMemory } from "@/server/registration/status";
-import { formatDate } from "@/lib/dates";
+import { formatEventTime, formatDate } from "@/lib/dates";
 import { PROGRAMMES, SEMESTERS, normalizeProgramme, normalizeSemester, programmeLabel, type ProgrammeCode } from "@/lib/academic-options";
 import { evaluateAudienceEligibility } from "@/lib/event-audience";
 import { MOTION_DURATION, MOTION_EASE } from "@/lib/motion";
@@ -618,7 +618,7 @@ export default function RegisterPage({ festival,owner,eventId, initialEvent, ini
                         ))}</>;
   const rate=festival?.memberPrice&&memberPattern.test(ieeeMembershipId)?festival.memberPrice:event.price;
   if(festival){
-    if(!user)return <FlightShell><section><h1>Register for INFINIA</h1><a className="depart" href={`/auth/google?next=${encodeURIComponent(`/register/${eventId}`)}`}>Sign in with Google</a></section></FlightShell>;
+    if(!user)return <FlightShell><section><h1>Register for INFINIA</h1>{festival.pilot&&<p role="alert">Staging only · Real UPI charges · Not a production pass</p>}<a className="depart" href={`/auth/google?next=${encodeURIComponent(`/register/${eventId}`)}`}>Sign in with Google</a></section></FlightShell>;
     if(registrationState?.found && !submitting)return <FlightShell><div className="returning"><StatusCard event={event} state={registrationState}/><a href="/my-infinia">My INFINIA</a></div></FlightShell>;
     if(action==="closed")return <FlightShell><section><h1>{waitlistState?.state?.status==='waiting'?"You’re in line.":capacityFull?"All seats taken.":"Registration closed."}</h1>{capacityFull&&event.waitlistEnabled&&(waitlistState?.state?.status==='waiting'?<button className="depart" disabled={waitlistBusy} onClick={handleLeaveWaitlist}>Leave waitlist</button>:<><div className="flightFields"><AcademicSelectors event={event} programmeCode={programmeCode} branch={branch} semester={semester} onProgrammeCode={setProgrammeCode} onBranch={setBranch} onSemester={setSemester}/></div><button className="depart" disabled={waitlistBusy} onClick={handleJoinWaitlist}>Join waitlist</button></>)}</section></FlightShell>;
     return <Flight key={festival.revision} booking={festival} checkBooking={checkBooking} phone={phone} college={college} details={<>{hasWaitlistOffer&&<p>Reserved until {istInput(waitlistState?.state?.offerExpiresAt||'')} IST</p>}<div className="flightFields">{identityFields}</div></>} validate={validate} academic={<div className="flightFields">{academicFields}{additionalFields}</div>} step={flightStepIndex} setStep={setFlightStepIndex} workshop={workshop} choose={choose} identity={name.trim()} rate={rate} member={ieeeMembershipId} onID={setIeeeMembershipId} referral={referral} onReferral={setReferral} accepted={acceptedTerms} onAccept={setAcceptedTerms} resetErrors={()=>{setErrors({});setSubmitError(null)}} busy={submitting} errors={errors} failure={submitError} submit={handleSubmit}/>;
@@ -645,7 +645,7 @@ export default function RegisterPage({ festival,owner,eventId, initialEvent, ini
             <div className="mt-8 grid grid-cols-2 gap-x-6 gap-y-5 border-y border-dashed border-black/20 py-5">
               <div>
                 <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-black/58">When</p>
-                <p className="mt-2 text-sm font-semibold">{formatDate(event.date)}</p>{event.timeTbc && <p className="mt-1 text-xs font-medium text-[#00629B]">Time to be confirmed</p>}
+                <p className="mt-2 text-sm font-semibold">{`${formatDate(event.date)}${event.timeTbc ? "" : ` · ${formatEventTime(event.date)} IST`}`}</p>{event.timeTbc && <p className="mt-1 text-xs font-medium text-[#00629B]">Time to be confirmed</p>}
               </div>
               <div>
                 <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-black/58">Where</p>

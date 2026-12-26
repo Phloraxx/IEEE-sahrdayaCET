@@ -1,15 +1,15 @@
 import { hasSessionFixture, signIn } from "./support/session";
 import { expect, test } from "@playwright/test";
 
-
-
 test.describe("Certificate Registry", () => {
   test.skip(!hasSessionFixture(), "Admin certificate fixture is not configured");
 
   test("lists issued credentials and exports the filtered ledger", async ({ page }) => {
     await signIn(page.context());
     const errors: string[] = [];
-    page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
+    page.on("console", (message) => {
+      if (message.type() === "error") errors.push(message.text());
+    });
     await page.goto("/admin/events/certificates");
     await expect(page.getByRole("heading", { name: "Certificate Registry" })).toBeVisible();
     await expect(page.getByPlaceholder("Name, email, Credential ID or event")).toBeVisible();
@@ -47,3 +47,19 @@ test.describe("Certificate Registry", () => {
     expect(geometry.main).toBeLessThanOrEqual(geometry.viewport + 1);
   });
 });
+for (const delivery of ["accepted", "missing_email", "failed", "not_queued"])
+  test(`registry and CSV agree on ${delivery}`, async ({ page }) => {
+    await signIn(page.context());
+    const resp = await page.goto(`/admin/events/certificates?delivery=${delivery}`);
+    expect(resp?.status()).toBe(200);
+    const waiting = page.waitForEvent("download");
+    await page.getByRole("link", { name: "Export CSV" }).click();
+    const download = await waiting;
+    const stream = await download.createReadStream();
+    let csv = "";
+    for await (const chunk of stream) csv += chunk.toString();
+    expect(csv).toContain("Credential ID");
+    const lines = csv.trim().split(/\r?\n/).slice(1);
+    for (const line of lines) expect(line).toMatch(new RegExp(`,"?${delivery}"?,`));
+    await expect(page.locator("main table tbody tr")).toHaveCount(Math.min(lines.length, 9));
+  });

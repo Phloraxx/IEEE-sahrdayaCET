@@ -13,8 +13,9 @@ test.describe("generic society profile", () => {
     test.skip(!href, "No generic society exists in this clean-room dataset");
     await page.goto(href!);
     await expect(page.getByTestId("society-profile-hero")).toBeVisible();
-    await expect(page.getByRole("main")).toContainText("Sahrdaya College of Engineering and Technology");
-    await expect(page.locator("#people")).toBeVisible();
+    await expect(page.getByRole("link",{name:"All societies"})).toBeVisible();
+    if(await page.locator("#people").count()) await expect(page.locator("#people article").first()).toBeVisible();
+    else await expect(page.locator('a[href="#people"]')).toHaveCount(0);
     await expect(page.locator("#activity")).toBeVisible();
     await expect(page.getByText("Faculty Advisor Message", { exact: true })).toHaveCount(0);
     const eventLink = page.locator('#activity a[href^="/events/"]').first();
