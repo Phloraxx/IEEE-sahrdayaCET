@@ -2606,7 +2606,7 @@ try {
 
 		const confirmed = await ops.runRegistrationCommand(admin, pendingId, {
 			action: "confirm-payment",
-			note: "cash received",
+			note: "cash received", reference: "desk-2609",
 		});
 		check(
 			confirmed.registration.registrationStatus === "confirmed" &&

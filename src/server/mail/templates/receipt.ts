@@ -70,6 +70,7 @@ export function receiptEmail(
     ["Ticket", registration.ticket_id || "-"],
     ["Registration ID", registration.id],
     ["Paid", paid],
+    ...(parseJsonObject(registration.payment_data).manualConfirmation ? [["Confirmation", "Manual"]] : []),
     ...(full ? [["Payment status", "refunded"]] : []),
     ...(refunded ? [["Refunded", `INR ${money(refunded)}`]] : []),
     ...(fee
@@ -198,7 +199,7 @@ export async function receiptPdf(
   row("Ticket ID", r.ticket_id || "-", 405);
   row("Receipt number", receiptNumber(r.id), 375);
   rule(341, true);
-  text("PAYMENT DETAILS", 56, 306, 10, bold, violet);
+  text(parseJsonObject(r.payment_data).manualConfirmation ? "PAYMENT DETAILS  /  MANUALLY CONFIRMED" : "PAYMENT DETAILS", 56, 306, 10, bold, violet);
   row("Registration fee", `INR ${money(base)}`, 273);
   if (fee) row(gatewayFees, `INR ${money(fee)}`, 242);
   page.drawRectangle({ x: 42, y: 144, width: 511, height: 69, color: pale });

@@ -1,5 +1,7 @@
 /** For display only. Provider references and UPI payloads must stay intact. */
 export function paymentCopy(message: string) {
+  if (message === "manual_paid") return "Paid · Manual";
+  if (message === "manual_pending") return "Awaiting payment";
   return message.replace(/paygate/gi, "payment gateway");
 }
 
@@ -13,7 +15,7 @@ export function paymentLabel(provider?: string | null) {
     case "legacy_paygate":
       return "UPI (legacy)";
     case "manual":
-      return "Offline";
+      return "Manual";
     case "not_required":
       return "No payment";
     case "razorpay":

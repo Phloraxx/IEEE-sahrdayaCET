@@ -1,3 +1,4 @@
+import type { ManualQuote } from "@/lib/offline-payment";
 import { query } from "@/lib/db.server";
 import { hasCapability, hasEventCapability, type Actor } from "@/server/authz/capabilities";
 import { loadAssignments } from "@/server/workspace/service";
@@ -76,7 +77,8 @@ export interface AdminRegistrationRow {
 	providerStatus?: string;
 	manualReview?: boolean;
 	reviewReason?: string;
-	manualConfirmation?: Record<string, unknown> | null;
+	manualQuote?: ManualQuote | null;
+  manualConfirmation?: Record<string, unknown> | null;
 	internalNotes?: string;
 }
 
@@ -165,6 +167,7 @@ function registrationProjection(
 		manualReview: snap.manualReview,
 		reviewReason: snap.reviewReason,
 		manualConfirmation: snap.manualConfirmation,
+		manualQuote: snap.manualQuote,
 		internalNotes: snap.internalNotes,
 	};
 }

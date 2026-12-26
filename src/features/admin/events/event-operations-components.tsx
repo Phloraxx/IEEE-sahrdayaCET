@@ -1,9 +1,9 @@
-import { offlinePayment } from "@/lib/offline-payment";
+import { ManualPayment } from "@/features/admin/registrations/manual-payment";
 import { paymentCopy, paymentLabel } from "@/lib/payment-copy";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useState, type ComponentType } from "react";
 import { Link } from "react-router";
-import { BadgeCheck, Loader2, UserCheck } from "lucide-react";
+import { Loader2, UserCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -437,10 +437,10 @@ export function OperationRow({
   onImmediate: (action: RegistrationAdminAction) => void;
 }) {
   const isPaidCancelled = canViewFinance && row.registrationStatus === "cancelled" && row.paymentStatus === "paid";
-  const canConfirm = canViewFinance && Boolean(permissions["finance.manage"]) && row.registrationStatus === "pending" && row.paymentStatus === "pending" && (row.amount ?? 0) > 0 && offlinePayment(row);
+  const canConfirm = canViewFinance && Boolean(permissions["finance.manage"]);
   const canRestore = eventRegistrationActive && Boolean(permissions["registrations.manage"]) && row.registrationStatus === "cancelled";
   const canRefund = canViewFinance && Boolean(permissions["finance.manage"]) && (row.collectedAmount ?? 0) > (row.refundedAmount ?? 0);
-  const canReopenManual = canViewFinance && Boolean(permissions["finance.manage"]) && Boolean(row.manualConfirmation) && row.paymentStatus === "paid";
+  const canReopenManual = canViewFinance && Boolean(permissions["finance.manage"]) && Boolean(row.manualConfirmation) && row.manualConfirmation?.method !== "upi" && row.paymentStatus === "paid";
   const checkInAction = legacyCheckInAction({
     canCheckIn: Boolean(permissions["checkin.manage"]),
     sessionAttendanceActive,
@@ -474,10 +474,8 @@ export function OperationRow({
           <Button variant="ghost" size="sm" asChild className="h-8 px-2 text-xs">
             <Link to={`/admin/events/${row.event}?tab=attendees&registration=${row.id}`}>View</Link>
           </Button>
-          {canConfirm && (
-            <Button size="sm" className="h-8 gap-1.5 text-xs" disabled={pending} onClick={() => onAction("confirm-payment", "Confirm offline payment")}>
-              <BadgeCheck className="h-3.5 w-3.5" /> Confirm offline payment
-            </Button>
+          {canConfirm && row.manualQuote && (
+            <ManualPayment key={row.manualQuote.orderId} id={row.id} name={row.userName} quote={row.manualQuote} disabled={pending}/>
           )}
           {checkInAction === "check-in" && (
             <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs" disabled={pending} onClick={() => onImmediate("check-in")}>

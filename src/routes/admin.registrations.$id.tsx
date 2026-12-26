@@ -43,6 +43,13 @@ export async function action({ request, params }: ActionFunctionArgs) {
       await resendRegistrationEmail(actor, registrationId, kind);
       return { ok: true, message: `Queued ${kind} email for registration ${registrationId}` };
     }
+    if (intent === "confirm-payment") {
+      await runRegistrationCommand(actor, registrationId, {
+        action: intent, reference: form.get("reference"),
+        orderId: form.get("orderId"), amountPaise: form.get("amountPaise"),
+      });
+      return { ok: true, message: "Payment recorded manually." };
+    }
     await runRegistrationCommand(actor, registrationId, { action: intent });
     return { ok: true, message: `Registration ${registrationId} updated · ${intent.replaceAll("_", " ")}` };
   } catch (error) {
