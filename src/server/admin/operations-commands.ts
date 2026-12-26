@@ -179,6 +179,16 @@ export async function runRegistrationCommand(
 		if ((action === "confirm-payment" || action === "restore") &&
 		    str(settled.rows[0]?.registration_status) === "confirmed") {
 			await enqueueForRegistration(registrationId);
+			if (action === "restore") {
+				// Never revive a delivered, in-flight or bounced message. Only a ticket
+				// suppressed by cancellation gets another delivery attempt.
+				await query(`UPDATE notification_outbox SET status='pending', attempts=0,
+				             last_error='', next_attempt_at=?, updated_at=?,
+				             recipient=(SELECT user_email FROM registrations WHERE id=?)
+				             WHERE registration_id=? AND kind='ticket' AND status='failed'
+				               AND coalesce(sent_at,'')='' AND last_error LIKE 'NOTIFICATION_NO_LONGER_ELIGIBLE:%'`,
+					[now, now, registrationId, registrationId]);
+			}
 		}
 	});
 

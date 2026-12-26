@@ -243,7 +243,8 @@ async function createAtProvider(
 	if(await checkoutBlocked(registration.event_id)) return null;
 	const config = getConfig();
 	const fetchImpl = options.fetchImpl;
-	if(pollingMode()) await callProvider(async()=>{await checkCollector(fetchImpl,config.url,config.production); return new Response()});
+	if (config.stagingPilot && (registration.event_id !== "infinia-3-staging" || parseData(registration.payment_data).pilotConsent !== true || !["1400.00","1600.00"].includes(String(body.amount)))) return null;
+	if(pollingMode()) await callProvider(async()=>{await checkCollector(fetchImpl,config.url,config.production,config.stagingPilot); return new Response()});
 	const response = await callProvider(() =>
 		fetchImpl(`${config.url}${PAYGATE_STATUS_PATH}`, {
 			method: "POST",redirect:"error",
@@ -305,6 +306,7 @@ async function createAtProvider(
 		...live,
 		provider: PAYGATE_PROVIDER,
 		paymentId: String(payment.id),
+		...(config.stagingPilot ? {infiniaPilot: true} : {}),
 		providerStatus: "pending",
 		requestedAmountPaise: Number(payment.requestedAmountPaise) || expectedRequestedPaise(Number(body.amount)),
 		payableAmountPaise: Number(payment.payableAmountPaise) || 0,
@@ -421,7 +423,7 @@ export async function startPayment(
 	}
 
 	const config = getConfig();
-	if (!paymentConfigured(config)) {
+	if (!paymentConfigured(config) || (config.stagingPilot && registration.event_id !== "infinia-3-staging")) {
 		return {
 			ok: false,
 			status: 503,
@@ -547,7 +549,7 @@ async function createFresh(
 	for (let index = 0; index < 2; index += 1) {
 		const key = pollingMode()? crypto.randomUUID():idempotencyKeyFor(body, previous);
 		if(pollingMode()) {
-			const saved=await saveSession(registration,{...data,polling:true,createAttempt:{idempotencyKey:key,request:body,requestedAt:new Date().toISOString()},providerStatus:'unverified',sessionUnverified:true});
+			const saved=await saveSession(registration,{...data,polling:true,...(getConfig().stagingPilot ? {infiniaPilot:true} : {}),createAttempt:{idempotencyKey:key,request:body,requestedAt:new Date().toISOString()},providerStatus:'unverified',sessionUnverified:true});
 			if(!saved)return paymentNoLongerAvailable();
 			registration=saved;
 		}
@@ -895,7 +897,7 @@ export async function getPaymentStatus(
 	// pending UPI payment (with a usable `upiUri`) for a flow it refuses to
 	// start or apply. When PayGate is not active here, a pending payment is
 	// reported as unavailable rather than actionable.
-	const paygate = paygateActive() && !await checkoutBlocked(registration.event_id);
+	const paygate = paygateActive() && (!getConfig().stagingPilot || (registration.event_id === "infinia-3-staging" && data.pilotConsent === true)) && !await checkoutBlocked(registration.event_id);
 	const pendingHere = status === "pending" && paymentStatus === "pending" && amount > 0;
 
 	const session = sessionFrom(registration, data, {

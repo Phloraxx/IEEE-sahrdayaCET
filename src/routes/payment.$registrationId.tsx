@@ -1,3 +1,4 @@
+import { infiniaPilot } from "@/server/payments/paygate";
 import { infiniaLab } from "@/server/payments/infinia-lab.server";
 import { getEdition, tracks } from "@/server/festival/edition.server";
 import { query } from "@/lib/db.server";
@@ -59,6 +60,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       (t) => t.session_id === assigned?.session_id,
     );
     journey = {
+      pilot: infiniaPilot(edition.event_id),
       simulate: infiniaLab(edition.event_id),
       planet: Math.max(0, index),
       title: lineup[index]?.title || "INFINIA 3.0",

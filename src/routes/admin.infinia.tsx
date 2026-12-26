@@ -1,3 +1,4 @@
+import { infiniaPilot } from "@/server/payments/paygate";
 import { infiniaLab } from "@/server/payments/infinia-lab.server";
 import { Tabs, Progress, Switch } from "radix-ui";
 import { Card } from "@/components/ui/card";
@@ -78,6 +79,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   return {
     event: { id: event.id, checkIn: Boolean(event.check_in_enabled) },
     lab: infiniaLab(event.id),
+    pilot: infiniaPilot(event.id),
     mailMode:
       process.env.MAIL_DELIVERY_MODE?.trim().toLowerCase() || "disabled",
     stats,
@@ -379,7 +381,7 @@ export default function InfiniaDesk() {
               data.scanners > 0 &&
               data.scanners === data.workshops.length,
             !event.checkIn
-              ? "Enable Entry QR first"
+              ? `Paused · Entry QR off · ${data.scanners} configured`
               : `${data.scanners} of ${data.workshops.length} enabled`,
             !data.workshops.length || !event.checkIn,
           )}
@@ -390,7 +392,7 @@ export default function InfiniaDesk() {
       </Card>
       <div className="setupLine">
         <small>
-          {data.lab
+          {data.pilot ? "Real UPI · staging-only passes" : data.lab
             ? "PayGate sandbox · No real payments"
             : data.start
               ? `Opens ${formatDateTime(data.start)} IST`
@@ -506,7 +508,7 @@ export default function InfiniaDesk() {
             <h2>Payments and mail</h2>
             {data.mailMode !== "live" && (
               <p className="text-sm text-muted-foreground">
-                {data.mailMode === "allowlist"
+                {data.pilot && data.mailMode === "allowlist" ? "Paid pilot tickets go to verified participant inboxes. Other mail remains restricted." : data.mailMode === "allowlist"
                   ? "Test mail only. Other addresses stay queued."
                   : data.mailMode === "redirect"
                     ? "Mail goes to the test inbox."

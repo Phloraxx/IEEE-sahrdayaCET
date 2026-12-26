@@ -16,7 +16,8 @@
  */
 
 import { query } from "@/lib/db.server";
-import { MailDeliveryBlockedError, currentResolution, prepare } from "./policy";
+import { pilotTicket } from "./pilot.server";
+import { MailDeliveryBlockedError, clean, currentResolution, prepare } from "./policy";
 import { renderOutboxRow } from "./render";
 import { PermanentMailError, type OutboxRow } from "./types";
 import { fromAddress, getTransport, smtpSettings } from "./transport.server";
@@ -83,7 +84,7 @@ export async function sendClaimedRow(row: OutboxRow): Promise<SendOutcome> {
 	const now = new Date().toISOString();
 	const resolution = currentResolution(row.recipient ?? "");
 
-	if (!resolution.allowed) {
+	if (!resolution.allowed && !(await pilotTicket(row))) {
 		// The worker checks policy before claiming, so this only happens when the
 		// environment changed mid-pass. Return the attempt, keep the intent.
 		await query(
@@ -120,7 +121,12 @@ export async function sendClaimedRow(row: OutboxRow): Promise<SendOutcome> {
 
 	let prepared;
 	try {
-		prepared = prepare(row.recipient ?? "", rendered.template);
+		if (await pilotTicket(row)) {
+            const notice = "Staging booking · Real UPI payment · Not valid for production entry";
+            prepared = { recipient: row.recipient!, subject: `[INFINIA Staging] ${clean(rendered.template.subject)}`,
+               text: `${notice}\n${rendered.template.text}`,
+               html: rendered.template.html.replace(/<body[^>]*>/i,`$&<p style="background:#130d23;color:#ede9fe;padding:14px;text-align:center">${notice}</p>`) };
+        } else prepared = prepare(row.recipient ?? "", rendered.template);
 	} catch (error) {
 		if (error instanceof MailDeliveryBlockedError) {
 			await query(

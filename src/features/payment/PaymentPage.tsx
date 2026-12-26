@@ -55,7 +55,7 @@ interface PageProps {
   /** The session the route loader already resolved, when signed in. */
   initialSession: RegistrationPaymentSession | null;
   whatsappUrl: string;
-  journey?: { planet: number; title: string; simulate?: boolean } | null;
+  journey?: { planet: number; title: string; pilot?: boolean; simulate?: boolean } | null;
 }
 
 function paymentErrorMessage(error: unknown): string {
@@ -563,6 +563,7 @@ export default function PaymentPage({
                     ) : (
                       "Generating QR…"
                     )}
+                    {journey.pilot && !lab && <strong>Real UPI · Staging pass only</strong>}
                     {lab && <strong>Test only · No money moves</strong>}
                   </div>
                   <div className="flightTimer">

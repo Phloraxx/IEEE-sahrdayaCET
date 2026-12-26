@@ -1,3 +1,4 @@
+import { infiniaPilot } from "@/server/payments/paygate";
 import { infiniaLab } from "@/server/payments/infinia-lab.server";
 import { displaySettings } from "@/server/festival/display.server";
 import {
@@ -73,6 +74,7 @@ export async function guide(now = Date.now()) {
     };
   }
   const flags = await displaySettings();
+  if (infiniaPilot(e?.event_id)) return {notice:"Staging only · Real UPI charges · Not a production pass", workshopState:"soon",workshops:[]};
   if (infiniaLab(e?.event_id)) {
     return {
       notice: `Test registration · No real payments${  flags.prices ? ` · ₹${passFeeINR} standard · ₹${memberFeeINR} IEEE` : ""}`,

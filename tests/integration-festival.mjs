@@ -174,7 +174,9 @@ try {
       name: "Synthetic",
       email: `u${i}@example.invalid`,
       college: "Synthetic",
-      phone: "0000000000",
+      phone: "9000000000",
+      ieeeMembershipId: "",
+      isIeeeMember: false,
       termsRevision: revision,
       quotePaise: 160000,
       workshop: String(i % 6),
@@ -434,7 +436,16 @@ try {
     assert.equal(cancelled.registrationStatus, "cancelled");
     assert.equal(cancelled.paymentStatus, "paid");
     assert.equal((await dashboard()).occupied, 299);
+    process.env.MAIL_DELIVERY_MODE = "redirect";
+
+    const {sendClaimedRow} = await import("../src/server/mail/send.ts");
+    const ticketMail=()=>row(`SELECT * FROM notification_outbox WHERE registration_id='${regId}' AND kind='ticket'`);
+    assert.equal((await sendClaimedRow(await ticketMail())).status,"failed");
+    assert.match((await ticketMail()).last_error,/NOTIFICATION_NO_LONGER_ELIGIBLE/);
     await command(admin, regId, { action: "restore" });
+    assert.equal((await ticketMail()).status,"pending");
+    process.env.MAIL_DELIVERY_MODE = "disabled";
+
     assert.equal((await dashboard()).occupied, 300);
     assert.equal(
       (await getRegistration(admin, regId)).registration.ticketId,
@@ -641,7 +652,15 @@ try {
       (await scan(0, "gate" + race.findIndex((x) => x.status === "fulfilled")))
         .replayed,
     );
-    await burst("workshop check-in", 299, (i) => scan(i + 1, "gate" + (i % 8)));
+    const testMember=tickets[1];
+    await query("UPDATE registrations SET ieee_member_id='012345678' WHERE id=?",[testMember.id]);
+    const proofScan=(memberProof)=>attendanceCheckIn(gates.gate2,{...testMember,eventId:"test",idempotencyKey:"verify-ticket-01",deviceId:"gate2",memberProof});
+    await assert.rejects(proofScan(),{code:"MEMBER_PROOF_REQUIRED"});
+    await assert.rejects(proofScan("112345678"),{code:"MEMBER_PROOF_REQUIRED"});
+    await proofScan("012345678");
+    assert.equal((await row("SELECT count(*) n FROM admin_audit_log WHERE action='festival.member-proof'")).n,1);
+    await assert.rejects(scan(1,"gate1"),{code:"ALREADY_PRESENT"});
+    await burst("workshop check-in", 298, (i) => scan(i + 2, "gate" + (i % 8)));
     assert.equal(
       (await row(`SELECT count(*) n FROM attendance_records`)).n,
       300,

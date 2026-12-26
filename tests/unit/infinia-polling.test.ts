@@ -4,7 +4,12 @@ import {
   checkCollector,
   pollingWire,
 } from "@/server/payments/polling";
-import { getConfig, validateProviderPayment } from "@/server/payments/paygate";
+import {
+  infiniaPilot,
+  paymentConfigured,
+  getConfig,
+  validateProviderPayment,
+} from "@/server/payments/paygate";
 import { claimError } from "@/lib/festival-claim";
 
 const order = {
@@ -27,6 +32,50 @@ describe("INFINIA polling v1", () => {
     vi.stubEnv("PAYGATE_BENEFICIARY", "Test College");
   });
   afterEach(() => vi.unstubAllEnvs());
+  it("requires the explicit staging adapter, jobs, polling, and a separate key", async () => {
+    for (const [key, value] of Object.entries({
+      DEPLOY_ENV: "staging",
+      PAYGATE_CLIENT_NAMESPACE: "staging",
+      SITE_URL: "https://staging.ieeesahrdaya.com",
+      INFINIA_STAGING_UPI: "pilot",
+      INFINIA_STAGING_KEY: "x".repeat(40),
+      JOBS_ENABLED: "1",
+      PAYGATE_STATUS_READ: "1",
+      PAYGATE_SANDBOX: "0",
+      PAYGATE_URL: "http://127.0.0.1:18494",
+    }))
+      vi.stubEnv(key, value);
+    expect(paymentConfigured(getConfig())).toBe(true);
+    expect(infiniaPilot("other")).toBe(false);
+    const scoped = async () =>
+      Response.json({
+        ok: true,
+        lab: false,
+        polling: true,
+        pilot: true,
+        scope: "infinia-3-staging",
+      });
+    await checkCollector(scoped, getConfig().url, false, true);
+    await expect(
+      checkCollector(scoped, getConfig().url, true, true),
+    ).rejects.toThrow();
+    await expect(
+      checkCollector(scoped, getConfig().url, false),
+    ).rejects.toThrow();
+    for (const k of [
+      "JOBS_ENABLED",
+      "INFINIA_STAGING_KEY",
+      "PAYGATE_STATUS_READ",
+      "INFINIA_STAGING_UPI",
+      "PAYGATE_URL",
+      "SITE_URL",
+    ]) {
+      const value = process.env[k];
+      vi.stubEnv(k, "");
+      expect(paymentConfigured(getConfig())).toBe(false);
+      vi.stubEnv(k, value);
+    }
+  });
   it("isolates lab credentials from live and legacy merchants", () => {
     vi.stubEnv("DEPLOY_ENV", "staging");
     vi.stubEnv("PAYGATE_SANDBOX", "1");

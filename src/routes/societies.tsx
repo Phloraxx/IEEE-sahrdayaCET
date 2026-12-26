@@ -21,6 +21,18 @@ export const meta = () => publicMeta({
   description,
 });
 
+import { htmlToPlainText } from "@/lib/rich-text";
+
+function chapterSummary(value?: string | null) {
+  const bio = htmlToPlainText(value || "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const summary =
+    bio.match(/^.{1,215}?[.!?](?=\s|$)/)?.[0] ||
+    (bio.length > 215 ? `${bio.slice(0, 215).replace(/\s+\S*$/, "")}…` : bio);
+  return summary;
+}
+
 export async function loader() {
   const [societies, events, roster] = await Promise.all([
     fetchSocieties(),
@@ -44,6 +56,8 @@ export async function loader() {
     : societies;
   return ordered.map((society) => ({
     ...society,
+    bio: undefined,
+    summary: chapterSummary(society.bio),
     core: society === branch,
     anchor: society === branch ? "core-team" : society.slug,
     members: roster

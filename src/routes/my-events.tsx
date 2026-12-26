@@ -73,7 +73,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   return {
     authenticated: true as const,
     data,
-    festivalId: data.items.some((i) => i.event.id === festivalId)
+    festivalId: [...data.items, ...data.waitlist].some((i) => i.event.id === festivalId)
       ? festivalId
       : null,
     asOf: Date.now(),
@@ -268,11 +268,13 @@ function DateStamp({ date }: { date: string }) {
   );
 }
 function WaitlistSection({
+  festivalId,
   items,
   pending,
   asOf,
   onLeave,
 }: {
+  festivalId?: string | null;
   items: MyEventWaitlistItem[];
   pending: boolean;
   asOf: number;
@@ -303,6 +305,7 @@ function WaitlistSection({
     <section className="wallet-group">
       <h2>Waitlist.</h2>
       {items.map(({ entry, event }) => {
+        const festival = event.id === festivalId;
         const expired =
           entry.status === "offered" &&
           !(Date.parse(entry.offerExpiresAt) > now);
@@ -320,7 +323,7 @@ function WaitlistSection({
                       : "Waiting"}
               </b>
               <h3>
-                <Link viewTransition to={`/events/${event.slug}`}>{event.title}</Link>
+                <Link viewTransition to={festival ? "/infinia" : `/events/${event.slug}`}>{event.title}</Link>
               </h3>
               <p>
                 {formatDate(event.date)} {event.venue && ` · ${event.venue}`}
@@ -485,7 +488,7 @@ function EventCard({
             </motion.div>
             <motion.h3 variants={slide}>
               {publicRecord ? (
-                <Link viewTransition to={`/events/${event.slug}`}>{event.title}</Link>
+                <Link viewTransition to={festival ? "/infinia" : `/events/${event.slug}`}>{event.title}</Link>
               ) : (
                 event.title
               )}
@@ -566,7 +569,7 @@ function EventCard({
           <div className="wallet-stub">
             <DateStamp date={event.date} />
             {publicRecord && (
-              <a href={`/events/${event.slug}/calendar.ics`}>
+              <a href={festival ? "/my-infinia/calendar.ics" : `/events/${event.slug}/calendar.ics`}>
                 <CalendarPlus />
                 Calendar
               </a>
@@ -576,12 +579,12 @@ function EventCard({
       </Card>
       <div className="wallet-tools text-black/65">
         {publicRecord && (
-          <Link viewTransition to={`/events/${event.slug}`}>
+          <Link viewTransition to={festival ? "/infinia" : `/events/${event.slug}`}>
             Event details <ChevronRight />
           </Link>
         )}
         {publicRecord && !featured && !ended(item) && (
-          <a href={`/events/${event.slug}/calendar.ics`}>
+          <a href={festival ? "/my-infinia/calendar.ics" : `/events/${event.slug}/calendar.ics`}>
             <CalendarPlus />
             Calendar
           </a>
@@ -693,6 +696,7 @@ function Wallet({
     <>
       {offered.length > 0 && (
         <WaitlistSection
+          festivalId={festivalId}
           items={offered}
           pending={pending}
           asOf={asOf}
@@ -799,6 +803,7 @@ function Wallet({
       )}
       {waiting.length > 0 && (
         <WaitlistSection
+          festivalId={festivalId}
           items={waiting}
           pending={pending}
           asOf={asOf}

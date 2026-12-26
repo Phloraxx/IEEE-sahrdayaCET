@@ -2,7 +2,13 @@
 
 **Staging only. Sales disabled by default.** Use the [organiser guide](infinia-organiser-guide.md) for festival settings. Keep the six tracks as teasers until approved. Do not publish fees, open sales or use production credentials for this rehearsal.
 
-## PayGate polling
+## Explicit real-money pilot (not a rehearsal)
+
+Only the staging festival may opt into real INR collections. Require zero pending orders before changing collectors, an active PayGate relay, verified participant email and fresh consent. Use the dedicated scoped loopback adapter, staging-only key, polling and status reads with jobs enabled. Never reuse the merchant key in the web app. No simulator in pilot mode. The pilot is **not** a production ticket. A paid cancellation does not refund; booking again is a separate charge. Pause checkout on relay issues, retain status polling and mail until outstanding orders settle. Never change provider mid-order.
+
+With mail in allowlist mode, only confirmed, provider-paid pilot tickets to the matching verified account qualify for direct delivery. Other recipients and historic lab tickets retain the normal mail policy. Verify relay status, SMTP acceptance and actual inbox delivery separately. Discounted entrants must show a current IEEE card and photo ID unless previously verified in People. Scanner operators enter the card number to match the claim and log verification; refer discrepancies to the desk. No automatic IEEE directory lookup.
+
+## PayGate polling (isolated rehearsal)
 
 Configure the `ieee-staging` environment, never the image. Confirm no pending legacy orders before switching. Use the isolated lab's `PAYGATE_URL` (HTTPS or container loopback), its server-only merchant `PAYGATE_LAB_API_KEY` (overrides the legacy key only for non-production polling sandbox), `PAYGATE_BENEFICIARY`, `PAYGATE_MODE=polling`, `PAYGATE_SANDBOX=1`, `PAYGATE_STATUS_READ=1` and `JOBS_ENABLED=1`. Leave the polling webhook unset. Check `/health` returns `ok`, `lab` and `polling` true and no pilot. Do not relabel a live or pilot collector as a sandbox. If there is no isolated lab, keep checkout disabled.
 

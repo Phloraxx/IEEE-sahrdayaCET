@@ -87,6 +87,9 @@ test.describe("Certificate editor real interactions", () => {
     await expect(page.getByText("Certificate draft saved")).toBeVisible();
 
     await page.reload();
+    // Other workers can create templates for this same event. Reopen our
+    // saved draft explicitly rather than assuming it is still the first one.
+    await page.getByRole("button", { name: new RegExp(`^${name} `) }).click();
     await expect(page.getByRole("heading", { name })).toBeVisible();
     await expect(page.locator("#cert-name-x")).toHaveValue(persistedX);
     await expect(page.locator("#cert-name-y")).toHaveValue(persistedY);

@@ -11,7 +11,7 @@ import { ArrowDown, ArrowUpRight, List, X, ChevronDown } from "lucide-react";
 import Footer from "@/components/Footer";
 import { SocietyStrip, logoSrc } from "@/components/SocietyStrip";
 import { CoreTeam, MemberCard } from "./Team";
-import { htmlToPlainText } from "@/lib/rich-text";
+
 
 import type { loader } from "@/routes/societies";
 import { ChapterOrbit } from "./ChapterOrbit";
@@ -100,12 +100,7 @@ function Chapter({
 }: {
   chapter: Chapters[number];
 }) {
-  const bio = htmlToPlainText(c.bio || "")
-    .replace(/\s+/g, " ")
-    .trim();
-  const summary =
-    bio.match(/^.{1,215}?[.!?](?=\s|$)/)?.[0] ||
-    (bio.length > 215 ? `${bio.slice(0, 215).replace(/\s+\S*$/, "")}…` : bio);
+  const summary = c.summary;
   const limit = Math.max(3, c.events.filter((e) => !e.past).length);
   const renderEvents = (events: Chapters[number]["events"]) =>
     events.map((e) => (
