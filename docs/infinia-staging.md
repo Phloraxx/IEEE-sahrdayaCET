@@ -12,6 +12,15 @@ With mail in allowlist mode, only confirmed, provider-paid pilot tickets to the 
 
 Configure the `ieee-staging` environment, never the image. Confirm no pending legacy orders before switching. Use the isolated lab's `PAYGATE_URL` (HTTPS or container loopback), its server-only merchant `PAYGATE_LAB_API_KEY` (overrides the legacy key only for non-production polling sandbox), `PAYGATE_BENEFICIARY`, `PAYGATE_MODE=polling`, `PAYGATE_SANDBOX=1`, `PAYGATE_STATUS_READ=1` and `JOBS_ENABLED=1`. Leave the polling webhook unset. Check `/health` returns `ok`, `lab` and `polling` true and no pilot. Do not relabel a live or pilot collector as a sandbox. If there is no isolated lab, keep checkout disabled.
 
+## Frozen payment quotes
+
+For polling orders, persist the returned fee, GST on that fee and matching
+adjustment in integer paise. Require a complete breakdown that adds to the
+provider total, or no breakdown for older responses. Show the frozen amounts
+in checkout and receipts; never add fees to the returned QR amount or recalculate
+an old quote from current prices. This does not authorize a production collector
+switch: a pilot is not a production collector.
+
 ## Operators
 
 1. Deploy staging only via successful `dev` CI. Branch admins can open `/admin/infinia` to check confirmed registrations, pending payments, waitlist and attendance. Use the existing scoped links for participant records, sessions, certificates and scanning. With no linked event, the desk shows a closed state instead of misleading zeros.

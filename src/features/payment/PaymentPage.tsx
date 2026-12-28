@@ -1,4 +1,4 @@
-import { paymentCopy, gatewayFees } from "@/lib/payment-copy";
+import { paymentCopy, quoteSummary } from "@/lib/payment-copy";
 import { infiniaQrUrl } from "@/lib/infinia-qr";
 import "@/features/infinia/qr.css";
 import { Button } from "@/components/ui/button";
@@ -486,12 +486,6 @@ export default function PaymentPage({
       (!session ||
         (pending && !session.paymentId && session.providerStatus !== "paid"));
     const success = confirmed;
-    const fee = session
-      ? (
-          (session.payableAmountPaise - session.requestedAmountPaise) /
-          100
-        ).toFixed(2)
-      : "";
     const preparing = waiting || (incomplete && willRetry);
     const title = success
       ? "Payment received"
@@ -572,8 +566,7 @@ export default function PaymentPage({
                         {session.payableAmountPaise >
                           session.requestedAmountPaise && (
                           <p>
-                            ₹{(session.requestedAmountPaise / 100).toFixed(2)}{" "}
-                            pass + ₹{fee} {gatewayFees}
+                            {quoteSummary(session, "pass")}
                           </p>
                         )}
                       </>

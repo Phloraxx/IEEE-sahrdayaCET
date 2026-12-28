@@ -223,6 +223,17 @@ describe("INFINIA admission mail and fees", () => {
     expect(on.text).toContain("Paid ₹500.00");
     expect(on.text).toContain(registration.ticket_id);
   });
+  it("renders the stored charge breakdown without repricing older receipts", () => {
+    const paid = { ...registration, payment_data: JSON.stringify({
+      requestedAmountPaise: 50000, payableAmountPaise: 51181,
+      charges: { fee: 1000, gst: 180, adjustment: 1 },
+    }) };
+    const {text} = receiptEmail(paid,event);
+    expect(text).toContain("Gateway fee: ₹10.00");
+    expect(text).toContain("GST on fee: ₹1.80");
+    expect(text).toContain("Matching adjustment: ₹0.01");
+    expect(text).toContain("Amount received: INR 511.81");
+  });
   it("separates the recorded fee without changing the settled total", () => {
     const paid = {...registration, payment_data: JSON.stringify({requestedAmountPaise: 50000, payableAmountPaise: 50237})};
     expect(receiptAmounts(paid)).toEqual({base:50000,fee:237,total:50237});

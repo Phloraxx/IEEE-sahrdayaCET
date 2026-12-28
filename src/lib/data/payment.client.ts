@@ -1,3 +1,4 @@
+import { readCharges, type PaymentCharges } from "@/lib/payment-charges";
 import { apiFetch } from "@/lib/api-fetch";
 
 export interface RegistrationPaymentSession {
@@ -11,6 +12,7 @@ export interface RegistrationPaymentSession {
   provider: string;
   providerStatus: string;
   paymentId: string;
+  charges?: PaymentCharges;
   requestedAmountPaise: number;
   payableAmountPaise: number;
   payableAmount: string;
@@ -53,6 +55,7 @@ function normalizePaymentSession(value: unknown): RegistrationPaymentSession {
     provider: String(raw.provider || ""),
     providerStatus: String(raw.providerStatus || "not_initialized"),
     paymentId: String(raw.paymentId || ""),
+    charges: readCharges(raw.charges, Number(raw.requestedAmountPaise), Number(raw.payableAmountPaise)),
     requestedAmountPaise: Number(raw.requestedAmountPaise) || 0,
     payableAmountPaise: Number(raw.payableAmountPaise) || 0,
     payableAmount: String(raw.payableAmount || ""),
