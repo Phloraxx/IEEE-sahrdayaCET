@@ -102,6 +102,7 @@ test.describe("My Events attendee continuity", () => {
   test("authenticated navbar exposes My Events", async ({ page }) => {
     await signInAs(page.context(), fixture.email);
     await page.goto("/events");
+    await page.waitForSelector('html[data-hydrated="true"]');
     await page.getByRole("button", { name: "Open more navigation" }).click();
     await expect(page.getByRole("link", { name: "My Events" })).toBeVisible();
   });
