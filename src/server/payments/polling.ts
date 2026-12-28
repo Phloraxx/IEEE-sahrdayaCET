@@ -1,3 +1,4 @@
+import { readCharges, type PaymentCharges } from "@/lib/payment-charges";
 /** PayGate polling v1 (paygate/docs/api.md). No PII in provider requests. */
 export const pollingMode = () => process.env.PAYGATE_MODE === "polling";
 export const referenceFor = (namespace: string, registration: string) =>
@@ -54,6 +55,18 @@ export function pollingWire(
     ![d.amount, d.payable_amount].every((x) => /^[1-9]\d*\.\d{2}$/.test(x))
   )
     return null;
+  // Older lab responses omit all three. A partial quote is never trustworthy.
+  let charges: PaymentCharges | undefined;
+  if (["fee", "gst", "matching_adjustment"].some((k) => k in d)) {
+    const paise = (x: unknown) =>
+      typeof x === "string" && /^(0|[1-9]\d*)\.\d{2}$/.test(x)
+        ? Number(x.replace(".", "")) : NaN;
+    charges = readCharges(
+      { fee: paise(d.fee), gst: paise(d.gst), adjustment: paise(d.matching_adjustment) },
+      paise(d.amount), paise(d.payable_amount),
+    );
+    if (!charges) return null;
+  }
   const start = Date.parse(String(d.created_at)),
     end = Date.parse(String(d.expires_at)),
     paid = Date.parse(String(d.paid_at));
@@ -82,6 +95,7 @@ export function pollingWire(
   return {
     id: d.id,
     status: d.status,
+    charges,
     requested_amount: d.amount,
     payable_amount: d.payable_amount,
     external_id: d.reference,

@@ -1,3 +1,4 @@
+import { readCharges, type PaymentCharges } from "@/lib/payment-charges";
 import {pollingMode,pollingWire,referenceFor,checkCollector,checkoutDisplay} from "./polling";
 import { checkoutBlocked } from "@/server/festival/edition.server";
 /**
@@ -86,6 +87,7 @@ export type InitiateResult =
 			alreadyPaid: boolean;
 			createdAt: string;
 			transactionNote: string;
+			charges?: PaymentCharges;
 			requestedAmountPaise: number;
 			payableAmountPaise: number;
 			payableAmount: string;
@@ -206,6 +208,7 @@ function sessionFrom(
 		alreadyPaid: options.alreadyPaid,
 		createdAt: String(data.createdAt ?? ""),
 		transactionNote: String(data.transactionNote ?? ""),
+		charges: readCharges(data.charges, requestedPaise, payablePaise),
 		requestedAmountPaise: requestedPaise,
 		payableAmountPaise: payablePaise,
 		payableAmount: payableAmountString(payablePaise),
@@ -309,6 +312,7 @@ async function createAtProvider(
 		...(config.stagingPilot ? {infiniaPilot: true} : {}),
 		providerStatus: "pending",
 		requestedAmountPaise: Number(payment.requestedAmountPaise) || expectedRequestedPaise(Number(body.amount)),
+		charges: payment.charges,
 		payableAmountPaise: Number(payment.payableAmountPaise) || 0,
 		payableAmount: Number(payment.payableAmount) || 0,
 		upiUri: String(payment.upiUri ?? ""),
@@ -494,6 +498,7 @@ async function rememberTerminalSession(
 		providerStatus: "not_initialized",
 		previousPaymentId: paymentId,
 		paymentId: undefined,
+		charges: undefined,
 		payableAmountPaise: undefined,
 		payableAmount: undefined,
 		upiUri: undefined,
@@ -728,6 +733,7 @@ async function verifyKnownSession(
 		const merged = {
 			...data,
 			providerStatus: "pending",
+			charges: data.charges ?? checked.payment.charges,
 			payableAmountPaise: checked.payment.payableAmountPaise,
 			payableAmount: checked.payment.payableAmount,
 			upiUri: checked.payment.upiUri || String(data.upiUri ?? ""),

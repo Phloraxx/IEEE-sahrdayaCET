@@ -68,6 +68,7 @@ function updateProviderData(
 		paymentId: payment.id,
 		providerStatus: payment.status,
 		requestedAmountPaise: payment.requestedAmountPaise,
+		charges: (current.paymentId === payment.id ? current.charges : undefined) ?? payment.charges,
 		payableAmountPaise: payment.payableAmountPaise,
 		payableAmount: payment.payableAmount,
 		paidAt: payment.paidAt || current.paidAt || "",
