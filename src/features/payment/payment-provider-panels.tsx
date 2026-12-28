@@ -1,4 +1,4 @@
-import { gatewayFees } from "@/lib/payment-copy";
+import { quoteSummary } from "@/lib/payment-copy";
 import "@/features/ticket/journey.css";
 import { RegistrationPolicies } from "@/components/legal/RegistrationPolicies";
 import type { ReactNode } from "react";
@@ -207,7 +207,7 @@ export function PaymentProviderPanel({
             </p>
             {session.requestedAmountPaise > 0 && session.payableAmountPaise >= session.requestedAmountPaise && (
               <p className="mx-auto mt-3 rounded-xl bg-sky-50 px-3 py-2 text-sm font-semibold tabular-nums text-sky-950">
-                ₹{(session.requestedAmountPaise/100).toFixed(2)} fee + ₹{((session.payableAmountPaise-session.requestedAmountPaise)/100).toFixed(2)} {gatewayFees}
+                {quoteSummary(session, "fee")}
               </p>
             )}
             {session.paymentId && (

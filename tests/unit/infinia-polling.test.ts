@@ -10,6 +10,7 @@ import {
   getConfig,
   validateProviderPayment,
 } from "@/server/payments/paygate";
+import { quoteSummary } from "@/lib/payment-copy";
 import { claimError } from "@/lib/festival-claim";
 
 const order = {
@@ -103,6 +104,22 @@ describe("INFINIA polling v1", () => {
     expect(payment?.id).toBe("pay_lab");
     expect(validateProviderPayment(payment, 1400).ok).toBe(true);
     expect(validateProviderPayment(payment, 1600).ok).toBe(false);
+  });
+  it("carries the quoted breakdown into checkout without charging twice", () => {
+    const quote = { fee: "28.00", gst: "5.04", matching_adjustment: "0.01", payable_amount: "1433.05" };
+    const checked = validateProviderPayment(decode(quote), 1400);
+    if (!checked.ok) throw Error(checked.error);
+    expect(checked.payment.charges).toEqual({ fee: 2800, gst: 504, adjustment: 1 });
+    expect(new URL(checked.payment.upiUri).searchParams.get("am")).toBe("1433.05");
+    expect(quoteSummary(checked.payment, "pass")).toBe(
+      "₹1400.00 pass + ₹28.00 Gateway fee + ₹5.04 GST on fee + ₹0.01 Matching adjustment",
+    );
+    expect(decode({ fee: "0.00", gst: "0.00", matching_adjustment: "0.01" })?.charges)
+      .toEqual({ fee: 0, gst: 0, adjustment: 1 });
+    expect(decode({ fee: "0.00" })).toBeNull();
+    for (const patch of [{ gst: 5.04 }, { fee: "-28.00" }, { gst: "5.0" },
+      { matching_adjustment: "0.00" }, { payable_amount: "1433.06" }])
+      expect(decode({ ...quote, ...patch })).toBeNull();
   });
   it("checks namespace and order identity, status and matching window", () => {
     for (const invalid of [

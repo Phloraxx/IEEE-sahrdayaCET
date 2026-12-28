@@ -1,4 +1,5 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { chargeRows, readCharges } from "@/lib/payment-charges";
 import { gatewayFees } from "@/lib/payment-copy";
 import {
   parseJsonObject,
@@ -55,6 +56,11 @@ export function receiptAmounts(r: TicketRegistration) {
   return { total, fee, base: total - fee };
 }
 
+function receiptExtras(r: TicketRegistration, base: number, total: number): [string, number][] {
+  const charges = readCharges(parseJsonObject(r.payment_data).charges, base, total);
+  return charges ? chargeRows(charges) : [[gatewayFees, total - base]];
+}
+
 export function receiptEmail(
   registration: TicketRegistration,
   event: TicketEvent | null,
@@ -76,7 +82,7 @@ export function receiptEmail(
     ...(fee
       ? [
           ["Registration fee", `₹${money(base)}`],
-          [gatewayFees, `₹${money(fee)}`],
+          ...receiptExtras(registration, base, total).map(([label, n]) => [label, `₹${money(n)}`]),
         ]
       : []),
   ];
@@ -200,8 +206,10 @@ export async function receiptPdf(
   row("Receipt number", receiptNumber(r.id), 375);
   rule(341, true);
   text(parseJsonObject(r.payment_data).manualConfirmation ? "PAYMENT DETAILS  /  MANUALLY CONFIRMED" : "PAYMENT DETAILS", 56, 306, 10, bold, violet);
-  row("Registration fee", `INR ${money(base)}`, 273);
-  if (fee) row(gatewayFees, `INR ${money(fee)}`, 242);
+  row("Registration fee", `INR ${money(base)}`, 286);
+  if (fee) receiptExtras(r, base, total).forEach(([label, n], i) =>
+    row(label, `INR ${money(n)}`, 266 - i * 20),
+  );
   page.drawRectangle({ x: 42, y: 144, width: 511, height: 69, color: pale });
   text(
     full || refunded ? "Original payment" : "Total paid",

@@ -1,3 +1,4 @@
+import { readCharges, type PaymentCharges } from "@/lib/payment-charges";
 import {pollingMode,pollingReady,pollingWire} from "./polling";
 /**
  * PayGate v4 integration — TypeScript port of the legacy helper.
@@ -289,6 +290,7 @@ export function verifyWebhookSignature(input: {
 export interface ProviderPayment {
 	id: string;
 	status: string;
+	charges?: PaymentCharges;
 	requestedAmountPaise: number;
 	payableAmountPaise: number;
 	payableAmount: number;
@@ -337,6 +339,7 @@ export function normalizeProviderPayment(raw: unknown): ProviderPayment | null {
 	return {
 		id,
 		status: String(source.status ?? "").trim().toLowerCase(),
+		charges: pollingMode() ? readCharges(source.charges, requestedAmountPaise, payableAmountPaise) : undefined,
 		requestedAmountPaise,
 		payableAmountPaise,
 		payableAmount,
