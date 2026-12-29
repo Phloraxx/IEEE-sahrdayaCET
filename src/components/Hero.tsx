@@ -1,3 +1,4 @@
+import {FestivalAction} from "@/features/infinia/Action";
 import './campus-scene.css';
 import React from 'react';
 import { useHydratedReducedMotion } from "@/lib/use-hydrated-reduced-motion";
@@ -36,9 +37,16 @@ export const Hero: React.FC = () => {
   // Kept for the reduced-motion contract: the entrance is CSS, so this does
   // not gate the server markup, and the star layers read the same preference.
   useHydratedReducedMotion();
+  const cue = React.useRef<HTMLAnchorElement>(null);
+  React.useEffect(() => {
+    const updateCue = () => { if (cue.current) cue.current.hidden = window.scrollY > 48; };
+    updateCue();
+    window.addEventListener("scroll", updateCue, {passive: true});
+    return () => window.removeEventListener("scroll", updateCue);
+  }, []);
 
   return (
-    <section className="relative min-h-dvh flex flex-col items-center justify-center z-0 px-4 py-20 sm:py-24 overflow-hidden">
+    <section className="relative min-h-dvh flex flex-col items-center justify-center z-0 px-4 py-20 sm:py-24 overflow-hidden [@media(max-height:500px)_and_(orientation:landscape)]:pt-12 [@media(max-height:500px)_and_(orientation:landscape)]:md:pt-24 [@media(max-height:500px)_and_(orientation:landscape)]:md:pb-3">
       {/* Softens the brand wash under the wordmark so the centre stays white
           and the stars keep a little air. It is a lift now, not a ground: the
           paper and its blue wash are painted by .hero-stage in globals.css. */}
@@ -73,7 +81,7 @@ export const Hero: React.FC = () => {
           {/* Main title. Mask clips, inner div rises, headings stay static and
               opaque. The mask's clip margin is the room the stepped shadow
               needs. */}
-          <div className="flex flex-col items-center justify-center gap-2 md:gap-4 mb-8">
+          <div className="flex flex-col items-center justify-center gap-2 md:gap-4 mb-8 [@media(max-height:500px)]:mb-3">
             <div className="hero-line-mask">
               <div className="hero-line">
                 <h1
@@ -99,7 +107,7 @@ export const Hero: React.FC = () => {
 
           {/* Subtitle / Divider: the rules draw outward while the wordmark
               lands, then the three words settle in sequence. */}
-          <div className="flex items-center justify-center gap-4 md:gap-6 mt-8 md:mt-12 opacity-70">
+          <div className="flex items-center justify-center gap-4 md:gap-6 mt-8 md:mt-12 opacity-70 [@media(max-height:500px)]:mt-3">
             <div className="hero-rule h-px bg-gray-400 w-12 md:w-32 hidden sm:block" />
 
             <div className="flex gap-4 font-sans text-[10px] md:text-xs font-bold tracking-[0.2em] md:tracking-[0.4em] text-gray-600">
@@ -116,6 +124,15 @@ export const Hero: React.FC = () => {
 
             <div className="hero-rule h-px bg-gray-400 w-12 md:w-32 hidden sm:block" />
           </div>
+        </div>
+        <FestivalAction />
+        <div className="relative w-full">
+          <a ref={cue} href="#events" className="branch-cue" aria-label="Around the branch">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true">
+              <path d="M1 1h4v3h3v3h2V4h3V1h4v4h-3v3h-3v3H7V8H4V5H1z"/>
+              <path opacity=".5" d="M1 8h4v3h3v3h2v-3h3V8h4v4h-3v3h-3v3H7v-3H4v-3H1z"/>
+            </svg>
+          </a>
         </div>
       </div>
     </section>

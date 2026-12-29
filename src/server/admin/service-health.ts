@@ -192,13 +192,13 @@ export async function dataHealth(actor: Actor) {
 			category: "integrations",
 			title:
 				integration.name === "paygate"
-					? "PayGate is configured but refused"
+					? "The UPI gateway is configured but refused"
 					: "Mail is configured but refused",
-			detail: integration.reason,
+			detail: integration.reason.replace(/paygate/gi, "gateway"),
 			affected: integration.name === "paygate" ? "New paid registrations" : "Outgoing mail (tickets, receipts)",
 			remediation:
 				integration.name === "paygate"
-					? "Fix the PayGate configuration named in the reason (environment-level, on the host) and re-run these checks — paid initiation fails closed until then."
+					? "Fix the payment gateway configuration named in the reason (environment-level, on the host) and re-run these checks — paid initiation fails closed until then."
 					: "Fix the mail configuration named in the reason (environment-level, on the host) and re-run these checks — queued mail keeps its backoff meanwhile.",
 		});
 	}

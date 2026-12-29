@@ -84,6 +84,8 @@ export function EventsShowcase() {
       <div className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-b from-transparent via-transparent to-white/90" />
       <div
         aria-label="Selected past event photographs"
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Allow arrow-key scrolling when motion is disabled.
+        tabIndex={reduceMotion ? 0 : undefined} role="region"
         className={`relative z-0 -rotate-3 scale-110 mb-12 md:mb-16 ${reduceMotion ? 'overflow-x-auto pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden' : 'overflow-hidden'}`}
       >
         <div ref={imagesRef} data-testid="curated-event-strip" className="flex w-max gap-4">
@@ -103,7 +105,8 @@ export function EventsShowcase() {
       {/* Under reduced motion this rail stops scrolling itself and becomes a
           horizontal scroller, so it has to be reachable by keyboard. */}
       <div
-        aria-label={reduceMotion ? "Event formats" : undefined}
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Allow arrow-key scrolling when motion is disabled.
+        role="region" tabIndex={reduceMotion ? 0 : undefined} aria-label={reduceMotion ? "Event formats" : undefined}
         className={`relative z-20 ${reduceMotion ? 'overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden' : 'overflow-hidden'}`}
       >
         <div ref={textRef} data-testid="curated-format-marquee" className="flex w-max items-center whitespace-nowrap">

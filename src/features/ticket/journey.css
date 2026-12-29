@@ -1,0 +1,57 @@
+.journey-paper {
+  background:
+    radial-gradient(#c8ddec 0.6px, transparent 0.9px) center/20px 20px,
+    #f7fbff;
+  color: #0c1522;
+  overflow-wrap: anywhere;
+}
+.journey-sheet {
+  border-radius: 24px;
+  background: white;
+  box-shadow:
+    0 20px 55px -28px #08285338,
+    0 0 0 1px #08285312;
+  overflow: hidden;
+}
+.journey-face {
+  position: relative;
+  isolation: isolate;
+  background: linear-gradient(135deg, #071c37, #064f85 72%, #1583ab);
+}
+.journey-face[data-festival="true"] {
+  background: linear-gradient(145deg, #120a24, #392661);
+}
+.journey-face .pass-scene {
+  z-index: -1;
+  opacity: 0.7;
+  mask-image: linear-gradient(90deg, transparent, #000 110%);
+}
+.journey-face .pass-scene:after {
+  background: linear-gradient(transparent 33%, #06172f88);
+}
+.journey-stub {
+  border-top: 2px dashed #acc3d7;
+}
+@media (min-width: 1024px) {
+  .journey-stub {
+    border: 0;
+    border-left: 2px dashed #acc3d7;
+  }
+}
+@media print {
+  .journey-paper :is(header, button, a, main > section, .pass-scene) {
+    display: none !important;
+  }
+  .journey-paper * {
+    background: white !important;
+    color: black !important;
+    box-shadow: none !important;
+    animation: none !important;
+    transform: none !important;
+  }
+  .journey-paper article {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    break-inside: avoid;
+  }
+}

@@ -60,6 +60,7 @@ export interface RegistryQuery {
 	perPage?: number;
 }
 
+const emptySummary=()=>({total:0,active:0,revoked:0,superseded:0,accepted:0,failed:0,missingEmail:0});
 export async function registry(actor: Actor, input: RegistryQuery) {
 	// A branch-level view sees every event; otherwise only the events where an
 	// assignment grants certificates.view.
@@ -73,7 +74,7 @@ export async function registry(actor: Actor, input: RegistryQuery) {
 	}
 
 	// A specific event must be one the actor can see.
-	if (input.eventId) {
+	if (input.eventId && input.eventId!=="all") {
 		if (allowed !== null && !allowed.includes(input.eventId)) {
 			return { forbidden: true };
 		}
@@ -92,7 +93,7 @@ export async function registry(actor: Actor, input: RegistryQuery) {
 			page: 1,
 			perPage: 25,
 			hasMore: false,
-			summary: { active: 0, revoked: 0, superseded: 0 },
+			summary: emptySummary(),
 			events: [],
 		};
 	}
@@ -103,7 +104,7 @@ export async function registry(actor: Actor, input: RegistryQuery) {
 	const where: string[] = [];
 	const params: unknown[] = [];
 
-	if (input.eventId) {
+	if (input.eventId && input.eventId!=="all") {
 		where.push("c.event_id = ?");
 		params.push(input.eventId);
 	} else if (allowed !== null) {
@@ -124,51 +125,48 @@ export async function registry(actor: Actor, input: RegistryQuery) {
 	}
 	if (input.search) {
 		where.push(
-			"(instr(lower(c.recipient_name_snapshot), lower(?)) > 0 OR instr(lower(c.credential_id), lower(?)) > 0 OR instr(lower(c.recipient_email_snapshot), lower(?)) > 0)",
+			"(instr(lower(c.recipient_name_snapshot), lower(?)) > 0 OR instr(lower(c.credential_id), lower(?)) > 0 OR instr(lower(c.recipient_email_snapshot), lower(?)) > 0 OR instr(lower(coalesce(e.title,c.event_title_snapshot)),lower(?))>0)",
 		);
-		params.push(input.search, input.search, input.search);
+		params.push(input.search,input.search,input.search,input.search);
 	}
-	if (input.delivery === "queued") {
-		where.push("o.status = 'pending'");
-	} else if (input.delivery === "stubbed") {
-		where.push("o.status = 'stubbed'");
-	} else if (input.delivery === "failed") {
-		where.push("o.status = 'failed'");
-	} else if (input.delivery === "not_queued") {
-		where.push("o.id IS NULL");
-	}
-
-	const whereSql = where.length ? ` WHERE ${where.join(" AND ")}` : "";
-
-	const total = await query<{ count: number }>(
-		`SELECT COUNT(*) AS count FROM certificates c
-		   LEFT JOIN notification_outbox o ON o.certificate_id = c.id${whereSql}`,
-		params,
-	);
-
+ // Resolve the most recent delivery before applying filters. Summary counts
+ // honour search, event and status filters but let users switch mail states.
+ const state=`CASE WHEN o.status='sent' THEN 'accepted' WHEN o.status IS NOT NULL THEN o.status
+   WHEN c.status <> 'active' THEN 'not_active'
+   WHEN trim(coalesce(c.recipient_email_snapshot,''))='' THEN 'missing_email'
+   ELSE 'not_queued' END`;
+ const base=`FROM certificates c LEFT JOIN events e ON e.id=c.event_id
+   LEFT JOIN (SELECT *,row_number() OVER (PARTITION BY certificate_id ORDER BY updated_at DESC,id DESC) AS latest
+     FROM notification_outbox WHERE certificate_id IS NOT NULL) o ON o.certificate_id=c.id AND o.latest=1
+   ${where.length ? ` WHERE ${where.join(' AND ')}` : ' WHERE 1=1'}`;
+ const filter = input.delivery==='sent'?'accepted':input.delivery==='queued'?'pending':input.delivery;
+ const filtered = filter && filter!=='all';
+ const summaryRows=await query<{status:string;delivery:string;count:number}>(
+   `SELECT c.status,${state} AS delivery,COUNT(*) AS count ${base} GROUP BY c.status,delivery`,params);
+ const summary=emptySummary(); let totalCount=0;
+ for (const row of summaryRows.rows){
+   summary.total+=row.count;
+   if(row.delivery==='failed')summary.failed+=row.count;
+   if(row.delivery==='accepted')summary.accepted+=row.count;
+   if(row.delivery==='missing_email')summary.missingEmail+=row.count;
+   if(filtered && filter!==row.delivery)continue;
+   totalCount+=row.count;
+   if(row.status==='active'||row.status==='revoked'||row.status==='superseded')summary[row.status]+=row.count;
+ }
+ if(filtered)params.push(filter);
 	const rows = await query<Record<string, unknown>>(
 		`SELECT c.id, c.event_id, c.registration_id, c.volunteer_id, c.batch_id, c.template_id,
 		        c.certificate_type, c.credential_id, c.verification_token, c.issuer_name_snapshot,
 		        c.recipient_name_snapshot, c.recipient_email_snapshot, c.event_title_snapshot, c.issued_at,
 		        c.status, c.revoked_at, c.revocation_reason, c.supersedes, c.superseded_by,
 		        e.title AS event_title,
-		        o.status AS delivery_status, o.attempts AS delivery_attempts,
-		        o.last_error AS delivery_error
-		   FROM certificates c
-		   LEFT JOIN events e ON e.id = c.event_id
-		   LEFT JOIN notification_outbox o ON o.certificate_id = c.id
-		   ${whereSql}
+            ${state} AS delivery_status,o.attempts AS delivery_attempts,o.sent_at AS delivery_sent_at,
+            o.last_error AS delivery_error
+            ${base} ${filtered?`AND (${state})=?`:''}
 		  ORDER BY c.issued_at DESC, c.credential_id DESC
 		  LIMIT ? OFFSET ?`,
 		[...params, perPage, (page - 1) * perPage],
 	);
-
-	const summaryRows = await query<{ status: string; count: number }>(
-		`SELECT c.status, COUNT(*) AS count FROM certificates c${whereSql} GROUP BY c.status`,
-		params,
-	);
-	const summary: Record<string, number> = { active: 0, revoked: 0, superseded: 0 };
-	for (const row of summaryRows.rows) summary[row.status] = row.count;
 
 	const eventRows = await query<{ id: string; title: string | null }>(
 		`SELECT DISTINCT e.id, e.title FROM certificates c JOIN events e ON e.id = c.event_id
@@ -177,7 +175,7 @@ export async function registry(actor: Actor, input: RegistryQuery) {
 		allowed ?? [],
 	);
 
-	const totalCount = total.rows[0]?.count ?? 0;
+
 
 	return {
 		certificates: rows.rows.map((row): CertificateRegistryRow => ({
@@ -208,7 +206,7 @@ export async function registry(actor: Actor, input: RegistryQuery) {
 				: "",
 			issuerName: String(row.issuer_name_snapshot ?? ""),
 			attempts: Number(row.delivery_attempts ?? 0),
-			sentAt: "",
+			sentAt:String(row.delivery_sent_at ?? ""),
 			lastError: String(row.delivery_error ?? ""),
 		})),
 		total: totalCount,

@@ -22,11 +22,11 @@ test("certificate verification uses the public-site design shell on mobile", asy
   page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
   await page.goto("/verify");
   await expect(page.getByRole("heading", { name: "Verify a certificate." })).toBeVisible();
-  await expect(page.getByText("01", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText("Public registry", { exact: true })).toBeVisible();
+  await expect(page.getByRole("textbox", {name:"Credential ID"})).toBeVisible();
+  await expect(page.getByRole("button", {name:"Verify",exact:true})).toBeVisible();
   await expect(page.getByRole("button", { name: "Open more navigation" })).toBeVisible();
-  await expect(page.getByText("IEEE", { exact: true }).last()).toBeVisible();
-  await expect(page.getByText("SAHRDAYA", { exact: true }).last()).toBeVisible();
+  await expect(page.getByRole("main").getByText("IEEE Sahrdaya", {exact:true})).toBeVisible();
+  await expect(page.getByRole("contentinfo").getByRole("link", {name:"IEEE SAHRDAYA",exact:true})).toBeVisible();
   const geometry = await page.evaluate(() => ({
     viewport: document.documentElement.clientWidth,
     document: document.documentElement.scrollWidth,
@@ -80,7 +80,8 @@ test("invalid tokens render an explicit invalid state without credential data", 
   expect(response?.status()).toBe(200);
   await expect(page.getByRole("heading", { name: "Invalid credential" })).toBeVisible();
   await expect(page.getByText("INVALID", { exact: true })).toBeVisible();
-  await expect(page.getByText("No public record", { exact: true })).toBeVisible();
+  await expect(page.getByText("No public record matches this reference.", { exact: true })).toBeVisible();
+  await expect(page.locator("main dl,main a[download],main a[href$=pdf],main a[href$=png]")).toHaveCount(0);
 });
 
 test("PNG and PDF resources are deterministic, correctly typed and never cached", async ({ request }) => {

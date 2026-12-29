@@ -232,6 +232,23 @@ test.describe("release gate — browser", () => {
 		await expect(page).not.toHaveURL(/\/admin/);
 	});
 
+	test("festival desk is private and has no second content editor",async ({page})=>{
+        await page.goto('/admin/infinia');
+        await expect(page).not.toHaveURL(/admin/);
+        await signInAsAdmin(page);
+        const r=await page.goto('/admin/infinia');
+        expect(r?.status()).toBe(200);
+        await expect(page.getByRole('heading',{name:'INFINIA 3.0'})).toBeVisible();
+        await expect(page.getByText('Registration is closed')).toBeVisible();
+        await expect(page.locator('[name="copy"], [name="instructor"], [name="mode"]')).toHaveCount(0);
+        await page.context().clearCookies();
+        await page.goto('/infinia');
+        await expect(page.locator('#festival-news')).toHaveCount(0);
+        const snapshot=await page.request.get('/api/session?festival=3');
+        expect(snapshot.headers()['cache-control']).toContain('no-store');
+        expect((await snapshot.json()).action.href).toBe('/infinia');
+    });
+
 	test("an admin session renders the operations surface and its data", async ({ page }) => {
 		await signInAsAdmin(page);
 		const errors = collectErrors(page);

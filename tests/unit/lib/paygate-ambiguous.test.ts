@@ -231,7 +231,7 @@ describe("ambiguous create with no provider id", () => {
 		const registration = await newRegistration();
 		const provider = fakeProvider([
 			{ status: 200, html: true },
-			{ status: 200, body: providerResponse("pay_replayed", "pending") },
+			{ status: 200, body: providerResponse("pay_replayed", "pending", registration.id) },
 		]);
 
 		const first = await startPayment(registration.id, registration.userId, provider.fetch);

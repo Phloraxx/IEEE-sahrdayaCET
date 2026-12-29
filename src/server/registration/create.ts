@@ -1,3 +1,8 @@
+import { infiniaPilot } from "@/server/payments/paygate";
+import {claimError} from "@/lib/festival-claim";
+import {memberFeeINR,passFeeINR} from "@/server/festival/lineup.server";
+import {getEdition} from '@/server/festival/edition.server';
+import {verifyBooking,recordBooking,offer as festivalOffer} from '@/server/festival/booking.server';
 /**
  * The registration create command.
  *
@@ -100,14 +105,16 @@ function fail(status: number, code: string, error: string): CreateFailure {
  * status code without a try/catch ladder.
  */
 export async function createRegistration(input: CreateInput): Promise<CreateResult> {
-	const now = input.now ?? new Date();
-	const nowMs = now.getTime();
-	const nowIsoValue = now.toISOString();
+	const requestedTime = input.now;
+
 	const responses = input.formResponses ?? {};
 	const couponCode = String(input.couponCode ?? "").trim().toUpperCase();
 
 	try {
 		return await withTransaction(async (): Promise<CreateResult> => {
+			const now = requestedTime ?? new Date();
+			const nowMs = now.getTime();
+			const nowIsoValue = now.toISOString();
 			const found = await query<EventRow>("SELECT * FROM events WHERE id = ?", [input.eventId]);
 			const event = found.rows[0];
 			if (!event) return fail(404, "EVENT_NOT_FOUND", "Event not found");
@@ -197,8 +204,16 @@ export async function createRegistration(input: CreateInput): Promise<CreateResu
 				return fail(400, "REGISTRATION_NOT_OPEN", "Registration has not opened yet");
 			}
 			const deadlineMs = dateMs(event.registration_deadline);
-			if (deadlineMs && deadlineMs < nowMs) {
+			if (deadlineMs && deadlineMs <= nowMs) {
 				return fail(400, "REGISTRATION_CLOSED", "Registration deadline has passed");
+			}
+
+			const edition = await getEdition(input.eventId);
+			const festival = edition ? await festivalOffer(edition,nowMs) : null;
+			const acceptedTerms = festival?.terms;
+			if (festival) {
+				const problem = await verifyBooking(festival,event.form_template,input.userId,responses);
+				if (problem) return fail(409,'FESTIVAL_UNAVAILABLE',problem);
 			}
 
 			// Eligibility, before capacity or a coupon can be consumed.
@@ -226,7 +241,7 @@ export async function createRegistration(input: CreateInput): Promise<CreateResu
 			// Reconcile waitlist and enforce capacity atomically inside the transaction.
 			const capacityCheck = await reserveEventCapacity(
 				input.eventId,
-				Number(event.max_capacity) || 0,
+				festival?.capacity ?? (Number(event.max_capacity) || 0),
 				input.userId,
 				nowMs,
 				nowIsoValue,
@@ -241,13 +256,25 @@ export async function createRegistration(input: CreateInput): Promise<CreateResu
 			const currentEvent = refreshed.rows[0] ?? event;
 
 			// Pricing.
-			const membershipId = await verifiedMembership(input.userId);
+			let membershipId = '';
+			if (edition) {
+				if(couponCode)return fail(400,'INVALID_COUPON','Referral codes are not discount coupons.');
+				const id = responses.ieeeMembershipId ?? '';
+				const referral = responses.referralCode ?? '';
+				const error = claimError(id,referral);
+				if (error) return fail(400,'INVALID_CLAIM',error);
+				membershipId=String(id);
+				if(membershipId) {
+					const duplicate = await query("SELECT 1 FROM registrations WHERE event_id=? AND ieee_member_id=? AND registration_status <> 'cancelled' LIMIT 1",[input.eventId,membershipId]);
+					if(duplicate.rows.length) return fail(409,'MEMBER_CLAIM_CONFLICT','This ID cannot be used for another pass. Check your ID or contact the organisers.');
+				}
+			} else membershipId = await verifiedMembership(input.userId);
 			const pricing = await calculate(
 				{
 					id: currentEvent.id,
 					base_fee_paise: currentEvent.base_fee_paise,
 					price: currentEvent.price,
-					ieee_member_discount_percent: currentEvent.ieee_member_discount_percent,
+					ieee_member_discount_percent: edition ? 100*(passFeeINR-memberFeeINR)/passFeeINR : currentEvent.ieee_member_discount_percent,
 				},
 				{
 					isIeeeMember: Boolean(membershipId),
@@ -258,6 +285,7 @@ export async function createRegistration(input: CreateInput): Promise<CreateResu
 			);
 			if (!pricing.ok) return fail(pricing.status, pricing.code, pricing.error);
 
+			if (edition && pricing.finalFeePaise !== responses.quotePaise) return fail(409,'PRICE_CHANGED','Review the current price before continuing.');
 			const needsPayment = pricing.finalFeePaise > 0;
 			const registrationId = crypto.randomUUID();
 			// NULL, not "": the unique index on ticket_id is partial
@@ -273,7 +301,7 @@ export async function createRegistration(input: CreateInput): Promise<CreateResu
 				userName: String(responses.name ?? ""),
 				userEmail: String(responses.email ?? ""),
 				userPhone: String(responses.phone ?? ""),
-				formResponses: responses,
+				formResponses: edition?{...responses,isIeeeMember:!!membershipId,ieeeMembershipId:membershipId||undefined}:responses,
 				programmeCode: eligibility.programmeCode || null,
 				semester: eligibility.semester || null,
 				ieeeMember: Boolean(membershipId),
@@ -289,11 +317,13 @@ export async function createRegistration(input: CreateInput): Promise<CreateResu
 				ticketId,
 				paymentTicketId,
 				paymentData: needsPayment
-					? JSON.stringify({ provider: "paygate", providerStatus: "not_initialized", refundPolicyText: currentEvent.refund_policy ?? "", refundDeadline: cancellationDeadline(currentEvent, true) })
-					: null,
+					? JSON.stringify({ provider: "paygate", providerStatus: "not_initialized", ...(edition ? {acceptedTerms} : {}), ...(edition && infiniaPilot(input.eventId) ? {pilotConsent:true} : {}), refundPolicyText: currentEvent.refund_policy ?? "", refundDeadline: cancellationDeadline(currentEvent, true) })
+					: edition ? JSON.stringify({acceptedTerms}) : null,
 				registrationSource: "self_service",
 				nowIso: nowIsoValue,
 			});
+
+			if (edition) await recordBooking(edition,registrationId,responses,nowIsoValue);
 
 			if (offer) {
 				await finalizeAcceptedOffer(offer.id, registrationId, nowIsoValue);

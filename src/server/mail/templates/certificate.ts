@@ -104,7 +104,7 @@ export function certificateEmail(
 	return {
 		subject,
 		html,
-		text: authoredText,
+		text: `${authoredText}${authoredText.includes(verificationUrl) ? "" : `\n\nView and verify: ${verificationUrl}`}\nDownload PDF: ${pdfUrl}`,
 	};
 }
 

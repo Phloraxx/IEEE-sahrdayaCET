@@ -10,10 +10,30 @@
   "theme_color": "#00629B",
   "icons": [
     {
-      "src": "/ieee-logo-square.png",
+      "src": "/app-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/app-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any"
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "My Events",
+      "url": "/my-events"
+    },
+    {
+      "name": "Explore events",
+      "url": "/events"
+    },
+    {
+      "name": "INFINIA",
+      "url": "/infinia"
     }
   ]
 }

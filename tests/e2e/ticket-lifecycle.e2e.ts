@@ -13,7 +13,7 @@ test.describe("ticket lifecycle", () => {
 
     const panel = page.getByTestId("ticket-check-in-panel");
     await expect(panel).toHaveAttribute("data-check-in-state", "cancelled");
-    await expect(page.getByText("Ticket / Cancelled", { exact: true })).toBeVisible();
+    await expect(page.getByText("Ticket: Cancelled", { exact: true })).toBeVisible();
     await expect(page.getByText("This ticket was cancelled.", { exact: true })).toBeVisible();
     await expect(page.getByText("Show this at check-in.", { exact: true })).toHaveCount(0);
     await expect(page.getByAltText("Event ticket QR code")).toHaveCount(0);

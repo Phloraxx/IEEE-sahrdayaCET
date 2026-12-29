@@ -1,3 +1,4 @@
+import {pollingMode} from "./polling";
 /**
  * Payment-expiry reconciliation.
  *
@@ -227,7 +228,7 @@ export async function reconcileExpiredRegistrations(
 		// A reservation that never reached the provider has no session to ask
 		// about: the local clock is authoritative, after grace.
 		if (data.paymentId) {
-			const due = isProviderPollDue({ paymentData: data, nowMs, graceSeconds, intervalMs });
+			const due = pollingMode()? !last || nowMs-last.at >= (nowMs-Date.parse(String(data.createdAt))>=300000?5800:2800) : isProviderPollDue({ paymentData: data, nowMs, graceSeconds, intervalMs });
 			const backoff = last?.failures ? Math.min(300_000, intervalMs * 2 ** (last.failures - 1)) : 0;
 			if (!due || result.polled >= pollLimit || Date.now() - startedAt >= pollBudgetMs ||
 				(last && nowMs - last.at < backoff)) {
@@ -236,7 +237,7 @@ export async function reconcileExpiredRegistrations(
 			}
 
 			// Spread reads so one pass never opens a hundred sockets at once.
-			const jitterMs = Math.floor(random() * 100) + result.polled;
+			const jitterMs = pollingMode()?0: Math.floor(random() * 100) + result.polled;
 			if (jitterMs > 0) await new Promise((resolve) => setTimeout(resolve, jitterMs));
 
 			result.polled += 1;

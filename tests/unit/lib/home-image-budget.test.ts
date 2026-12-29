@@ -22,7 +22,8 @@ describe("home page cold-load images", () => {
     expect(directory).toContain("buildSrcSet");
     expect(directory).toContain("270px, 200px");
     // Society member portraits are uploads too.
-    expect(read("src/components/societies/SocietyDetailView.tsx")).toContain("buildSrcSet");
+    expect(read("src/components/societies/SocietyDetailView.tsx")).toContain("<People members={members}");
+    expect(read("src/features/societies/ProfilePeople.tsx")).toContain("srcSet={buildSrcSet(m.photoUrl)}");
   });
 
   it("keeps the gallery in the document and defers only through native lazy loading", () => {

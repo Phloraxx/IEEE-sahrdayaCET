@@ -1,3 +1,4 @@
+import { registrationLimit, reservationsBlocked } from "@/server/festival/edition.server";
 /**
  * Attendee-facing surfaces that the browser calls but the port had not grown:
  * the public ticket lookup, the join details behind a confirmed registration,
@@ -155,6 +156,7 @@ export async function lookupTicketForClient(
 		payload.registrationId = registration.id;
 		payload.registration = {
 			id: registration.id,
+			checkedIn: registration.checked_in === 1,
 			userName: registration.user_name ?? "",
 			userEmail: registration.user_email ?? "",
 			userPhone: registration.user_phone ?? "",
@@ -354,12 +356,12 @@ async function waitlistSnapshot(event: EventRow, userId: string, nowMs: number) 
 export async function getWaitlistState(actor: Actor, eventId: string) {
 	const event = await loadEvent(eventId);
 	const nowMs = Date.now();
-	const capacity = Number(event.max_capacity ?? 0);
+	const capacity = await registrationLimit(event,nowMs);
 	const active = await activeRegistrations(eventId);
 	const reserved = await activeOffers(eventId, nowMs);
 	return {
 		enabled: event.waitlist_enabled === 1 && capacity > 0,
-		registrationOpen: registrationWindowOpen(event, nowMs),
+		registrationOpen: registrationWindowOpen(event, nowMs) && !(await reservationsBlocked(eventId,nowMs)),
 		full: capacity > 0 && active.length + reserved.length >= capacity,
 		capacity,
 		occupied: active.length + reserved.length,
@@ -382,7 +384,7 @@ export async function joinWaitlist(actor: Actor, eventId: string, input: Record<
 			failure = { status: 409, code: "WAITLIST_DISABLED", error: "This event does not use a waitlist" };
 			return;
 		}
-		if (!registrationWindowOpen(live, nowMs)) {
+		if (!registrationWindowOpen(live, nowMs) || await reservationsBlocked(eventId,nowMs)) {
 			failure = { status: 409, code: "REGISTRATION_CLOSED", error: "Registration is not currently open" };
 			return;
 		}
@@ -427,7 +429,7 @@ export async function joinWaitlist(actor: Actor, eventId: string, input: Record<
 
 		const active = await activeRegistrations(eventId);
 		const reserved = await activeOffers(eventId, nowMs);
-		if (active.length + reserved.length < Number(live.max_capacity ?? 0)) {
+		if (active.length + reserved.length < await registrationLimit(live,nowMs)) {
 			failure = {
 				status: 409,
 				code: "REGISTRATION_AVAILABLE",
@@ -709,6 +711,7 @@ export interface TicketPageData {
 		externalLink: string;
 	} | null;
 	registration: {
+		checkedIn: boolean;
 		id: string;
 		name: string;
 		email: string;
@@ -761,6 +764,7 @@ export function toTicketPageData(lookup: TicketLookup): TicketPageData {
 	const registration = rawRegistration
 		? {
 				id: String(rawRegistration.id || lookup.registrationId || ""),
+				checkedIn: rawRegistration.checkedIn === true,
 				name: String(rawRegistration.userName || ""),
 				email: String(rawRegistration.userEmail || ""),
 				phone: String(rawRegistration.userPhone || ""),

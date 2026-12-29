@@ -7,6 +7,7 @@
  * read from the payments ledger and registration metadata.
  */
 
+import { manualQuote } from "@/lib/offline-payment";
 import { parseJsonObject } from "@/lib/json";
 import { discountPaise } from "./helpers";
 import type { RegistrationRow } from "./waitlist";
@@ -99,6 +100,7 @@ export function registrationSnapshot(input: Record<string, unknown> | null | und
 		providerStatus: asString(data.providerStatus),
 		manualReview: data.manualReview === true,
 		reviewReason: asString(data.reviewReason),
+		manualQuote: manualQuote(input, data),
 		manualConfirmation: (data.manualConfirmation as Record<string, unknown> | null) ?? null,
 	};
 }

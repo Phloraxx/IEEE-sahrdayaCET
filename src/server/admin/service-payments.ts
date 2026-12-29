@@ -95,7 +95,7 @@ export async function listPayments(actor: Actor, filters: PaymentLedgerFilters =
 		        COALESCE(r.user_name, '') AS attendee_name,
 		        COALESCE(r.user_email, '') AS attendee_email,
 		        COALESCE(e.title, '') AS event_title,
-		        COALESCE(p.provider, '') AS provider,
+		        CASE WHEN p.confirmation_source='admin' THEN 'manual' ELSE p.provider END AS provider,
 		        COALESCE(p.status, '') AS status,
 		        COALESCE(r.registration_status, '') AS registration_status,
 		        COALESCE(r.payment_status, '') AS payment_status,
@@ -177,12 +177,12 @@ export async function paymentsSummary(actor: Actor) {
 		`SELECT COUNT(*) FILTER (WHERE collected_paise > 0) AS payment_count,
 		        COALESCE(SUM(CASE WHEN collected_paise > 0 THEN collected_paise ELSE 0 END), 0) AS gross_collected_paise,
 		        COALESCE(SUM(CASE WHEN refunded_paise > 0 THEN refunded_paise ELSE 0 END), 0) AS refunded_paise,
-		        COALESCE(SUM(CASE WHEN provider = 'paygate' AND collected_paise > 0 THEN 1 ELSE 0 END), 0) AS paygate_count,
-		        COALESCE(SUM(CASE WHEN provider = 'paygate' AND collected_paise > 0 THEN collected_paise ELSE 0 END), 0) AS paygate_collected_paise,
-		        COALESCE(SUM(CASE WHEN provider = 'manual' AND collected_paise > 0 THEN 1 ELSE 0 END), 0) AS manual_count,
-		        COALESCE(SUM(CASE WHEN provider = 'manual' AND collected_paise > 0 THEN collected_paise ELSE 0 END), 0) AS manual_collected_paise,
-		        COALESCE(SUM(CASE WHEN provider NOT IN ('paygate', 'manual') AND collected_paise > 0 THEN 1 ELSE 0 END), 0) AS historical_count,
-		        COALESCE(SUM(CASE WHEN provider NOT IN ('paygate', 'manual') AND collected_paise > 0 THEN collected_paise ELSE 0 END), 0) AS historical_collected_paise,
+		        COALESCE(SUM(CASE WHEN provider = 'paygate' AND confirmation_source <> 'admin' AND collected_paise > 0 THEN 1 ELSE 0 END), 0) AS paygate_count,
+		        COALESCE(SUM(CASE WHEN provider = 'paygate' AND confirmation_source <> 'admin' AND collected_paise > 0 THEN collected_paise ELSE 0 END), 0) AS paygate_collected_paise,
+		        COALESCE(SUM(CASE WHEN (provider = 'manual' OR confirmation_source = 'admin') AND collected_paise > 0 THEN 1 ELSE 0 END), 0) AS manual_count,
+		        COALESCE(SUM(CASE WHEN (provider = 'manual' OR confirmation_source = 'admin') AND collected_paise > 0 THEN collected_paise ELSE 0 END), 0) AS manual_collected_paise,
+		        COALESCE(SUM(CASE WHEN provider NOT IN ('paygate', 'manual') AND confirmation_source <> 'admin' AND collected_paise > 0 THEN 1 ELSE 0 END), 0) AS historical_count,
+		        COALESCE(SUM(CASE WHEN provider NOT IN ('paygate', 'manual') AND confirmation_source <> 'admin' AND collected_paise > 0 THEN collected_paise ELSE 0 END), 0) AS historical_collected_paise,
 		        COALESCE(SUM(CASE WHEN manual_review = 1 OR status = 'partially_refunded' THEN 1 ELSE 0 END), 0) AS attention_count,
 		        (SELECT COALESCE(SUM(amount_paise), 0) FROM payment_refunds
 		          WHERE status IN ('queued', 'submitted', 'failed')) AS outstanding_refund_paise
@@ -210,7 +210,7 @@ export async function paymentsSummary(actor: Actor) {
 			attentionCount: num(row?.attention_count),
 		},
 		financeDisclaimer:
-			"Gross collection, refunds and net collection are application ledger values from PayGate, manual confirmations and preserved historical provider evidence; they are not a live bank settlement balance.",
+			"Gross collection, refunds and net collection are application ledger values from the UPI gateway, manual confirmations and preserved historical provider evidence; they are not a live bank settlement balance.",
 	};
 }
 

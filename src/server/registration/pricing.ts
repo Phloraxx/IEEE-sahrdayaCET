@@ -169,7 +169,7 @@ export async function calculate(
 		return failure(
 			400,
 			"PAYGATE_WHOLE_RUPEE_REQUIRED",
-			"PayGate requires a whole-rupee final amount. Adjust the event price or discount.",
+			"UPI checkout requires a whole-rupee final amount. Adjust the event price or discount.",
 		);
 	}
 

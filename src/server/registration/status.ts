@@ -12,6 +12,8 @@
 import { query } from "@/lib/db.server";
 import { getEventEndTimestamp } from "@/lib/event-lifecycle";
 import { getEventAttendanceMode } from "@/lib/event-presentation";
+import { displaySettings } from "@/server/festival/display.server";
+import { getEdition } from "@/server/festival/edition.server";
 import { registrationSessionState, sessionsForEvent } from "@/server/attendance/service";
 import { amountRupees, finalFeePaise, jsonObject } from "./helpers";
 import type { MyEventRegistration } from "@/lib/registration-state";
@@ -317,6 +319,7 @@ async function attendanceSnapshot(
 		};
 	}
 
+	const hideSlots = !!(await getEdition(eventId)) && !(await displaySettings()).timetable;
 	const enabled = allSessions.filter((session) => session.attendance_enabled === 1);
 	const sessions: MyEventAttendanceSession[] = [];
 	let attended = 0;
@@ -326,8 +329,8 @@ async function attendanceSnapshot(
 		sessions.push({
 			id: session.id,
 			title: session.title || "Session",
-			startsAt: session.starts_at ?? "",
-			endsAt: session.ends_at ?? "",
+			startsAt: hideSlots ? "" : session.starts_at ?? "",
+			endsAt: hideSlots ? "" : session.ends_at ?? "",
 			present: state.present === true,
 		});
 	}

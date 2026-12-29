@@ -602,6 +602,11 @@ export async function createCatalogRecord(
 	try {
 		// pi-lens-ignore: sql-injection — every identifier here passed safeIdentifier(); every value is bound.
 		const created = await withTransaction(async () => {
+            if(entity==="events") {
+                const draft=Object.fromEntries(entries);
+                const existing=await query(`SELECT 1 FROM events WHERE is_deleted=0 AND status NOT IN ('cancelled','archived') AND lower(trim(title))=lower(trim(?)) AND julianday(date)=julianday(?) AND society_id IS ? LIMIT 1`,[draft.title,draft.date,draft.society_id??null]);
+                if(existing.rows.length) throw new WorkspaceError(409,"DUPLICATE_EVENT","This event already exists. Open it from Events to edit it.");
+            }
 			await query(`INSERT INTO ${table} (${namesSql}) VALUES (${placeholders})`, values);
 			const row = (await query<Record<string, unknown>>(`SELECT * FROM ${table} WHERE "id" = ?`, [id])).rows[0];
 			if (!row) throw new Error(`${entity} row vanished after insert`);

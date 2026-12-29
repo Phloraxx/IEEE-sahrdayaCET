@@ -1,0 +1,885 @@
+.boarding {
+  --ink: #fbf9ff;
+  --soft: #aaa7b3;
+  --lav: #ceb4ff;
+  --edge: #ffffff23;
+  --font: "Manrope Variable", system-ui, sans-serif;
+  background: #000;
+  color: var(--ink);
+  color-scheme: dark;
+  font: 500 15px/1.5 var(--font);
+  letter-spacing: -0.012em;
+  isolation: isolate;
+  position: relative;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: clamp(22px, 5vh, 56px) 22px max(18px, env(safe-area-inset-bottom));
+  overflow-x: clip;
+}
+.boarding :focus-visible {
+  outline: 2px solid #e0cdff;
+  outline-offset: 3px;
+}
+.boarding h1:focus {
+  outline: none;
+}
+.nightFlight {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+  mask-image: linear-gradient(
+    90deg,
+    #000 0%,
+    #0008 22%,
+    #0001 39%,
+    #0001 61%,
+    #0008 78%,
+    #000
+  );
+}
+.nightFlight canvas {
+  opacity: 0.8;
+}
+.lunarRange {
+  position: absolute;
+  bottom: -4%;
+  width: 100%;
+  height: min(48vh, 45vw);
+  background: url(/media/infinia/3/ridge.png) center bottom/100% 100% no-repeat;
+  image-rendering: pixelated;
+  opacity: 0.65;
+  animation: driftingRange 17s ease-in-out infinite alternate;
+  transform-origin: bottom;
+  mask-image: linear-gradient(transparent, #000 55%);
+}
+@keyframes driftingRange {
+  to {
+    transform: scale(1.055);
+  }
+}
+.boarding .flightPlanet {
+  display: block;
+  aspect-ratio: 96/70;
+  background: url(/media/infinia/3/orbits.png) no-repeat;
+  background-size: 600% 100%;
+  image-rendering: pixelated;
+  width: 100%;
+}
+.nightFlight .flightPlanet {
+  width: clamp(80px, 13vw, 215px);
+  position: absolute;
+  right: 7%;
+  top: 18%;
+  animation: orbitFlight 7s ease-in-out infinite alternate;
+  filter: drop-shadow(0 0 36px #b877ff47);
+}
+@keyframes orbitFlight {
+  from {
+    translate: 0 4px;
+  }
+  to {
+    translate: 0 -8px;
+  }
+}
+.boarding > header,
+.boardingBody {
+  width: min(100%, 466px);
+  position: relative;
+}
+.boarding > header {
+  display: flex;
+  align-items: center;
+  gap: clamp(20px, 3vw, 42px);
+}
+.boarding > header a {
+  padding: 10px 0;
+  flex: none;
+}
+.boarding > header img {
+  height: auto;
+  width: clamp(103px, 24vw, 128px);
+}
+.boarding [role="progressbar"] {
+  flex: 1;
+  overflow: hidden;
+  height: 4px;
+  border-radius: 5px;
+  background: #2a282d;
+}
+.boarding .journeyMeter {
+  mask-image: repeating-linear-gradient(
+    to right,
+    #000 0 calc(16.66667% - 4px),
+    transparent calc(16.66667% - 4px) 16.66667%
+  );
+}
+.boarding [role="progressbar"] > div {
+  height: 100%;
+  background: var(--lav);
+  transform-origin: left;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.boardingBody {
+  margin: auto;
+  padding: clamp(18px, 4.5vh, 48px) 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.boardingBody form {
+  position: relative;
+}
+.boarding .pipChat {
+  --pip-size: 39px;
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  margin-bottom: 24px;
+  min-height: 66px;
+}
+.pipChat[data-right="true"] {
+  flex-direction: row-reverse;
+}
+.pipDock {
+  position: relative;
+  flex: 0 0 46px;
+  z-index: 1;
+}
+.pipPilot,
+.pipSuit {
+  position: relative;
+  display: block;
+  width: var(--pip-size);
+  margin: auto;
+  pointer-events: none;
+}
+.pipTap {
+  position: absolute;
+  inset: 50% 0 auto;
+  translate: 0 -50%;
+  height: max(100%, 44px);
+  border-radius: 12px;
+  touch-action: manipulation;
+}
+.pipSuit {
+  animation: pipHello 0.42s ease-out;
+}
+.pipSuit img {
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 1px 10px #be94ff5e);
+  animation: pipDrift 3s ease-in-out infinite;
+}
+.pipChat[data-right="true"] .pipSuit {
+  scale: -1 1;
+}
+.pipDock:has(.pipTap:hover) img {
+  filter: drop-shadow(0 1px 11px #be94ffae);
+}
+.pipSuit i {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  left: 0;
+  top: 16%;
+  background: #ecd7ff;
+  box-shadow: 0 0 7px #d0a3ff;
+  animation: pipGlint 2.9s ease-in-out infinite;
+}
+.pipSuit i:first-of-type {
+  clip-path: polygon(
+    33% 0,
+    66% 0,
+    66% 33%,
+    100% 33%,
+    100% 66%,
+    66% 66%,
+    66% 100%,
+    33% 100%,
+    33% 66%,
+    0 66%,
+    0 33%,
+    33% 33%
+  );
+  width: 9px;
+  height: 9px;
+  left: -9%;
+  top: 6%;
+}
+.pipSuit i:nth-of-type(2) {
+  left: 92%;
+  top: 76%;
+  animation-delay: -1.7s;
+}
+.pipSuit i:last-child {
+  left: 2%;
+  top: 89%;
+  animation-delay: -0.8s;
+}
+@keyframes pipGlint {
+  0%,
+  100% {
+    opacity: 0.15;
+  }
+  50% {
+    opacity: 1;
+    translate: 0 -3px;
+  }
+}
+@keyframes pipDrift {
+  0%,
+  100% {
+    translate: 0 2px;
+  }
+  50% {
+    translate: 0 -2px;
+  }
+}
+@keyframes pipHello {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  35% {
+    transform: translateY(-4px) rotate(-9deg);
+  }
+  70% {
+    transform: rotate(5deg);
+  }
+}
+.pipVoice {
+  min-width: 0;
+  flex: 1;
+  max-width: 365px;
+}
+.pipBubble {
+  position: relative;
+  color: #f2eaff;
+  padding: 12px 17px;
+  border-radius: 18px;
+  border: 1px solid #473956;
+  background: linear-gradient(115deg, #211a2d, #17141f);
+  box-shadow:
+    inset 0 1px #fff1,
+    0 4px 24px #b386ff0a;
+  font: 560 14px/1.45 var(--font);
+  text-wrap: pretty;
+  transform-origin: left center;
+}
+.pipBubble:before {
+  content: "";
+  position: absolute;
+  top: calc(50% - 4px);
+  left: -6px;
+  width: 11px;
+  height: 11px;
+  transform: rotate(45deg);
+  background: #211a2d;
+  border: solid #473956;
+  border-width: 0 0 1px 1px;
+  border-radius: 0 0 0 3px;
+}
+.pipChat[data-right="true"] .pipBubble {
+  transform-origin: right center;
+  background: linear-gradient(245deg, #211a2d, #17141f);
+}
+.pipChat[data-right="true"] .pipBubble:before {
+  left: auto;
+  right: -6px;
+  transform: rotate(225deg);
+}
+.pipBubble span {
+  display: block;
+}
+.boardingBody h1,
+.boarding .flightTotal {
+  font: 720 clamp(29px, 4vw, 40px)/1.16 var(--font);
+  letter-spacing: -0.05em;
+  color: var(--ink);
+  margin: 0 0 25px;
+  text-wrap: balance;
+}
+.boardingBody p {
+  color: var(--soft);
+  font-size: 14px;
+  margin: 11px 0;
+  line-height: 1.5;
+}
+.boardingBody .flightFields {
+  display: grid;
+  gap: 17px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.boarding .flightFields > * {
+  grid-column: 1/-1;
+  min-width: 0;
+}
+.boarding .flightFields label,
+.boarding .flightFields span.flex {
+  font: 620 14px/1.5 var(--font);
+  color: #e6e5ea;
+  min-width: 0;
+}
+.boarding .flightFields span.flex > span[aria-hidden] {
+  display: none;
+}
+.boarding .flightFields em {
+  color: var(--soft);
+  font: 500 12px var(--font);
+  float: right;
+  line-height: 21px;
+}
+.boarding
+  .flightFields
+  :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+  display: block;
+  min-width: 0;
+  font: 530 16px var(--font);
+  width: 100%;
+  height: 49px;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  background: #111113;
+  box-shadow: none;
+  border: 1px solid var(--edge);
+  padding: 0 14px;
+  border-radius: 13px;
+  outline: none;
+  margin-top: 7px;
+  transition:
+    background 0.2s,
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+.boarding .flightFields textarea {
+  padding: 12px;
+}
+.boarding .flightFields :is(input, textarea)::placeholder {
+  color: #9897a0;
+}
+.boarding .flightFields input:read-only {
+  color: #c4becf;
+}
+.boarding .flightFields :is(input, select, textarea):focus {
+  border-color: var(--lav);
+  box-shadow: 0 0 0 3px #bd96ff24;
+}
+.boarding .flightFields label > span.text-black\/58 {
+  display: none;
+}
+.boarding .flightFields :is(label, span).text-rose-600,
+.boarding .flightFields .text-rose-600,
+.boarding .flightFields [id$="-error"],
+.boarding .flightError,
+.boarding p[role="alert"] {
+  color: #ffadc3;
+}
+.boarding .flightFields :is(.text-slate-700, .text-\[\#111315\]) {
+  color: var(--ink);
+}
+.boarding .flightFields input[aria-invalid="true"] {
+  border-color: #ffa5bc;
+}
+.flightNav {
+  display: flex;
+  gap: 12px;
+  margin-top: 26px;
+}
+.boarding .depart,
+.boarding .flyBack {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font: 700 16px/1.3 var(--font);
+  letter-spacing: -0.02em;
+  color: #160d21;
+  background: var(--lav);
+  border-radius: 15px;
+  min-height: 51px;
+  padding: 11px 15px;
+  margin-top: 15px;
+  white-space: normal;
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    transform 0.2s;
+}
+.boarding .flyBack {
+  width: 52px;
+  flex: none;
+  background: #131315;
+  color: var(--ink);
+  border: 1px solid var(--edge);
+}
+.boarding .flightNav .depart {
+  flex: 1 1 0;
+  min-width: 0;
+  width: auto;
+  height: auto;
+}
+.boarding .flightNav button {
+  margin: 0;
+}
+.boardingBody button:not(:disabled) {
+  cursor: pointer;
+}
+.boarding .depart:hover {
+  background: #e1cdff;
+}
+.boarding .flyBack:hover {
+  background: #212025;
+}
+.boarding .depart:active,
+.boarding .flyBack:active {
+  transform: scale(0.98);
+}
+.boarding .worldGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.boarding .world {
+  background: linear-gradient(160deg, #19171e, #0e0d10);
+  border: 1px solid var(--edge);
+  border-radius: 17px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  padding: 12px 6px 14px;
+  line-height: 1.3;
+  font-size: 14px;
+  font-weight: 660;
+  overflow-wrap: anywhere;
+  transition:
+    border-color 0.25s,
+    background 0.25s;
+}
+.boarding .world:disabled {
+  opacity: 0.48;
+}
+.boarding .world[aria-checked="true"] {
+  border-color: var(--lav);
+  box-shadow: 0 0 0 1px var(--lav);
+  background: #21192d;
+}
+.boarding .world small {
+  font: 500 12px var(--font);
+  color: #c5bfce;
+  margin-top: 4px;
+}
+.boarding .world .flightMonitor {
+  width: 100%;
+  max-width: 80px;
+  margin-bottom: 4px;
+  transition: transform 0.35s;
+}
+.boarding .world:is(:hover, [aria-checked="true"]) .flightMonitor {
+  transform: translateY(-3px) scale(1.06);
+}
+.boarding .world span:has(svg) {
+  position: absolute;
+  right: 7px;
+  top: 7px;
+  background: var(--lav);
+  color: black;
+  border-radius: 50%;
+  padding: 3px;
+}
+.boarding .trackDetails p {
+  margin: 6px 0;
+}
+.boarding .fare,
+.flightStub > div:last-child:not(.pass-scene) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.boarding .fare {
+  margin-top: 8px;
+  border-top: 1px solid var(--edge);
+  padding-top: 14px;
+}
+.boarding .fare number-flow-react {
+  font-size: 28px;
+  font-weight: 750;
+  letter-spacing: -0.045em;
+  color: var(--lav);
+}
+.flightStub {
+  position: relative;
+  isolation: isolate;
+  padding: 24px;
+  border: 1px solid #d5aff944;
+  border-radius: 21px;
+  background: linear-gradient(125deg, #1a112e, #432666);
+  overflow: hidden;
+  text-align: left;
+}
+.flightStub .pass-scene {
+  mix-blend-mode: screen;
+  z-index: -1;
+  mask-image: linear-gradient(90deg, transparent 18%, black 90%);
+}
+.flightStub .pass-scene:after {
+  background: linear-gradient(transparent 50%, #100720a8);
+}
+.flightStub > strong,
+.flightStub > span {
+  display: block;
+  max-width: 72%;
+  text-shadow: 0 1px 4px #17092c;
+}
+.flightStub > strong {
+  font-size: 22px;
+  margin: 24px 0 2px;
+  line-height: 1.23;
+  letter-spacing: -0.035em;
+}
+.flightStub > div:last-child:not(.pass-scene) {
+  margin-top: 18px;
+  padding-top: 13px;
+  border-top: 1px dashed #fff5;
+  font-size: 14px;
+}
+.flightStub b {
+  font-size: 20px;
+}
+.boarding .termTrigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 50px;
+  font: 600 14px var(--font);
+  color: #d9c3ff;
+  margin: 6px 0;
+}
+.termTrigger[data-state="open"] svg {
+  rotate: 180deg;
+}
+.boarding .lockIn {
+  display: flex;
+  align-items: start;
+  gap: 12px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.lockIn button[data-slot="checkbox"] {
+  width: 20px;
+  height: 20px;
+  background: #121212;
+  border-color: #a399b1;
+  border-radius: 6px;
+}
+.lockIn button[data-state="checked"] {
+  background: var(--lav);
+  color: black;
+}
+.boarding .lockIn + p {
+  font-size: 13px;
+}
+.boarding .flightError {
+  margin-top: 12px;
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+}
+.boarding .flightError button {
+  font-weight: 650;
+}
+.boarding .flightCheckout {
+  text-align: center;
+}
+.boarding .flightCheckout h1 {
+  margin: 0 0 16px;
+}
+.boarding .flightCheckout:has(.flightTotal) h1 {
+  font-size: 16px;
+  letter-spacing: 0;
+  font-weight: 580;
+  color: #dfd7ea;
+  margin-bottom: 6px;
+}
+.boarding .flightTotal {
+  margin: 0;
+  font-size: 42px;
+  font-variant-numeric: tabular-nums;
+}
+.boarding .flightTotal + p {
+  margin: 7px 0 16px;
+  font-size: 13px;
+}
+.boarding .codeDock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: #f5d49b;
+}
+.boarding .flightTimer {
+  margin: 12px auto 0;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  max-width: 240px;
+  font: 650 15px var(--font);
+  font-variant-numeric: tabular-nums;
+}
+.boarding .flightTimer [role="progressbar"] > div {
+  background: #b29cf6;
+  transition: transform 1s linear;
+}
+.boarding .flightCheckout .depart {
+  max-width: 334px;
+}
+.boarding .flightCheckout p a,
+.boarding .secondaryLink {
+  color: var(--lav);
+  font-weight: 650;
+}
+.boarding .secondaryLink {
+  display: block;
+  margin-top: 18px;
+}
+.boarding .returning > section {
+  background: white;
+  color: #15121c;
+  border-radius: 22px;
+  padding: 24px;
+  margin-bottom: 20px;
+}
+.boarding .returning > section p {
+  color: #4f4857;
+}
+@media (max-width: 930px) {
+  .nightFlight .flightPlanet {
+    display: none;
+  }
+  .nightFlight {
+    mask-image: linear-gradient(black, #0003 22%, #0003 80%, #0009);
+  }
+  .nightFlight .lunarRange {
+    opacity: 0.45;
+  }
+}
+@media (max-width: 500px) {
+  .boarding {
+    padding-inline: 19px;
+  }
+  .boarding .pipChat {
+    gap: 14px;
+  }
+  .boarding .pipChat {
+    --pip-size: 36px;
+  }
+  .pipBubble {
+    padding: 11px 14px;
+  }
+  .boarding .worldGrid {
+    gap: 8px;
+  }
+  .boarding .world {
+    font-size: 13px;
+  }
+  .boarding .flightStub {
+    padding: 18px;
+  }
+  .boarding .flightNav button {
+    font-size: 15px;
+  }
+  .boarding .world span:has(svg) {
+    right: 3px;
+    top: 3px;
+  }
+}
+@media (max-height: 810px) {
+  .boarding {
+    padding-top: 17px;
+    padding-bottom: 10px;
+  }
+  .boardingBody {
+    padding: 15px 0;
+  }
+  .boarding .pipChat {
+    margin-bottom: 15px;
+  }
+  .boardingBody h1 {
+    margin-bottom: 18px;
+    font-size: 30px;
+  }
+  .boarding .flightNav {
+    margin-top: 18px;
+  }
+  .boarding .flightFields {
+    gap: 12px;
+  }
+  .boarding .flightStub > strong {
+    margin-top: 14px;
+  }
+}
+@media (max-height: 665px) {
+  .boarding {
+    padding-top: 9px;
+  }
+  .boarding .pipChat {
+    margin-bottom: 9px;
+    min-height: 52px;
+  }
+  .boarding .pipChat {
+    --pip-size: 30px;
+  }
+  .pipBubble {
+    font-size: 13px;
+    padding: 9px 13px;
+  }
+  .boardingBody {
+    padding: 10px 0;
+  }
+  .boardingBody h1 {
+    font-size: 26px;
+    margin-bottom: 14px;
+  }
+  .boarding .world {
+    padding: 6px 4px 9px;
+  }
+  .boarding .world .flightMonitor {
+    max-width: 66px;
+  }
+  .boarding
+    .flightFields
+    :is(input:not([type="checkbox"], [type="radio"]), select) {
+    height: 43px;
+    margin-top: 4px;
+  }
+  .boarding .flightFields {
+    gap: 10px;
+  }
+  .boarding .flightNav {
+    margin-top: 14px;
+  }
+  .boarding .depart,
+  .boarding .flyBack {
+    min-height: 45px;
+  }
+  .boarding .flightTotal {
+    font-size: 30px;
+  }
+  .boarding .flightStub {
+    padding: 14px;
+  }
+  .boarding .flightStub > strong {
+    font-size: 18px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .boarding * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@media (max-height: 600px) {
+  .boarding .flightStub > div:last-child:not(.pass-scene) {
+    margin-top: 10px;
+    padding-top: 7px;
+  }
+  .boarding .termTrigger {
+    margin: 0;
+    min-height: 44px;
+  }
+  .boarding .lockIn + p {
+    margin-block: 6px;
+  }
+  .boarding .flightCheckout .depart {
+    margin-top: 8px;
+  }
+  .boarding .flightTimer {
+    margin-top: 6px;
+  }
+  .boarding .flightTotal + p {
+    margin: 4px 0 8px;
+  }
+  .boarding .flightNav {
+    margin-top: 10px;
+  }
+  .boardingBody {
+    padding: 7px 0;
+  }
+}
+
+.boarding .crt {
+  box-shadow:
+    inset -2px -2px #72558e,
+    inset 2px 2px #ece2ff;
+  border-width: 1px;
+  border-radius: 5px;
+}
+.boarding .crtGlass {
+  box-shadow: 0 0 0 1px #594864;
+  border-radius: 4px;
+}
+@media (max-height: 720px) {
+  .boarding .world .flightMonitor {
+    max-width: 54px;
+  }
+}
+.flightStub .pass-scene {
+  mix-blend-mode: normal;
+}
+.flightStub .pass-orbit {
+  mask-image: radial-gradient(ellipse closest-side, #000 58%, transparent 100%);
+}
+
+.boarding .world { min-width:0; }
+.boarding .monitorTitle { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; max-width:100%; }
+.boarding .trackDetails {
+  margin-top: 16px;
+  color: #d9c8ef;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.boarding .trackDetails strong { color: #fff; font-size: 16px; }
+.reviewContact { display: grid; margin-top: 12px; }
+.boarding .reviewContact button, .boarding .reviewEdit {
+  display: inline-flex; align-items: center; gap: 10px; text-align: left;
+  cursor: pointer; min-height: 44px; overflow-wrap: anywhere;
+}
+.boarding .reviewContact button { justify-content: space-between; font-size: 14px; }
+.reviewContact svg, .reviewEdit svg { flex: none; color: #d7bcff; }
+.boarding .reviewEdit { max-width:100%; text-align:left; overflow-wrap:anywhere; color:inherit; min-height:44px; transition:color .2s; }
+.boarding .reviewEdit:is(:hover,:focus-visible){color:#edcaff;}
+/* Keep the actions in flow. A pinned footer covered the terms checkbox
+   and edit controls at short viewport heights and at increased text sizes. */
+.boarding .flightNav { padding-block:6px max(6px,env(safe-area-inset-bottom)); }
+.boarding .lockIn { min-height:44px; align-items:center; }
+.boarding .lockIn button[data-slot=checkbox] { flex-shrink:0; }
+.boarding .reviewContact { grid-template-columns:minmax(0,1fr); }
+.boarding .reviewContact button, .boarding .flightStub .reviewEdit { min-width:0; overflow-wrap:anywhere; }
+.boarding .flightStub b { white-space:nowrap; }
+@media (max-height:680px) {
+  .boarding .world .flightMonitor {max-width:48px;margin-bottom:1px}
+  .boarding .world {font-size:12px;padding:5px 4px}
+  .boarding .worldGrid {gap:6px}
+  .boarding .flightNav {margin-top:6px}
+  .boarding .termTrigger {min-height:40px}
+}
+
+
+.stepCounter{font:600 12px/1.5 Manrope,sans-serif;color:#d3b4ff;letter-spacing:.1em;text-transform:uppercase;margin:0 0 6px}
+.fareNote{font-size:14px;line-height:1.4;color:#d2cbdc}
+@media(prefers-reduced-motion:no-preference){
+ .flightNav button:not(:disabled){transition:scale .13s ease}
+ .flightNav button:active{scale:.975}
+}

@@ -1,5 +1,6 @@
+import { SupportHeader } from "@/components/SupportHeader";
 import { publicMeta } from "@/lib/public-meta";
-import { ArrowLeft, ArrowUpRight, Mail, MapPin, Phone } from "lucide-react";
+import { ArrowUpRight, Mail, MapPin, Phone } from "lucide-react";
 import { Link } from "react-router";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -18,8 +19,8 @@ export const meta = () => publicMeta({
 
 const supportLinks = [
   { title: "Tickets & registrations", description: "Find your registered events and ticket access. Sign-in required.", href: "/my-events" },
-  { title: "Verify a certificate", description: "Check a certificate using its verification code.", href: "/verify" },
-  { title: "Programme fees", description: "See published registration fees and event details.", href: "/pricing" },
+  { title: "Verify a certificate", description: "Check a Credential ID.", href: "/verify" },
+  { title: "Workshop & seminar fees", description: "See published registration fees and event details.", href: "/pricing" },
   { title: "Refund & cancellation policy", description: "Read eligibility and the refund request process.", href: "/refund-and-cancellation-policy" },
 ];
 const cards = [
@@ -33,17 +34,8 @@ export default function ContactPage() {
       <CanonicalLink path={path} />
       <div className="min-h-screen bg-white text-gray-900">
         <Navbar />
-        <main className="mx-auto w-full max-w-5xl px-4 pb-20 pt-14 sm:px-6 sm:pt-20 md:pt-32 lg:px-8">
-          <Link to="/" className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-gray-500 hover:text-ieee-blue">
-            <ArrowLeft className="h-4 w-4" /> Back to IEEE Sahrdaya
-          </Link>
-          <header className="mt-8 max-w-3xl border-b border-gray-200 pb-8">
-            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.24em] text-ieee-blue">IEEE Sahrdaya Student Branch</p>
-            <h1 className="mt-3 text-3xl font-bold tracking-tight text-gray-950 sm:text-5xl">Contact Us</h1>
-            <p className="mt-4 text-base leading-7 text-gray-600">
-              For event registration, payment status, refunds, ticket access, certificates or website support, use the official branch contact details below.
-            </p>
-          </header>
+        <main className="mx-auto w-full max-w-5xl px-4 pb-20 pt-6 sm:px-6 sm:pt-12 md:pt-32 lg:px-8">
+          <SupportHeader title={title}><a className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-full bg-ieee-blue px-5 text-sm font-medium text-white" href={`mailto:${BUSINESS_INFO.email}`}><Mail size={16}/>Email the branch</a></SupportHeader>
           <section className="mt-8" aria-labelledby="support-shortcuts-title">
             <h2 id="support-shortcuts-title" className="text-lg font-semibold text-gray-950">Find what you need</h2>
             <nav aria-label="Support shortcuts" className="mt-4 grid gap-3 sm:grid-cols-2">

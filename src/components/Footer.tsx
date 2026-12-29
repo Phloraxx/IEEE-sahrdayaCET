@@ -85,35 +85,19 @@ const Footer: React.FC<FooterProps> = ({ mobileActionClearance = false }) => {
         {/* Main Footer */}
         <div className="container mx-auto px-4">
           {/* Upper Section - Branding + Links + Contact */}
-          <div className="py-12 md:py-20 border-b border-white/10">
-            <div className="grid grid-cols-1 gap-10 md:grid-cols-12 md:gap-8">
+          <div className="py-6 md:py-10 border-b border-white/10">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-12 md:gap-8">
               {/* Branding */}
               <div className="md:col-span-5">
-                <h2 className="font-pixel text-3xl md:text-5xl text-white leading-tight tracking-tight">
-                  IEEE
-                </h2>
-                <h3 className="font-pixel text-xl md:text-3xl text-ieee-light-blue leading-tight tracking-tight mt-1">
-                  SAHRDAYA
-                </h3>
-                <div className="flex gap-3 mt-6 font-mono text-[9px] tracking-[0.3em] text-white/60 uppercase">
-                  <span>Innovate</span>
-                  <span className="text-ieee-blue">~</span>
-                  <span>Connect</span>
-                  <span className="text-ieee-blue">~</span>
-                  <span>Inspire</span>
-                </div>
-                <p className="text-sm text-white/50 mt-6 max-w-sm leading-relaxed font-sans">
-                  The world&apos;s largest technical professional organization
-                  dedicated to advancing technology for the benefit of humanity.
-                </p>
+                <Link to="/" className="inline-block font-pixel text-xl text-white md:text-2xl">IEEE <span className="text-ieee-light-blue">SAHRDAYA</span></Link>
+                <nav aria-label="Branch links" className="mt-3 flex flex-wrap gap-x-5 text-sm text-white/85">{[['About','/about'],['Societies','/societies'],['Teams','/teams'],['Verify','/verify']].map(([label,to])=><Link key={to} to={to!} className="inline-flex min-h-11 items-center hover:text-white hover:underline">{label}</Link>)}</nav>
               </div>
-
               {/* Quick Links */}
               <div className="md:col-span-3 md:col-start-7">
-                <h3 className="mb-6 font-sans text-base font-semibold tracking-tight text-white md:text-lg">
+                <h3 className="mb-2 font-sans text-base font-semibold tracking-tight text-white md:text-lg">
                   Quick Links
                 </h3>
-                <nav className="grid grid-cols-2 gap-x-5 gap-y-1 md:flex md:flex-col md:space-y-4">
+                <nav className="grid grid-cols-2 gap-x-5 gap-y-1 md:flex md:flex-col md:space-y-1">
                   {[
                     {
                       label: "IEEE Kerala Section",
@@ -156,10 +140,10 @@ const Footer: React.FC<FooterProps> = ({ mobileActionClearance = false }) => {
 
               {/* Contact */}
               <div className="md:col-span-4 md:col-start-10">
-                <h3 className="mb-6 font-sans text-base font-semibold tracking-tight text-white md:text-lg">
+                <h3 className="mb-2 font-sans text-base font-semibold tracking-tight text-white md:text-lg">
                   Contact
                 </h3>
-                <div className="space-y-2 md:space-y-4">
+                <div className="space-y-2 md:space-y-1">
                   <a
                     href="mailto:ieee@sahrdaya.ac.in"
                     className="group flex min-h-11 items-start gap-3 py-1 text-sm text-white/60 transition-colors duration-300 hover:text-white"
@@ -196,7 +180,7 @@ const Footer: React.FC<FooterProps> = ({ mobileActionClearance = false }) => {
             </div>
           </div>
           {/* Logos Row */}
-          <div className="pt-7 pb-5 md:pt-10 md:pb-7">
+          <div className="py-3">
             <div className="grid grid-cols-3 items-stretch divide-x divide-white/40 sm:flex sm:items-center sm:justify-center sm:gap-8 sm:divide-x-0 md:gap-16">
               <a
                 href="https://ieee-link.org/"
@@ -247,14 +231,14 @@ const Footer: React.FC<FooterProps> = ({ mobileActionClearance = false }) => {
           <nav aria-label="Branch and attendee links" className="flex flex-wrap items-center justify-center gap-x-6 gap-y-1">
             {[
               { label: "About Us", href: "/about" },
-              { label: "Team", href: "/societies#core-team" },
+              { label: "Team", href: "/teams" },
               { label: "Contact Us", href: "/contact" },
               { label: "Verify a certificate", href: "/verify" },
             ].map(link => <Link key={link.href} to={link.href} className="inline-flex min-h-11 items-center text-sm font-semibold text-white/80 hover:text-white">{link.label}</Link>)}
           </nav>
 
           {/* Policy Links */}
-          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-b border-white/10 pt-2 pb-6 md:gap-x-6 md:gap-y-3 md:pt-3 md:pb-9">
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-b border-white/10 py-2 md:gap-x-6">
             {policyLinks.map((policy) => (
               <Link
                 key={policy.href}
@@ -286,19 +270,6 @@ const Footer: React.FC<FooterProps> = ({ mobileActionClearance = false }) => {
                 </a>
               ))}
             </div>
-          </div>
-        </div>
-
-        {/* Closing wordmark: a row of its own on phones, a sliced watermark
-            behind the bottom bar from md up. Phones have no room under the
-            socials — the fixed dock owns the last 65px — so the mark takes
-            flow space there and the dock clearance moves below it. */}
-        <div
-          className="pointer-events-none select-none md:absolute md:bottom-0 md:left-0 md:right-0 md:overflow-hidden"
-          aria-hidden="true"
-        >
-          <div className="-mt-[30px] px-4 text-center font-pixel text-[7vw] text-white/35 whitespace-nowrap tracking-tighter leading-none md:mt-0 md:px-0 md:text-[6vw] md:translate-y-[30%]">
-            IEEE SAHRDAYA
           </div>
         </div>
 

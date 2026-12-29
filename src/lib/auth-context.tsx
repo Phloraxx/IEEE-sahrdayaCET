@@ -12,6 +12,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import type { AuthUser } from "@/types";
 import { USER_ROLES, type UserRole } from "@/lib/constants";
+import { clearFlightProgress } from "./registration-memory";
 import { logError } from "./logger";
 
 interface AuthContextValue {
@@ -128,13 +129,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signOut = useCallback(() => {
+    if (user?.id) clearFlightProgress(user.id);
     // POST so a cross-site <img> cannot sign the user out.
     const form = document.createElement("form");
     form.method = "POST";
     form.action = "/auth/logout";
     document.body.appendChild(form);
     form.submit();
-  }, []);
+  }, [user?.id]);
 
   return (
     <AuthContext.Provider value={{ user, status, hasWorkspace, workspacePath, signIn, signInError, signOut }}>

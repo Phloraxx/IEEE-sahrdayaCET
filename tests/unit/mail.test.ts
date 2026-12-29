@@ -1,3 +1,5 @@
+import { festivalPassEmail } from "../../src/server/mail/templates/infinia";
+import { receiptAmounts } from "../../src/server/mail/templates/receipt";
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
@@ -150,12 +152,27 @@ describe("mail templates", () => {
 		expect(mail.subject).toBe("Your Ticket for Cyber Security Workshop");
 		expect(mail.html).toContain("https://ieeesahrdaya.com/ticket/TKT-TEST-1/qr.png");
 		expect(mail.html).toContain("TKT-TEST-1");
+        expect(mail.html).toContain("https://ieeesahrdaya.com/media/infinia/mail-orbit.png");
+        expect(mail.html).toContain("09:30 am IST");
+        expect(mail.html).toContain("Friday, 20 November 2026");
 		expect(mail.html).toContain("PAID · ₹500.00");
 		expect(mail.html).toContain("Bring your laptop");
 		expect(mail.text).toContain("Open e-ticket: https://ieeesahrdaya.com/ticket/TKT-TEST-1");
 	});
 
-	it("builds a receipt PDF that starts with a PDF header", async () => {
+	it("does not promise a time or QR when disabled and escapes the title",()=>{
+  const mail=ticketEmail(registration,{...event,title:'<img onerror="x">',qrEnabled:false,timeTbc:true});
+  expect(mail.html).not.toContain('/qr.png');
+  expect(mail.html).not.toContain('Keep the QR');
+  expect(mail.html).not.toContain('<img onerror');
+  expect(mail.text).toContain('Time to be confirmed');
+  expect(mail.text).toContain('QR check-in is not enabled');
+ });
+ it("renders exact received and refunded amounts without inventing a date",()=>{
+  const mail=receiptEmail({...registration,payment_data:JSON.stringify({payableAmountPaise:50237,amountRefundedPaise:20100})},event);
+  expect(mail.text).toContain('INR 502.37');expect(mail.text).toContain('Refunded: INR 201.00');expect(mail.text).toContain('Paid: TBA');expect(mail.html).toContain('/my-events');
+ });
+ it("builds a receipt PDF that starts with a PDF header", async () => {
 		const pdf = await receiptPdf(registration, event);
 		expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
 		expect(pdf.length).toBeGreaterThan(800);
@@ -177,7 +194,9 @@ describe("mail templates", () => {
 			{ email_subject: "Your certificate | {{eventTitle}}", email_text: "Hi {{firstName}}" },
 		);
 		expect(mail.subject).toBe("Your certificate | Cyber Security Workshop");
-		expect(mail.text).toBe("Hi Anagha");
+		expect(mail.text).toContain("Hi Anagha");
+  expect(mail.text).toContain("View and verify: https://ieeesahrdaya.com/c/token-123");
+  expect(mail.text).toContain("Download PDF: https://ieeesahrdaya.com/c/token-123/certificate.pdf");
 		expect(mail.html).toContain("https://ieeesahrdaya.com/c/token-123");
 		expect(mail.html).toContain("IEEESB-2026-VOL-ABC");
 	});
@@ -191,4 +210,34 @@ describe("mail templates", () => {
 		expect(mail.html).toContain("SAMPLE DATA ONLY");
 		expect(mail.text).toContain("NO CREDENTIAL WAS ISSUED");
 	});
+});
+
+describe("INFINIA admission mail and fees", () => {
+  it("escapes ticket content and omits unavailable attachments", () => {
+    const off = festivalPassEmail({ ...registration, user_name: "<guest>" }, "A & B", "Hall", false, false);
+    expect(off.html).toContain("&lt;guest&gt;");
+    expect(off.html).toContain("A &amp; B");
+    expect(off.html).not.toMatch(/cid:infinia-entry|receipt attached/);
+    const on = festivalPassEmail(registration, "Lab", "Hall", true, true);
+    expect(on.html).toContain("cid:infinia-entry@ieeesahrdaya.com");
+    expect(on.text).toContain("Paid ₹500.00");
+    expect(on.text).toContain(registration.ticket_id);
+  });
+  it("renders the stored charge breakdown without repricing older receipts", () => {
+    const paid = { ...registration, payment_data: JSON.stringify({
+      requestedAmountPaise: 50000, payableAmountPaise: 51181,
+      charges: { fee: 1000, gst: 180, adjustment: 1 },
+    }) };
+    const {text} = receiptEmail(paid,event);
+    expect(text).toContain("Gateway fee: ₹10.00");
+    expect(text).toContain("GST on fee: ₹1.80");
+    expect(text).toContain("Matching adjustment: ₹0.01");
+    expect(text).toContain("Amount received: INR 511.81");
+  });
+  it("separates the recorded fee without changing the settled total", () => {
+    const paid = {...registration, payment_data: JSON.stringify({requestedAmountPaise: 50000, payableAmountPaise: 50237})};
+    expect(receiptAmounts(paid)).toEqual({base:50000,fee:237,total:50237});
+    expect(receiptEmail(paid,event).text).toContain("gateway fees (inclusive of GST): ₹2.37");
+    expect(receiptAmounts({...registration,final_fee_paise:null})).toEqual({base:50000,fee:0,total:50000});
+  });
 });
