@@ -85,6 +85,27 @@ test.describe("Infinia showcase and independent Altair archive", () => {
     await expect(page.locator("#gate")).not.toBeVisible();
   });
 
+  test("each opening phrase has its own beat before the portal opens", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto("/infinia", { waitUntil: "domcontentloaded" });
+    const beats = await page.locator(".intro #gate").evaluate(gate => {
+      const animations = gate.getAnimations({ subtree: true });
+      return [1066, 1067, 2082, 2083, 2750].map(time => {
+        for (const animation of animations) {
+          animation.pause();
+          animation.currentTime = time;
+        }
+        return Array.from(gate.querySelectorAll("b")).filter(word => {
+          const style = getComputedStyle(word);
+          return style.visibility === "visible" && Number(style.opacity) > 0;
+        }).map(word => word.textContent);
+      });
+    });
+    expect(beats).toEqual([
+      ["Beyond."], ["Boundaries."], ["Boundaries."], ["Into possibilities."], ["Into possibilities."],
+    ]);
+  });
+
   test("the portal hands off to the hero and respects reduced motion", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.goto("/infinia", { waitUntil: "domcontentloaded" });
