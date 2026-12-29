@@ -1,0 +1,194 @@
+.infinia3 #rewind {
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 1630px);
+  aspect-ratio: 1.83;
+  margin: 0 auto;
+  overflow: hidden;
+  background: var(--space);
+  touch-action: pan-y pinch-zoom;
+  cursor: pointer;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.infinia3 main #rewind:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -6px;
+}
+.infinia3 #rewind * {
+  pointer-events: none;
+}
+.infinia3
+  #rewind
+  :is(.rewind-frame, canvas, picture, picture img, .rewind-stars) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.infinia3 #rewind canvas {
+  height: 96%;
+}
+.infinia3 #rewind .rewind-frame {
+  overflow: hidden;
+  height: 96%;
+}
+.infinia3 .rewind-frame > :is(img, video) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+  object-position: var(--focus, 55% 35%);
+}
+.infinia3 #rewind .rewind-lantern {
+  mask-image: linear-gradient(90deg, transparent, black 12% 88%, transparent);
+  left: 50%;
+  top: -4%;
+  width: auto;
+  height: 130%;
+  aspect-ratio: 9 / 16;
+  transform: translateX(-50%);
+  mix-blend-mode: screen;
+}
+.infinia3 #rewind .rewind-mark {
+  position: absolute;
+  bottom: 8%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 0.56em;
+  align-items: center;
+  font: 600 clamp(16px, 1.7vw, 27px) / 1 var(--sans);
+  letter-spacing: -0.045em;
+  color: var(--accent);
+  filter: drop-shadow(0 1px 7px #08070d);
+}
+.infinia3 .rewind-logo {
+  display: block;
+  width: 6.2em;
+  overflow: hidden;
+}
+.infinia3 .rewind-logo img {
+  display: block;
+  width: 117.25%;
+  max-width: none;
+}
+.infinia3 .rewind-year {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  font: 500 max(11px, 0.64em) / 1 var(--mono);
+  letter-spacing: 0.075em;
+  color: var(--text);
+}
+.infinia3 .rewind-year::before {
+  content: "";
+  width: 0.34em;
+  height: 0.34em;
+  background: var(--pixel);
+}
+.infinia3 #rewind[data-paused] .rewind-year::before {
+  width: 0.56em;
+  height: 0.7em;
+  background: linear-gradient(
+    90deg,
+    var(--pixel) 35%,
+    transparent 35% 65%,
+    var(--pixel) 65%
+  );
+}
+.infinia3 .rewind-mark::before,
+.infinia3 .rewind-mark::after {
+  content: "";
+  position: absolute;
+  height: 1px;
+  width: clamp(24px, 6vw, 100px);
+  right: 109%;
+  background: linear-gradient(90deg, transparent, #c5a3ff80);
+}
+.infinia3 .rewind-mark::after {
+  left: 109%;
+  right: auto;
+  transform: rotate(180deg);
+}
+.infinia3 .rewind-stars::before,
+.infinia3 .rewind-stars::after {
+  content: "";
+  position: absolute;
+  top: 26%;
+  left: 7%;
+  width: clamp(9px, 1.1vw, 16px);
+  aspect-ratio: 1;
+  background: var(--accent);
+  clip-path: polygon(
+    43% 0,
+    57% 0,
+    57% 30%,
+    70% 30%,
+    70% 43%,
+    100% 43%,
+    100% 57%,
+    70% 57%,
+    70% 70%,
+    57% 70%,
+    57% 100%,
+    43% 100%,
+    43% 70%,
+    30% 70%,
+    30% 57%,
+    0 57%,
+    0 43%,
+    30% 43%,
+    30% 30%,
+    43% 30%
+  );
+  animation: rewind-star 2.4s ease-in-out infinite alternate paused;
+}
+.infinia3 .rewind-stars::after {
+  top: 63%;
+  left: 92%;
+  background: var(--pixel);
+  animation-delay: -1.5s;
+}
+@keyframes rewind-star {
+  from {
+    opacity: 0.25;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes rewind-drift {
+  to {
+    transform: scale(1.045);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .infinia3 .rewind-frame img.rewind-photo {
+    animation: rewind-drift 5.5s ease-in-out both paused;
+  }
+  .infinia3 #rewind[data-running] .rewind-photo,
+  .infinia3 #rewind[data-running] .rewind-stars::before,
+  .infinia3 #rewind[data-running] .rewind-stars::after {
+    animation-play-state: running;
+  }
+}
+@media (max-width: 850px) {
+  .infinia3 #rewind {
+    aspect-ratio: 1.43;
+  }
+}
+@media (max-width: 600px) {
+  .infinia3 #rewind {
+    aspect-ratio: 0.82;
+  }
+  .infinia3 .rewind-frame > :is(img, video) {
+    object-position: var(--mobile-focus, var(--focus, 55% 35%));
+  }
+  .infinia3 #rewind .rewind-mark {
+    bottom: 9%;
+  }
+}
