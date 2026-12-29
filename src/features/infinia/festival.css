@@ -1830,17 +1830,44 @@ html:has(.infinia3 dialog[open]) {
   aspect-ratio: 1755/207;
 }
 .infinia3 .utilities {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 28px;
   padding-top: 12px;
   color: var(--muted);
   font-size: 14px;
 }
+.infinia3 .motionControls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: inherit;
+}
+.infinia3 .signature {
+  font-size: 0.875rem;
+  text-align: center;
+}
+.infinia3 .signature strong {
+  color: var(--accent);
+  font-weight: 500;
+}
 .infinia3 .utilities a {
-  margin-left: auto;
+  justify-self: end;
 }
 @media (max-width: 900px) {
+  .infinia3 .utilities {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .infinia3 .signature {
+    order: 1;
+    width: 100%;
+    margin-top: 1rem;
+  }
+  .infinia3 .motionControls {
+    justify-content: center;
+  }
   .infinia3 .navExtra {
     display: none;
   }
@@ -1921,12 +1948,7 @@ html:has(.infinia3 dialog[open]) {
   }
   .infinia3 .utilities {
     gap: 12px;
-    justify-content: space-between;
-    flex-wrap: wrap;
     font-size: 13px;
-  }
-  .infinia3 .utilities a {
-    margin: 0;
   }
   .infinia3 .footMark {
     margin-bottom: 22px;
