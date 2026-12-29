@@ -52,6 +52,8 @@ function rows(count: number) {
     role: "user",
     avatar: null,
     created_at: "2026-01-01T00:00:00.000Z",
+    updated_at: "2026-01-02T00:00:00.000Z",
+    can_edit_email: 1,
     registrations_count: index,
   }));
 }
@@ -91,6 +93,8 @@ describe("listAdminUsers", () => {
       email: "user0@sahrdaya.ac.in",
       role: "user",
       avatar: "",
+      updatedAt: "2026-01-02T00:00:00.000Z",
+      canEditEmail: true,
       createdAt: "2026-01-01T00:00:00.000Z",
       registrationsCount: 0,
     });

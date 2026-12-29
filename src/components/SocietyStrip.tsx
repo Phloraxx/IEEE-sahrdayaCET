@@ -123,7 +123,8 @@ export function SocietyStrip({
         {!onPhoto ? <div aria-hidden="true" className="h-px grow bg-gray-200" /> : null}
       </div>
 
-      <div className="society-marquee-viewport relative overflow-hidden py-4">
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Keyboard access to the horizontal scroll region. */}
+      <div tabIndex={0} role="region" aria-label="Society logos" className="society-marquee-viewport relative overflow-hidden py-4">
         <div className="society-marquee-track flex w-max items-center">
           {repeated.map((society, index) => (
             <SocietyMark

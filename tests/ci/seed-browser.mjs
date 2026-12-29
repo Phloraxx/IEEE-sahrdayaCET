@@ -384,7 +384,7 @@ try {
   addRegistration({
     key: "attendee", id: "e2e-reg-attendee", userId: "e2e-user-attendee",
     email: "e2e-attendee@example.test", name: "E2E Attendee",
-    eventId: "10000000-0000-4000-8000-000000000004", ticket: "e2e-ticket-attendee-0001",
+    eventId: "10000000-0000-4000-8000-000000000004", ticket: "TKT-E2E-ATTENDEE-0001",
   });
   addRegistration({
     key: "waitlistOccupant", id: "e2e-reg-waitlist-occupant", userId: "e2e-user-member",
@@ -406,7 +406,7 @@ try {
     key: "cancelled", id: "e2e-reg-cancelled", userId: "e2e-user-waitlist",
     email: "e2e-waitlist@example.test", name: "E2E Cancelled Attendee",
     eventId: "10000000-0000-4000-8000-000000000003", payment: "refunded", status: "cancelled",
-    ticket: "e2e-ticket-cancelled-0001", fee: 0,
+    ticket: "TKT-E2E-CANCELLED-0001", fee: 0,
   });
   // A pending PayGate session with a stored UPI intent, so the payment page can
   // render the exact payable amount without a live provider create.

@@ -1,3 +1,4 @@
+import { paymentCopy, paymentLabel } from "@/lib/payment-copy";
 import { Disclosure } from "@/components/admin/disclosure";
 /**
  * `/admin/finance` — the branch money desk.
@@ -27,13 +28,6 @@ const money = (rupees: number) =>
     Math.max(0, rupees || 0),
   );
 
-function providerLabel(provider: string) {
-  if (provider === "razorpay") return "Historical provider";
-  if (provider === "paygate") return "PayGate";
-  if (provider === "manual") return "Manual";
-  if (provider === "legacy_paygate") return "Legacy PayGate";
-  return provider || "Unknown";
-}
 
 export const loader = ({ request }: LoaderFunctionArgs) =>
   withAppErrors(async () => {
@@ -153,7 +147,7 @@ export default function AdminFinance() {
           {money(summary.outstandingRefundAmount)} </>}>
         <div className="mt-4 flex flex-wrap gap-6 text-muted-foreground">
           <span>
-            PayGate {money(summary.paygateCollectedAmount)} ({summary.paygateCount})
+            UPI gateway {money(summary.paygateCollectedAmount)} ({summary.paygateCount})
           </span>
           <span>
             Manual {money(summary.manualCollectedAmount)} ({summary.manualCount})
@@ -280,8 +274,8 @@ function PaymentRow({ row, attention = false, onOpen }: { row: LedgerRow; attent
           {row.eventTitle || "Unknown event"}
         </Link>
         <p className="mt-0.5 truncate font-mono text-xs text-muted-foreground">
-          {providerLabel(row.provider)}
-          {row.paymentMethod ? ` · ${row.paymentMethod}` : ""}
+          {paymentLabel(row.provider)}
+          {row.paymentMethod && !/paygate/i.test(row.paymentMethod) ? ` · ${row.paymentMethod}` : ""}
         </p>
         {(row.capturedPaymentId || row.providerOrderId) && (
           <p className="mt-0.5 truncate font-mono text-xs text-muted-foreground">
@@ -328,9 +322,9 @@ function PaymentRow({ row, attention = false, onOpen }: { row: LedgerRow; attent
           </Link>
         )}
       </div>
-      {(row.reviewReason || attention) && (
+      {(paymentCopy(row.reviewReason || "") || attention) && (
         <p className="text-xs text-warning xl:col-span-5">
-          <span className="font-semibold">{row.reviewReason || "This financial state requires administrator review."}</span>{" "}
+          <span className="font-semibold">{paymentCopy(row.reviewReason || "") || "This financial state requires administrator review."}</span>{" "}
           {attention && exceptionNextAction(row)}
         </p>
       )}

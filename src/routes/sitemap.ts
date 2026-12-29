@@ -2,6 +2,7 @@ import { FLAGSHIPS, FLAGSHIP_TIMELINE } from "@/lib/flagships";
 import { INFINIA_LAST_MODIFIED } from "@/lib/infinia";
 import { APP_URL } from "@/lib/constants";
 import { fetchEvents } from "@/server/public/events.server";
+import { isBranch } from "@/lib/branch-teams";
 import { fetchSocieties } from "@/server/public/societies.server";
 
 /**
@@ -58,6 +59,7 @@ export async function loader() {
     ...FLAGSHIPS.filter(flagship => flagship.slug === "altair").map(flagship => urlEntry(`/flagships/${flagship.slug}`)),
     ...FLAGSHIP_TIMELINE.map(item => urlEntry(item.href)),
     urlEntry("/societies"),
+    urlEntry("/teams"),
     urlEntry("/about"),
     urlEntry("/contact"),
     urlEntry("/pricing"),
@@ -66,7 +68,7 @@ export async function loader() {
     urlEntry("/privacy-policy"),
     urlEntry("/refund-and-cancellation-policy"),
     ...events.filter((event) => event.slug).map((event) => urlEntry(`/events/${encodeURIComponent(event.slug)}`, modifiedAfterCreation(event.createdAt, event.updatedAt))),
-    ...societies.filter((society) => society.slug).map((society) => urlEntry(`/societies/${encodeURIComponent(society.slug)}`, modifiedAfterCreation(society.createdAt, society.updatedAt))),
+    ...societies.filter((society) => society.slug && !isBranch(society.slug)).map((society) => urlEntry(`/societies/${encodeURIComponent(society.slug)}`, modifiedAfterCreation(society.createdAt, society.updatedAt))),
   ];
 
   const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${entries.join("")}</urlset>`;

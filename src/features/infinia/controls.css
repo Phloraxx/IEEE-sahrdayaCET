@@ -1,0 +1,316 @@
+/* The poster keeps its display lettering; the controls share the pass typeface. */
+.infinia3 #start h1 {
+  font-family: Sneak, "Space Grotesk", var(--sans);
+}
+.infinia3 #end .coordinates {
+  display: inline;
+  font: inherit;
+  color: inherit;
+  text-transform: none;
+  letter-spacing: inherit;
+  margin: 0;
+}
+.infinia3 :is(#days, #end, #workshop) :is(.eyebrow, .when, .session small),
+.infinia3 #savedPicks h3 {
+  font: 600 14px/1.5 var(--sans);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.infinia3 #workshop #saveLab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  gap: 9px;
+  background: #c9a6ff0d;
+  border: 1px solid #d5c0ff38;
+  border-radius: 99px;
+  color: #ede5ff;
+  font: 630 15px var(--sans);
+  padding: 0 19px;
+}
+.infinia3 #workshop #saveLab:is(:hover, [aria-pressed="true"]) {
+  background: #302345;
+  border-color: #c5a1ff80;
+  color: var(--accent);
+}
+.infinia3 #saveLab[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+.infinia3 #workshop .labNote {
+  max-width: 92vw;
+  font: 500 13px/1.5 var(--sans);
+  color: #bcb4ca;
+  margin: 0;
+}
+.infinia3 :is(#workshopNote, #planFeedback, #savedPicks, .routeNote):empty {
+  display: none;
+}
+.infinia3 #itinerary,
+.infinia3 #labWindow,
+.infinia3 #room {
+  border: 1px solid #e0c8ff29;
+  border-radius: 24px;
+  box-shadow:
+    0 32px 100px #000a,
+    inset 0 1px #ffffff0d;
+  background: #100e17;
+}
+.infinia3 #labWindow .labHead {
+  background: #100e17;
+}
+.infinia3 #labWindow h3 {
+  font: 720 clamp(24px, 3vw, 36px)/1.2 var(--sans);
+  letter-spacing: -0.045em;
+  margin: 0;
+}
+.infinia3 #itinerary::backdrop,
+.infinia3 #room::backdrop,
+.infinia3 #workshop-photo::backdrop {
+  background: #04030bbd;
+  backdrop-filter: blur(8px);
+}
+.infinia3 #itinerary .routeControl {
+  padding: clamp(18px, 4vw, 30px);
+}
+.infinia3 #itinerary .routeTop {
+  margin: -5px -6px 18px 0;
+}
+.infinia3 #itinerary #plan-title {
+  margin: 0;
+  font: 740 clamp(25px, 3vw, 31px)/1.25 var(--sans);
+  letter-spacing: -0.045em;
+}
+.infinia3 #itinerary #closeRoute,
+.infinia3 #labWindow .labHead button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  font: 450 24px/1 var(--sans);
+  clip-path: none;
+  color: var(--highlight);
+  background: #ffffff0c;
+}
+.infinia3 #itinerary #closeRoute:hover,
+.infinia3 #labWindow .labHead button:hover {
+  background: #ffffff21;
+}
+.infinia3 #itinerary input {
+  border-radius: 12px;
+  border: 1px solid #ddd1ff38;
+}
+.infinia3 #itinerary .routeBottom button {
+  min-height: 48px;
+  font: 700 15px var(--sans);
+  border-radius: 13px;
+  clip-path: none;
+  justify-content: center;
+}
+.infinia3 #itinerary .routeNote {
+  color: #cdc7d9;
+  font: 500 15px/1.5 var(--sans);
+}
+.infinia3 #itinerary.empty {
+  max-width: min(92vw, 390px);
+  background:
+    radial-gradient(ellipse at 45% 40%, #261a38, transparent 64%), #110e19;
+}
+.infinia3 #itinerary.empty .routeNote {
+  text-align: center;
+  max-width: 248px;
+  margin: 6px auto 24px;
+}
+.infinia3 #itinerary.empty .routeBottom #editPlan {
+  width: 100%;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-weight: 720;
+}
+.infinia3 #itinerary:not(.empty) .emptyOrbit {
+  display: none;
+}
+.infinia3 .emptyOrbit {
+  margin: 0 auto;
+  width: 184px;
+  height: 108px;
+  display: grid;
+  align-items: center;
+  position: relative;
+  image-rendering: pixelated;
+}
+.infinia3 .emptyOrbit i {
+  width: 150px;
+  aspect-ratio: 96/70;
+  background: url(/media/infinia/3/orbits.png) 0 center / 600% 100% no-repeat;
+  filter: drop-shadow(0 0 18px #cb9cff30);
+}
+.infinia3 .emptyOrbit img {
+  position: absolute;
+  right: 10px;
+  top: 12%;
+  rotate: 14deg;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .infinia3:not(.quiet) dialog {
+    opacity: 0;
+    translate: 0 12px;
+    scale: 0.968;
+    transition:
+      opacity 0.18s,
+      translate 0.24s cubic-bezier(0.2, 0.75, 0.25, 1),
+      scale 0.24s cubic-bezier(0.2, 0.75, 0.25, 1);
+    transition:
+      opacity 0.18s,
+      translate 0.24s cubic-bezier(0.2, 0.75, 0.25, 1),
+      scale 0.24s cubic-bezier(0.2, 0.75, 0.25, 1),
+      display 0.24s allow-discrete,
+      overlay 0.24s allow-discrete;
+  }
+  .infinia3:not(.quiet) dialog[open] {
+    opacity: 1;
+    translate: 0;
+    scale: 1;
+  }
+  .infinia3:not(.quiet) dialog[open]::backdrop {
+    animation: veilIn 0.2s ease-out;
+  }
+  @starting-style {
+    .infinia3:not(.quiet) dialog[open] {
+      opacity: 0;
+      translate: 0 20px;
+      scale: 0.95;
+    }
+  }
+  .infinia3:not(.quiet)
+    :is(
+      #myroute,
+      #showTracks span,
+      #saveLab,
+      #routeBtn,
+      .keep,
+      .routeControl button,
+      .labHead button,
+      .shot,
+      .labPosters button,
+      #pick,
+      #room button
+    ) {
+    transition:
+      scale 0.17s,
+      background-color 0.2s,
+      color 0.2s,
+      border-color 0.2s;
+  }
+  .infinia3:not(.quiet)
+    :is(
+      #myroute,
+      #saveLab,
+      #routeBtn,
+      .keep,
+      .routeControl button,
+      .labHead button,
+      .shot,
+      .labPosters button,
+      #pick,
+      #room button
+    ):active,
+  .infinia3:not(.quiet) #showTracks:active span {
+    scale: 0.95;
+  }
+  .infinia3:not(.quiet) #itinerary[open] .emptyOrbit img {
+    animation: floatIn 0.75s cubic-bezier(0.22, 0.85, 0.25, 1.25) both;
+  }
+  .infinia3:not(.quiet) #saveLab[aria-pressed="true"] svg {
+    animation: markPlan 0.38s ease-out;
+  }
+  .infinia3:not(.quiet) #workshopNote:not(:empty),
+  .infinia3:not(.quiet) #savedPicks .picked {
+    animation: veilIn 0.24s;
+  }
+}
+@keyframes floatIn {
+  from {
+    translate: -32px 23px;
+    rotate: -18deg;
+    opacity: 0;
+  }
+}
+@keyframes markPlan {
+  45% {
+    scale: 1.28;
+    rotate: -12deg;
+  }
+}
+@keyframes veilIn {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The masthead shares its top row with the site's fixed primary navigation. */
+.infinia3 #start header { top: 0; height: 92px; padding-inline: 4.8vw; }
+/* Match the IEEE mark’s visual height with the wider college crest. */
+@media (min-width:768px) {
+  .infinia3 #start header img.collegeMark:not(.ieee) { width:min(11.1vw,144px,var(--space-beside-dock)); height:auto; }
+}
+.infinia3 #start header nav {top:calc(100% + 15px);transform:translate(-50%,-50%); gap:clamp(18px,1.9vw,36px);}
+.infinia3 #start header nav :is(a,button,#myroute,.quick,.navExtra) {color:#fff; font:500 clamp(15px,1.2vw,20px)/1.25 var(--sans);letter-spacing:-.025em;}
+.infinia3 #start header nav :is(a,button):hover { color:#d4b5ff; }
+.infinia3 #start .lead { top:48%; }
+.infinia3 #start .lead h1 {font:400 clamp(22px,min(2.52vw,4.3svh),54px)/1.16 Sneak, var(--sans);letter-spacing:-.012em;padding:0;}
+.infinia3 #start .festivalMark { display:block; width:min(48vw,78svh,1060px);height:auto;margin:0 auto clamp(24px,4.1svh,58px); }
+.infinia3 #start .lead h1 span {display:inline-block; color:#fff;}
+.infinia3 #start .lead h1 span + span {font-style:italic; background:linear-gradient(104deg,#c398ff,#ffb7de); color:transparent; background-clip:text; padding-right:.1em; }
+.infinia3 #start .lead .go {margin-top:clamp(30px,7.6svh,92px);font-size:clamp(16px,1.46vw,25px);min-height:clamp(48px,3.56vw,64px);padding-inline:1.32em;gap:.75em;background:linear-gradient(117deg,#dfbcff,#c297fa 70%,#deb9ff);color:#110b1d;}
+.infinia3 #start .lead .go svg {width:.95em;}
+@media (min-width:768px) and (max-width:1000px) {
+ .infinia3 #start header {padding-inline:1.5vw;}
+}
+@media(max-width:767px){
+ .infinia3 #start header {height:70px;}
+ .infinia3 #start header img.collegeMark:not(.ieee) {width:min(28vw,120px);height:auto;}
+ .infinia3 #start header .ieee {width:min(21vw,86px);}
+ .infinia3 #start header nav {top:90%;transform:translateX(-50%);width:min(91%,420px);justify-content:space-between;gap:0;}
+ .infinia3 #start header nav :is(a,button,#myroute,.quick,.navExtra){font-size:clamp(13px,3.65vw,16px);}
+ .infinia3 #start header nav .navExtra:not([href="#workshop"]) {display:none;}
+ .infinia3 #start .lead {top:47%;}
+ .infinia3 #start .lead h1 {font-size:clamp(23px,6.35vw,32px);line-height:1.13;}
+ .infinia3 #start .lead h1 span {display:block;}
+ .infinia3 #start .festivalMark {width:min(85vw,510px);margin-bottom:3.6svh;}
+ .infinia3 #start .lead .go {margin-top:5svh;}
+}
+@media(max-height:640px){
+ .infinia3 #start .lead {top:50%;}
+ .infinia3 #start .lead .go {margin-top:22px;}
+ .infinia3 #start .festivalMark {margin-bottom:18px;}
+}
+
+.infinia3 #start .go[data-forward] svg {rotate:-90deg}
+.infinia3 #start .lead .go[data-forward] {margin-top:clamp(16px,4svh,48px)}
+
+.infinia3 #end [data-opening]:not([hidden]) {display:block;}
+
+
+.infinia3 #start header nav a[aria-current="location"] {text-decoration:underline;text-underline-offset:6px}
+.infinia3 #restorePick:not([hidden]) {display:block;color:#ddc7ff;min-height:44px;text-decoration:underline;text-underline-offset:4px;}
+.infinia3 #restorePick[hidden]{display:none}
+@media(max-height:500px) and (orientation:landscape){
+  .infinia3 #start {height:100svh; min-height:300px}
+  .infinia3 #start .lead {top:52%;width:95%}
+  .infinia3 #start .festivalMark {width:min(44vw,73svh);margin-bottom:11px}
+  .infinia3 #start .lead h1 {font-size:clamp(15px,4.7svh,22px)}
+  .infinia3 #start .lead h1 span {display:inline-block}
+  .infinia3 #start .lead .go {margin-top:14px;min-height:44px;font-size:15px}
+  .infinia3 #start header {height:52px}
+  .infinia3 #start header nav {top:0;justify-content:center;gap:18px;width:auto;transform:translateX(-50%);}
+  .infinia3 #start header nav .navExtra {display:none}
+  .infinia3 #start header img.collegeMark:not(.ieee){width:88px}
+}
+@media(min-width:768px) and (max-height:500px){
+  .infinia3 #start .lead {top:63%}
+  .infinia3 #start header {height:92px}
+  .infinia3 #start header nav {top:70px}
+}

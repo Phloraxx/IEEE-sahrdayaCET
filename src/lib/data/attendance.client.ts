@@ -53,6 +53,7 @@ export interface AttendanceSessionInput {
 }
 
 export interface AttendanceContextEvent {
+  festival?: boolean;
   id: string;
   title: string;
   date: string;
@@ -152,6 +153,7 @@ export async function getAttendanceSessionState(sessionId: string) {
 }
 
 export async function recordSessionAttendance(input: {
+  memberProof?: string;
   ticketId: string;
   eventId: string;
   sessionId: string;

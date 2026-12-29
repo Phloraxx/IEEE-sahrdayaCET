@@ -22,7 +22,7 @@
 /** Static first segments whose canonical spelling is lowercase. */
 export const CANONICAL_FIRST_SEGMENTS = new Set([
   "events", "societies", "infinia", "flagships", "about", "contact", "pricing",
-  "full-execom", "my-events", "verify", "admin", "register", "payment", "ticket",
+  "teams", "full-execom", "my-events", "verify", "admin", "register", "payment", "ticket",
   "terms-and-conditions", "privacy-policy", "refund-and-cancellation-policy",
   "shipping-and-delivery-policy",
 ]);

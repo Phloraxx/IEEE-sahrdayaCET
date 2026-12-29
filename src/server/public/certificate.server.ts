@@ -15,6 +15,7 @@ import {
 	verifyByCredentialId,
 	verifyByToken,
 } from "@/server/certificates/public";
+import { AppError } from "@/server/http/errors";
 import { CREDENTIAL_ID_RE, TOKEN_RE } from "@/server/certificates/rules";
 import type { CertificateTemplateLayout } from "@/server/certificates/render.server";
 
@@ -75,8 +76,8 @@ export async function fetchCertificateVerification(token: string): Promise<Certi
 	if (!TOKEN_RE.test(token)) return invalidVerification();
 	try {
 		return toVerification(await verifyByToken(token));
-	} catch {
-		// A malformed or unknown token is INVALID, not an outage.
+	} catch(error) {
+    if(!(error instanceof AppError && error.status===404 && error.code==="INVALID")) throw error;
 		return invalidVerification();
 	}
 }
@@ -88,7 +89,8 @@ export async function fetchCertificateVerificationById(
 	if (!CREDENTIAL_ID_RE.test(value)) return invalidVerification();
 	try {
 		return toVerification(await verifyByCredentialId(value));
-	} catch {
+	} catch(error) {
+    if(!(error instanceof AppError && error.status===404 && error.code==="INVALID")) throw error;
 		return invalidVerification();
 	}
 }

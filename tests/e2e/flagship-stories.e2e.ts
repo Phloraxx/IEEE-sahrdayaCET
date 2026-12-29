@@ -8,7 +8,9 @@ test.describe("Infinia showcase and independent Altair archive", () => {
       await page.goto("/infinia");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Beyond boundaries. Into possibilities.");
       await expect(page.getByRole("heading", { name: "Meet me at Sahrdaya." })).toBeVisible();
-      await expect(page.getByRole("heading", { name: "Hands-on workshops." })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "The lab opens soon." })).toBeVisible();
+      await expect(page.locator("#announce")).toHaveText("Artist and speaker lineups coming soon.");
+      await expect(page.locator("#end")).toContainText("Registration coming soon");
       await expect(page.locator(".dayFallback h3")).toHaveText(["Day 01", "Day 02"]);
       await expect(page.locator("video, #timeline, .infinia-stat-grid")).toHaveCount(0);
       await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://ieeesahrdaya.com/infinia");
@@ -23,8 +25,8 @@ test.describe("Infinia showcase and independent Altair archive", () => {
       await expect(page.locator(".infinia-vitals-stats dd")).toHaveText(["724", "270+", "150+", "12"]);
       await expect(page.getByText(/Registrations are separate from Infinia 2.0 attendance/)).toBeVisible();
       const workshop = page.locator(".infinia-workshop-grid article").first();
-      await workshop.locator("summary").click();
-      await expect(workshop.getByText(/63 attendees reported for this workshop/)).toBeVisible();
+      await expect(workshop.locator("details")).toHaveCount(0);
+      await expect(workshop.getByText(/63 attendees/)).toBeVisible();
       await page.getByRole("navigation", { name: "Infinia editions" }).getByRole("link", { name: /TechX Infinia/ }).click();
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("TechX Infinia");
       await expect(page.locator(".infinia-video-chapter h2")).toHaveText(["Robot football."]);
@@ -65,10 +67,12 @@ test.describe("Infinia showcase and independent Altair archive", () => {
     await expect(page.locator('#agenda .session')).toHaveCount(4);
     await page.locator('#agenda a[href="#workshop"]').click();
     await expect(page.locator('#workshop')).toBeFocused();
-    await page.locator('#enlarge').click();
-    await expect(page.locator('#os')).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(page.locator('#enlarge')).toBeFocused();
+    await expect(page.locator("#decode")).toHaveAccessibleName("The lab opens soon.");
+    await expect(page.locator("#os, #enlarge")).toHaveCount(0);
+    await page.locator("#saveLab").focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#saveLab")).toBeFocused();
+    await expect(page.locator("#workshopNote")).toHaveText(/No seat reserved/);
   });
 
   test("a programme link stays aligned as the campus and session cards load", async ({ page }) => {
@@ -85,6 +89,10 @@ test.describe("Infinia showcase and independent Altair archive", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.goto("/infinia");
+    await expect(page.locator(".infinia3.enhanced")).toBeAttached();
+    await expect(page.locator("#gate")).toBeHidden();
+    await expect(page.locator("#start .go")).toHaveCSS("opacity", "1");
+    await page.locator("#replay").click();
     await expect(page.locator(".infinia3.intro.enhanced")).toBeAttached();
     await expect(page.getByRole("button", { name: "Skip intro" })).toHaveCount(0);
     await page.keyboard.press("Escape");
@@ -130,7 +138,7 @@ test.describe("Infinia showcase and independent Altair archive", () => {
     await expect(page.locator(".infinia-video-chapter video")).toHaveCount(0);
     await expect.poll(() => car.evaluate(element => !(element as HTMLVideoElement).paused)).toBe(true);
     await expect.poll(() => car.evaluate(element => [(element as HTMLVideoElement).videoWidth, (element as HTMLVideoElement).videoHeight])).toEqual([1080, 1920]);
-    await expect(hero.getByText("Lanterns · RC cars · Flight / TechX Infinia, 2024", { exact: true })).toBeVisible();
+    await expect(hero.getByText("Lanterns, RC cars and flight at TechX Infinia, 2024", { exact: true })).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, 180));
     await expect.poll(() => hero.locator(".infinia-scene-progress span").evaluate(element => new DOMMatrixReadOnly(getComputedStyle(element).transform).a)).toBeGreaterThan(.2);
     expect(await hero.locator(".infinia-hero-stage").evaluate(element => Math.round(element.getBoundingClientRect().top))).toBe(0);
@@ -420,12 +428,18 @@ test.describe("Infinia showcase and independent Altair archive", () => {
         await page.goto(path);
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-        for (const image of await page.locator("main img").all()) {
-          await image.scrollIntoViewIfNeeded();
-          await expect.poll(() => image.evaluate(element => (element as HTMLImageElement).complete && (element as HTMLImageElement).naturalWidth > 0)).toBe(true);
-        }
+        // Responsive layouts also include collapsed images; decode all assets,
+        // not just the visible ones. Avoid stale nth() locators during hydration.
+        await page.locator("main img").evaluateAll(async nodes => {
+          await Promise.all(nodes.map(async element => {
+            const image = element as HTMLImageElement;
+            image.loading = "eager";
+            await image.decode();
+            if (!image.naturalWidth) throw Error(image.src);
+          }));
+        });
         const heights = await page.locator("main a:visible, main button:visible, main summary:visible").evaluateAll(elements => elements.map(element => element.getBoundingClientRect().height));
-        expect(heights.every(height => height >= 44)).toBe(true);
+        expect(heights.every(height => height >= 44), `${path}: ${  await page.locator("main a:visible, main button:visible, main summary:visible").evaluateAll(nodes=>nodes.filter(n=>n.getBoundingClientRect().height<44).map(n=>n.outerHTML.slice(0,88)).join(","))}`).toBe(true);
       }
     });
   }
@@ -462,4 +476,96 @@ test.describe("Infinia showcase and independent Altair archive", () => {
     await expect(page.getByText("Two identities. A shared spirit.", { exact: true })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Explore all events", exact: true })).toHaveCount(0);
   });
+});
+
+test("homepage shows only the illustrated festival link across registration and account states", async ({page})=>{
+  await page.emulateMedia({reducedMotion:"reduce"});
+  const site = page.getByRole("link", {name:"Explore INFINIA 3.0", exact:true});
+  for (const action of [
+    {label:"Register for INFINIA", href:"/register/synthetic"},
+    {label:"Complete payment", href:"/my-infinia"},
+    {label:"Show my ticket", href:"/my-infinia"},
+    {label:"Explore INFINIA 3.0", href:"/infinia"},
+  ]) {
+    await page.route("**/api/session?festival=3", route=>route.fulfill({json:{owner:"unauthenticated",action,mode:"registration"}}),{times:1});
+    await page.goto("/");
+    await expect(site).toHaveAttribute("href","/infinia");
+    await expect(site.locator(".festival-home-logo")).toBeVisible();
+    await expect(page.locator(".festival-home-links a")).toHaveCount(1);
+    for(const [width,height] of [[320,568],[390,844],[430,932],[568,320],[844,390],[768,1024],[1440,960]] as const){
+      await page.setViewportSize({width,height});
+      await expect(site).toBeInViewport({ratio:1});
+    }
+  }
+  await expect(site).toHaveCSS('background-color','rgb(87, 49, 166)');
+  await expect(site).toHaveCSS('color','rgb(255, 255, 255)');
+  await expect(site).toHaveCSS('min-height','48px');
+  await expect(site.locator('svg')).toHaveCount(0);
+  await site.hover();
+  await expect(site).toHaveCSS('background-color','rgb(65, 33, 126)');
+  await site.click();
+  await expect(page).toHaveURL(/\/infinia$/);
+  await expect(page.locator('#start .go')).toHaveText("Explore the fest");
+  await expect(page.getByText('Festival updates',{exact:true})).toHaveCount(0);
+  await expect(page.locator('#festival-news')).toHaveCount(0);
+});
+
+test("Flight Plan cycles the exact stage palettes and keeps workshop saves separate from seats", async ({page}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/infinia#live");
+  await expect(page.locator(".infinia3.enhanced")).toBeAttached();
+  const colours = () => page.locator("#show").evaluate((canvas: HTMLCanvasElement) => {
+    const context = canvas.getContext("2d")!;
+    return ([[141, 28], [140, 27], [113, 92]] as const).map(([x, y]) =>
+      Array.from(context.getImageData(x,y,1,1).data.slice(0,3)).map(v=>v.toString(16).padStart(2,"0")).join(""));
+  });
+  const violet = ["a370fd", "6c33c8", "f8deff"];
+  await expect.poll(colours).toEqual(violet);
+  for (const expected of [["f297cf", "984bcd", "ffcf9f"], ["a6f7ed", "614bdf", "edf8ff"], violet]) {
+    await page.locator("#lights").click();
+    await expect.poll(colours).toEqual(expected);
+  }
+  await expect(page.locator("#announce")).toHaveText("Artist and speaker lineups coming soon.");
+  await expect(page.locator("#live .switch")).toHaveCount(0);
+  await expect(page.locator("#fly")).toBeHidden();
+  await expect(page.locator("#headline")).toHaveText("Turn it up.");
+  await expect(page.locator("#workshop")).not.toContainText(/prompt|warm-up|folder/i);
+  await expect(page.locator("#saveLab")).toHaveAttribute("aria-pressed", "false");
+  await page.locator("#saveLab").click();
+  await expect(page.locator("#workshopNote")).toHaveText(/No seat reserved/);
+  await page.locator("#days .switch button").last().click();
+  await expect(page.locator('.keep[data-id="lab"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".infinia3")).not.toContainText(/proposed|provisional|tentative|10 AM – 1 PM/i);
+});
+
+test("Pip arcs across the valley and lands over the paths without a reverse-scroll trail", async ({page}) => {
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  await page.goto("/infinia#start");
+  await expect(page.locator(".infinia3.enhanced")).toBeAttached();
+  const scroll = (fraction:number) => page.evaluate(v => scrollTo({top:document.querySelector<HTMLElement>("#start")!.offsetHeight * v, behavior:"instant"}),fraction);
+  const angle = () => page.locator("#fly").evaluate(el => new DOMMatrix(getComputedStyle(el).transform).b);
+  await scroll(0.49);
+  await expect.poll(angle).toBeGreaterThan(0.23);
+  await scroll(1);
+  await expect.poll(angle).toBeCloseTo(0);
+  const gap = await page.evaluate(()=>document.querySelector("#paths")!.getBoundingClientRect().top-document.querySelector("#fly")!.getBoundingClientRect().bottom);
+  expect(gap).toBeCloseTo(10,0);
+  await scroll(0);
+  await expect(page.locator("#fly")).toBeHidden();
+});
+
+
+test("the registration invitation offers a real archive and contact, not checkout", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/infinia#end");
+  await expect(page.locator(".infinia3.enhanced")).toBeAttached();
+  await expect(page.locator(".coordinates")).toContainText(/16–17 Jan 2027/i);
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /tech fest in Kodakara/i);
+  await expect(page.locator("#end")).toBeInViewport();
+  const invitation = page.locator("#registration");
+  await expect(invitation).toContainText("Registration coming soon");
+  await expect(invitation.locator("input, button, form")).toHaveCount(0);
+  await expect(invitation.getByRole("link", { name: /Contact organisers/ })).toHaveAttribute("href", "mailto:ieee@sahrdaya.ac.in");
+  await invitation.getByRole("link", { name: /Explore INFINIA 2.0/ }).click();
+  await expect(page).toHaveURL(/infinia\/2025$/);
 });

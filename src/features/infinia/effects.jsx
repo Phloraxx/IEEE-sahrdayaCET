@@ -82,14 +82,17 @@ export function effects({
       </div>
     );
   }
-  const labels = Array.from(host.querySelectorAll("#start nav a,footer nav a")).map((link) => [
+  const labels = Array.from(host.querySelectorAll("#start nav a:not([data-pass]),footer nav a")).map((link) => [
     link,
     link.textContent,
   ]);
+  const line = $("#question h2").textContent;
+  const labTitle = $("#decode").textContent;
+  const daysTitle = $("#daysTitle").textContent;
+  $("#decode").setAttribute("aria-label", labTitle);
   function setup() {
     const staticView = quiet();
     mount($("#scene"), <College key={String(staticView)} />);
-    const line = "What would you try if you had three hours?";
     mount(
       $("#question"),
       staticView ? (
@@ -112,10 +115,10 @@ export function effects({
     mount(
       $("#decode"),
       staticView ? (
-        "Hands-on workshops."
+        labTitle
       ) : (
         <Decrypted
-          text="Hands-on workshops."
+          text={labTitle}
           animateOn="inViewHover"
           characters="aex#:+?7!*01"
           speed={42}
@@ -129,7 +132,7 @@ export function effects({
     mount(
       $("#daysTitle"),
       staticView ? (
-        <h2>Two days. One campus.</h2>
+        <h2>{daysTitle}</h2>
       ) : (
         <ScrollFloat
           splitBy="words"
@@ -141,7 +144,7 @@ export function effects({
           ease="power2.out"
           smoothing={0.09}
         >
-          Two days. One campus.
+          {daysTitle}
         </ScrollFloat>
       ),
     );
@@ -166,7 +169,7 @@ export function effects({
       mount(
         head,
         staticView ? (
-          "Postcards from Sahrdaya."
+          "Your postcard."
         ) : (
           <Cut
             splitBy="words"
@@ -174,7 +177,7 @@ export function effects({
             staggerDuration={0.095}
             transition={{ duration: 0.56, ease: [0.24, 0.9, 0.24, 1] }}
           >
-            Postcards from Sahrdaya.
+            Your postcard.
           </Cut>
         ),
       );
@@ -225,12 +228,21 @@ export function effects({
           })
           .fromTo("#scene", { clipPath: "inset(0% 32% 0% 32%)" }, { clipPath: "inset(0% 0% 0% 0%)" }, 0)
           .fromTo("#scene > div", { scale: 1.17, transformOrigin: "50% 70%" }, { scale: 1 }, 0);
-        gsap.from("#campus p", {
+        gsap.from("#campus > p", {
           y: 18,
           ease: "power1.out",
           scrollTrigger: { trigger: "#campusTitle", start: "top 82%", end: "center 51%", scrub: 0.18 },
         });
         scrub("#lab", { scale: 0.86, opacity: 0.62 }, "#workshop", "center 26%", "bottom top");
+        // Keep controls stationary: just ease in the cabinet and the heading.
+        gsap.from("#arcade .cab", {
+          y: 28, opacity: .7, ease: "power2.out",
+          scrollTrigger: { trigger: "#arcade .cab", start: "top 100%", end: "top 77%", scrub: .24 },
+        });
+        gsap.from("#gameTitle", {
+          y: 18, ease: "power1.out",
+          scrollTrigger: { trigger: "#gameTitle", start: "top 98%", end: "top 74%", scrub: .18 },
+        });
         scrub("#show", { yPercent: 10 }, "#live", "center center", "bottom top");
       }, host);
       disposers.push(() => ctx.revert());

@@ -105,7 +105,7 @@ function WIEEventArtwork({
       <div className="relative z-10 flex h-full flex-col justify-between">
         <div className="flex items-start justify-between gap-4">
           <span className="font-pixel text-[8px] leading-relaxed tracking-[0.16em] text-[#e9c8ef]">
-            WIE / ACTIVITY
+            Activity
           </span>
           <span className="font-display text-5xl leading-none text-white/40 sm:text-6xl">
             {eventYear(event.date)}
@@ -154,7 +154,7 @@ export function WIEActivitySection({
         <div className="mb-12 flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
           <div>
             <p className="font-pixel text-[8px] leading-relaxed tracking-[0.18em] text-[#7a2d8d]">
-              03 / THE WORK
+              THE WORK
             </p>
             <h2 className="mt-5 font-display text-6xl uppercase leading-none tracking-tight text-[#211326] sm:text-8xl">
               Featured activity

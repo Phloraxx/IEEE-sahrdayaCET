@@ -16,6 +16,7 @@
  * mappers and domain rules (lifecycle, pricing, eligibility) untouched.
  */
 
+import { branchTeams } from "@/lib/branch-teams";
 import { query } from "@/lib/db.server";
 import { ttlMemo } from "./cache.server";
 
@@ -24,6 +25,9 @@ import { ttlMemo } from "./cache.server";
 // ---------------------------------------------------------------------------
 
 /** Columns the public event surfaces read. */
+// Festival passes use /infinia and the guarded registration loader, never
+// a generic detail page, cached search result, list or society price card.
+const standardEvent = `NOT EXISTS (SELECT 1 FROM festival_editions fe WHERE fe.event_id = e.id)`;
 const EVENT_COLUMNS = `
 	e.id, e.title, e.slug, e.description, e.date, e.end_date, e.time_tbc,
 	e.venue, e.timezone, e.attendance_mode, e.location_address, e.price,
@@ -114,7 +118,7 @@ export const listPublicEvents = ttlMemo(async function listPublicEvents(): Promi
 		`SELECT ${listingColumns}
 		   FROM events e
 		   LEFT JOIN societies s ON s.id = e.society_id
-		  WHERE e.is_deleted = 0 AND e.status IN ('published', 'completed')
+		  WHERE ${standardEvent} AND e.is_deleted = 0 AND e.status IN ('published', 'completed')
 		  ORDER BY e.date ASC`,
 	);
 	return result.rows;
@@ -193,7 +197,7 @@ export async function getPublicEventBySlug(slug: string): Promise<EventRow | und
 		`SELECT ${EVENT_COLUMNS}, ${SOCIETY_COLUMNS}
 		   FROM events e
 		   LEFT JOIN societies s ON s.id = e.society_id
-		  WHERE e.slug = ? AND e.is_deleted = 0 AND e.status IN ('published', 'completed')
+		  WHERE ${standardEvent} AND e.slug = ? AND e.is_deleted = 0 AND e.status IN ('published', 'completed')
 		  LIMIT 1`,
 		[slug],
 	);
@@ -219,7 +223,7 @@ export async function listPublicEventsForSociety(societyId: string): Promise<Eve
 		`SELECT ${EVENT_COLUMNS}, ${SOCIETY_COLUMNS}
 		   FROM events e
 		   LEFT JOIN societies s ON s.id = e.society_id
-		  WHERE e.society_id = ?
+		  WHERE e.society_id = ? AND ${standardEvent}
 		    AND e.is_deleted = 0
 		    AND e.status IN ('published', 'completed')
 		  ORDER BY e.date DESC`,
@@ -235,7 +239,7 @@ export const listUpcomingEvents = ttlMemo(async function listUpcomingEvents(nowI
 		`SELECT ${listingColumns}
 		   FROM events e
 		   LEFT JOIN societies s ON s.id = e.society_id
-		  WHERE e.is_deleted = 0 AND e.status = 'published'
+		  WHERE ${standardEvent} AND e.is_deleted = 0 AND e.status = 'published'
 		    AND coalesce((${effectiveEnd}) > strftime('${fmt}', ?), 1)
 		  ORDER BY e.date ASC, e.id`,
 		[nowIso ?? new Date().toISOString()],
@@ -334,13 +338,15 @@ export const listExecom = ttlMemo(async function listExecom(): Promise<ExecomRow
 
 /** Batch the visible society profiles. Unassigned core members have no public contact profile. */
 export async function listSocietyTeams() {
-	const result = await query<Pick<ExecomRow, "id" | "society_id" | "section_id" | "name" | "position" | "photo" | "linkedin" | "instagram" | "portfolio" | "email" | "phone">>(
+	const result = await query<Pick<ExecomRow, "id" | "society_id" | "section_id" | "name" | "position" | "photo" | "linkedin" | "instagram" | "portfolio" | "sort_order" | "batch" | "department" | "email" | "phone"> & { slug:string|null; society_name:string|null }>(
 		`SELECT e.id, e.society_id, e.section_id, e.name, e.position, e.photo, e.linkedin, e.instagram, e.portfolio,
+		        s.slug, s.name AS society_name, e.sort_order, e.batch, e.department,
 		        CASE WHEN s.id IS NOT NULL THEN e.email END AS email,
 		        CASE WHEN s.id IS NOT NULL THEN e.phone END AS phone
 		   FROM execom e LEFT JOIN societies s ON s.id = e.society_id AND s.is_hidden = 0
-		  WHERE s.id IS NOT NULL OR (e.society_id IS NULL AND e.section_id = 'core')
+		  WHERE s.id IS NOT NULL OR (e.society_id IS NULL AND lower(trim(e.section_id)) IN (${Array.from(branchTeams, () => "?").join(",")} ))
 		  ORDER BY e.sort_order, e.name`,
+        [...branchTeams.keys()],
 	);
 	return result.rows;
 }

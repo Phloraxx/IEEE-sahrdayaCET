@@ -1,54 +1,65 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
-import { ArrowUpRight } from "lucide-react";
-
+import { ShieldCheck, RotateCcw } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 
-interface PublicCertificateShellProps {
-  section: string;
-  title: ReactNode;
-  description: string;
+export function PublicCertificateShell({
+  children,
+  lookup = false,
+}: {
   children: ReactNode;
-}
-
-export function PublicCertificateShell({ section, title, description, children }: PublicCertificateShellProps) {
+  lookup?: boolean;
+}) {
   return (
-    <div className="relative min-h-screen overflow-hidden bg-white font-sans text-gray-950 selection:bg-ieee-blue/20">
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-[560px] bg-[radial-gradient(circle_at_1px_1px,rgba(15,23,42,0.12)_1px,transparent_0)] [background-size:28px_28px] [mask-image:linear-gradient(to_bottom,black,transparent)]" />
+    <div className="bg-[#f1f6fb] text-[#0b2542]">
       <Navbar />
-
-      <main className="relative z-10 pt-14 sm:pt-20 md:pt-32">
-        <section className="border-b border-black/10">
-          <div className="container mx-auto px-4 pb-7 pt-5 sm:pb-10 sm:pt-8 md:pb-14 md:pt-12">
-            <div className="flex items-center justify-between gap-4 border-b border-black/10 pb-4">
-              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-black/65">
-                <span className="mr-3 text-ieee-blue">01</span><span>{section}</span>
-              </p>
-              <Link to="/" className="group hidden min-h-11 items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-black/65 transition hover:text-black sm:inline-flex">
-                IEEE Sahrdaya <ArrowUpRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-              </Link>
+      <main className="relative isolate min-h-[82svh] overflow-hidden px-4 pb-20 pt-12 md:pt-36">
+        <div
+          aria-hidden
+          className="absolute inset-x-0 top-0 -z-10 h-[22rem] bg-[radial-gradient(#00629b22_1px,transparent_1px)] [background-size:20px_20px] [mask-image:linear-gradient(black,transparent)]"
+        />
+        <div className="mx-auto max-w-2xl">
+          <header className="mb-7 text-center">
+            <div className="mb-5 inline-grid size-14 place-items-center rounded-2xl bg-ieee-blue text-white shadow-lg shadow-sky-800/15">
+              <ShieldCheck size={32} />
             </div>
-            <div className="grid gap-5 pt-6 md:grid-cols-12 md:items-end md:gap-8 md:pt-10">
-              <div className="md:col-span-8">
-                <h1 className="max-w-4xl text-[clamp(2.4rem,7vw,6.5rem)] font-semibold leading-[0.98] tracking-[-0.065em] text-black">
-                  {title}
-                </h1>
-              </div>
-              <div className="md:col-span-4 md:pb-1">
-                <p className="max-w-md text-sm leading-6 text-black/65 md:ml-auto">{description}</p>
-                <div className="mt-5 flex items-center gap-3 font-mono text-[11px] font-semibold uppercase tracking-[0.22em] text-black/60">
-                  <span>Live registry</span><span className="h-px w-7 bg-ieee-blue" /><span>Public record</span>
-                </div>
-              </div>
+            <p className="mb-2 text-xs font-semibold uppercase tracking-[.17em] text-ieee-blue">
+              IEEE Sahrdaya
+            </p>
+            <h1 className="text-[clamp(2.05rem,5vw,3.8rem)] font-semibold leading-[1.06] tracking-[-.06em]">
+              {lookup ? "Verify a certificate" : "Certificate record"}
+              <span className="text-ieee-blue">.</span>
+            </h1>
+          </header>
+          {children}
+          {!lookup && (
+            <div className="mt-6 text-center">
+              <Button variant="link" className="min-h-11 text-ieee-blue" asChild>
+                <Link to="/verify">Look up a Credential ID</Link>
+              </Button>
             </div>
-          </div>
-        </section>
-
-        {children}
+          )}
+        </div>
       </main>
-
       <Footer />
     </div>
+  );
+}
+export function ServiceUnavailable() {
+  return (
+    <Card role="alert" className="gap-3 bg-white p-6 text-center">
+      <h2 className="text-xl font-semibold">Verification unavailable</h2>
+      <p>We couldn’t check this certificate. Please try again.</p>
+      <Button
+        onClick={() => window.location.reload()}
+        className="mx-auto h-11 rounded-full bg-ieee-blue px-6 text-white"
+      >
+        <RotateCcw />
+        Try again
+      </Button>
+    </Card>
   );
 }

@@ -1,3 +1,4 @@
+import { isBranch } from "@/lib/branch-teams";
 import { APP_URL } from "@/lib/constants";
 import { publicMeta } from "@/lib/public-meta";
 import { redirect, type LoaderFunctionArgs } from "react-router";
@@ -42,9 +43,10 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<SocietyDet
   if (params.slug !== params.slug.toLowerCase()) {
     throw redirect(`/societies/${params.slug.toLowerCase()}`, 301);
   }
+  if (isBranch(params.slug)) throw redirect("/teams", 301);
   const page = await fetchSocietyData(params.slug);
 
-  const directoryResult = await fetchSocieties();
+  const directoryResult = (await fetchSocieties()).filter(s => !isBranch(s.slug));
   const directory = directoryResult.length > 0
     ? directoryResult
     : [{ id: page.society.id, name: page.society.name, slug: page.society.slug, bio: page.society.bio, logoUrl: page.society.logoUrl }];

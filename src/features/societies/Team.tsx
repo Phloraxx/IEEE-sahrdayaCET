@@ -1,12 +1,14 @@
 import { Portrait } from "./Portrait";
 import { Mail, Phone, Globe2 } from "lucide-react";
 import { Instagram, Linkedin } from "@/components/icons";
-import { DragCarousel } from "@/components/Execom";
+
 import { personInitials } from "@/lib/society-presentation";
 import { buildSrcSet } from "@/lib/image-srcset";
 import type { loader } from "@/routes/societies";
 
-type Members = Awaited<ReturnType<typeof loader>>[number]["members"];
+type Members = Awaited<
+  ReturnType<typeof loader>
+>["chapters"][number]["members"];
 export function MemberCard({
   member: m,
   core = false,
@@ -18,7 +20,10 @@ export function MemberCard({
 }) {
   const tabIndex = duplicate ? -1 : undefined;
   return (
-    <figure>
+    <figure
+      id={duplicate ? undefined : `member-${encodeURIComponent(m.id)}`}
+      tabIndex={duplicate ? undefined : -1}
+    >
       <div>
         {core && m.position && <span className="sb-badge">{m.position}</span>}
         <Portrait
@@ -87,18 +92,5 @@ export function MemberCard({
         {!core && m.position}
       </figcaption>
     </figure>
-  );
-}
-export function CoreTeam({ members }: { members: Members }) {
-  return (
-    <div className="sb-roster">
-      <DragCarousel
-        members={members}
-        controls={false}
-        renderCard={(member, _, duplicate) => (
-          <MemberCard member={member} core duplicate={duplicate} />
-        )}
-      />
-    </div>
   );
 }

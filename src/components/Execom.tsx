@@ -458,7 +458,7 @@ export const Execom: React.FC<{ members: ExecomMemberDoc[] }> = ({
         {/* View all teams */}
         <div className="mt-12 flex justify-center">
           <Link
-            to="/societies#core-team"
+            to="/teams"
             className="group relative inline-flex items-center justify-center px-8 py-3 font-mono text-sm uppercase tracking-widest text-white transition-all duration-300 bg-ieee-blue/90 hover:bg-ieee-blue rounded-full"
           >
             <span>View all teams</span>

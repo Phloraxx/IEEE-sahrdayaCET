@@ -1,3 +1,4 @@
+import type { ManualQuote } from "@/lib/offline-payment";
 /**
  * The row and summary shapes the event workspace renders.
  *
@@ -33,6 +34,7 @@ export interface AdminRegistrationOperationRow {
   providerStatus?: string;
   manualReview?: boolean;
   reviewReason?: string;
+  manualQuote?: ManualQuote | null;
   manualConfirmation?: Record<string, unknown> | null;
 }
 
@@ -82,6 +84,7 @@ export interface AdminCancellationRequest {
 export type RegistrationAdminAction =
   | "check-in"
   | "cancel"
+  | "cancel-paid"
   | "confirm-payment"
   | "restore"
   | "approve-review-refund"

@@ -2,7 +2,7 @@
   <a class="skip" href="#days">Skip to programme</a>
   <section id="start" aria-label="INFINIA 3.0">
     <header>
-      <img src="/media/infinia/3/wordmark.svg" alt="INFINIA 3.0" />
+      <img class="collegeMark" src="/media/infinia/3/sahrdaya.svg" width="186" height="42" alt="Sahrdaya College of Engineering and Technology" />
       <nav aria-label="Festival">
         <a class="quick" href="#days">Programme</a><a class="navExtra" href="#workshop">Workshops</a
         ><a class="navExtra" href="#campus">Campus</a><a class="navExtra" href="#arcade">Arcade</a
@@ -14,22 +14,18 @@
     </header>
     <canvas id="cosmos" aria-hidden="true"></canvas><canvas id="dust" aria-hidden="true"></canvas>
     <div class="lead">
-      <p class="coordinates">Tech festival <i></i> Kodakara, Kerala</p>
       <h1 aria-label="INFINIA 3.0 — Beyond boundaries. Into possibilities.">
-        <span>Beyond boundaries.</span> <span>Into possibilities<b>.</b></span>
+        <img class="festivalMark" src="/media/infinia/3/wordmark.svg" fetchpriority="high" width="1755" height="207" alt="INFINIA 3.0" />
+        <span>Beyond boundaries.</span> <span>Into possibilities.</span>
       </h1>
-      <a class="go" href="#ask"
-        >Explore the festival
-        <svg viewBox="0 0 12 12" aria-hidden="true">
-          <path d="M5 0h2v8h2V6h2v2H9v2H7v2H5v-2H3V8H1V6h2v2h2Z" fill="currentColor" /></svg
-      ></a>
+      <a class="go" href="#ask"><span>Explore the fest</span></a>
     </div>
     <canvas id="land" aria-hidden="true"></canvas>
   </section>
   <article id="ask">
     <canvas id="stars" aria-hidden="true"></canvas>
     <div class="thread"></div>
-    <div id="question"><h2>What would you try if you had three hours?</h2></div>
+    <div id="question"><h2>What would you build with your own hands?</h2></div>
     <div id="paths">
       <svg viewBox="0 0 600 250" preserveAspectRatio="none" aria-hidden="true">
         <path
@@ -75,30 +71,83 @@
           stroke-dasharray="1"
         />
       </svg>
-      <div id="digits" aria-hidden="true"><b>01</b><b>02</b><b>03</b><b>04</b><b>05</b><b>06</b></div>
+      <div id="digits" aria-hidden="true"><b>✦</b><b>✦</b><b>✦</b><b>✦</b><b>✦</b><b>✦</b></div>
     </div>
     <div id="choice">
-      <span>Day 02 &nbsp; / &nbsp; Workshops</span>
-      <h3>Six ways in.</h3>
-      <a href="#workshop">See workshop details</a>
+      <span>Day two workshops</span>
+      <h3>Start with an idea.</h3>
+      <a href="#workshop">Explore the lab</a>
     </div>
   </article>
   <canvas aria-hidden="true" class="crossing" data-scene="sky" data-colors="space alternate"></canvas>
+  <section id="days" class="chapter" aria-labelledby="daysTitle">
+    <div class="gridpage">
+      <div class="overview">
+        <p class="eyebrow">Programme preview</p>
+        <div id="daysTitle"><h2>What’s on</h2></div>
+        <div class="tools">
+          <div class="switch" aria-label="Programme day" role="group">
+            <button aria-pressed="true">Day 01</button><button aria-pressed="false">Day 02</button>
+          </div>
+          <button id="routeBtn" aria-haspopup="dialog">My plan <b></b></button>
+          <button id="pick" aria-controls="agenda" aria-describedby="advice">
+            <canvas id="pip" width="32" height="25" aria-hidden="true"></canvas><span>Pip’s pick</span>
+          </button>
+          <span id="advice"></span>
+        </div>
+      </div>
+      <div id="agenda" role="group" aria-label="Programme preview">
+        <div class="dayFallback">
+          <h3>Day 01</h3>
+          <p>Meet your crew, explore the society zones and find the student stage.</p>
+          <h3>Day 02</h3>
+          <p>Preview the workshops, projects and closing performances.</p>
+        </div>
+      </div>
+      <p class="starMessage" role="status" id="planStatus"></p>
+    </div>
+    <div id="zones">
+      <div>
+        <h3>Dark Room</h3>
+        <p>
+          Can you light all nine tiles?
+        </p>
+      </div>
+      <button id="labnight" aria-label="Play Dark Room" aria-haspopup="dialog">Play Dark Room</button>
+    </div>
+  </section>
+  <dialog id="room" aria-labelledby="puzzletitle">
+    <div class="eyebrow" id="roomLevel"></div>
+    <h3 id="puzzletitle">Dark Room</h3>
+    <p>Light all nine. Each tap flips a tile and its neighbours in a cross.</p>
+    <div id="board" role="group" aria-label="Nine lights"></div>
+    <p id="moved" role="status"></p>
+    <div class="osfoot"><button id="undoLight">Undo</button><button id="resetboard">Reset</button><button id="leaveboard">Close</button></div>
+  </dialog>
+
   <article id="workshop" aria-labelledby="decode">
-    <div class="when">
-      <span>Day 02</span> <i></i> <span>Proposed</span> <i></i> <span class="hours">10 AM – 1 PM</span>
-    </div>
-    <h2 id="decode" aria-label="Hands-on workshops.">Hands-on workshops.</h2>
+    <div class="when"><span>Day 02</span> <i></i> <span>6 tracks</span></div>
+    <h2 id="decode">The lab opens soon.</h2>
+    <h2 id="releasedTitle" hidden>Workshops</h2>
     <div id="lab">
-      <canvas id="hands" aria-hidden="true"></canvas
-      ><button id="enlarge" aria-label="Open workshop lab" aria-describedby="workshopNote" aria-haspopup="dialog">
-        <canvas id="machine" width="84" height="74" aria-hidden="true"></canvas
-        ><span class="swap" aria-hidden="true"><b>Open workshop lab</b></span>
-      </button>
+      <canvas id="hands"></canvas>
+      <canvas id="machine" width="84" height="74"></canvas>
+      <button id="showTracks" type="button" aria-haspopup="dialog" aria-controls="labWindow" hidden><span>View 6 tracks</span></button>
     </div>
-    <p id="workshopNote" class="labNote">
-      Six tracks run in parallel. Save the workshop block now and pick your topic when the lineup is announced.
-    </p>
+    <div id="trackList">
+      <div class="soon" hidden><strong></strong><p></p></div>
+      <dialog id="labWindow" aria-labelledby="trackHeading">
+        <div class="labHead">
+          <h3 id="trackHeading">Workshops</h3>
+          <form method="dialog"><button aria-label="Close tracks" autofocus>×</button></form>
+        </div>
+        <div id="trackContent"></div>
+      </dialog>
+    </div>
+    <div class="labPlan">
+      <button id="saveLab" aria-pressed="false" aria-describedby="workshopNote"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M5 5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-4-7 4z"/></svg><span>Save to plan</span></button>
+      <p id="workshopNote" class="labNote" role="status"></p>
+    </div>
     <div id="workshop-archive" class="film" role="group" aria-labelledby="archive-label">
       <div class="shots">
         <a href="/media/infinia/2025-ionix-workshop.webp" class="shot" aria-label="Enlarge Ionix workshop photo">
@@ -129,34 +178,21 @@
           <canvas aria-hidden="true"></canvas><span>Drones</span>
         </a>
       </div>
-      <p id="archive-label">Workshop archive &nbsp; / &nbsp; INFINIA 2.0, 2025</p>
+      <p id="archive-label">Workshop archive from INFINIA 2.0, 2025</p>
     </div>
   </article>
   <dialog id="workshop-photo" aria-labelledby="photo-caption">
     <div><span id="photo-caption"></span><button type="button">Close</button></div>
   </dialog>
-  <dialog id="os" aria-label="INFINIA OS, workshop explorer">
-    <div class="bar">
-      <b>✦ &nbsp; INFINIA OS</b><span>DAY 02</span><button id="quit" aria-label="Close workshop explorer">×</button>
+  <section class="chapter" id="live" aria-labelledby="headline">
+    <div class="billed">
+      <p class="eyebrow">On stage</p>
+      <h2 id="headline">Turn it up.</h2>
+      <p id="announce" role="status">Artist and speaker lineups coming soon.</p>
     </div>
-    <section>
-      <p id="labpreview" role="status">Choose a track to preview it. Topics and hosts are still to come.</p>
-      <div class="files" role="group" aria-label="Workshop folders"></div>
-      <div class="term" aria-live="polite">
-        <canvas id="desk" width="74" height="58" aria-hidden="true"></canvas>
-        <div>
-          <h3 id="subject">Meet Pip.</h3>
-          <p id="brief">
-            I’m your guide. You can save the three-hour workshop block to your plan now and choose a track later.
-          </p>
-        </div>
-      </div>
-      <div class="osfoot">
-        <span>Day 02<br />10 AM – 1 PM</span><button id="saveLab" aria-pressed="false">Save workshops</button>
-      </div>
-    </section>
-  </dialog>
-
+    <canvas id="show" aria-hidden="true" width="360" height="124"></canvas
+    ><button id="lights">Change lights</button>
+  </section>
   <section id="campus" aria-labelledby="campusTitle">
     <h2 id="campusTitle" aria-label="Meet me at Sahrdaya.">
       Meet me at<svg aria-hidden="true" viewBox="0 0 65 13" xmlns="http://www.w3.org/2000/svg">
@@ -196,6 +232,8 @@
       </svg>
     </h2>
     <p>Sahrdaya College of Engineering and Technology<br />Kodakara, Kerala</p>
+    <div id="campusAtlas"></div>
+    <noscript><!--venueFallback--></noscript>
     <div id="arrival">
       <div
         id="scene"
@@ -204,84 +242,25 @@
       ></div>
     </div>
   </section>
-  <section id="days" class="chapter" aria-labelledby="daysTitle">
-    <div class="gridpage">
-      <div class="overview">
-        <p class="eyebrow">Programme preview <span> · Schedule subject to change</span></p>
-        <div id="daysTitle"><h2>Two days. One campus.</h2></div>
-        <div class="tools">
-          <div class="switch" aria-label="Programme day" role="group">
-            <button aria-pressed="true">Day 01</button><button aria-pressed="false">Day 02</button>
-          </div>
-          <button id="routeBtn" aria-haspopup="dialog">My plan <b></b></button>
-          <button id="pick" aria-controls="agenda" aria-describedby="advice">
-            <canvas id="pip" width="32" height="25" aria-hidden="true"></canvas><span>Pip’s pick</span>
-          </button>
-          <span id="advice">Ask Pip to suggest a session.</span>
-        </div>
-      </div>
-      <div id="agenda" role="group" aria-label="Proposed programme">
-        <div class="dayFallback">
-          <h3>Day 01</h3>
-          <p>Meet your crew, explore the society zones and join the evening jam.</p>
-          <h3>Day 02</h3>
-          <p>Choose a hands-on workshop, visit the project exhibition and catch the closing performances.</p>
-        </div>
-      </div>
-      <p class="starMessage" role="status" id="planStatus"></p>
-    </div>
-    <div id="zones">
-      <div>
-        <h3>Off the main path.</h3>
-        <p>
-          Look out for robot demos, student stalls and a proposed dark-room challenge. Try our nine-light puzzle here.
-        </p>
-      </div>
-      <button id="labnight" aria-haspopup="dialog">Play Dark Room</button>
-    </div>
-  </section>
-  <dialog id="room" aria-labelledby="puzzletitle">
-    <div class="eyebrow">INFINIA arcade &nbsp; / &nbsp; Browser puzzle</div>
-    <h3 id="puzzletitle">Light the room.</h3>
-    <p>Tap a tile to switch it and its neighbours up, down, left and right. Light all nine to win.</p>
-    <div id="board" role="group" aria-label="Nine lights"></div>
-    <p id="moved" role="status"></p>
-    <div class="osfoot"><button id="resetboard">Reset puzzle</button><button id="leaveboard">Close ×</button></div>
-  </dialog>
-
-  <section class="chapter" id="live" aria-labelledby="headline">
-    <div class="billed">
-      <p class="eyebrow">INFINIA &nbsp; / &nbsp; On stage</p>
-      <h2 id="headline">Check one, two.</h2>
-      <div class="switch" aria-label="Stage programme" role="group">
-        <button aria-pressed="true">Artists</button><button aria-pressed="false">Speakers</button>
-      </div>
-      <p id="announce" role="status">Artist lineup to be announced.</p>
-    </div>
-    <canvas id="show" aria-hidden="true" width="360" height="124"></canvas
-    ><button id="lights">✦ &nbsp;Change lights</button>
-  </section>
   <canvas aria-hidden="true" class="crossing" data-scene="sky" data-colors="space alternate"></canvas>
   <section id="arcade" class="chapter" aria-labelledby="gameTitle">
     <div class="gridpage">
       <div>
-        <p class="eyebrow">Browser game &nbsp; / &nbsp; INFINIA arcade</p>
-        <h2 id="gameTitle">Catch a<br />little light.</h2>
-        <p class="subhead">Guide Pip under six falling stars to unlock a secret postcard sky.</p>
-        <p class="how">Use the arrow keys or tap a lane. No timer, no lives to lose.</p>
-        <a href="#post" class="plain">Skip to the postcard</a>
+        <h2 id="gameTitle">Star Catch</h2>
+        <p class="subhead">Catch six stars to unlock the aurora postcard.</p>
       </div>
       <div class="cab">
-        <div class="scorebar"><span>STAR CATCH</span><output id="score" aria-live="polite">0 / 6</output></div>
+        <div class="scorebar"><div id="gems" aria-hidden="true"></div><span id="gameGuide">Tap or use the arrow keys</span></div>
         <div id="playfield">
           <canvas width="240" height="150" id="game" aria-hidden="true"></canvas>
           <div class="lanes" role="group" aria-label="Choose Pip’s lane"></div>
         </div>
         <div class="controls">
-          <button aria-label="Move left" id="minus">Left</button><button id="startgame">Start game</button
-          ><button aria-label="Move right" id="plus">Right</button>
+          <button aria-label="Move left" id="minus">←</button><button id="startgame">Start game</button
+          ><button aria-label="Move right" id="plus">→</button>
         </div>
-        <div id="hint" role="status">Press start to play.</div>
+        <div id="hint" class="gameReader" role="status"></div>
+        <a href="#post" id="prize" hidden>Make your aurora postcard</a>
       </div>
     </div>
   </section>
@@ -289,47 +268,59 @@
     <div class="planFrame">
       <div class="routeControl">
         <div class="routeTop">
-          <p class="eyebrow">INFINIA 3.0　/　Souvenir</p>
+          <h2 id="plan-title">My plan</h2>
           <button id="closeRoute" aria-label="Close my plan">×</button>
         </div>
-        <h2 id="plan-title">My flight plan.</h2>
-        <p class="routeNote">Save your favourite sessions as an image.</p>
-        <label for="traveler">Name on artwork <span>optional</span></label
-        ><input id="traveler" maxlength="24" placeholder="Fellow explorer" autocomplete="off" />
+        <div class="emptyOrbit" aria-hidden="true"><i></i><img alt="" width="35" height="46" src="/media/infinia/3/pip.png" /></div>
+        <p class="routeNote">Save sessions from the programme to see them here.</p>
+        <label for="traveler">Name on poster <span>optional</span></label
+        ><input id="traveler" maxlength="24" placeholder="Your name" autocomplete="off" />
+        <button id="restorePick" hidden>Undo removal</button>
         <div id="savedPicks" role="group" aria-label="Selected sessions"></div>
         <div class="routeBottom">
-          <button id="exportPlan">Save plan PNG</button><button id="editPlan">Edit picks</button>
+          <button id="exportPlan">Save poster</button><button id="editPlan">Edit plan</button>
         </div>
         <p id="planFeedback" role="status"></p>
       </div>
       <div class="routeArt">
-        <canvas id="routeCanvas" width="1080" height="1920" aria-label="Personalised flight plan artwork"></canvas>
+        <canvas id="routeCanvas" width="1080" height="1920" aria-label="Personalised programme poster"></canvas>
       </div>
     </div>
   </dialog>
   <canvas aria-hidden="true" class="crossing" data-scene="mail" data-colors="alternate space"></canvas>
   <article id="post" aria-labelledby="postTitle">
+    <h3 id="postTitle" role="heading" aria-level="2">Make a postcard</h3>
+    <canvas id="card" width="1800" height="1200" role="img" aria-label="INFINIA pixel postcard"></canvas>
     <div class="write">
-      <small>INFINIA 3.0 &nbsp; / &nbsp; FIELD NOTES</small>
-      <h3 id="postTitle" role="heading" aria-level="2">Postcards from Sahrdaya.</h3>
-      <p>Choose your sky and sign a pixel postcard.</p>
-      <label for="sign">Your name</label
-      ><input id="sign" placeholder="A fellow explorer" maxlength="22" autocomplete="off" />
       <div class="buttons" role="group" aria-label="Sky">
-        <button aria-pressed="true">Dawn</button><button aria-pressed="false">Dusk</button
-        ><button aria-pressed="false">Midnight</button><button hidden aria-pressed="false" id="nova">Aurora ✦</button>
+        <button aria-pressed="false">Dawn</button><button aria-pressed="true">Dusk</button>
+        <button aria-pressed="false">Midnight</button><button hidden aria-pressed="false" id="nova">Aurora</button>
       </div>
-      <button id="download">Save postcard</button>
+      <label for="sign">Your name</label>
+      <input id="sign" placeholder="Sign your postcard" maxlength="22" autocomplete="off" />
+      <div class="postActions">
+        <button id="download">Save postcard <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path fill="currentColor" d="M8 1h2v7h2V6h2v2h-2v2h-2v2H8v-2H6V8H4V6h2v2h2zM2 12h2v2h10v-2h2v4H2z"/></svg></button>
+        <button id="sharePost" hidden>Share</button>
+      </div>
       <p id="cardFeedback" role="status"></p>
     </div>
-    <canvas id="card" width="1080" height="810" aria-label="Personalized INFINIA pixel postcard"></canvas>
   </article>
   <article id="end">
     <canvas id="night" aria-hidden="true"></canvas>
-    <div class="ending">
-      <h3 role="heading" aria-level="2">Into possibilities<span>.</span></h3>
-      <p>For programme and registration updates, contact IEEE Sahrdaya.</p>
-      <a href="mailto:ieee@sahrdaya.ac.in">ieee@sahrdaya.ac.in</a>
+    <div class="ending" id="registration">
+      <svg class="passArt" viewBox="0 0 64 40" fill="currentColor" aria-hidden="true" shape-rendering="crispEdges">
+        <path d="M4 6h4V3h48v3h4v10h-4v8h4v10h-4v3H8v-3H4V24h4v-8H4z"/>
+        <path fill="var(--plum)" d="M8 7h48v5h-4v16h4v5H8v-5h4V12H8z"/>
+        <path d="M25 10h4v6h4v2h5v4h-5v2h-4v6h-4v-6h-4v-2h-5v-4h5v-2h4zM42 5h3v4h-3zm0 7h3v5h-3zm0 9h3v5h-3zm0 9h3v5h-3z"/>
+      </svg>
+      <div class="eyebrow">Registration</div>
+      <h3 role="heading" aria-level="2">See you at INFINIA<span>.</span></h3>
+      <p><span class="coordinates">16–17 Jan 2027 at Sahrdaya, Kodakara</span><span data-opening>Registration coming soon</span></p>
+      <div class="passLinks">
+        <a href="/infinia-3.ics" data-pass><span>Save the dates</span></a>
+        <a href="mailto:ieee@sahrdaya.ac.in">Contact organisers</a>
+      </div>
+      <div class="past-links"><a href="/my-infinia">My INFINIA</a> · <a href="/infinia/2025">Explore INFINIA 2.0</a></div>
     </div>
   </article>
 </main>
@@ -346,7 +337,7 @@
     </nav>
     <nav aria-label="Activities">
       <h3>Take part</h3>
-      <button id="footPlan">My plan</button><a href="#arcade">Star Catch</a><a href="#post">Postcard</a>
+      <a href="#end">Registration</a><button id="footPlan">My plan</button><a href="#arcade">Star Catch</a><a href="#post">Postcard</a>
     </nav>
     <nav aria-label="Social links">
       <h3>Connect</h3>

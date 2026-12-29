@@ -15,6 +15,7 @@ export const loader = ({ request }: LoaderFunctionArgs) =>
     const { actor } = await requireWorkspace(request, "registrations.view");
     const url = new URL(request.url);
     const filters = {
+      memberId:actor.role==="admin"?url.searchParams.get("member")||undefined:undefined,
       paymentStatus: url.searchParams.get("payment") || undefined,
       attention: url.searchParams.get("attention") === "1",
       deliveryFailed: url.searchParams.get("delivery") === "failed",

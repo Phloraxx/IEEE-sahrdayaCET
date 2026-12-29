@@ -9,15 +9,15 @@ test.describe("event setup UX", () => {
     const societyId = requireFixture(f.societies["ieee-sb"]?.id, "the IEEE SB society");
     await signInAs(page.context(), branchEmail);
     await page.goto(`/admin/events/new?society=${societyId}`);
-    await expect(page.getByText("Give the event its essentials.")).toBeVisible();
+    await expect(page.getByRole("heading", {name:"New event"})).toBeVisible();
     await page.locator("#draft-title").fill("Event Setup UX Test");
     const futureIst = new Date(Date.now() + 24 * 60 * 60 * 1000 + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 16);
     await page.locator("#draft-date").fill(futureIst);
     await page.locator("#draft-venue").fill("UX Lab");
-    await page.getByRole("button", { name: "Create draft & continue" }).click();
+    await page.getByRole("button", { name: "Create draft" }).click();
     // A new draft lands in the event workspace, on its settings tab.
     await expect(page).toHaveURL(/\/admin\/events\/[^/]+\?tab=settings/);
-    await expect(page.getByRole("heading", { name: "Event setup" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Event Setup UX Test" })).toBeVisible();
 
     const match = page.url().match(/\/admin\/events\/([^/?]+)/);
     expect(match?.[1]).toBeTruthy();
@@ -25,7 +25,7 @@ test.describe("event setup UX", () => {
     await page.screenshot({ path: testInfo.outputPath("event-setup-details-desktop.png"), fullPage: true });
 
     await page.goto(`/admin/events/${eventId}?tab=settings&section=registration`);
-    await expect(page.getByRole("heading", { name: "How will people join?" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Registration" })).toBeVisible();
     await page.locator("#capacity").fill("80");
     const sections = page.getByRole("navigation", { name: "Event setup sections" });
     await sections.getByRole("button", { name: "Audience", exact: true }).click();
@@ -54,7 +54,7 @@ test.describe("event setup UX", () => {
     const setupNav = page.getByRole("navigation", { name: "Event setup sections" }).first();
     await expect(setupNav.getByRole("button", { name: "Registration" })).toBeVisible();
     await setupNav.getByRole("button", { name: "Review" }).click();
-    await expect(page.getByRole("heading", { name: "See the setup before you publish it" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Review" })).toBeVisible();
     await expect(page.getByText("Semesters: S3, S4, S5, S6")).toBeVisible();
     await expect(page.getByText("2 requirements")).toBeVisible();
     await expect(page.getByText("Included")).toBeVisible();

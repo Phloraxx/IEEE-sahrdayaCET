@@ -1,3 +1,10 @@
+import { Input } from "@/components/ui/input";
+import {Flight,FlightShell,flightStep} from "./Flight";
+import {claimError,memberPattern,festivalPhone} from "@/lib/festival-claim";
+import "@/features/ticket/journey.css";
+import {loadFlightProgress, saveFlightProgress} from "@/lib/flight-progress";
+import type {offer} from '@/server/festival/booking.server';
+import {istInput} from '@/lib/festival';
 import { RegistrationPolicies } from "@/components/legal/RegistrationPolicies";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useFetcher, useNavigate, useRevalidator } from "react-router";
@@ -19,11 +26,12 @@ import { toast } from "sonner";
 import { useAuth } from "@/lib/auth-context";
 import type { PricingPreview, EventWaitlistResponse, PublicRegistrationEvent } from "@/server/registration/attendee-types";
 import type { getRegistrationMemory } from "@/server/registration/status";
-import { formatDate } from "@/lib/dates";
+import { formatEventTime, formatDate } from "@/lib/dates";
 import { PROGRAMMES, SEMESTERS, normalizeProgramme, normalizeSemester, programmeLabel, type ProgrammeCode } from "@/lib/academic-options";
 import { evaluateAudienceEligibility } from "@/lib/event-audience";
 import { MOTION_DURATION, MOTION_EASE } from "@/lib/motion";
 import {
+  clearFlightProgress,
   clearRegistrationDraft,
   loadRegistrationDraft,
   loadRegistrationProfile,
@@ -35,6 +43,8 @@ import { registrationAction, type MyEventRegistration } from "@/lib/registration
 import type { FormField } from "@/types";
 
 interface PageProps {
+  festival?:Awaited<ReturnType<typeof offer>>|null;
+  owner?:string;
   eventId: string;
   initialEvent?: PublicRegistrationEvent | null;
   initialRegistrationState: MyEventRegistration | null;
@@ -119,7 +129,7 @@ function AcademicSelectors({ event, programmeCode, branch, semester, onProgramme
   const restrictedSemesters = event.eligibleSemesters.length > 0;
   const programmeOptions = restrictedProgrammes ? PROGRAMMES.filter((item) => event.eligibleProgrammes.includes(item.code)) : PROGRAMMES;
   const semesterOptions = restrictedSemesters ? SEMESTERS.filter((item) => event.eligibleSemesters.includes(item.code)) : SEMESTERS;
-  return <><div><FieldLabel label={`Programme / Branch${restrictedProgrammes ? " *" : ""}`} complete={Boolean(programmeCode) && !errors.branch} /><select id="registration-programme" aria-label={`Programme / Branch${restrictedProgrammes ? " *" : ""}`} value={programmeCode} onChange={(e) => { const value = e.target.value as ProgrammeCode | ""; onProgrammeCode(value); if (value && value !== "OTHER") onBranch(programmeLabel(value)); else if (value === "") onBranch(""); }} className={`${fieldClass} ${errors.branch ? "border-rose-500" : ""}`}><option value="">{restrictedProgrammes ? "Select your programme" : "Select programme (optional)"}</option>{programmeOptions.map((item) => <option key={item.code} value={item.code}>{item.label}</option>)}</select>{programmeCode === "OTHER" && <input id="registration-programme-other" aria-label="Enter your programme or department" value={branch} onChange={(e) => onBranch(e.target.value)} className={`${fieldClass} mt-2 ${errors.branch ? "border-rose-500" : ""}`} placeholder="Enter your programme / department" />}{errors.branch && <span className="mt-1.5 block text-xs text-rose-600">{errors.branch}</span>}</div>
+  return <><div><FieldLabel label={`Programme or branch${restrictedProgrammes ? " *" : ""}`} complete={Boolean(programmeCode) && !errors.branch} /><select id="registration-programme" aria-label={`Programme or branch${restrictedProgrammes ? " *" : ""}`} value={programmeCode} onChange={(e) => { const value = e.target.value as ProgrammeCode | ""; onProgrammeCode(value); if (value && value !== "OTHER") onBranch(programmeLabel(value)); else if (value === "") onBranch(""); }} className={`${fieldClass} ${errors.branch ? "border-rose-500" : ""}`}><option value="">{restrictedProgrammes ? "Select your programme" : "Select programme (optional)"}</option>{programmeOptions.map((item) => <option key={item.code} value={item.code}>{item.label}</option>)}</select>{programmeCode === "OTHER" && <input id="registration-programme-other" aria-label="Enter your programme or department" value={branch} onChange={(e) => onBranch(e.target.value)} className={`${fieldClass} mt-2 ${errors.branch ? "border-rose-500" : ""}`} placeholder="Enter your programme or department" />}{errors.branch && <span className="mt-1.5 block text-xs text-rose-600">{errors.branch}</span>}</div>
   <label><FieldLabel label={`Semester${restrictedSemesters ? " *" : ""}`} complete={Boolean(normalizeSemester(semester)) && !errors.semester} /><select aria-label={`Semester${restrictedSemesters ? " *" : ""}`} value={normalizeSemester(semester) || ""} onChange={(e) => onSemester(e.target.value)} className={`${fieldClass} ${errors.semester ? "border-rose-500" : ""}`}><option value="">{restrictedSemesters ? "Select your semester" : "Select semester (optional)"}</option>{semesterOptions.map((item) => <option key={item.code} value={item.code}>{item.code} · Year {item.year}</option>)}</select>{errors.semester && <span className="mt-1.5 block text-xs text-rose-600">{errors.semester}</span>}</label></>;
 }
 
@@ -196,9 +206,9 @@ function StatusCard({ event, state }: {
     return (
       <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="border-y border-[#00629B]/35 py-8">
         <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-[#00629B]">Registration status</p>
-        <h2 className="mt-4 text-4xl font-semibold tracking-[-0.055em]">Your details are saved.</h2>
+        <h2 className="mt-4 text-4xl font-semibold tracking-[-0.055em]">Payment pending</h2>
         <p className="mt-3 max-w-xl text-sm leading-6 text-black/58">Payment is the only step left. Continue the existing registration instead of starting again.</p>
-        <Link to={`/payment/${state.registrationId}`} className="group mt-7 flex max-w-md items-center justify-between border-y border-[#00629B] py-4 text-lg font-bold text-[#00629B]">Continue payment <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" /></Link>
+        <Link viewTransition to={`/payment/${state.registrationId}`} className="group mt-7 flex max-w-md items-center justify-between border-y border-[#00629B] py-4 text-lg font-bold text-[#00629B]">Continue payment</Link>
       </motion.section>
     );
   }
@@ -209,14 +219,14 @@ function StatusCard({ event, state }: {
       <h2 className="mt-4 text-4xl font-semibold tracking-[-0.055em]">Your place is confirmed.</h2>
       <p className="mt-3 max-w-xl text-sm leading-6 text-black/58">{isPast ? "This event has ended, but your ticket and receipt remain available." : "Keep your ticket ready for check-in."}</p>
       <div className="mt-7 flex flex-wrap items-center gap-5">
-        <Link to={`/ticket/${state.ticketId}`} className="group inline-flex items-center gap-3 font-bold text-[#00629B]">View ticket <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></Link>
+        <Link viewTransition to={`/ticket/${state.ticketId}`} className="group inline-flex items-center gap-3 font-bold text-[#00629B]">View ticket</Link>
         {state.receiptAvailable && <a href={`/registrations/${state.registrationId}/receipt.pdf`} download className="text-sm font-bold text-black/58 hover:text-[#00629B]">Download receipt</a>}
       </div>
     </motion.section>
   );
 }
 
-export default function RegisterPage({ eventId, initialEvent, initialRegistrationState, initialWaitlist, registrationMemory }: PageProps) {
+export default function RegisterPage({ festival,owner,eventId, initialEvent, initialRegistrationState, initialWaitlist, registrationMemory }: PageProps) {
   const navigate = useNavigate();
   const revalidator = useRevalidator();
   const reduceMotion = Boolean(useReducedMotion());
@@ -243,12 +253,16 @@ export default function RegisterPage({ eventId, initialEvent, initialRegistratio
   const [isIeeeMember, setIsIeeeMember] = useState(false);
   const [ieeeMembershipId, setIeeeMembershipId] = useState("");
   const [customFields, setCustomFields] = useState<Record<string, string>>({});
+  const [referral,setReferral]=useState("");
+  const [workshop,choose]=useState('');
+  const [flightStepIndex, setFlightStepIndex] = useState(0);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [couponCode, setCouponCode] = useState("");
   const [appliedCouponCode, setAppliedCouponCode] = useState("");
   const [pricingPreview, setPricingPreview] = useState<PricingPreview | null>(null);
   const [couponApplying, setCouponApplying] = useState(false);
   const [couponError, setCouponError] = useState<string | null>(null);
+  const [checkBooking, setCheckBooking] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -265,7 +279,7 @@ export default function RegisterPage({ eventId, initialEvent, initialRegistratio
 
   const memoryAppliedRef = useRef(false);
   useEffect(() => {
-    if (!user?.id || !event) {
+    if (!user?.id || !event || (festival && owner !== user.id)) {
       setMemoryReady(false);
       return;
     }
@@ -275,20 +289,27 @@ export default function RegisterPage({ eventId, initialEvent, initialRegistratio
     memoryAppliedRef.current = true;
     let active = true;
     const localProfile = loadRegistrationProfile(user.id);
-    const draft = loadRegistrationDraft(user.id, event.id);
+    const saved = festival ? loadFlightProgress(user.id, event.id, festival) : null;
+    const draft = festival ? null : loadRegistrationDraft(user.id, event.id);
 
     const apply = (profile: RegistrationProfileMemory) => {
       if (!active) return;
-      const source = draft || profile;
-      setName(source.name || user.name || "");
+      const source = saved ?? draft ?? profile;
+      setName(saved ? saved.name : source.name || user.name || "");
       setPhone(source.phone);
       setCollege(source.college);
       const rememberedProgramme = normalizeProgramme(source.branch);
-      setProgrammeCode(rememberedProgramme || (source.branch.trim() ? "OTHER" : ""));
-      setBranch(rememberedProgramme && rememberedProgramme !== "OTHER" ? programmeLabel(rememberedProgramme) : source.branch);
+      setProgrammeCode(saved?.programmeCode ?? (rememberedProgramme || (source.branch.trim() ? "OTHER" : "")));
+      setBranch(saved?.branch ?? (rememberedProgramme && rememberedProgramme !== "OTHER" ? programmeLabel(rememberedProgramme) : source.branch));
       setSemester(normalizeSemester(source.semester) || source.semester);
-      setIsIeeeMember(source.isIeeeMember);
-      setIeeeMembershipId(source.ieeeMembershipId);
+      setIsIeeeMember(!festival && (draft ?? profile).isIeeeMember);
+      setIeeeMembershipId(festival ? saved?.ieeeMembershipId ?? "" : source.ieeeMembershipId);
+      if (saved) {
+        setReferral(saved.referral);
+        choose(saved.workshop);
+        setFlightStepIndex(saved.step);
+        setCustomFields(current => Object.fromEntries(event.formFields.map(({id}) => [id, saved.customFields[id] ?? current[id] ?? ""])));
+      }
       if (draft) setCustomFields((current) => ({ ...current, ...draft.customFields }));
       setMemoryReady(true);
     };
@@ -296,17 +317,35 @@ export default function RegisterPage({ eventId, initialEvent, initialRegistratio
     apply(registrationMemory?.found ? registrationMemory.profile : localProfile);
 
     return () => { active = false; };
-  }, [event, user?.id, user?.name, registrationMemory]);
+  }, [event, user?.id, user?.name, registrationMemory, festival, owner]);
+
+  // Compare against the hydrated form: merely opening a page must not write
+  // contact details, renew the expiry or overwrite another tab's edits.
+  const lastFlight = useRef<string | null>(null);
+  useEffect(() => {
+    if (!festival || !event || !user?.id || user.id !== owner) return;
+    if (initialRegistrationState?.found) {
+      clearFlightProgress(user.id, event.id);
+      return;
+    }
+    if (!memoryReady) return;
+    const fields = { name, phone, college, branch, programmeCode, semester, workshop, ieeeMembershipId, referral,
+      customFields, step: flightStepIndex, revision: festival.revision };
+    const next = JSON.stringify(fields);
+    if (lastFlight.current !== null && lastFlight.current !== next) saveFlightProgress(user.id, event.id, fields);
+    lastFlight.current = next;
+  }, [festival, event, user?.id, owner, initialRegistrationState?.found, memoryReady, name, phone, college,
+      branch, programmeCode, semester, workshop, ieeeMembershipId, referral, customFields, flightStepIndex]);
 
   useEffect(() => {
-    if (!memoryReady || !user?.id || !event) return;
+    if (festival || !memoryReady || !user?.id || !event) return;
     const timer = window.setTimeout(() => {
       const profile: RegistrationProfileMemory = { name, phone, college, branch: programmeCode && programmeCode !== "OTHER" ? programmeLabel(programmeCode) : branch, semester: normalizeSemester(semester) || semester, isIeeeMember, ieeeMembershipId };
       saveRegistrationProfile(user.id, profile);
       saveRegistrationDraft(user.id, event.id, { ...profile, customFields });
     }, 400);
     return () => window.clearTimeout(timer);
-  }, [branch, college, customFields, event, ieeeMembershipId, isIeeeMember, memoryReady, name, phone, programmeCode, semester, user?.id]);
+  }, [festival,branch, college, customFields, event, ieeeMembershipId, isIeeeMember, memoryReady, name, phone, programmeCode, semester, user?.id]);
 
   // Keep local copies in step with the loader after revalidation (a waitlist
   // command revalidates this route; the new props carry the new state).
@@ -315,7 +354,7 @@ export default function RegisterPage({ eventId, initialEvent, initialRegistratio
 
   const email = user?.email || "";
   const occupiedSeats = (event?.registeredCount || 0) + (event?.waitlistReservedCount || 0);
-  const capacityFull = !!event?.maxCapacity && occupiedSeats >= event.maxCapacity;
+  const capacityFull = festival?.full ?? (!!event?.maxCapacity && occupiedSeats >= event.maxCapacity);
   const hasWaitlistOffer = waitlistState?.state?.status === "offered";
   const action = useMemo(
     () => registrationAction(registrationState, !!event?.registrationOpen && (!capacityFull || hasWaitlistOffer)),
@@ -342,7 +381,7 @@ export default function RegisterPage({ eventId, initialEvent, initialRegistratio
   };
 
   useEffect(() => {
-    if (!event || !user?.id || !event.isPaid) return;
+    if (festival || !event || !user?.id || !event.isPaid) return;
     const hasMemberPricing = event.ieeeMemberDiscountPercent > 0;
     if (!hasMemberPricing && !appliedCouponCode) {
       setPricingPreview(null);
@@ -437,12 +476,13 @@ export default function RegisterPage({ eventId, initialEvent, initialRegistratio
     waitlistFetcher.submit(body, { method: "post" });
   };
 
-  const validate = (): boolean => {
+  const validate = (chapter?:number): boolean => {
     const next: Record<string, string> = {};
     if (!name.trim()) next.name = "Full name is required";
     if (!email.trim()) next.email = "Your signed-in account needs an email address";
     const phoneDigits = phone.replace(/\D/g, "");
     if (!phone.trim()) next.phone = "Phone number is required";
+    else if (festival && !festivalPhone(phone)) next.phone = "Enter a phone number with 10–15 digits.";
     else if (phoneDigits.length < 10) next.phone = "Enter a valid phone number with at least 10 digits";
     if (!college.trim()) next.college = "College or institution is required";
     const eligibility = event ? evaluateAudienceEligibility(event, { programmeCode, branch, semester }) : null;
@@ -456,7 +496,13 @@ export default function RegisterPage({ eventId, initialEvent, initialRegistratio
       if (!value || (field.type === "checkbox" && value !== "true")) next[field.id] = `${field.label} is required`;
     }
     if (event?.isPaid && couponCode.trim() && appliedCouponCode !== couponCode.trim().toUpperCase()) next.coupon = "Apply or clear the coupon code before continuing";
+    if(festival&&!festival.deferred&&!festival.choices.some(t=>t.session_id===workshop&&t.used<t.capacity))next.workshop='Choose an available workshop';
+    if(festival&&claimError(ieeeMembershipId,referral))next.claim=claimError(ieeeMembershipId,referral);
     if (!acceptedTerms) next.terms = "Please confirm the information before continuing";
+    // Validate just the visible chapter on Next. Always recheck everything on submission.
+    if (chapter !== undefined) {
+      for (const key in next) if (flightStep(key) !== chapter) delete next[key];
+    }
     setErrors(next);
     if (Object.keys(next).length) window.requestAnimationFrame(() => document.getElementById('registration-errors')?.focus());
     return Object.keys(next).length === 0;
@@ -469,25 +515,37 @@ export default function RegisterPage({ eventId, initialEvent, initialRegistratio
   useEffect(() => {
     const data = registerFetcher.data;
     if (!data || registerFetcher.state !== "idle") return;
-    setSubmitting(false);
     if (!data.ok) {
-      setSubmitError(data.error);
-      toast.error(data.error);
+      setSubmitting(false);
+      if (festival && data.code === "CHECK_BOOKING") setCheckBooking(true);
+      const lostSeat = festival && data.code === "FESTIVAL_UNAVAILABLE" && !festival.deferred &&
+        !festival.choices.some(t => t.session_id === workshop && t.used < t.capacity);
+      if (lostSeat) {
+        choose("");
+        setAcceptedTerms(false);
+        setFlightStepIndex(2);
+      } else if (festival && ["MEMBER_CLAIM_CONFLICT", "INVALID_CLAIM"].includes(data.code ?? "")) {
+        setAcceptedTerms(false);
+        setFlightStepIndex(3);
+      }
+      setSubmitError(lostSeat ? "That workshop just filled up. Pick another — your details are still here." : data.error);
+      if (!festival) toast.error(data.error);
       window.requestAnimationFrame(() => document.getElementById("registration-submit-error")?.focus());
       return;
     }
-    if (user?.id && event) {
+    if (festival && user?.id && event) clearFlightProgress(user.id, event.id);
+    if (!festival && user?.id && event) {
       saveRegistrationProfile(user.id, { name: name.trim(), phone: phone.trim(), college: college.trim(), branch: programmeCode && programmeCode !== "OTHER" ? programmeLabel(programmeCode) : branch.trim(), semester: normalizeSemester(semester) || semester.trim(), isIeeeMember, ieeeMembershipId: ieeeMembershipId.trim() });
       clearRegistrationDraft(user.id, event.id);
     }
     if (data.paymentRequired && data.registrationId) {
-      toast.info("Details saved. Complete payment to confirm your registration.");
       navigate(`/payment/${data.registrationId}`, { replace: true });
     } else if (data.ticketId) {
       toast.success("Registration confirmed");
       navigate(`/ticket/${data.ticketId}`, { replace: true });
     } else {
-      setSubmitError("Registration was saved but no ticket was returned");
+      setSubmitting(false);
+      setSubmitError("No ticket was returned. Check your registration before retrying.");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per registration answer
   }, [registerFetcher.data, registerFetcher.state]);
@@ -495,6 +553,7 @@ export default function RegisterPage({ eventId, initialEvent, initialRegistratio
   const handleSubmit = (submitEvent: React.FormEvent) => {
     submitEvent.preventDefault();
     setSubmitError(null);
+    if (checkBooking) { window.location.reload(); return; }
     if (!event || !user?.id || !validate()) return;
     setSubmitting(true);
     const body = new FormData();
@@ -512,10 +571,12 @@ export default function RegisterPage({ eventId, initialEvent, initialRegistratio
       isIeeeMember,
       ieeeMembershipId: ieeeMembershipId.trim() || undefined,
       ...customFields,
+      ...(festival?{workshop:festival.deferred?'':workshop,termsRevision:acceptedTerms?festival.revision:'',quotePaise:Math.round(rate*100),isIeeeMember:!!ieeeMembershipId,ieeeMembershipId,referralCode:referral}:{}),
     }));
     registerFetcher.submit(body, { method: "post" });
   };
 
+  if(festival&&authStatus!=='loading'&&owner!==user?.id)return <main className="p-20"><a href={`/register/${eventId}`}>Your session changed. Reload registration.</a></main>;
   if (loading) {
     return <div className="grid min-h-dvh place-items-center bg-[#f4f2ed]"><Loader2 className="h-8 w-8 animate-spin text-[#00629B]" /></div>;
   }
@@ -526,40 +587,65 @@ export default function RegisterPage({ eventId, initialEvent, initialRegistratio
           <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-rose-700">Registration unavailable</p>
           <h1 className="mt-4 text-4xl font-semibold tracking-[-0.055em]">{error || "Event not found"}</h1>
           <p className="mt-3 text-sm text-black/58">This event is unavailable or has been removed.</p>
-          <Link to="/events" className="mt-7 inline-flex items-center gap-2 font-bold text-[#00629B]">Browse events <ArrowRight className="h-4 w-4" /></Link>
+          <Link viewTransition to="/events" className="mt-7 inline-flex items-center gap-2 font-bold text-[#00629B]">Browse events <ArrowRight className="h-4 w-4" /></Link>
         </div>
       </div>
     );
   }
 
-  const eventHref = event.slug ? `/events/${event.slug}` : "/events";
-  const seatsLeft = event.maxCapacity > 0 ? Math.max(0, event.maxCapacity - occupiedSeats) : null;
+  const eventHref = festival ? "/infinia" : event.slug ? `/events/${event.slug}` : "/events";
+  const seatsLeft = festival
+    ? festival.open && !hasWaitlistOffer ? Math.max(0, festival.capacity - festival.occupied) : null
+    : event.maxCapacity > 0 ? Math.max(0, event.maxCapacity - occupiedSeats) : null;
   const effectiveAmount = pricingPreview?.amount ?? event.price;
   const effectivePaid = effectiveAmount > 0;
 
+  const ProfileInput=festival?Input:"input";
+  const academicFields=<>
+<label className="sm:col-span-2"><FieldLabel label="College or institution *" complete={college.trim().length >= 2 && !errors.college} /><ProfileInput id="registration-college" aria-invalid={Boolean(errors.college)} aria-describedby={errors.college ? "registration-college-error" : undefined} value={college} onChange={(e) => setCollege(e.target.value)} autoComplete="organization" className={`${fieldClass} ${errors.college ? "border-rose-500" : ""}`} placeholder="Your college or institution" />{errors.college && <span id="registration-college-error" className="mt-1.5 block text-xs text-rose-600">{errors.college}</span>}</label>
+<AcademicSelectors event={event} programmeCode={programmeCode} branch={branch} semester={semester} onProgrammeCode={setProgrammeCode} onBranch={setBranch} onSemester={setSemester} errors={errors} /></>;
+  const identityFields=<>
+                      <label className="sm:col-span-2"><FieldLabel label="Full name *" complete={name.trim().length >= 2 && !errors.name} /><ProfileInput id="registration-name" aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? "registration-name-error" : undefined} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" className={`${fieldClass} ${errors.name ? "border-rose-500" : ""}`} placeholder="Your full name" />{errors.name && <span id="registration-name-error" className="mt-1.5 block text-xs text-rose-600">{errors.name}</span>}</label>
+                      <label htmlFor="registration-email"><FieldLabel label="Email" complete={Boolean(email)} /><ProfileInput id="registration-email" value={email} readOnly autoComplete="email" className={fieldClass} /><span className="mt-1 block text-[10px] text-black/58">From your signed-in account</span></label>
+                      <label><FieldLabel label="Phone *" complete={(festival ? festivalPhone(phone) : phone.replace(/\D/g, "").length >= 10) && !errors.phone} /><ProfileInput id="registration-phone" aria-invalid={Boolean(errors.phone)} aria-describedby={errors.phone ? "registration-phone-error" : undefined} value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" inputMode="tel" autoComplete="tel" className={`${fieldClass} ${errors.phone ? "border-rose-500" : ""}`} placeholder="+91 98765 43210" />{errors.phone && <span id="registration-phone-error" className="mt-1.5 block text-xs text-rose-600">{errors.phone}</span>}</label>
+                      {!festival&&academicFields}</>;
+  const additionalFields=<>                        {event.formFields.map((field) => (
+                          <div key={field.id}>
+                            {field.type !== "checkbox" && <label htmlFor={field.id}><FieldLabel label={`${field.label}${field.required ? " *" : ""}`} complete={Boolean(customFields[field.id]) && !errors[field.id]} /></label>}
+                            <DynamicField field={field} value={customFields[field.id] || ""} onChange={(value) => setCustomFields((current) => ({ ...current, [field.id]: value }))} error={errors[field.id]} />
+                            {errors[field.id] && <p className="mt-1.5 text-xs text-rose-600">{errors[field.id]}</p>}
+                          </div>
+                        ))}</>;
+  const rate=festival?.memberPrice&&memberPattern.test(ieeeMembershipId)?festival.memberPrice:event.price;
+  if(festival){
+    if(!user)return <FlightShell><section><h1>Register for INFINIA</h1><a className="depart" href={`/auth/google?next=${encodeURIComponent(`/register/${eventId}`)}`}>Sign in with Google</a></section></FlightShell>;
+    if(registrationState?.found && !submitting)return <FlightShell><div className="returning"><StatusCard event={event} state={registrationState}/><a href="/my-infinia">My INFINIA</a></div></FlightShell>;
+    if(action==="closed")return <FlightShell><section><h1>{waitlistState?.state?.status==='waiting'?"You’re in line.":capacityFull?"All seats taken.":"Registration closed."}</h1>{capacityFull&&event.waitlistEnabled&&(waitlistState?.state?.status==='waiting'?<button className="depart" disabled={waitlistBusy} onClick={handleLeaveWaitlist}>Leave waitlist</button>:<><div className="flightFields"><AcademicSelectors event={event} programmeCode={programmeCode} branch={branch} semester={semester} onProgrammeCode={setProgrammeCode} onBranch={setBranch} onSemester={setSemester}/></div><button className="depart" disabled={waitlistBusy} onClick={handleJoinWaitlist}>Join waitlist</button></>)}</section></FlightShell>;
+    return <Flight key={festival.revision} booking={festival} checkBooking={checkBooking} phone={phone} college={college} details={<>{hasWaitlistOffer&&<p>Reserved until {istInput(waitlistState?.state?.offerExpiresAt||'')} IST</p>}<div className="flightFields">{identityFields}</div></>} validate={validate} academic={<div className="flightFields">{academicFields}{additionalFields}</div>} step={flightStepIndex} setStep={setFlightStepIndex} workshop={workshop} choose={choose} identity={name.trim()} rate={rate} member={ieeeMembershipId} onID={setIeeeMembershipId} referral={referral} onReferral={setReferral} accepted={acceptedTerms} onAccept={setAcceptedTerms} resetErrors={()=>{setErrors({});setSubmitError(null)}} busy={submitting} errors={errors} failure={submitError} submit={handleSubmit}/>;
+  }
   return (
-    <div className="min-h-dvh bg-[#f4f2ed] text-[#111315] selection:bg-[#00629B] selection:text-white">
+    <div className="min-h-dvh journey-paper selection:bg-[#00629B] selection:text-white">
       <header className="border-b border-black/12">
         <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-5 px-5 py-5 sm:px-8 lg:px-12">
-          <Link to="/" className="text-[10px] font-black uppercase tracking-[0.22em]">IEEE Sahrdaya</Link>
+          <Link viewTransition to="/" className="text-[10px] font-black uppercase tracking-[0.22em]">IEEE Sahrdaya</Link>
           <BookingProgress paid={effectivePaid} />
         </div>
       </header>
 
       <main className="mx-auto max-w-[1440px] px-5 pb-28 pt-8 sm:px-8 lg:px-12 lg:pb-20 lg:pt-12">
-        <Link to={eventHref} className="group inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.17em] text-black/58 transition hover:text-[#00629B]">
+        <Link viewTransition to={eventHref} className="group inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.17em] text-black/58 transition hover:text-[#00629B]">
           <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" /> Back to event
         </Link>
 
-        <div className="mt-8 grid gap-12 border-t border-black/12 pt-8 lg:grid-cols-[minmax(280px,0.72fr)_minmax(0,1.55fr)] lg:gap-20 lg:pt-12">
-          <aside className="h-fit lg:sticky lg:top-8">
+        <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(280px,0.72fr)_minmax(0,1.55fr)] lg:gap-9">
+          <aside className="journey-sheet h-fit p-6 lg:sticky lg:top-8">
             <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-[#00629B]">Registration</p>
-            <h1 className="mt-4 max-w-lg text-4xl font-semibold leading-[0.96] tracking-[-0.06em] sm:text-5xl lg:text-6xl">{event.title}</h1>
+            <h1 className="mt-4 max-w-lg text-3xl font-semibold leading-[1.02] tracking-[-0.06em] sm:text-4xl lg:text-[2.75rem]">{event.title}</h1>
 
-            <div className="mt-8 grid grid-cols-2 gap-x-6 gap-y-7 border-y border-black/12 py-6 lg:grid-cols-1">
+            <div className="mt-8 grid grid-cols-2 gap-x-6 gap-y-5 border-y border-dashed border-black/20 py-5">
               <div>
                 <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-black/58">When</p>
-                <p className="mt-2 text-sm font-semibold">{formatDate(event.date)}</p>{event.timeTbc && <p className="mt-1 text-xs font-medium text-[#00629B]">Time to be confirmed</p>}
+                <p className="mt-2 text-sm font-semibold">{`${formatDate(event.date)}${event.timeTbc ? "" : ` · ${formatEventTime(event.date)} IST`}`}</p>{event.timeTbc && <p className="mt-1 text-xs font-medium text-[#00629B]">Time to be confirmed</p>}
               </div>
               <div>
                 <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-black/58">Where</p>
@@ -581,11 +667,11 @@ export default function RegisterPage({ eventId, initialEvent, initialRegistratio
             </div>
 
             {memoryReady && user && action === "register" && (
-              <p className="mt-5 text-xs leading-5 text-black/58">Your reusable attendee details are remembered after you register. This event draft stays on this device while you type.</p>
+              <p className="mt-5 text-xs leading-5 text-black/58">Your reusable attendee details are remembered after you register. A draft does not reserve a seat.</p>
             )}
           </aside>
 
-          <section className="min-w-0">
+          <section className="journey-sheet min-w-0 p-5 sm:p-8">
             {authStatus === "loading" || registrationStateLoading || (Boolean(user) && capacityFull && event.waitlistEnabled && waitlistLoading) ? (
               <div className="border-y border-black/12 py-12">
                 <div className="flex items-center gap-3 text-sm text-black/70"><Loader2 aria-hidden="true" className="h-7 w-7 animate-spin text-[#00629B]" />Checking your registration…</div>
@@ -599,7 +685,7 @@ export default function RegisterPage({ eventId, initialEvent, initialRegistratio
                 <h2 className="mt-3 text-4xl font-semibold tracking-[-0.055em]">Sign in once.</h2>
                 <p className="mt-3 max-w-xl text-sm leading-6 text-black/58">Your account keeps the registration, payment and ticket tied to you and prevents duplicate registrations.</p>
                 <RegistrationPolicies refundPolicy={event.refundPolicy} />
-                <button type="button" onClick={signIn} className="group mt-7 inline-flex items-center gap-3 border-y border-[#00629B] py-4 text-lg font-bold text-[#00629B]">Sign in with Google <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" /></button>
+                <button type="button" onClick={()=>{void signIn();}} className="group mt-7 inline-flex items-center gap-3 border-y border-[#00629B] py-4 text-lg font-bold text-[#00629B]">Sign in with Google <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" /></button>
               </motion.div>
             ) : registrationState?.found ? (
               <StatusCard event={event} state={registrationState} />
@@ -636,22 +722,18 @@ export default function RegisterPage({ eventId, initialEvent, initialRegistratio
                   <div className="mb-8 border-y border-emerald-600/30 bg-emerald-50/60 py-5 text-emerald-900">
                     <p className="text-[9px] font-bold uppercase tracking-[0.18em]">Reserved waitlist place</p>
                     <h2 className="mt-2 text-2xl font-semibold tracking-[-0.04em]">A seat is held for you.</h2>
-                    <p className="mt-2 max-w-xl text-sm leading-6">Complete this registration before {waitlistState.state.offerExpiresAt ? new Date(waitlistState.state.offerExpiresAt).toLocaleString("en-IN") : "the offer expires"}. Other registrations cannot take this reserved place.</p>
+                    <p className="mt-2 max-w-xl text-sm leading-6">Complete this registration before {waitlistState.state.offerExpiresAt ? `${istInput(waitlistState.state.offerExpiresAt).replace("T"," ")} IST` : "the offer expires"}. Other registrations cannot take this reserved place.</p>
                   </div>
                 )}
                 {Object.keys(errors).length > 0 && <div id="registration-errors" tabIndex={-1} role="alert" className="my-6 border-l-2 border-rose-600 bg-rose-50 p-5 text-sm text-rose-800"><h2 className="font-semibold">Please check your registration details</h2><ul className="mt-2 list-disc space-y-1 pl-5">{Object.entries(errors).map(([key, message]) => <li key={key}>{message}</li>)}</ul></div>}
                 <section className="border-t border-black/12 py-8 sm:py-10">
                   <div className="grid gap-6 sm:grid-cols-[180px_minmax(0,1fr)] sm:gap-10">
                     <div>
-                      <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-[#00629B]">01 / Attendee</p>
+                      <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-[#00629B]">Attendee</p>
                       <h2 className="mt-3 text-2xl font-semibold tracking-[-0.04em]">Your details</h2>
                     </div>
                     <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
-                      <label className="sm:col-span-2"><FieldLabel label="Full name *" complete={name.trim().length >= 2 && !errors.name} /><input id="registration-name" aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? "registration-name-error" : undefined} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" className={`${fieldClass} ${errors.name ? "border-rose-500" : ""}`} placeholder="Your full name" />{errors.name && <span id="registration-name-error" className="mt-1.5 block text-xs text-rose-600">{errors.name}</span>}</label>
-                      <label><FieldLabel label="Email" complete={Boolean(email)} /><input value={email} readOnly autoComplete="email" className={fieldClass} /><span className="mt-1 block text-[10px] text-black/58">From your signed-in account</span></label>
-                      <label><FieldLabel label="Phone *" complete={phone.replace(/\D/g, "").length >= 10 && !errors.phone} /><input id="registration-phone" aria-invalid={Boolean(errors.phone)} aria-describedby={errors.phone ? "registration-phone-error" : undefined} value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" inputMode="tel" autoComplete="tel" className={`${fieldClass} ${errors.phone ? "border-rose-500" : ""}`} placeholder="+91 98765 43210" />{errors.phone && <span id="registration-phone-error" className="mt-1.5 block text-xs text-rose-600">{errors.phone}</span>}</label>
-                      <label className="sm:col-span-2"><FieldLabel label="College / Institution *" complete={college.trim().length >= 2 && !errors.college} /><input id="registration-college" aria-invalid={Boolean(errors.college)} aria-describedby={errors.college ? "registration-college-error" : undefined} value={college} onChange={(e) => setCollege(e.target.value)} autoComplete="organization" className={`${fieldClass} ${errors.college ? "border-rose-500" : ""}`} placeholder="Your college or institution" />{errors.college && <span id="registration-college-error" className="mt-1.5 block text-xs text-rose-600">{errors.college}</span>}</label>
-                      <AcademicSelectors event={event} programmeCode={programmeCode} branch={branch} semester={semester} onProgrammeCode={setProgrammeCode} onBranch={setBranch} onSemester={setSemester} errors={errors} />
+                      {identityFields}
                     </div>
                   </div>
 
@@ -670,17 +752,11 @@ export default function RegisterPage({ eventId, initialEvent, initialRegistratio
                   <section className="border-t border-black/12 py-8 sm:py-10">
                     <div className="grid gap-6 sm:grid-cols-[180px_minmax(0,1fr)] sm:gap-10">
                       <div>
-                        <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-[#00629B]">02 / Event</p>
+                        <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-[#00629B]">Event</p>
                         <h2 className="mt-3 text-2xl font-semibold tracking-[-0.04em]">Event questions</h2>
                       </div>
                       <div className="space-y-7">
-                        {event.formFields.map((field) => (
-                          <div key={field.id}>
-                            {field.type !== "checkbox" && <label htmlFor={field.id}><FieldLabel label={`${field.label}${field.required ? " *" : ""}`} complete={Boolean(customFields[field.id]) && !errors[field.id]} /></label>}
-                            <DynamicField field={field} value={customFields[field.id] || ""} onChange={(value) => setCustomFields((current) => ({ ...current, [field.id]: value }))} error={errors[field.id]} />
-                            {errors[field.id] && <p className="mt-1.5 text-xs text-rose-600">{errors[field.id]}</p>}
-                          </div>
-                        ))}
+                        {additionalFields}
                       </div>
                     </div>
                   </section>
@@ -689,7 +765,7 @@ export default function RegisterPage({ eventId, initialEvent, initialRegistratio
                 <section className="border-y border-black/12 py-8 sm:py-10">
                   <div className="grid gap-7 sm:grid-cols-[180px_minmax(0,1fr)] sm:gap-10">
                     <div>
-                      <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-[#00629B]">{event.formFields.length > 0 ? "03" : "02"} / Confirm</p>
+                      <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-[#00629B]">Confirm</p>
                       <h2 className="mt-3 text-2xl font-semibold tracking-[-0.04em]">Review & continue</h2>
                     </div>
                     <div>
@@ -699,7 +775,7 @@ export default function RegisterPage({ eventId, initialEvent, initialRegistratio
                             <BadgePercent className="mt-0.5 h-5 w-5 text-[#00629B]" />
                             <div>
                               <p className="text-sm font-bold">Have a coupon?</p>
-                              <p className="mt-1 text-xs leading-5 text-black/58">Apply it before continuing to see the amount you will actually pay.</p>
+                              <p className="mt-1 text-xs leading-5 text-black/58">Apply it to review your discounted fee. Checkout shows the exact total.</p>
                             </div>
                           </div>
                           <div className="mt-4 flex max-w-lg gap-3">
@@ -732,6 +808,13 @@ export default function RegisterPage({ eventId, initialEvent, initialRegistratio
                           )}
                         </div>
                       )}
+                      <div className="mb-5 rounded-2xl bg-[#eff7fc] p-5 text-sm text-slate-800">
+                        <p className="font-mono text-xs font-bold uppercase tracking-wider text-ieee-blue">Review your booking</p>
+                        <p className="mt-3 text-lg font-semibold leading-tight">{event.title}</p>
+                        <p className="mt-2">{name.trim() || "Enter your name above"}</p>
+                        <div className="mt-4 flex justify-between gap-2 border-t border-dashed border-sky-900/25 pt-3 font-bold" aria-live="polite"><span>Registration fee</span><span>{effectivePaid ? `₹${effectiveAmount}` : "Free"}</span></div>
+                        {effectivePaid && <p className="mt-2 text-xs leading-5">Your exact UPI total, including gateway fees (inclusive of GST), appears at checkout. Don’t send money yet.</p>}
+                      </div>
                       <RegistrationPolicies refundPolicy={event.refundPolicy} />
                       <label className="flex cursor-pointer items-start gap-3"><input type="checkbox" checked={acceptedTerms} onChange={(e) => setAcceptedTerms(e.target.checked)} className="mt-1 h-4 w-4 accent-[#00629B]" /><span className="text-sm leading-6 text-black/70">I confirm that the information above is accurate and agree to the event terms.</span></label>
                       {errors.terms && <p className="mt-2 text-xs text-rose-600">{errors.terms}</p>}
@@ -752,7 +835,7 @@ export default function RegisterPage({ eventId, initialEvent, initialRegistratio
                         whileHover={submitting ? undefined : { x: 2 }}
                         whileTap={submitting ? undefined : { scale: 0.99 }}
                         transition={{ duration: MOTION_DURATION.micro, ease: MOTION_EASE }}
-                        className="group relative mt-7 flex w-full items-center justify-between overflow-hidden border-y border-[#00629B] py-4 text-left text-lg font-bold text-[#00629B] transition disabled:border-black/15 disabled:text-black/30 sm:max-w-lg"
+                        className="group relative mt-7 flex w-full items-center justify-between overflow-hidden rounded-xl bg-[#00629B] px-5 py-4 text-left text-base font-bold text-white transition disabled:opacity-60 sm:max-w-lg"
                       >
                         <span>{submitting ? "Reserving your seat…" : effectivePaid ? `Continue to payment · ₹${effectiveAmount}` : "Confirm free registration"}</span>
                         {submitting ? <Loader2 className="h-5 w-5 animate-spin" /> : effectivePaid ? <CreditCard className="h-5 w-5 transition-transform duration-200 group-hover:translate-x-0.5" /> : <Ticket className="h-5 w-5 transition-transform group-hover:translate-x-1" />}

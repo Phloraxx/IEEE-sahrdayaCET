@@ -1,56 +1,68 @@
 import { expect, test } from "@playwright/test";
-
-test("legacy directory opens the first team and contacts are actionable", async ({
+test("branch rosters have a stable home outside society listings", async ({
   page,
 }) => {
-  const legacy = await page.request.get("/full-execom", { maxRedirects: 0 });
-  expect(legacy.status()).toBe(301);
-  expect(legacy.headers().location).toBe("/societies#core-team");
-  await page.goto("/full-execom?view=roster");
-  await expect(page).toHaveURL(/societies#core-team$/);
-  await expect(page.locator(".sb-chapter").first()).toHaveAttribute(
-    "id",
-    "core-team",
-  );
+  const old = await page.request.get("/full-execom", { maxRedirects: 0 });
+  expect(old.status()).toBe(301);
+  expect(old.headers().location).toBe("/teams");
+  await page.goto("/societies#core-team");
+  await expect(page).toHaveURL(/\/teams#core-team$/);
   await expect(page.locator("#core-team h2")).toBeInViewport();
-  await expect(page.locator("#core-team .sb-badge").first()).toHaveText(
-    "Chairperson",
+  await expect(page.locator("#core-team article").first()).toBeVisible();
+  await expect(
+    page.locator('#core-team a[href^="tel:"],#core-team a[href^="mailto:"]'),
+  ).toHaveCount(0);
+  await page.getByRole("link", { name: "Explore societies" }).click();
+  await expect(page).toHaveURL(/\/societies$/);
+  await expect(page.locator("#core-team")).toHaveCount(0);
+});
+test("member bookmarks lead to the right roster", async ({ page }) => {
+  const index = await (await page.request.get("/search-index.json")).json();
+  const person = index.find((x: { href: string }) =>
+    x.href.startsWith("/teams#member-"),
   );
-  await expect(
-    page.locator(
-      '#core-team [role="listitem"] a[href="mailto:portfolio@example.test"]',
-    ),
-  ).toBeVisible();
-  await expect(page.locator("#wie .sb-badge")).toHaveCount(0);
-  await expect(
-    page.locator('#wie a[href="mailto:sneha@example.test"]'),
-  ).toBeVisible();
-  await expect(page.locator('#wie a[href="tel:+919000000004"]')).toBeVisible();
-  await expect(page.locator('a[href="/full-execom"]')).toHaveCount(0);
+  expect(person).toBeTruthy();
+  const hash = person.href.slice(6);
+  await page.goto(`/societies${  hash}`);
+  await expect(page.locator(hash)).toContainText(person.title);
+  await expect(page.locator(hash)).toBeInViewport();
 });
 
-test("mobile marquee scrolls automatically and the grey rail opens below its trigger", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/societies#core-team", { waitUntil: "networkidle" });
-  await expect(page.locator("#core-team button")).toHaveCount(0);
-  const track = page.locator('#core-team [role="list"]');
-  const position = () => track.evaluate((el) => getComputedStyle(el).transform);
-  const start = await position();
-  await expect.poll(position).not.toBe(start);
-  const picker = page.locator(".sb-picker");
-  await picker.click();
-  const dialog = page.getByRole("dialog", { name: "Societies" });
-  await expect(dialog).toHaveCSS("background-color", "rgb(41, 41, 41)");
-  await expect(dialog.locator("[aria-current]")).toHaveText("Core team");
-  await expect
-    .poll(async () => {
-      const panel = await dialog.boundingBox();
-      const trigger = await picker.boundingBox();
-      return Math.round(panel!.y - trigger!.y - trigger!.height);
-    })
-    .toBe(14);
-  await picker.click();
-  await expect(dialog).toBeHidden();
-});
+for (const width of [390, 1440]) {
+  test(`switch between Societies and Execom and use the team index at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.emulateMedia({
+      reducedMotion: width === 390 ? "reduce" : "no-preference",
+    });
+    await page.goto("/societies", { waitUntil: "networkidle" });
+    const mode = page.getByRole("navigation", { name: "Branch directory" });
+    await mode.getByRole("link", { name: "Meet the Execom" }).click();
+    await expect(page).toHaveURL(/\/teams$/);
+    await expect(page.locator("h1")).toHaveText("Executive committee");
+    await expect(page.locator(".sb-mode [aria-current]")).toHaveText("Execom");
+    await expect(page.locator(".sb-orbit .sb-halo")).toHaveCount(1);
+    if (width === 390) {
+      await expect(page.locator(".sb-fibres")).toHaveCSS(
+        "animation-name",
+        "none",
+      );
+      await page.locator(".sb-picker").click();
+    }
+    await page
+      .getByRole("navigation", { name: "Team index" })
+      .getByRole("link", { name: "Core team" })
+      .click();
+    await expect(page.locator("#core-team h2")).toBeInViewport();
+    await expect(page).toHaveURL(/\/teams#core-team$/);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(width);
+    await mode.getByRole("link", { name: "Explore societies" }).click();
+    await expect(page.locator(".sb-mode [aria-current]")).toHaveText(
+      "Societies",
+    );
+    await expect(page.locator(".sb-orbit .sb-halo")).toHaveCount(0);
+  });
+}

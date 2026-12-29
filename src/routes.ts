@@ -1,6 +1,8 @@
 import { index, layout, route, type RouteConfig } from "@react-router/dev/routes";
 
 export default [
+  route("install", "routes/install.tsx"),
+  route("search-index.json", "routes/search-index.ts"),
   route("healthz", "routes/healthz.ts"),
   // Sign-in. These three modules existed but were never mounted, so every
   // `requireUser` redirect to /auth/google answered 404 — sign-in was broken.
@@ -81,8 +83,10 @@ export default [
     index("routes/index.tsx"),
     route("events", "routes/events.tsx"),
     route("infinia", "routes/infinia.tsx"),
+    route("infinia/campus", "routes/infinia.campus.tsx"),
     route("infinia/:year", "routes/infinia.$year.tsx"),
     route("societies", "routes/societies.tsx"),
+    route("teams", "routes/teams.tsx"),
   ]),
   route("flagships", "routes/flagships.tsx"),
   route("flagships/:slug/:year", "routes/flagships.$slug.$year.tsx"),
@@ -92,6 +96,8 @@ export default [
   // chunk must only ship for this slug, not for every event detail.
   route("events/sustainx", "routes/events_.sustainx.tsx"),
   route("events/:slug", "routes/events.$slug.tsx"),
+  route("my-infinia", "routes/my-infinia.tsx"),
+  route("my-infinia/calendar.ics", "routes/my-infinia-calendar.ts"),
   route("my-events", "routes/my-events.tsx"),
   route("societies/wie", "routes/societies_.wie.tsx"),
   route("societies/:slug", "routes/societies_.$slug.tsx"),
@@ -116,6 +122,7 @@ export default [
 
   route("admin", "routes/admin.tsx", [
     index("routes/admin.dashboard.tsx"),
+    route("infinia", "routes/admin.infinia.tsx"),
     route("find", "routes/admin.find.ts"),
     route("dashboard", "routes/admin.dashboard-redirect.ts"),
     // Seven principal destinations. Everything a page used to do on its own is a

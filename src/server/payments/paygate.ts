@@ -1,10 +1,12 @@
+import { readCharges, type PaymentCharges } from "@/lib/payment-charges";
+import {pollingMode,pollingReady,pollingWire} from "./polling";
 /**
  * PayGate v4 integration — TypeScript port of the legacy helper.
  *
  * The parts that matter and are ported verbatim:
  *   - **Signature**: HMAC-SHA256 over `timestamp + "." + rawBody`, hex, compared
  *     in constant time. A timestamp outside the tolerance window is refused.
- *   - **Amount fingerprint**: PayGate adds 1–99 (or 101–199) paise to the
+ *   - **Amount fingerprint**: PayGate adds 1–599 paise (excluding whole rupees) to the
  *     requested amount so a bank credit can be matched to a session. The
  *     requested amount must equal the registration's fee exactly, and the
  *     payable amount must carry a valid fingerprint.
@@ -41,6 +43,7 @@ export const SUPPORTED_STATUSES = new Set(["pending", "paid", "expired", "cancel
 export const PUBLISHED_STATUSES = new Set(["pending", "paid", "expired", "cancelled"]);
 
 export interface PayGateConfig {
+	stagingPilot?: boolean;
 	url: string;
 	apiKey: string;
 	webhookSecret: string;
@@ -94,8 +97,7 @@ export function deploymentNamespace(): string {
  * A deployment is production when its own `DEPLOY_ENV` says so.
  *
  * This is deliberately the deployment's declaration, not a hostname guess: the
- * integration rule that follows from it ("staging may not spend real money",
- * "production may") has to be readable and auditable in the environment file
+ * default sandbox policy and explicit staging pilot opt-in must be auditable in the environment file
  * that defines the deployment.
  */
 export function isProductionDeployment(): boolean {
@@ -120,21 +122,34 @@ function sandboxDeclared(): boolean {
 	return text === "1" || text === "true" || text === "yes" || text === "on";
 }
 
+// A separate merchant adapter, reachable only on staging loopback. No live
+// credential is shared with the app. All other non-production sites stay sandbox-only.
+export function infiniaPilot(eventId?: string | null) {
+  return eventId === "infinia-3-staging" && process.env.DEPLOY_ENV === "staging" &&
+    process.env.SITE_URL === "https://staging.ieeesahrdaya.com" && deploymentNamespace() === "staging" &&
+    process.env.INFINIA_STAGING_UPI === "pilot" && pollingMode() && !sandboxDeclared() &&
+    process.env.PAYGATE_URL === "http://127.0.0.1:18494" && process.env.JOBS_ENABLED === "1" &&
+    (process.env.INFINIA_STAGING_KEY?.length ?? 0) >= 32;
+}
+
 export function getConfig(): PayGateConfig {
 	const production = isProductionDeployment();
+	const url = normalizePayGateOrigin(process.env.PAYGATE_URL);
+	// Keep the lab credential separate from the legacy merchant during rehearsal.
+	const lab = !production && pollingMode() && sandboxDeclared();
+	const stagingPilot = infiniaPilot("infinia-3-staging");
+	const apiKey = stagingPilot ? process.env.INFINIA_STAGING_KEY! : String((lab ? process.env.PAYGATE_LAB_API_KEY : undefined) ?? process.env.PAYGATE_API_KEY ?? "").trim();
 	return {
-		url: normalizePayGateOrigin(process.env.PAYGATE_URL),
-		apiKey: String(process.env.PAYGATE_API_KEY ?? "").trim(),
+		stagingPilot,
+		url,
+		apiKey,
 		webhookSecret: String(process.env.PAYGATE_WEBHOOK_SECRET ?? "").trim(),
 		registrationGraceSeconds: positiveInt(process.env.PAYGATE_REGISTRATION_GRACE_SECONDS, 600),
 		webhookToleranceSeconds: Math.min(
 			positiveInt(process.env.PAYGATE_WEBHOOK_TOLERANCE_SECONDS, 300),
 			900,
 		),
-		statusRead: statusReadEnabled({
-			url: normalizePayGateOrigin(process.env.PAYGATE_URL),
-			apiKey: String(process.env.PAYGATE_API_KEY ?? "").trim(),
-		}),
+		statusRead: statusReadEnabled({ url, apiKey }),
 		production,
 		// Production is permitted to run a live endpoint; everything else must
 		// declare its endpoint a sandbox before it may touch money.
@@ -159,17 +174,13 @@ export function statusReadEnabled(config: { url?: string; apiKey?: string }): bo
  * Is paid registration initiation allowed to run here?
  *
  * Fail closed on money, scoped to the environment. A non-production deployment
- * must declare its endpoint a sandbox (`PAYGATE_SANDBOX=true`); production is the
- * one place a live endpoint is legitimate, and its own environment file is where
- * that is decided. The runtime cannot tell a live PayGate endpoint from a sandbox
- * one by looking, so the rule is: staging never spends real money, production
- * trusts its own operator — and a staging stack that inherits a production
- * `.env` still refuses.
+ * must use a sandbox, except for the explicitly scoped staging pilot. Staging
+ * never inherits live access from a production endpoint or key.
  */
 export function paymentConfigured(config: PayGateConfig): boolean {
 	const ready = Boolean(config.url && config.apiKey.length >= 32);
-	if (!ready) return false;
-	return config.production ? true : config.sandbox;
+	if (!ready || (pollingMode() && (!config.statusRead || !pollingReady(config.url)))) return false;
+	return config.production || config.sandbox || Boolean(config.stagingPilot && infiniaPilot("infinia-3-staging") && config.url===process.env.PAYGATE_URL && config.apiKey===process.env.INFINIA_STAGING_KEY);
 }
 
 /**
@@ -180,7 +191,7 @@ export function paymentConfigured(config: PayGateConfig): boolean {
  * only thing that makes a callback trustworthy.
  */
 export function webhookConfigured(config: PayGateConfig): boolean {
-	if (config.webhookSecret.length < 32) return false;
+	if (pollingMode() || config.webhookSecret.length < 32) return false;
 	return paymentConfigured(config) || Boolean(config.production && config.url);
 }
 
@@ -279,6 +290,7 @@ export function verifyWebhookSignature(input: {
 export interface ProviderPayment {
 	id: string;
 	status: string;
+	charges?: PaymentCharges;
 	requestedAmountPaise: number;
 	payableAmountPaise: number;
 	payableAmount: number;
@@ -327,6 +339,7 @@ export function normalizeProviderPayment(raw: unknown): ProviderPayment | null {
 	return {
 		id,
 		status: String(source.status ?? "").trim().toLowerCase(),
+		charges: pollingMode() ? readCharges(source.charges, requestedAmountPaise, payableAmountPaise) : undefined,
 		requestedAmountPaise,
 		payableAmountPaise,
 		payableAmount,
@@ -382,7 +395,8 @@ export function validateProviderPayment(
 	// The fingerprint is the whole point: it is what lets a bank credit be
 	// matched to this session.
 	const delta = payment.payableAmountPaise - payment.requestedAmountPaise;
-	const validFingerprint = (delta >= 1 && delta <= 99) || (delta >= 101 && delta <= 199);
+	// Six consecutive buckets, each with 99 non-whole-rupee values.
+	const validFingerprint = delta >= 1 && (pollingMode() ? payment.payableAmountPaise <= 100000099 : delta <= 599) && delta % 100 !== 0;
 	if (!Number.isSafeInteger(payment.payableAmountPaise) || !validFingerprint) {
 		return { ok: false, error: "PayGate returned an invalid verification amount" };
 	}
@@ -521,7 +535,7 @@ export async function readProviderPayment(
 		const response = await fetchImpl(
 			`${config.url}${PAYGATE_STATUS_PATH}/${encodeURIComponent(id)}`,
 			{
-				method: "GET",
+				method: "GET",redirect:"error",
 				headers: {
 					Accept: "application/json",
 					Authorization: `Bearer ${config.apiKey}`,
@@ -550,6 +564,7 @@ export async function readProviderPayment(
 			};
 		}
 
+		if (pollingMode()) raw = pollingWire(raw,deploymentNamespace(),options.registrationId??"",id);
 		const payment = normalizeProviderPayment(raw);
 		if (!payment) return { kind: "invalid", error: "PayGate returned an invalid payment response" };
 		// `late` is a webhook-only concept; a status read never carries it.

@@ -8,7 +8,7 @@
  * authorised by a per-request nonce instead, minted in `entry.server.tsx` and
  * threaded through `<ServerRouter nonce>`.
  *
- * The pre-paint theme toggle in `root.tsx` is static, so it keeps a pinned
+ * The pre-paint theme and install bootstrap in `root.tsx` is static, so it keeps a pinned
  * sha256 hash. `tests/e2e/seo.e2e.ts` recomputes that hash from the served
  * markup, so editing the script without updating the hash fails CI rather than
  * silently breaking the theme.
@@ -17,7 +17,7 @@
  * not apply to them.
  */
 export const THEME_SCRIPT_HASH =
-  "sha256-WSNiXoaQrpKZk3sLIsUgboEA1vMbD+eKUDSY94esF1o=";
+  "sha256-9NdG7b7BRWFmnmItXi2+OatIdNfV/okcrSida73zfEY=";
 
 export function buildContentSecurityPolicy(nonce?: string): string {
   // Development keeps `unsafe-inline` because Vite's HMR client injects inline

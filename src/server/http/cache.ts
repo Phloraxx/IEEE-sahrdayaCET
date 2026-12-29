@@ -60,6 +60,7 @@ const PUBLIC_PAGE_PATTERNS: readonly RegExp[] = [
 	/^\/societies$/,
 	/^\/societies\/[^/]+$/,
 	/^\/full-execom$/,
+	/^\/teams$/,
 	/^\/infinia$/,
 	/^\/infinia\/[^/]+$/,
 	/^\/flagships$/,

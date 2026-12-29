@@ -1,0 +1,220 @@
+@import "./pixel-action.css";
+.infinia-pass {
+  isolation: isolate;
+  position: relative;
+  min-height: 100dvh;
+  padding: clamp(22px, 5svh, 54px) 5vw calc(90px + env(safe-area-inset-bottom));
+  background:
+    radial-gradient(ellipse at 75% 0%, #211538, transparent 52%), #07060c;
+  color: #f7f4ff;
+  font:
+    500 1rem/1.55 "Manrope Variable",
+    sans-serif;
+  overflow-wrap: anywhere;
+  --muted: #bfb6d3;
+  --accent: #d6bfff;
+  --rule: 1px solid #d6bfff30;
+}
+.pass-inner {
+  max-width: 56rem;
+  margin: auto;
+}
+.infinia-pass .lunarRange {
+  opacity: 0.28;
+}
+.pass-head,
+.pass-foot,
+.pass-workshop,
+.pass-attendance {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+.pass-head {
+  margin-bottom: 22px;
+  flex-direction: row-reverse;
+}
+.pass-head h1 {
+  font-size: clamp(24px, 4vw, 38px);
+  font-weight: 700;
+  letter-spacing: -0.055em;
+}
+.pass-head img {
+  width: clamp(90px, 17vw, 148px);
+}
+.infinia-pass a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-weight: 650;
+  scroll-margin-block: 110px;
+}
+.infinia-pass a:not(.festival-action):hover {
+  color: white;
+}
+.infinia-pass :focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+.pass-summary {
+  background: #211832;
+  border-radius: 18px;
+  padding: clamp(20px, 4vw, 36px);
+}
+.pass-summary h2,
+.pass-workshop h3 {
+  font-size: 1.35rem;
+  font-weight: 680;
+  letter-spacing: -0.03em;
+}
+.pass-summary p {
+  color: #e2d6f8;
+  margin-top: 6px;
+}
+.pass-summary .festival-action {
+  margin-top: 18px;
+}
+.infinia-pass .orbitPass {
+  grid-template-columns: minmax(0, 1fr) 260px;
+  mask: none;
+}
+.pass-stub {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #ede7ff;
+  color: #19112b;
+  padding: 22px;
+  text-align: center;
+  border-left: 2px dashed #a796c8;
+}
+.pass-stub::before,
+.pass-stub::after {
+  content: "";
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #0c0916;
+  left: -13px;
+  top: -12px;
+  z-index: 1;
+}
+.pass-stub::after {
+  top: auto;
+  bottom: -12px;
+}
+.pass-stub button {
+  font-size: 14px;
+}
+.pass-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+  padding: 10px 0;
+}
+.pass-links,
+.pass-workshop a,
+.pass-foot {
+  color: var(--accent);
+  font-size: 14px;
+}
+.pass-workshop,
+.pip-log,
+.pass-foot {
+  padding: 22px 0;
+  border-top: var(--rule);
+}
+.pass-workshop > div:first-child {
+  flex: 1 1 55%;
+}
+.pass-workshop > div + div {
+  display: grid;
+  justify-items: end;
+  font-size: 15px;
+}
+.pass-label {
+  font-size: 14px;
+  font-weight: 680;
+  color: var(--accent);
+}
+.pass-workshop h3 {
+  margin-block: 5px;
+}
+.pass-workshop p,
+.pip-log p {
+  color: var(--muted);
+  font-size: 14px;
+}
+.pass-attendance {
+  font-size: 14px;
+  margin-bottom: 24px;
+}
+.pip-stamps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.infinia-pass .pip-stamps a {
+  padding: 10px 12px;
+  border: 1px dashed #a390cb66;
+  border-radius: 12px;
+  color: #d2c3ea;
+  font-size: 14px;
+  flex-wrap: wrap;
+}
+.pip-stamps a[data-earned="true"] {
+  color: #ffdfbb;
+  border: 1px solid currentColor;
+  background: #2a1a35;
+}
+@media (max-width: 750px) {
+  .infinia-pass .orbitPass {
+    grid-template-columns: 100%;
+    border-radius: 18px;
+  }
+  .pass-stub {
+    border-left: 0;
+    border-top: 2px dashed #a796c8;
+    padding: 14px;
+  }
+  .pass-stub::after {
+    top: -12px;
+    bottom: auto;
+    right: -12px;
+    left: auto;
+  }
+  .pass-inner {
+    max-width: 30rem;
+  }
+  .pass-head {
+    margin-bottom: 12px;
+  }
+  .pass-workshop {
+    display: grid;
+  }
+  .pass-workshop > div + div {
+    justify-items: start;
+  }
+  .pip-stamps {
+    grid-template-columns: 1fr 1fr;
+  }
+  .pass-links {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 8px;
+  }
+  .pass-links a {
+    font-size: 13px;
+    gap: 6px;
+  }
+  .pass-links svg {
+    flex-shrink: 0;
+  }
+}
