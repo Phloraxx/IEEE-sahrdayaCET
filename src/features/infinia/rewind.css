@@ -43,6 +43,11 @@
   object-fit: cover;
   object-position: var(--focus, 55% 35%);
 }
+/* Each video supplies its own poster. Don't blend a second, stationary
+   lantern into the night sky once the film starts. */
+.infinia3 .rewind-frame:has(video) > img {
+  visibility: hidden;
+}
 .infinia3 #rewind .rewind-lantern {
   mask-image: linear-gradient(90deg, transparent, black 12% 88%, transparent);
   left: 50%;
