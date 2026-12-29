@@ -106,7 +106,32 @@ test.describe("Infinia showcase and independent Altair archive", () => {
     ]);
   });
 
-  test("the portal hands off to the hero and respects reduced motion", async ({ page }) => {
+  for (const width of [390, 1440]) {
+    test(`the intro emblem lands on the wordmark at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await page.goto("/infinia", { waitUntil: "domcontentloaded" });
+      const error = await page.locator(".infinia3.intro").evaluate(host => {
+        for (const animation of host.querySelector("#gate")!.getAnimations({ subtree: true })) {
+          animation.pause();
+          animation.currentTime = 3900;
+        }
+        const mark = host.querySelector("#mark")!.getBoundingClientRect();
+        const logo = host.querySelector(".festivalMark")!.getBoundingClientRect();
+        return Math.max(
+          Math.abs(mark.left - logo.left - logo.width * 10 / 1755),
+          Math.abs(mark.top - logo.top),
+          Math.abs(mark.height - logo.height),
+        );
+      });
+      expect(error).toBeLessThan(2);
+      await page.keyboard.press("Escape");
+      await expect(page.locator("#gate")).toBeHidden();
+      await expect(page.locator(".festivalMark")).toHaveCSS("clip-path", "none");
+    });
+  }
+
+  test("the intro hands off to the hero and respects reduced motion", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.goto("/infinia", { waitUntil: "domcontentloaded" });
     await expect(page.locator(".intro #portal")).toBeVisible();
