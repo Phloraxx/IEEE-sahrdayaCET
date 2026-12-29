@@ -1,3 +1,6 @@
+import { readCharges, type PaymentCharges } from "@/lib/payment-charges";
+import {pollingMode,pollingWire,referenceFor,checkCollector,checkoutDisplay} from "./polling";
+import { checkoutBlocked } from "@/server/festival/edition.server";
 /**
  * Payment initiation — port of `createPaymentForRegistration` and
  * `paymentSession` from the legacy helper, corrected against the
@@ -41,7 +44,7 @@ import {
 	expectedRequestedPaise,
 	getConfig,
 	idempotencyKeyForRegistration,
-	normalizeProviderPayment,
+	validateProviderPayment,
 	paymentConfigured,
 	paygateActive,
 } from "./paygate";
@@ -84,6 +87,7 @@ export type InitiateResult =
 			alreadyPaid: boolean;
 			createdAt: string;
 			transactionNote: string;
+			charges?: PaymentCharges;
 			requestedAmountPaise: number;
 			payableAmountPaise: number;
 			payableAmount: string;
@@ -141,6 +145,7 @@ export function sameCreateRequest(left: unknown, right: unknown): boolean {
 
 /** The create body, exactly as the provider's strict decoder expects it. */
 export function buildCreateBody(registration: PaymentRegistration): Record<string, unknown> {
+	if (pollingMode()) return { amount: payableAmountString(finalFeePaise(registration)),reference:referenceFor(deploymentNamespace(), registration.id) };
 	return {
 		// Whole rupees: the provider multiplies by 100 itself.
 		amount: finalFeePaise(registration) / 100,
@@ -199,11 +204,11 @@ function sessionFrom(
 		amount: finalPaise / 100,
 		paymentId: String(data.paymentId ?? ""),
 		providerStatus: options.providerStatus,
-		upiUri: String(data.upiUri ?? ""),
-		expiresAt: String(data.expiresAt ?? ""),
+		...checkoutDisplay(data),
 		alreadyPaid: options.alreadyPaid,
 		createdAt: String(data.createdAt ?? ""),
 		transactionNote: String(data.transactionNote ?? ""),
+		charges: readCharges(data.charges, requestedPaise, payablePaise),
 		requestedAmountPaise: requestedPaise,
 		payableAmountPaise: payablePaise,
 		payableAmount: payableAmountString(payablePaise),
@@ -238,11 +243,14 @@ async function createAtProvider(
 	body: Record<string, unknown>,
 	options: { idempotencyKey: string; fetchImpl: typeof fetch },
 ): Promise<CreateOutcome | null> {
+	if(await checkoutBlocked(registration.event_id)) return null;
 	const config = getConfig();
 	const fetchImpl = options.fetchImpl;
+	if (config.stagingPilot && (registration.event_id !== "infinia-3-staging" || parseData(registration.payment_data).pilotConsent !== true || !["1400.00","1600.00"].includes(String(body.amount)))) return null;
+	if(pollingMode()) await callProvider(async()=>{await checkCollector(fetchImpl,config.url,config.production,config.stagingPilot); return new Response()});
 	const response = await callProvider(() =>
 		fetchImpl(`${config.url}${PAYGATE_STATUS_PATH}`, {
-			method: "POST",
+			method: "POST",redirect:"error",
 			headers: {
 				"Content-Type": "application/json",
 				Accept: "application/json",
@@ -262,15 +270,20 @@ async function createAtProvider(
 		operation: "PayGate create",
 		acceptStatus: (status) => status === 200 || status === 201,
 	});
-	const payment = normalizeProviderPayment(raw);
-	if (!payment || !payment.id) {
+	const checked = validateProviderPayment(pollingMode()?pollingWire(raw,deploymentNamespace(),registration.id):raw, Number(body.amount), {
+		externalId: pollingMode()?referenceFor(deploymentNamespace(),registration.id):registration.event_id,
+		registrationId: registration.id,
+		environment: deploymentNamespace(),
+	});
+	if (!checked.ok) {
 		throw new ProviderHttpError({
 			kind: "ambiguous",
 			status: 0,
 			code: "unexpected_create_payment",
-			detail: "PayGate returned a payment without a usable identity",
+			detail: checked.error,
 		});
 	}
+	const payment = checked.payment;
 	if (payment.status === "expired" || payment.status === "cancelled") {
 		// A replay of a session we are allowed to replace. Nothing is persisted
 		// here: the caller records the terminal identity in its own write, so a
@@ -296,8 +309,10 @@ async function createAtProvider(
 		...live,
 		provider: PAYGATE_PROVIDER,
 		paymentId: String(payment.id),
+		...(config.stagingPilot ? {infiniaPilot: true} : {}),
 		providerStatus: "pending",
 		requestedAmountPaise: Number(payment.requestedAmountPaise) || expectedRequestedPaise(Number(body.amount)),
+		charges: payment.charges,
 		payableAmountPaise: Number(payment.payableAmountPaise) || 0,
 		payableAmount: Number(payment.payableAmount) || 0,
 		upiUri: String(payment.upiUri ?? ""),
@@ -392,6 +407,7 @@ export async function startPayment(
 		return paymentNoLongerAvailable();
 	}
 
+	if(await checkoutBlocked(registration.event_id)) return {ok:false,status:409,code:'CHECKOUT_PAUSED',error:'Checkout paused. If you sent payment, do not pay again. Check payment status.'};
 	const finalPaise = finalFeePaise(registration);
 	if (finalPaise <= 0) {
 		return {
@@ -411,7 +427,7 @@ export async function startPayment(
 	}
 
 	const config = getConfig();
-	if (!paymentConfigured(config)) {
+	if (!paymentConfigured(config) || (config.stagingPilot && registration.event_id !== "infinia-3-staging")) {
 		return {
 			ok: false,
 			status: 503,
@@ -482,6 +498,10 @@ async function rememberTerminalSession(
 		providerStatus: "not_initialized",
 		previousPaymentId: paymentId,
 		paymentId: undefined,
+		charges: undefined,
+		payableAmountPaise: undefined,
+		payableAmount: undefined,
+		upiUri: undefined,
 		createAttempt: undefined,
 		attemptReview: undefined,
 		sessionUnverified: false,
@@ -514,7 +534,9 @@ async function rememberPaidSession(
 /**
  * Create a session, replacing a terminal one exactly once.
  *
- * The key is derived from the durable `previousPaymentId`, so:
+ * In polling mode the immutable UUID and request are durably saved before POST;
+ * a competing caller must re-read the saved attempt. In legacy mode only,
+ * the key is derived from the durable `previousPaymentId`, so:
  *   - an ambiguous create replays the same key and cannot double-charge;
  *   - concurrent retries compute the same key and the provider returns one
  *     session to both;
@@ -530,7 +552,12 @@ async function createFresh(
 	let previous = String(data.previousPaymentId ?? "");
 
 	for (let index = 0; index < 2; index += 1) {
-		const key = idempotencyKeyFor(body, previous);
+		const key = pollingMode()? crypto.randomUUID():idempotencyKeyFor(body, previous);
+		if(pollingMode()) {
+			const saved=await saveSession(registration,{...data,polling:true,...(getConfig().stagingPilot ? {infiniaPilot:true} : {}),createAttempt:{idempotencyKey:key,request:body,requestedAt:new Date().toISOString()},providerStatus:'unverified',sessionUnverified:true});
+			if(!saved)return paymentNoLongerAvailable();
+			registration=saved;
+		}
 		let outcome: CreateOutcome | null;
 		try {
 			outcome = await createAtProvider(registration, body, { idempotencyKey: key, fetchImpl });
@@ -691,12 +718,25 @@ async function verifyKnownSession(
 		throw error;
 	}
 
-	const status = String(raw.status ?? "").toLowerCase();
+	const checked = validateProviderPayment(pollingMode()?pollingWire(raw,deploymentNamespace(),registration.id,paymentId):raw, finalFeePaise(registration) / 100, {
+		paymentId,
+		externalId: pollingMode()?referenceFor(deploymentNamespace(),registration.id):registration.event_id,
+		registrationId: registration.id,
+		environment: deploymentNamespace(),
+	});
+	if (!checked.ok || (Number(data.payableAmountPaise) > 0 &&
+		Number(data.payableAmountPaise) !== checked.payment.payableAmountPaise)) {
+		return retryPending(registration, data, attempt, "identity_unconfirmed");
+	}
+	const status = checked.payment.status;
 	if (status === "pending") {
 		const merged = {
 			...data,
 			providerStatus: "pending",
-			upiUri: String(raw.upi_uri ?? data.upiUri ?? ""),
+			charges: data.charges ?? checked.payment.charges,
+			payableAmountPaise: checked.payment.payableAmountPaise,
+			payableAmount: checked.payment.payableAmount,
+			upiUri: checked.payment.upiUri || String(data.upiUri ?? ""),
 			expiresAt: String(raw.expires_at ?? data.expiresAt ?? ""),
 			createAttempt: undefined,
 			attemptReview: undefined,
@@ -863,7 +903,7 @@ export async function getPaymentStatus(
 	// pending UPI payment (with a usable `upiUri`) for a flow it refuses to
 	// start or apply. When PayGate is not active here, a pending payment is
 	// reported as unavailable rather than actionable.
-	const paygate = paygateActive();
+	const paygate = paygateActive() && (!getConfig().stagingPilot || (registration.event_id === "infinia-3-staging" && data.pilotConsent === true)) && !await checkoutBlocked(registration.event_id);
 	const pendingHere = status === "pending" && paymentStatus === "pending" && amount > 0;
 
 	const session = sessionFrom(registration, data, {

@@ -1,3 +1,6 @@
+import { registrationAction } from "@/lib/registration-state";
+import {getEdition} from '@/server/festival/edition.server';
+import {offer} from '@/server/festival/booking.server';
 /**
  * `/register/:eventId` — the attendee registration form, server-first.
  *
@@ -8,8 +11,8 @@
  * POST), `register`, `waitlist-join` and `waitlist-leave`.
  */
 import { logWarn } from "@/lib/logger";
-import { useLoaderData, useParams } from "react-router";
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
+import { redirect, useLoaderData, useParams } from "react-router";
+import type { ActionFunctionArgs, LoaderFunctionArgs, ClientActionFunctionArgs, ShouldRevalidateFunctionArgs } from "react-router";
 
 import RegisterPage from "@/features/register/RegisterPage";
 import { Toaster } from "@/components/ui/sonner";
@@ -43,34 +46,58 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     publicDataUnavailable("register-loader", error);
   }
 
+  const edition=await getEdition(event.id);
+  const festival=edition?await offer(edition,Date.now()):null;
+  if (festival && !festival.open) throw redirect("/infinia#workshop");
   const context = await getSessionUser(request);
   if (!context) {
-    return { event, user: null, myRegistration: null, waitlist: null, memory: null };
+    return { event,festival, user: null, myRegistration: null, waitlist: null, memory: null };
   }
 
-  const user = { id: context.user.id, email: context.user.email, name: context.user.name ?? context.user.display_name ?? "" };
+  const user = { id: context.user.id, email: context.user.email, name: context.user.display_name ?? context.user.name ?? "" };
   const [rawRegistration, memory] = await Promise.all([
-    getMyRegistration(event.id, user.id).catch(() => null),
+    getMyRegistration(event.id, user.id),
     getRegistrationMemory(user.id).catch(() => null),
   ]);
 
   const myRegistration = toMyEventRegistration(rawRegistration);
+  if (festival && myRegistration.registrationId && registrationAction(myRegistration, event.registrationOpen) === "payment") {
+    throw redirect(`/payment/${encodeURIComponent(myRegistration.registrationId)}`);
+  }
 
   let waitlist: EventWaitlistResponse | null = null;
   if (event.waitlistEnabled && event.maxCapacity > 0) {
     waitlist = await getWaitlistState({ id: user.id, role: context.user.role }, event.id).catch(() => null);
   }
 
-  return { event, user, myRegistration, waitlist, memory };
+  return { event,festival, user, myRegistration, waitlist, memory };
 }
 
-export async function action({ request }: ActionFunctionArgs) {
+// A dropped POST response is ambiguous. Keep the form mounted and ask for
+// a fresh, session-scoped loader read before allowing any further submission.
+export async function clientAction({ serverAction, request }: ClientActionFunctionArgs) {
+  try {
+    return await serverAction();
+  } catch (error) {
+    if (request.signal.aborted || (error instanceof Response && error.status < 500)) throw error;
+    return { ok: false, code: "CHECK_BOOKING", error: "Connection lost. Check your registration before trying again." };
+  }
+}
+export function shouldRevalidate({ actionResult, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs) {
+  // Successful registrations already navigate. Do not refetch the saved-state
+  // card while the destination loader is still resolving.
+  if (actionResult?.ok && (actionResult.ticketId || (actionResult.registrationId && actionResult.paymentRequired))) return false;
+  return actionResult?.code === "CHECK_BOOKING" ? false : defaultShouldRevalidate;
+}
+
+export async function action({ request, params }: ActionFunctionArgs) {
   const context = await getSessionUser(request);
   if (!context) return { ok: false, error: "Sign in required", code: "UNAUTHORIZED", status: 401 };
   const actor = { id: context.user.id, role: context.user.role };
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "");
   const eventId = String(form.get("eventId") ?? "");
+  if(params.eventId&&eventId!==params.eventId)return {ok:false,error:'Event changed. Reload to continue.'};
 
   try {
     if (intent === "pricing-preview") {
@@ -139,7 +166,8 @@ async function pricingPreview(actor: { id: string }, eventId: string, couponCode
   if (event.is_deleted === 1 || event.status !== "published") {
     return { ok: false, error: "Event is not available for registration", code: "EVENT_UNAVAILABLE", status: 400 };
   }
-  if (registrationMode(event) !== "internal" || !registrationWindowOpen(event, Date.now())) {
+  const edition = await getEdition(event.id);
+  if (registrationMode(event) !== "internal" || !registrationWindowOpen(event, Date.now()) || (edition && !(await offer(edition,Date.now())).open)) {
     return { ok: false, error: "Registration is closed for this event", code: "REGISTRATION_CLOSED", status: 400 };
   }
   const coupon = couponCode.trim().toUpperCase();
@@ -187,6 +215,8 @@ export default function RouteRegister() {
     <>
       <RegisterPage
         eventId={eventId}
+        key={`${eventId}:${data.user?.id}:${data.festival?.revision}`}
+        festival={data.festival} owner={data.user?.id}
         initialEvent={data.event}
         initialRegistrationState={data.myRegistration}
         initialWaitlist={data.waitlist}

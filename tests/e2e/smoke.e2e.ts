@@ -17,7 +17,7 @@ test.describe('Public pages smoke', () => {
     expect(response?.ok()).toBeTruthy()
   })
 
-  test('societies SSRs portfolio links from legacy bookmarks', async ({ page }) => {
+  test('Execom SSRs portfolio links from legacy bookmarks', async ({ page }) => {
     test.setTimeout(60_000)
 
     const rawResponse = await page.request.get('/full-execom')
@@ -34,7 +34,7 @@ test.describe('Public pages smoke', () => {
     }).first()
     await expect(cardPortfolio).toBeVisible()
 
-    await expect(page).toHaveURL(/societies#core-team$/)
+    await expect(page).toHaveURL(/\/teams$/)
     await expect(cardPortfolio).toHaveAttribute('href', 'https://example.com/execom-portfolio')
   })
 })

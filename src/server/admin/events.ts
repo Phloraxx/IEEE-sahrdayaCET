@@ -9,6 +9,7 @@
 import { query } from "@/lib/db.server";
 import type { Actor } from "@/server/authz/capabilities";
 import { accessibleEventIds } from "@/server/admin/service";
+import { getEdition } from "@/server/festival/edition.server";
 import { createCatalogRecord, updateCatalogRecord } from "@/server/admin/catalog";
 import { storeImageUpload } from "@/server/uploads/store";
 import { savePrivateDetails, syncEventCoupons } from "@/server/registration/attendee-surfaces";
@@ -259,6 +260,12 @@ export async function saveEventFromEditor(actor: Actor, input: SaveEventInput): 
   // Coupons are a separate child set with their own atomic sync; the catalog
   // deliberately ignores them in the row payload.
   const { coupons, ...row } = input.payload;
+  const edition=input.eventId ? await getEdition(input.eventId) : null;
+  const festival=edition?.id==="infinia-3" && edition.selection==="required";
+  // Never write stale festival controls back from a full-form metadata save.
+  if(festival){
+    for(const key of ["price","baseFeePaise","ieeeMemberDiscountPercent","checkInEnabled","waitlistEnabled","maxCapacity","registrationMode","registrationOpen","collectIeeeMember"]) delete row[key];
+  }
   if (input.removeBanner && !input.banner) row.banner = "";
 
   const saved = input.eventId
@@ -272,7 +279,7 @@ export async function saveEventFromEditor(actor: Actor, input: SaveEventInput): 
     await storeImageUpload({ actor, collection: "events", recordId: eventId, field: "banner", file: input.banner });
   }
 
-  if (Array.isArray(coupons)) {
+  if (!festival && Array.isArray(coupons)) {
     await syncEventCoupons(actor, eventId, { coupons });
   }
 

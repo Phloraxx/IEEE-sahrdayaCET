@@ -25,14 +25,15 @@
  *
  * ```text
  * user_version 0, no tables           -> fresh          create the baseline
- * user_version 0, shipped v4 shape    -> (review)       4 -> 5 -> 6 -> 7
- * user_version 0, shipped v5 shape    -> (review)       5 -> 6 -> 7
+ * user_version 0, shipped v4 shape    -> (review)       4 -> 5 -> 6 -> 7 -> 8
+ * user_version 0, shipped v5 shape    -> (review)       5 -> 6 -> 7 -> 8
  * user_version 1, 2 or 3              -> refuse (pre-v4: restore a supported backup)
- * user_version 4, shipped v4 shape    -> 4 -> 5 -> 6 -> 7
- * user_version 5, current v5 shape    -> 5 -> 6 -> 7
- * user_version 6, shipped v6 shape    -> 6 -> 7
- * user_version 7, current v7 shape    -> up to date
- * user_version N > 7                  -> refuse (newer build wrote it)
+ * user_version 4, shipped v4 shape    -> 4 -> 5 -> 6 -> 7 -> 8
+ * user_version 5, current v5 shape    -> 5 -> 6 -> 7 -> 8
+ * user_version 6, shipped v6 shape    -> 6 -> 7 -> 8
+ * user_version 7, shipped v7 shape    -> upgrade to v8
+ * user_version 8, current v8 shape    -> up to date
+ * user_version N > 8                  -> refuse (newer build wrote it)
  * anything else                       -> refuse (unknown shape)
  * ```
  *
@@ -69,7 +70,7 @@ import {
 type Database = BetterSqlite3.Database;
 
 /** Schema version this build expects and writes. */
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 8;
 
 /**
  * Oldest database shape this build can still bring forward.
@@ -383,8 +384,8 @@ export type SchemaPlan =
 	 * shipped v4 shape, {@link SCHEMA_VERSION} for a current one that lost its
 	 * marker. Pre-v4 shapes are refused, never reviewed into an upgrade.
 	 */
-	| { action: "review"; from: 4 | 5 | 6 | typeof SCHEMA_VERSION; userVersion: 0 }
-	| { action: "upgrade"; from: 4 | 5 | 6; userVersion: 4 | 5 | 6 }
+	| { action: "review"; from: 4 | 5 | 6 | 7 | typeof SCHEMA_VERSION; userVersion: 0 }
+	| { action: "upgrade"; from: 4 | 5 | 6 | 7; userVersion: 4 | 5 | 6 | 7 }
 	| { action: "none"; from: typeof SCHEMA_VERSION; userVersion: typeof SCHEMA_VERSION };
 
 /**
@@ -439,6 +440,11 @@ export function planSchema(database: Database, schemaSql: string): SchemaPlan {
 				);
 			}
 			return { action: "none", from: SCHEMA_VERSION, userVersion: SCHEMA_VERSION };
+		}
+		if (userVersion === 7) {
+			const fatal = fatalCanonicalDiffs(database, v7Baseline(schemaSql));
+			if (fatal.length) throw new SchemaMigrationError("DB_SHAPE_INVALID", "Not a complete v7 database. No changes made.", fatal);
+			return { action: "upgrade", from: 7, userVersion: 7 };
 		}
 		if (userVersion === 6) {
 			const fatal = fatalCanonicalDiffs(database, previousBaseline(schemaSql));
@@ -503,6 +509,9 @@ export function planSchema(database: Database, schemaSql: string): SchemaPlan {
 	// not a version this code can name, and a rebuild against it could lose data.
 	if (fatalCanonicalDiffs(database, schemaSql).length === 0) {
 		return { action: "review", from: SCHEMA_VERSION, userVersion: 0 };
+	}
+	if (fatalCanonicalDiffs(database, v7Baseline(schemaSql)).length === 0) {
+		return { action: "review", from: 7, userVersion: 0 };
 	}
 	if (fatalCanonicalDiffs(database, previousBaseline(schemaSql)).length === 0) {
 		return { action: "review", from: 6, userVersion: 0 };
@@ -740,9 +749,20 @@ function migrateV5ToV6(database: Database, schemaSql: string): void {
 	database.pragma("user_version = 6");
 }
 
+const festivalMarker = "-- v8 festival extension";
+function v7Baseline(sql: string) {
+	return sql.split(festivalMarker)[0]!;
+}
+function migrateV7ToV8(database: Database, sql: string) {
+	const extension = sql.split(festivalMarker)[1];
+	if (!extension) throw new Error("Missing festival schema");
+	database.exec(extension);
+	database.pragma("user_version = 8");
+}
+
 // v6 is the v7 baseline without announcement mail and the Execom account role.
 function previousBaseline(sql: string) {
-	return sql.replace(", 'execom'", "").replace(", 'announcement'", "")
+	return v7Baseline(sql).replace(", 'execom'", "").replace(", 'announcement'", "")
 		.replace(/CREATE TABLE IF NOT EXISTS announcements \([\s\S]*?\n\);/, "")
 		.replace(/\tannouncement_id TEXT REFERENCES announcements .*\n/, "");
 }
@@ -904,6 +924,7 @@ export function migrateSchema(
 				if (plan.from <= 4) migrateV4ToV5(database, schemaSql);
 				if (plan.from <= 5) migrateV5ToV6(database, schemaSql);
 				if (plan.from <= 6) migrateV6ToV7(database, schemaSql);
+				if (plan.from <= 7) migrateV7ToV8(database, schemaSql);
 				// An unmarked file that already proves the current shape needs
 				// only the marker; no step runs for it.
 				if (plan.from === SCHEMA_VERSION) database.pragma(`user_version = ${SCHEMA_VERSION}`);
@@ -921,6 +942,7 @@ export function migrateSchema(
 					if (plan.from <= 4) migrateV4ToV5(database, schemaSql);
 					if (plan.from <= 5) migrateV5ToV6(database, schemaSql);
 					if (plan.from <= 6) migrateV6ToV7(database, schemaSql);
+					if (plan.from <= 7) migrateV7ToV8(database, schemaSql);
 				} catch (err) {
 					if (err instanceof SchemaMigrationError) throw err;
 					throw new SchemaMigrationError(

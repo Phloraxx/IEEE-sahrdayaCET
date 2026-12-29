@@ -1,3 +1,4 @@
+import { paymentCopy } from "@/lib/payment-copy";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ChevronRight } from "lucide-react";
@@ -188,6 +189,7 @@ export function Register({
               {r.paymentStatus && r.paymentStatus !== "not_required" && (
                 <StatusBadge kind="payment" status={r.paymentStatus} />
               )}
+              {r.manualConfirmation && <span>Manual</span>}
               {r.amount !== undefined && r.amount > 0 && (
                 <span className="tabular-nums">
                   ₹{r.amount.toLocaleString("en-IN")}
@@ -216,7 +218,7 @@ export function Register({
               <strong className="col-span-full text-danger">
                 {conflict
                   ? "Paid but cancelled. Check the refund before releasing funds."
-                  : r.reviewReason || "Payment needs review"}
+                  : paymentCopy(r.reviewReason || "") || "Payment needs review"}
               </strong>
             )}
           </div>

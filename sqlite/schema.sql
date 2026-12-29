@@ -950,3 +950,41 @@ BEGIN UPDATE notification_outbox SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ')
 DROP TRIGGER IF EXISTS community_profiles_touch;
 CREATE TRIGGER community_profiles_touch AFTER UPDATE ON community_profiles
 BEGIN UPDATE community_profiles SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ') WHERE id = NEW.id; END;
+
+-- v8 festival extension
+CREATE TABLE IF NOT EXISTS festival_editions (
+  id TEXT PRIMARY KEY,
+  event_id TEXT UNIQUE REFERENCES events(id) ON DELETE RESTRICT,
+  schedule TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(schedule)),
+  override_mode TEXT, override_until TEXT,
+  sales_enabled INTEGER NOT NULL DEFAULT 0 CHECK(sales_enabled IN (0,1)),
+  reservation_pause TEXT NOT NULL DEFAULT '', checkout_pause TEXT NOT NULL DEFAULT '',
+  selection TEXT NOT NULL DEFAULT 'unresolved' CHECK(selection IN ('unresolved','deferred','required')),
+  switch_until TEXT,
+  revision INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS festival_content (
+  id TEXT PRIMARY KEY, edition TEXT NOT NULL REFERENCES festival_editions(id),
+  section TEXT NOT NULL, editor TEXT NOT NULL, source TEXT NOT NULL,
+  state TEXT NOT NULL CHECK(state IN ('draft','coming soon','scheduled','published','changed','withdrawn')),
+  approved_by TEXT REFERENCES users(id), publish_at TEXT,
+  visibility TEXT NOT NULL CHECK(visibility IN ('internal','public')),
+  copy TEXT NOT NULL, rights TEXT NOT NULL, fallback TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS festival_content_release ON festival_content(edition,state,publish_at);
+CREATE TABLE IF NOT EXISTS festival_drafts (
+  edition TEXT NOT NULL REFERENCES festival_editions(id), user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  answers TEXT NOT NULL CHECK(json_valid(answers)), version TEXT NOT NULL, expires_at TEXT NOT NULL,
+  PRIMARY KEY(edition,user_id)
+);
+CREATE TABLE IF NOT EXISTS festival_tracks (
+  edition TEXT NOT NULL REFERENCES festival_editions(id), session_id TEXT PRIMARY KEY REFERENCES event_sessions(id) ON DELETE RESTRICT,
+  instructor TEXT NOT NULL, prerequisites TEXT NOT NULL, capacity INTEGER NOT NULL CHECK(capacity>0 AND typeof(capacity)='integer'),
+  released INTEGER NOT NULL CHECK(released IN (0,1))
+);
+-- One parallel block per pass. Only active registrations consume inventory.
+CREATE TABLE IF NOT EXISTS festival_assignments (
+  registration_id TEXT PRIMARY KEY REFERENCES registrations(id) ON DELETE CASCADE,
+  session_id TEXT NOT NULL REFERENCES festival_tracks(session_id), assigned_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS festival_assignment_session ON festival_assignments(session_id);

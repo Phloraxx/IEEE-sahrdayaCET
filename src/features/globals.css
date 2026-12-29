@@ -562,7 +562,7 @@
   ::view-transition-group(root) { animation: none; background: #041e35; }
   ::view-transition-old(root), ::view-transition-new(root) {
     mix-blend-mode: normal;
-    animation: branch-recede 620ms cubic-bezier(.65, 0, .16, 1) both;
+    animation: branch-recede 220ms cubic-bezier(.65, 0, .16, 1) both;
   }
   ::view-transition-new(root) {
     animation-name: branch-curtain;
@@ -616,3 +616,41 @@
   .login-surface[data-closing]::backdrop { animation: login-dim-out 150ms ease-in both; }
 }
 @keyframes login-dim-out { to { opacity: 0; } }
+
+/* The campus sprite is 2400 × 48. Keep its pixel scale and crop around the hall. */
+.branch-skyline {
+  --campus-unit: clamp(1.5px, 0.48vw, 2px);
+  display: block;
+  height: calc(65 * var(--campus-unit));
+  background:
+    url('/sahrdaya-campus.png') center bottom / auto calc(48 * var(--campus-unit)) no-repeat,
+    url('/campus-wings.png') center bottom / auto 100% no-repeat;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+@media(max-width:379px){
+  .branch-nav {inset-inline:5px}
+  .branch-nav .branch-tab {font-size:8px; letter-spacing:0}
+}
+@media(min-width:768px) and (max-width:1150px){
+  .branch-nav .branch-tab {padding-inline:9px;gap:4px;font-size:10px}
+}
+@media (prefers-reduced-motion:no-preference){
+  .branch-tab:active .branch-glyph {transform:scale(.9)}
+  .festival-home-logo {view-transition-name:festival-logo}
+  .infinia3 .festivalMark {view-transition-name:festival-logo}
+  ::view-transition-group(festival-logo){animation-duration:360ms;animation-timing-function:cubic-bezier(.2,.8,.3,1)}
+}
+
+
+@media(min-height:690px){
+  .branch-cue:not([hidden]){display:grid;position:absolute;left:50%;transform:translateX(-50%);top:10px;width:44px;height:44px;place-items:center;color:#315e80}
+}
+@media(max-height:689px){.branch-cue{display:none}}
+@media(prefers-reduced-motion:no-preference){
+ .branch-cue svg{animation:cue-nudge .68s ease-in-out 1.4s 2}
+ @keyframes cue-nudge{50%{transform:translateY(6px)}}
+}
+
+.branch-search-key::before{content:"⌘/Ctrl K";text-transform:none}

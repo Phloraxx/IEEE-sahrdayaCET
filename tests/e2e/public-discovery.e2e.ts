@@ -27,6 +27,6 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     }
     const index = page.getByRole("navigation", {name: "Society index"});
     if (width < 768) await page.locator(".sb-picker").click();
-    await expect(index.getByRole("link", {name:"Core team"})).toBeVisible();
+    await expect(index.getByRole("link", {name:/Women in Engineering/})).toBeVisible();
   });
 }

@@ -1,3 +1,4 @@
+import { editMember } from "@/server/admin/corrections.server";
 import { useDelayedSearch } from "@/features/admin/use-delayed-search";
 /**
  * `/admin/people` — the one place people are administered.
@@ -188,6 +189,10 @@ export async function action({ request }: ActionFunctionArgs) {
 
   try {
     switch (intent) {
+      case "profile": {
+        await editMember(actor,form);
+        return {ok:true,message:"Member updated"};
+      }
       case "role": {
         await changeUserRole(
           actor,
@@ -356,7 +361,7 @@ export default function AdminPeople() {
         <div className="flex-1">
           <SearchField
             label="Find a person"
-            placeholder="Name or college email — accounts, committee and access follow the same search"
+            placeholder="Name or email"
             value={personSearch}
             onChange={onPersonSearchChange}
           />

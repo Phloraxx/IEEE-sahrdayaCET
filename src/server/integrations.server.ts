@@ -33,6 +33,8 @@
  * else.
  */
 
+import { jobsEnabled } from "@/server/jobs/enabled.server";
+import { pollingMode } from "@/server/payments/polling";
 import { getConfig, isProductionDeployment, paymentConfigured, webhookConfigured } from "@/server/payments/paygate";
 
 export type IntegrationStatus = "configured" | "disabled" | "blocked";
@@ -58,6 +60,14 @@ export function integrationReport(): IntegrationReport[] {
 
 	if (!hasEndpoint && !hasKey) {
 		reports.push({ name: "paygate", status: "disabled", reason: "no endpoint or API key configured" });
+	} else if (pollingMode()) {
+		const ready = paymentConfigured(config) && jobsEnabled();
+		reports.push({
+			name: "paygate",
+			status: ready ? "configured" : "blocked",
+			reason: ready ? "Polling enabled; no webhook required" :
+				"Check the polling endpoint, merchant key, beneficiary, status reads, sandbox declaration and job worker",
+		});
 	} else if (production) {
 		reports.push({
 			name: "paygate",
@@ -82,7 +92,7 @@ export function integrationReport(): IntegrationReport[] {
 
 	// A webhook secret without a usable config is a half-configured integration
 	// worth naming: the route answers 503, so a provider retrying sees failures.
-	if (hasKey && config.webhookSecret.length > 0 && !webhookConfigured(config)) {
+	if (!pollingMode() && hasKey && config.webhookSecret.length > 0 && !webhookConfigured(config)) {
 		reports.push({
 			name: "paygate",
 			status: "blocked",

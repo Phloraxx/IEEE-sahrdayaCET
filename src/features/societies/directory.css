@@ -1,0 +1,142 @@
+.dir-page {
+  background: #f6f9fd;
+  color: #10253e;
+  min-height: 80vh;
+}
+.dir-width {
+  width: min(1140px, 91%);
+  margin-inline: auto;
+}
+.dir-page h1 {
+  font-size: clamp(2.6rem, 6vw, 5rem);
+  font-weight: 650;
+  letter-spacing: -0.065em;
+  line-height: 1.04;
+  text-wrap: balance;
+}
+.dir-page h2 {
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  line-height: 1.14;
+}
+.dir-kicker {
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  font: 600 0.73rem/1.5 monospace;
+  margin-bottom: 1.1rem;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.dir-kicker:before {
+  content: "";
+  display: block;
+  width: 9px;
+  height: 9px;
+  background: #69d5ff;
+  box-shadow: 5px -5px 0 #fff;
+}
+.dir-roster {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(195px, 44%), 1fr));
+  gap: 28px 20px;
+}
+.dir-roster article {
+  border-radius: 1rem;
+  overflow-wrap: anywhere;
+}
+.dir-roster article:target {
+  outline: 3px solid #0074ae;
+  outline-offset: 6px;
+}
+.dir-roster h3 {
+  font-size: 1.11rem;
+  line-height: 1.25;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  margin: 14px 0 5px;
+}
+.dir-roster p {
+  font-size: 0.89rem;
+  color: #465974;
+}
+.dir-photo {
+  background: linear-gradient(135deg, #d9ebfa, #eef4fc);
+  border-radius: 1rem;
+  aspect-ratio: 4/4.6;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.dir-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+  min-height: 0;
+}
+.dir-photo span {
+  font-size: 2rem;
+  font-weight: 650;
+  color: #166092;
+}
+.dir-profile {
+  padding: 8.5rem 0 3.5rem;
+  background: white;
+  border-bottom: 1px solid #dfe7f1;
+}
+.dir-profile h1 {
+  font-size: clamp(2.25rem, 5vw, 4.4rem);
+  overflow-wrap: anywhere;
+}
+.dir-mark {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  border-radius: 1.6rem;
+  overflow: hidden;
+  aspect-ratio: 1.3;
+}
+.dir-mark:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-radial-gradient(
+    circle at 85% 120%,
+    transparent 0 13px,
+    currentColor 14px 15px,
+    transparent 16px 18px
+  );
+  opacity: 0.1;
+  z-index: -1;
+}
+.dir-mark img {
+  width: 68%;
+  max-height: 9rem;
+  object-fit: contain;
+}
+.dir-page :focus-visible {
+  outline: 3px solid #0b80bb;
+  outline-offset: 3px;
+}
+@media (max-width: 767px) {
+  .dir-profile {
+    padding: 2rem 0;
+  }
+  .dir-mark {
+    width: 8.2rem;
+    aspect-ratio: 1.65;
+    border-radius: 0.85rem;
+  }
+  .dir-mark img {
+    max-height: 3rem;
+  }
+  .dir-roster {
+    gap: 20px 14px;
+  }
+  .dir-roster h3 {
+    font-size: 1rem;
+  }
+}

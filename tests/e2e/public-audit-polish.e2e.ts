@@ -16,6 +16,8 @@ test('identity-first hero, directory navigation, and skip link are usable', asyn
 
 test('sign-in contains focus and restores it without starting OAuth', async ({ page }) => {
   await page.goto('/events');
+  // SSR already exposes the menu button; React must own it before the click.
+  await page.waitForSelector('html[data-hydrated="true"]');
   const trigger = page.getByRole('button', { name: 'Open more navigation' });
   await trigger.click();
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();

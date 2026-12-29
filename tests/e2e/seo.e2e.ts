@@ -139,7 +139,11 @@ test.describe('SSR and SEO', () => {
     expect(verifyHeaders['content-security-policy']).toContain("frame-ancestors 'none'")
     expect(verifyHeaders['x-content-type-options']).toBe('nosniff')
     expect(verifyHeaders['x-frame-options']).toBe('DENY')
-    expect(verifyHeaders['referrer-policy']).toBe('strict-origin-when-cross-origin')
+    // Credential IDs and QR tokens must not be sent as referrers, even on same-origin navigation.
+    expect(verifyHeaders['referrer-policy']).toBe('no-referrer')
+    const lookup = await request.get('/verify?id=invalid')
+    expect(lookup.headers()['referrer-policy']).toBe('no-referrer')
+    expect(lookup.headers()['cache-control']).toContain('no-store')
     expect(verifyHeaders['permissions-policy']).toContain('camera=(self)')
     expect(verifyHeaders['cache-control']).toContain('no-store')
     expect(verifyHeaders['x-robots-tag']).toBe('noindex, nofollow')

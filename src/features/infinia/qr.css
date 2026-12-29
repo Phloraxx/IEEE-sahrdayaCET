@@ -1,0 +1,210 @@
+/* Keep the frame quiet. The four-module margin is part of the PNG. */
+.orbitCode {
+  display: block;
+  flex-shrink: 0;
+  background: white;
+  border-radius: 22px;
+}
+.orbitCode > img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: inherit;
+  image-rendering: auto;
+}
+.boarding .codeDock .orbitCode {
+  width: min(30dvh, 244px, 82%);
+  min-width: min(100%, 184px);
+  margin: 13px auto 5px;
+}
+.arrivalGate .orbitCode {
+  width: 180px;
+  margin: 15px 6px 10px;
+}
+.pass-stub .orbitCode {
+  width: min(100%, 192px);
+  margin: 22px auto 18px;
+}
+.entryViewer .orbitCode {
+  width: min(86vw, 58dvh, 540px);
+  margin-block: 22px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [role="dialog"].entryViewer[data-state="open"] {
+    animation: entryVeil 0.2s ease-out;
+  }
+}
+@keyframes entryVeil {
+  from {
+    opacity: 0;
+  }
+}
+@media print {
+  .orbitCode {
+    box-shadow: none;
+  }
+  .orbitCode::after,
+  .orbitCode::before {
+    display: none;
+  }
+}
+.boarding .payFlight h1 {
+  font-size: clamp(24px, 4vh, 31px);
+  margin: 0 0 5px;
+}
+.boarding .payFlight p {
+  font-size: 14px;
+  color: #d9d0e9;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.boarding .payFlight > p:not(.checkoutWorkshop) {
+  margin-block: 16px;
+}
+.boarding .payFlight p[role="alert"] {
+  color: #ffb8b8;
+}
+.checkoutGrid {
+  margin: 16px auto 0;
+  max-width: 410px;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+}
+.checkoutAmount {
+  min-height: 120px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+}
+.checkoutAmount strong {
+  display: block;
+  font-size: clamp(32px, 5.4vh, 42px);
+  font-weight: 650;
+  letter-spacing: -0.045em;
+  line-height: 1.18;
+  margin-bottom: 6px;
+}
+.boarding .checkoutAmount p {
+  font-size: 13px;
+}
+.checkoutAmount .pilotLabel {
+  display: block;
+  color: #fae1a4;
+  font-size: 13px;
+}
+.checkoutGrid .orbitCode {
+  width: clamp(186px, 29dvh, 235px);
+  aspect-ratio: 1;
+  margin: 13px auto 4px;
+  display: grid;
+  place-items: stretch;
+}
+.checkoutGrid .orbitCode p {
+  color: #19162b;
+  align-self: center;
+  padding: 16px;
+}
+
+.checkoutGrid [data-slot="skeleton"] {
+  background-color: #beb0ff27;
+}
+.checkoutGrid .orbitCode [data-slot="skeleton"] {
+  background-color: #dbd7ee;
+  border-radius: 12px;
+}
+.checkoutTimer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(100%, 230px);
+  height: 22px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.boarding .checkoutTimer [role="progressbar"] {
+  height: 4px;
+  flex: 1;
+  background: #ffffff25;
+}
+.boarding .checkoutTimer [role="progressbar"] > div {
+  background: #ba9bff;
+  transition: transform 1s linear;
+}
+.checkoutActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  width: 100%;
+  margin-top: 4px;
+}
+.boarding .checkoutActions :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: #ceb4ff;
+  color: #1a1029;
+  border-radius: 13px;
+  height: 48px;
+  font-weight: 650;
+  font-size: 15px;
+  padding: 0 8px;
+  cursor: pointer;
+}
+.boarding .checkoutActions button {
+  background: #1b142a;
+  color: #f4ebff;
+  border: 1px solid #9177bc;
+}
+.boarding .checkoutActions :is(a, button):hover {
+  filter: brightness(1.13);
+}
+.checkoutActions svg {
+  width: 18px;
+  height: 18px;
+}
+.checkoutSuccess {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  height: calc(335px + clamp(186px, 29dvh, 235px));
+  align-content: center;
+  color: #c5ffdd;
+}
+@media (max-width: 380px) {
+  .checkoutActions {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .checkoutAmount {
+    min-height: 136px;
+  }
+  .checkoutGrid {
+    gap: 9px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .boarding .checkoutGrid * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.checkoutGrid > [role="status"] {
+  min-height: 21px;
+}
+@media (max-width: 430px) {
+  .checkoutGrid > [role="status"] {
+    min-height: 42px;
+    display: grid;
+    align-items: center;
+  }
+  .boarding:has(.payFlight) {
+    padding-block: 18px;
+  }
+  .boarding:has(.payFlight) .boardingBody {
+    padding-block: 12px;
+  }
+}

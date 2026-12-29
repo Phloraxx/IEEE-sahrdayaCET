@@ -1,5 +1,5 @@
-import { ArrowLeft } from "lucide-react";
-import { Link } from "react-router";
+import { SupportHeader } from "@/components/SupportHeader";
+
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { CanonicalLink } from "@/components/CanonicalLink";
@@ -9,6 +9,7 @@ export type PolicySection = {
   heading?: string;
   paragraphs?: string[];
   items?: string[];
+  extra?: React.ReactNode;
 };
 
 export function PolicyPage({
@@ -37,24 +38,10 @@ export function PolicyPage({
       <CanonicalLink path={path} />
       <div className="min-h-screen bg-white text-gray-900">
         <Navbar />
-        <main className="mx-auto w-full max-w-6xl px-4 pb-20 pt-14 sm:px-6 sm:pt-20 md:pt-32 lg:px-8">
-          <Link
-            to="/"
-            className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-gray-500 transition-colors hover:text-ieee-blue"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back to IEEE Sahrdaya
-          </Link>
+        <main className="mx-auto w-full max-w-6xl px-4 pb-20 pt-6 sm:px-6 sm:pt-12 md:pt-32 lg:px-8">
+          <SupportHeader title={title}></SupportHeader>
 
-          <header className="mt-8 border-b border-gray-200 pb-8">
-            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.24em] text-ieee-blue">
-              IEEE Sahrdaya Student Branch
-            </p>
-            <h1 className="mt-3 text-3xl font-bold tracking-tight text-gray-950 sm:text-5xl">
-              {title}
-            </h1>
-          </header>
-
+          {intro?.map(paragraph=><p className="mt-6 max-w-prose text-base leading-7 text-slate-700" key={paragraph}>{paragraph}</p>)}
           <div className={`mt-8 grid items-start gap-8 ${contents.length > 1 ? "lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-12" : ""}`}>
             {contents.length > 1 && (
               <aside className="lg:sticky lg:top-28">
@@ -69,7 +56,7 @@ export function PolicyPage({
               </aside>
             )}
             <article className="min-w-0 max-w-[70ch] space-y-10 text-[15px] leading-7 text-gray-700 sm:text-base sm:leading-8">
-              {intro?.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+
               {sections.map((section, index) => (
                 <section id={section.id ?? `policy-section-${index + 1}`} tabIndex={-1} key={`${section.heading ?? "section"}-${index}`} className="scroll-mt-28 space-y-4 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-8 focus-visible:outline-ieee-blue">
                   {section.heading && (
@@ -78,6 +65,7 @@ export function PolicyPage({
                     </h2>
                   )}
                   {section.paragraphs?.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+                  {section.extra}
                   {section.items && (
                     <ol className="list-decimal space-y-4 pl-6 marker:font-semibold marker:text-gray-900">
                       {section.items.map((item) => <li key={item} className="pl-2">{item}</li>)}

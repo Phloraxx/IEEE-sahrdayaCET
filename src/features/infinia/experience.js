@@ -1,3 +1,6 @@
+import { postcard } from "./postcard";
+import { darkRoom } from "./darkRoom";
+import { starCatch } from "./starCatch";
 import { campus } from "./campus";
 import { workshopArchive } from "./workshopArchive";
 import { lifetime } from "./lifetime";
@@ -6,12 +9,7 @@ import { effects } from "./effects";
 
 export function mountFestival(host, signal) {
   const { schedule, unschedule, after, track, listen } = lifetime(signal);
-  let showOpening = !matchMedia("(prefers-reduced-motion:reduce)").matches && !location.hash;
-  try {
-    if (sessionStorage.getItem("infinia-intro")) showOpening = false;
-    if (showOpening) sessionStorage.setItem("infinia-intro", "seen");
-  } catch {}
-  if (showOpening) host.classList.add("intro");
+  // Never gate a ticket, deep link or first visit on a cinematic. Replay is opt-in.
   function panorama(c, night, t) {
     let seed = 1781;
     const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -347,7 +345,7 @@ export function mountFestival(host, signal) {
       x = px,
       y = py;
     let phase = stopped || reduced.matches ? 0 : (t % 9200) / 9200,
-      hop = 0;
+      hop = phase > 0.38 && phase < 0.69 ? Math.sin((Math.PI * (phase - 0.38)) / 0.31) : 0;
     if (!stopped && !reduced.matches && t >= flight && t - flight < 1480)
       hop = Math.max(hop, Math.sin((Math.PI * (t - flight)) / 1480) * 1.9);
     let rise = Math.round((hop * u * 10) / u) * u;
@@ -384,7 +382,7 @@ export function mountFestival(host, signal) {
   }
   function loop(t) {
     if (stopped || !active || reduced.matches || document.hidden) return;
-    if (t - prev > (W < 760 ? 90 : 55)) {
+    if (t - prev > 45) {
       paint(t);
       prev = t;
     }
@@ -456,11 +454,8 @@ export function mountFestival(host, signal) {
   const gate = $("#gate"),
     mark = $("#mark"),
     root = host,
-    fly = $("#fly"),
-    card = $("#card"),
-    sign = $("#sign");
-  let jobs = [],
-    sky = 0;
+    fly = $("#fly");
+  let jobs = [];
   function cancel() {
     root.classList.remove("intro");
     jobs.splice(0).forEach((a) => a.cancel());
@@ -534,7 +529,6 @@ export function mountFestival(host, signal) {
     if (e.key === "Escape" || e.key === "Tab") cancel();
   });
   gate.addEventListener("click", () => {
-    showOpening = false;
     cancel();
   });
   function spaceman(c, x, y, u, flip = 1) {
@@ -552,54 +546,41 @@ export function mountFestival(host, signal) {
     c.restore();
   }
   spaceman(fly.getContext("2d"), 24, 68, 4);
-  // A short, reversible pixel wake. Positions are sampled on the same path
-  // as Pip, not accumulated on a timer, so a fast reverse leaves no ghosts.
-  const wake = Array.from({ length: 9 }, () => {
-    const pixel = document.createElement("i");
-    pixel.className = "flight-pixel";
-    pixel.setAttribute("aria-hidden", "true");
-    fly.before(pixel);
-    return pixel;
-  });
-  signal.addEventListener("abort", () => wake.forEach((pixel) => pixel.remove()), { once: true });
+  let flightProgress = 0, catchUp = 0, advanced = 0;
   function travel() {
+    unschedule(catchUp);
+    const now = performance.now();
+    const delta = Math.max(1, Math.min(64, now - advanced));
+    advanced = now;
     let r = canvas.getBoundingClientRect(),
       s = $("#paths").getBoundingClientRect(),
       d = Math.max(0, Math.min(1, scrollY / Math.max(1, $("#start").offsetHeight * 0.98))),
-      t = d * d * (3 - 2 * d),
       u = W < 700 ? 2 : Math.min(4, Math.max(2, Math.round(W / 450))),
       moving = !reduced.matches && !stopped && d > 0.001;
+    // Smooth the sprite, not the document: wheel, touch and keyboard stay native.
+    if (!moving || d === 1 || Math.abs(d - flightProgress) < .001) flightProgress = d;
+    else {
+      flightProgress += (d - flightProgress) * (1 - Math.exp(-delta / 66));
+      catchUp = schedule(travel);
+    }
+    const t = flightProgress ** 2 * (3 - 2 * flightProgress);
     if (moving !== travelling) {
       travelling = moving;
       paint(performance.now());
     }
     fly.style.display = moving ? "block" : "none";
-    if (!moving || d === 1) wake.forEach((pixel) => (pixel.style.opacity = "0"));
     if (!moving) return;
-    const startY = r.top + scrollY + py,
-      endY = s.top + scrollY - 10;
+    // Flight Plan: one scroll-scrubbed arc, with the sprite anchored at its boots.
+    const arc = Math.sin(t * Math.PI);
+    const x = px + (W * 0.5 - px) * t - arc * W * 0.06;
+    const y = (r.top + scrollY + py) * (1 - t) + (s.top + scrollY - 10) * t - 75 * arc;
+    // Let the question read in front of Pip, even if the visitor stops midway.
     const question = $("#question").getBoundingClientRect();
-    const clearY = question.bottom + scrollY + u * 16;
-    const lane = Math.max(u * 7, Math.min(px, question.left * 0.53));
-    const point = (v) => {
-      const turn = Math.min(1, v * 2.4);
-      const y = startY + (endY - startY) * v - Math.sin(Math.PI * v) * 77;
-      const approach = Math.min(1, Math.max(0, (y - clearY) / Math.max(endY - clearY, 1)));
-      const x =
-        px + (lane - px) * turn * (2 - turn) + (W / 2 - lane) * approach * approach * (3 - 2 * approach);
-      return [x, y];
-    };
-    const [x, y] = point(t);
+    const distance = Math.max(question.top + scrollY - y, y - u * 17 - question.bottom - scrollY);
+    fly.style.opacity = String(0.14 + 0.86 * Math.max(0, Math.min(1, distance / 28)));
     fly.style.width = u * 13 + "px";
     fly.style.height = u * 17 + "px";
-    fly.style.transform = `translate3d(${x - u * 6}px,${y - u * 17}px,0) rotate(${Math.sin(t * Math.PI) * 14}deg)`;
-    if (d < 1)
-      wake.forEach((pixel, i) => {
-        const v = t - (i + 1) * 0.018;
-        const [a, b] = point(Math.max(0, v));
-        pixel.style.opacity = v > 0 ? String((Math.min(1, (1 - t) * 13) * (9 - i)) / 12) : "0";
-        pixel.style.transform = `translate3d(${Math.round(a + Math.sin(i * 2.2) * u)}px,${Math.round(b - u * 14)}px,0) scale(${(11 - i) / 10})`;
-      });
+    fly.style.transform = `translate3d(${x - u * 6}px,${y - u * 17}px,0) rotate(${arc * 14}deg)`;
   }
   function random(i) {
     const a = Math.sin(i * 368.7) * 5558;
@@ -671,102 +652,7 @@ export function mountFestival(host, signal) {
       }
     }
   }
-  function printCard() {
-    $("#cardFeedback").textContent = "";
-    card.setAttribute(
-      "aria-label",
-      "Personalised INFINIA postcard with " + $(".buttons [aria-pressed=true]").textContent + " sky",
-    );
-    const c = card.getContext("2d"),
-      colors = [
-        [
-          MC.highlight,
-          MC.space,
-          MC.accent,
-          MC.violet,
-          blend(MC.violet, MC.plum, 0.48),
-          MC.plum,
-          MC.alternate,
-        ],
-        [MC.violet, MC.space, MC.accent, MC.highlight, MC.plum, MC.surface, MC.space],
-        [MC.space, MC.text, MC.plum, blend(MC.plum, MC.violet, 0.4), MC.violet, MC.accent, MC.highlight],
-        [MC.alternate, MC.highlight, MC.accent, MC.violet, MC.highlight, MC.plum, MC.surface],
-        [MC.surface, MC.text, MC.violet, MC.highlight, MC.accent, MC.plum, MC.space],
-      ][sky];
-    c.fillStyle = colors[0];
-    c.fillRect(0, 0, 1080, 810);
-    c.fillStyle = colors[1];
-    c.textAlign = "left";
-    c.font = `500 28px ${faceSans}`;
-    c.fillText("INFINIA 3.0   /   IEEE Sahrdaya", 57, 74);
-    c.font = `400 79px ${faceSans}`;
-    c.fillText("Beyond boundaries.", 52, 208, 974);
-    c.fillText("Into possibilities.", 52, 296, 974);
-    c.font = `400 34px ${faceSans}`;
-    c.fillText("— " + (sign.value.trim() || "A fellow explorer"), 58, 378, 750);
-    c.fillStyle = colors[2];
-    for (let i = 0; i < 44; i++) {
-      let x = Math.round(random(i) * 1060),
-        y = 405 + Math.round(random(i + 88) * 220);
-      c.fillRect(x, y, 4, 4);
-    }
-    c.save();
-    c.translate(0, 378);
-    hills(c, 1080, 432, colors.slice(2));
-    campus(c, 441, 63, 3, sky > 1);
-    c.fillStyle = MC.alternate;
-    c.fillRect(763, 356, 118, 6);
-    spaceman(c, 822, 356, 8, -1);
-    c.restore();
-    if (sky === 4) {
-      c.strokeStyle = MC.accent;
-      c.lineWidth = 3;
-      c.beginPath();
-      for (const [x, y] of [
-        [670, 428],
-        [741, 397],
-        [816, 467],
-        [900, 418],
-        [966, 448],
-      ]) {
-        c.lineTo(x, y);
-        c.fillStyle = MC.pixel;
-        c.fillRect(x - 6, y - 6, 12, 12);
-      }
-      c.stroke();
-    }
-    c.fillStyle = sky === 1 ? MC.surface : colors[4];
-    c.fillRect(917, 67, 11, 127);
-    c.fillRect(859, 125, 127, 11);
-    c.fillRect(904, 112, 37, 37);
-  }
-  $(".buttons")
-    .querySelectorAll("button")
-    .forEach(
-      (b, i) =>
-        (b.onclick = () => {
-          sky = i;
-          for (let t of $(".buttons").children) t.setAttribute("aria-pressed", t === b);
-          printCard();
-        }),
-    );
-  sign.oninput = printCard;
-  $("#download").onclick = () => {
-    printCard();
-    card.toBlob((blob) => {
-      const feedback = $("#cardFeedback");
-      if (!blob) {
-        feedback.textContent = "Unable to create the PNG. Please try again.";
-        return;
-      }
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(blob);
-      link.download = "INFINIA-3-postcard.png";
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 15000);
-      feedback.textContent = "1080 × 810 PNG · " + $(".buttons [aria-pressed=true]").textContent + " sky";
-    }, "image/png");
-  };
+  postcard({ $, spaceman, quiet: () => stopped || reduced.matches, signal, listen });
   $("#motion").onclick = () => {
     stopped = !stopped;
     $("#motion").textContent = stopped ? "Resume motion" : "Pause motion";
@@ -785,11 +671,6 @@ export function mountFestival(host, signal) {
   });
   scenes();
   story();
-  printCard();
-  if (showOpening) intro();
-  document.fonts.ready.then(() => {
-    if (!signal.aborted) printCard();
-  });
   const lab = $("#workshop"),
     screen = $("#machine").getContext("2d"),
     hands = $("#hands"),
@@ -801,7 +682,6 @@ export function mountFestival(host, signal) {
     loaded = false,
     blink = 0,
     clock = 0,
-    focusPC = false,
     runId,
     prevLab = 0,
     exploreX = -999,
@@ -830,7 +710,7 @@ export function mountFestival(host, signal) {
     rect(67, 10, 2, 38, violet);
     rect(20, 46, 11, 1, mid);
     rect(55, 46, 6, 2, ink);
-    rect(56, 46, 3, 1, focusPC ? MC.text : violet);
+    rect(56, 46, 3, 1, ms % 1600 < 800 ? MC.text : violet);
     rect(33, 55, 18, 5, ink);
     rect(36, 55, 12, 3, mid);
     rect(27, 59, 30, 2, ink);
@@ -839,7 +719,7 @@ export function mountFestival(host, signal) {
     rect(16, 64, 52, 3, mid);
     for (let i = 0; i < 12; i++) rect(18 + i * 4, 64, 3, 1, ink);
     rect(34, 66, 16, 1, ink);
-    const greet = focusPC || Math.floor(ms / 500) % 8 === 1;
+    const greet = Math.floor(ms / 500) % 8 === 1;
     spaceman(c, greet ? 36 : 41, 36, 1);
     if (greet) {
       rect(43, 26, 2, 3, MC.text);
@@ -974,11 +854,6 @@ export function mountFestival(host, signal) {
     exploreY = e.clientY - r.top;
   };
   $("#lab").onpointerleave = () => (exploreX = -999);
-  for (const type of ["pointerenter", "focus", "pointerleave", "blur"])
-    $("#enlarge").addEventListener(type, () => {
-      focusPC = type === "pointerenter" || type === "focus";
-      pc(0);
-    });
   track(
     new IntersectionObserver(([e]) => {
       visibleLab = e.isIntersecting;
@@ -990,64 +865,37 @@ export function mountFestival(host, signal) {
 
   // Festival preview, planner and arcade
 
+  // Stable identities travel with sessions. The v1 position map is frozen for existing plans.
   const days = [
     [
-      [
-        "Morning · Proposed",
-        "Meet your crew",
-        "Pick up your kit, meet the other teams and break the ice with people outside your department.",
-      ],
-      [
-        "Afternoon · Proposed",
-        "13 society zones",
-        "Start with a question about computer vision. Then explore hands-on activities across 13 IEEE societies before a second talk on intelligent systems.",
-      ],
-      [
-        "Evening · Proposed",
-        "Student stage & jam",
-        'Dance, live jamming and music over dinner. <a href="#live" class="plain">See the stage</a>',
-      ],
-      [
-        "Late night · Proposed",
-        "Movie night & gaming arena",
-        'Choose a film or take the controls. Campus game titles and access details haven’t been announced. <a class="plain" href="#arcade">Play Star Catch</a>',
-      ],
+      ["crew", "Morning", "Meet your crew", "Meet students from other departments."],
+      ["societies", "Afternoon", "Society zones", "Try a demo at the IEEE society stalls."],
+      ["stage", "Evening", "Student stage", '<a href="#live" class="plain">See the stage</a>'],
+      ["games", "Late night", "Games after dark", '<a class="plain" href="#arcade">Play Star Catch</a>'],
     ],
     [
-      [
-        "Morning · Proposed",
-        "Smarter cars, safer roads",
-        "Explore how driver assistance systems use sensors to spot what a driver might miss.",
-      ],
-      [
-        "10 AM – 1 PM · Proposed",
-        "Hands-on workshops",
-        'Choose a track and spend the morning building something. <a href="#workshop" class="plain">See workshop details</a>',
-      ],
-      [
-        "Afternoon · Proposed",
-        "Project exhibition",
-        "Walk the expo floor and meet the students behind the prototypes. See how their projects work, and ask what they would change next.",
-      ],
-      [
-        "Finale · Proposed",
-        "Closing performances",
-        "One last gathering for the campus cultural programme. Performers and set times have not been announced.",
-      ],
+      ["talks", "Morning", "Tech talks", '<a href="#live" class="plain">Visit the stage</a>'],
+      ["lab", "Day 02", "Hands-on workshops", '<a href="#workshop" class="plain">Visit the lab</a>'],
+      ["projects", "Afternoon", "Project exhibition", "See student prototypes and meet their makers."],
+      ["finale", "Finale", "Closing performances", "Back to the main stage."],
     ],
   ];
-  const cacheKey = "ieee-infinia-3-flight-v1",
+  const oldIds = new Map(Object.entries({'0-0': 'crew', '0-1': 'societies', '0-2': 'stage', '0-3': 'games', '1-0': 'talks', '1-1': 'lab', '1-2': 'projects', '1-3': 'finale'}));
+  const cacheKey = "ieee-infinia-3-flight-v2",
     route = $("#itinerary"),
     art = $("#routeCanvas"),
     passenger = $("#traveler");
   const shortlist = new Set(),
     badges = new Set();
   const sessions = days.flatMap((day, i) =>
-    day.map(([when, title], n) => ({ id: `${i}-${n}`, day: i, title, when: when.split(" ·")[0] })),
+    day.map(([id, when, title]) => ({ id, day: i, title, when })),
   );
   function fromLocal() {
     try {
-      const v = JSON.parse(localStorage.getItem(cacheKey) || "{}");
+      const v = JSON.parse(localStorage.getItem(cacheKey) || localStorage.getItem("ieee-infinia-3-flight-v1") || "{}");
+      if (Array.isArray(v.ids)) {
+        v.ids = v.ids.map(id => oldIds.get(id) || id);
+      }
       for (const item of sessions) if (v.ids?.includes(item.id)) shortlist.add(item.id);
       for (const stamp of ["room", "stars"]) if (v.stamps?.includes(stamp)) badges.add(stamp);
     } catch {}
@@ -1087,9 +935,13 @@ export function mountFestival(host, signal) {
       "aria-label",
       "My plan, " + shortlist.size + (shortlist.size === 1 ? " saved session" : " saved sessions"),
     );
-    const inPlan = shortlist.has("1-1");
+    const inPlan = shortlist.has("lab");
     $("#saveLab").setAttribute("aria-pressed", inPlan);
-    $("#saveLab").textContent = inPlan ? "Remove from plan" : "Save to my plan";
+    $("#saveLab span").textContent = inPlan ? "Saved" : "Save to plan";
+    $("#saveLab").title = inPlan ? "Remove from plan" : "Save to plan";
+    $("#workshopNote").textContent = inPlan
+      ? "No seat reserved. Choose your track at registration."
+      : "";
     remember();
   }
   function toggleSession(id) {
@@ -1099,6 +951,12 @@ export function mountFestival(host, signal) {
     if (add) shortlist.add(id);
     else shortlist.delete(id);
     apply();
+    if (!reduced.matches && !stopped) {
+      for (const element of [$("#routeBtn b"), $("#myroute"), ...host.querySelectorAll(".session.chosen [aria-pressed=true]")]) {
+        if (element?.dataset.id && element.dataset.id !== id) continue;
+        element?.animate?.([{scale: "1"}, {scale: "1.12"}, {scale: "1"}], {duration: 210});
+      }
+    }
     $("#planStatus").textContent = session.title + (add ? " saved." : " removed.");
     host.querySelectorAll(".recommend").forEach((e) => e.classList.remove("recommend"));
     suggestion = null;
@@ -1149,20 +1007,14 @@ export function mountFestival(host, signal) {
     const active = sessions.filter((s) => shortlist.has(s.id));
     $("#exportPlan").disabled = !active.length;
     $("#exportPlan").hidden = !active.length;
-    $("#editPlan").textContent = active.length ? "Edit picks" : "Browse programme";
+    $("#editPlan").textContent = active.length ? "Edit plan" : "Browse programme";
     $("#traveler").hidden = !active.length;
     $("label[for=traveler]").hidden = !active.length;
     $(".routeArt").hidden = !active.length;
     route.classList.toggle("empty", !active.length);
     $(".routeNote").textContent = active.length
-      ? "Download your saved sessions as an image. This keepsake is separate from registration."
-      : "Your plan is empty.";
-
-    if (!active.length) {
-      const p = document.createElement("p");
-      p.textContent = "Select Save on a programme card to add a session here.";
-      list.append(p);
-    }
+      ? shortlist.has("lab") ? "Choose your workshop at registration." : ""
+      : "Save sessions from the programme to see them here.";
     for (const day of [0, 1]) {
       const picks = active.filter((s) => s.day === day);
       if (!picks.length) continue;
@@ -1180,6 +1032,15 @@ export function mountFestival(host, signal) {
           const idx = [...list.querySelectorAll("button")].indexOf(remove);
           toggleSession(item.id);
           refreshPlan();
+          const undo = $("#restorePick");
+          undo.hidden = false;
+          undo.textContent = "Undo removal · " + item.title;
+          undo.onclick = () => {
+            if (!shortlist.has(item.id)) toggleSession(item.id);
+            undo.hidden = true;
+            refreshPlan();
+            $("#editPlan").focus();
+          };
           const next = list.querySelectorAll("button");
           (next[idx] || next[idx - 1] || $("#editPlan")).focus();
         };
@@ -1189,14 +1050,15 @@ export function mountFestival(host, signal) {
     }
     $("#planFeedback").textContent = badges.size
       ? `${badges.size} of 2 arcade stamps earned.`
-      : "Win an arcade game to earn a stamp.";
-    printRoute();
+      : "";
+    if (active.length) printRoute();
   }
   function openRoute() {
+    $("#restorePick").hidden = true;
+    refreshPlan();
     route.showModal();
     route.scrollTop = 0;
-    refreshPlan();
-    if (!reduced.matches && !stopped)
+    if (shortlist.size && !reduced.matches && !stopped)
       art.animate(
         [
           { opacity: 0.5, transform: "translateY(-14px) rotate(-2deg)" },
@@ -1206,6 +1068,13 @@ export function mountFestival(host, signal) {
       );
   }
   $("#footPlan").onclick = $("#myroute").onclick = $("#routeBtn").onclick = openRoute;
+  const requestedPlan = () => {
+    if (location.hash !== "#plan" || route.open) return;
+    history.replaceState(history.state, "", location.pathname + location.search);
+    openRoute();
+  };
+  requestedPlan();
+  listen(window, "branch:plan", requestedPlan);
   $("#closeRoute").onclick = () => route.close();
   route.addEventListener("click", (e) => {
     if (e.target === route) route.close();
@@ -1217,7 +1086,6 @@ export function mountFestival(host, signal) {
   };
   passenger.oninput = () => {
     printRoute();
-    $("#planFeedback").textContent = "Your name stays on this page.";
   };
   $("#exportPlan").onclick = () => {
     if (!shortlist.size) return;
@@ -1257,7 +1125,7 @@ export function mountFestival(host, signal) {
       }
     }
     rect(0, 0, 1080, 1920, white);
-    let logo = $("header img");
+    let logo = $(".festivalMark");
     if (logo.complete && logo.naturalWidth) {
       c.save();
       c.drawImage(logo, 68, 65, 322, (322 * logo.naturalHeight) / logo.naturalWidth);
@@ -1265,8 +1133,8 @@ export function mountFestival(host, signal) {
     } else write("INFINIA 3.0", 68, 103, 45);
     write("IEEE SAHRDAYA", 1012, 101, 30, black, 500, "right", 530, true);
     rect(68, 148, 944, 2, MC.plum);
-    write("Flight plan.", 57, 314, 152, black, 400);
-    write(passenger.value.trim() || "Fellow explorer", 68, 399, 59, violet, 480, "left", 830);
+    write("My plan", 57, 314, 152, black, 400);
+    write(passenger.value.trim() || "16–17 January 2027", 68, 399, 59, violet, 480, "left", 830);
     cross(964, 352, 10, MC.accent);
     const start = 451,
       step = 10;
@@ -1343,18 +1211,13 @@ export function mountFestival(host, signal) {
     let cursor = 1107;
     for (let d = 0; d < 2; d++) {
       const chosen = sessions.filter((item) => item.day === d && shortlist.has(item.id));
+      if (!chosen.length) continue;
       write(`DAY 0${d + 1}`, 68, cursor, 35, violet, 600, "left", 150, true);
-      if (!chosen.length) write("No picks yet", 268, cursor, 38, MC.muted);
       chosen.forEach((item, k) => {
-        const label = item.when.replace("10 AM – 1 PM", "10–1");
         write(item.title, 268, cursor + 64 * k, 41, black, 520, "left", 550);
-        write(label, 1012, cursor + 64 * k, 26, MC.muted, 450, "right", 167, true);
+        if (item.id !== "lab") write(item.when, 1012, cursor + 64 * k, 26, MC.muted, 450, "right", 167, true);
       });
       cursor += Math.max(1, chosen.length) * 64 + 75;
-    }
-    if (!shortlist.size) {
-      write("Your adventure", 68, 1520, 71, MC.accent);
-      write("starts with a pick.", 68, 1599, 71, MC.accent);
     }
     for (let x = 0; x < 1080; x += 29) rect(x, 1660, 17, 3, MC.muted);
     rect(0, 1664, 1080, 256, MC.space);
@@ -1370,91 +1233,14 @@ export function mountFestival(host, signal) {
       cross(x + 32, 1719, 4, col);
       write(label, x + 65, 1731, 28, col, 500, "left", 196, true);
     }
-    write("Souvenir only. Not valid for entry.", 68, 1856, 43, black, 510);
+    write("Not an entry ticket", 68, 1856, 43, black, 510);
     art.setAttribute(
       "aria-label",
-      `INFINIA flight plan. ${shortlist.size} ${shortlist.size === 1 ? "activity" : "activities"}. ${badges.size} arcade stamps. Not valid for entry.`,
+      `INFINIA plan. ${shortlist.size} ${shortlist.size === 1 ? "activity" : "activities"}. ${badges.size} arcade stamps. Not valid for entry.`,
     );
   }
   (() => {
-    const os = $("#os"),
-      ctx = $("#desk").getContext("2d");
-    $("#enlarge").onclick = () => {
-      apply();
-      $("#labpreview").textContent = shortlist.has("1-1")
-        ? "Workshops saved to your plan."
-        : "Choose a track to preview it. Topics and hosts are still to come.";
-      os.showModal();
-      os.scrollTop = 0;
-    };
-    $("#quit").onclick = () => os.close();
-    $("#saveLab").onclick = () => {
-      toggleSession("1-1");
-      $("#labpreview").textContent = shortlist.has("1-1")
-        ? "Workshops saved to your plan."
-        : "Workshops removed from your plan.";
-    };
-    os.addEventListener("click", (e) => {
-      if (
-        (e.target === os && e.clientX < os.getBoundingClientRect().left) ||
-        (e.target === os && e.clientX > os.getBoundingClientRect().right)
-      )
-        os.close();
-    });
-    const ficons = ["▦", "∞", "≋", "◉", "◇", "∿"];
-    function friend(i) {
-      ctx.clearRect(0, 0, 74, 58);
-      spaceman(ctx, 26, 51, 2);
-      ctx.fillStyle = MC.accent;
-      if (i >= 0) {
-        ctx.fillRect(39, 33, 7, 4);
-        ctx.fillRect(43, 29, 3, 5);
-        ctx.fillStyle = MC.violet;
-        ctx.fillRect(43, 13, 10, 4);
-        ctx.fillStyle = MC.highlight;
-        ctx.fillRect(43, 16, 21, 15);
-        ctx.fillStyle = MC.space;
-        ctx.font = `bold 11px ${faceMono}`;
-        ctx.textAlign = "center";
-        ctx.fillText(ficons[i], 53, 27);
-      } else {
-        ctx.fillRect(39, 29, 5, 8);
-        ctx.fillRect(42, 25, 5, 6);
-        ctx.fillStyle = MC.pixel;
-        ctx.fillRect(48, 18, 3, 3);
-      }
-      change($("#desk"));
-    }
-    friend(-1);
-    for (let i = 0; i < 6; i++) {
-      let b = document.createElement("button");
-      b.innerHTML = `<canvas aria-hidden="true" width="32" height="26"></canvas>Track 0${i + 1}`;
-      b.setAttribute("aria-pressed", "false");
-      $(".files").append(b);
-      let x = b.firstChild.getContext("2d");
-      const box = (a, y, w, h, c) => {
-        x.fillStyle = c;
-        x.fillRect(a, y, w, h);
-      };
-      box(1, 4, 30, 21, MC.space);
-      box(2, 2, 12, 6, MC.space);
-      box(3, 3, 10, 4, MC.violet);
-      box(2, 5, 28, 19, MC.accent);
-      box(3, 7, 26, 2, MC.text);
-      box(2, 9, 28, 15, MC.plum);
-      box(3, 10, 25, 12, MC.plum);
-      x.fillStyle = MC.text;
-      x.textAlign = "center";
-      x.font = `bold 12px ${faceMono}`;
-      x.fillText(ficons[i], 16, 20);
-      b.onclick = () => {
-        friend(i);
-        for (const el of $(".files").children) el.setAttribute("aria-pressed", el === b);
-        $("#subject").textContent = `Track 0${i + 1}`;
-        $("#brief").textContent =
-          "The topic and host are still under wraps. Saving adds the whole workshop block to your plan.";
-      };
-    }
+    $("#saveLab").onclick = () => toggleSession("lab");
     function change(el) {
       if (!stopped && !reduced.matches)
         el.animate(
@@ -1510,7 +1296,7 @@ export function mountFestival(host, signal) {
       }
       c.clearRect(0, 0, 48, 44);
       switch (id) {
-        case "0-0": // passes
+        case "crew": // passes
           r(12, 4, 3, 7, V);
           r(30, 4, 3, 7, V);
           for (let i = 0; i < 6; i++) {
@@ -1529,7 +1315,7 @@ export function mountFestival(host, signal) {
           r(23, 29, 7, 1, P);
           r(23, 32, 9, 1, P);
           break;
-        case "0-1": // integrated circuit
+        case "societies": // integrated circuit
           for (let j = 8; j <= 36; j += 4) {
             r(j, 2, 2, 39, V);
             r(3, j - 1, 41, 2, V);
@@ -1545,7 +1331,7 @@ export function mountFestival(host, signal) {
           r(24, 26, 7, 2, V);
           pix(36, 7, 2, F);
           break;
-        case "0-2": // headphones
+        case "stage": // headphones
           disk(23, 22, 18, V);
           disk(23, 22, 15, B);
           r(3, 23, 41, 19, B);
@@ -1560,7 +1346,7 @@ export function mountFestival(host, signal) {
           r(23, 14, 8, 3, V);
           disk(21, 27, 3, A);
           break;
-        case "0-3": // controller
+        case "games": // controller
           r(7, 11, 34, 20, V);
           r(5, 15, 38, 17, A);
           r(3, 21, 42, 13, H);
@@ -1577,7 +1363,7 @@ export function mountFestival(host, signal) {
           pix(37, 18, 2, F);
           r(19, 23, 6, 2, P);
           break;
-        case "1-0": // driver assist
+        case "talks": // driver assist
           r(6, 22, 36, 12, A);
           r(10, 16, 28, 10, V);
           r(14, 11, 20, 8, H);
@@ -1592,7 +1378,7 @@ export function mountFestival(host, signal) {
             r(20 - i * 2, 8 - i * 2, 8 + i * 4, 1, V);
           }
           break;
-        case "1-1": // terminal
+        case "lab": // terminal
           monitor(6, 4, 36, 27);
           for (let k = 0; k < 3; k++) {
             r(14 + k * 3, 11 + k * 2, 3, 2, V);
@@ -1602,7 +1388,7 @@ export function mountFestival(host, signal) {
           r(4, 38, 40, 2, V);
           r(6, 36, 36, 2, H);
           break;
-        case "1-2": // expo bot
+        case "projects": // expo bot
           r(22, 6, 3, 9, V);
           disk(23, 6, 3, A);
           pix(22, 4, 2, F);
@@ -1617,7 +1403,7 @@ export function mountFestival(host, signal) {
           r(15, 33, 18, 3, V);
           r(10, 36, 28, 4, H);
           break;
-        case "1-3": // microphone
+        case "finale": // microphone
           for (let j = 0; j < 19; j++) r(5 + j, 34 - j, 8, 5, j % 4 ? V : A);
           disk(30, 14, 11, P);
           disk(30, 13, 10, A);
@@ -1632,12 +1418,12 @@ export function mountFestival(host, signal) {
       }
     }
     function mountCard(day, n) {
-      const s = sessions[day * 4 + n],
-        [time, title, copy] = days[day][n],
+      const s = sessions.find(entry => entry.id === days[day][n][0]),
+        [,time, title, copy] = days[day][n],
         card = document.createElement("article");
       card.className = "session";
       card.id = "session-" + s.id;
-      card.innerHTML = `<div class="sessionHead"><canvas width="48" height="44" aria-hidden="true"></canvas><div><small>${time.split(" ·")[0]}</small><h3>${title}</h3></div></div><p>${copy}</p><div class="action"><button class="keep" data-id="${s.id}" aria-pressed="false"><svg viewBox="0 0 14 18" width="14" height="18" aria-hidden="true"><path d="M1 1H13V16L7 12L1 16Z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span>Save</span></button><span class="pickLabel">Pip’s pick</span></div>`;
+      card.innerHTML = `<div class="sessionHead"><canvas width="48" height="44" aria-hidden="true"></canvas><div><small>${time}</small><h3>${title}</h3></div></div><p>${copy}</p><div class="action"><button class="keep" data-id="${s.id}" aria-pressed="false"><svg viewBox="0 0 14 18" width="14" height="18" aria-hidden="true"><path d="M1 1H13V16L7 12L1 16Z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span>Save</span></button><span class="pickLabel">Pip’s pick</span></div>`;
       const btn = card.querySelector(".keep");
       btn.setAttribute("aria-label", "Save " + title);
       btn.onclick = () => toggleSession(s.id);
@@ -1652,7 +1438,7 @@ export function mountFestival(host, signal) {
       parent.replaceChildren(...days[i].map((_, n) => mountCard(i, n)));
       apply();
       drawPip();
-      $("#advice").textContent = "Ask Pip to suggest a session.";
+      $("#advice").textContent = "";
       $("#planStatus").textContent = "Day 0" + (i + 1) + ", " + parent.children.length + " sessions.";
       if (!stopped && !reduced.matches)
         Array.from(parent.children).forEach((el, n) =>
@@ -1682,7 +1468,7 @@ export function mountFestival(host, signal) {
       let chosen;
       for (let i = 0; i < 4 && !chosen; i++) {
         const index = order[pickSequence[currentDay]++ % 4];
-        chosen = available.find((s) => s.id === currentDay + "-" + index);
+        chosen = available.find((s) => s.id === days[currentDay][index][0]);
       }
       suggestion = chosen.id;
       for (const el of host.querySelectorAll(".session"))
@@ -1695,64 +1481,16 @@ export function mountFestival(host, signal) {
       if (target.getBoundingClientRect().bottom > innerHeight || target.getBoundingClientRect().top < 0)
         travelTo(target, true);
     };
-    const board = $("#board"),
-      room = $("#room"),
-      msg = $("#moved");
-    let grid = [],
-      moves = 0;
-    function flip(i) {
-      for (let a of [i, i - 3, i + 3, ...(i % 3 !== 2 ? [i + 1] : []), ...(i % 3 ? [i - 1] : [])])
-        if (a >= 0 && a < 9) grid[a] = !grid[a];
-    }
-    function lights() {
-      let allLit = grid.every(Boolean);
-      [...board.children].forEach((el, i) => {
-        el.setAttribute("aria-pressed", String(grid[i]));
-        el.textContent = grid[i] ? "✦" : "·";
-        el.disabled = allLit;
-      });
-      msg.textContent = allLit
-        ? `Room lit in ${moves} moves!`
-        : `${grid.filter(Boolean).length} / 9 lit  ·  ${moves} moves`;
-      if (allLit) {
-        stamp("room");
-        $("#resetboard").textContent = "Play again";
-        $("#resetboard").focus();
-        change(msg);
-      }
-    }
-    for (let i = 0; i < 9; i++) {
-      let b = document.createElement("button");
-      b.setAttribute("aria-label", `Light ${1 + i}`);
-      b.onclick = () => {
-        moves++;
-        flip(i);
-        lights();
-      };
-      board.append(b);
-    }
-    function loadPuzzle() {
-      moves = 0;
-      grid = Array(9).fill(true);
-      [1, 4, 6].forEach(flip);
-      $("#resetboard").textContent = "Reset puzzle";
-      lights();
-    }
-    $("#resetboard").onclick = loadPuzzle;
-    $("#labnight").onclick = () => {
-      loadPuzzle();
-      room.showModal();
-    };
-    $("#leaveboard").onclick = () => room.close();
+    const quiet = () => stopped || reduced.matches;
+    darkRoom({ $, quiet, stamp });
     let mode = 0,
       lit = 0;
     const live = $("#show"),
       show = live.getContext("2d"),
-      bill = $("#headline"),
       stageColors = [
-        [MC.violet, MC.plum, MC.highlight],
-        [MC.highlight, blend(MC.violet, MC.surface, 0.48), MC.accent],
-        [MC.accent, MC.surface, MC.violet],
+        ["#a370fd", "#6c33c8", "#f8deff"],
+        ["#f297cf", "#984bcd", "#ffcf9f"],
+        ["#a6f7ed", "#614bdf", "#edf8ff"],
       ];
     function stage(t) {
       let c = show,
@@ -1807,19 +1545,33 @@ export function mountFestival(host, signal) {
       rect(x - 40, 27, 80, 43, d);
       rect(x - 39, 28, 78, 41, v);
       rect(x - 37, 30, 74, 37, MC.alternate);
-      if (!mode) {
-        for (let i = 0; i < 23; i++) {
-          let h = Math.round(
-            3 + Math.abs(Math.sin(i / 3 + pulse)) * Math.abs(12 * Math.sin(pulse * 1.5 + i)),
-          );
-          rect(146 + 3 * i, 49 - h, 2, h * 2, i % 3 ? v : w);
+      // An illuminated marquee, not a placeholder for an unannounced guest.
+      const bob = Math.round(1.5 * Math.sin(pulse * 2));
+      for (let side of [-1, 1]) {
+        for (let j = 0; j < 5; j++) {
+          const h = 2 + Math.round((1 + Math.sin(j + pulse * 3)) * 4);
+          rect(x + side * (19 + j * 3) - 1, 49 - h, 2, h * 2, j === 2 ? w : v);
+        }
+      }
+      if (mode) {
+        // Pixel speech bubble with a travelling ellipsis.
+        rect(168, 36 + bob, 24, 19, w);
+        rect(165, 39 + bob, 30, 13, w);
+        rect(171, 55 + bob, 8, 3, w);
+        rect(171, 58 + bob, 4, 3, w);
+        for (let i = 0; i < 3; i++) {
+          rect(171 + i * 7, 44 + bob - Math.max(0, Math.sin(pulse * 4 - i)) * 2, 4, 4, d);
         }
       } else {
-        for (let i = 0; i < 5; i++) {
-          let z = Math.floor(9 + 28 * random(i + 6));
-          rect(151, 35 + i * 6, z, 2, i % 2 ? v : w);
+        // Two linked notes, moving in time with the equaliser.
+        rect(173, 39 + bob, 17, 5, w);
+        rect(183, 37 + bob, 7, 3, w);
+        for (let j = 0; j < 2; j++) {
+          const stem = 173 + j * 13, y = 54 + bob - j * 3;
+          rect(stem, 41 + bob, 4, y - 40 - bob, w);
+          rect(stem - 5, y - 1, 9, 6, w);
+          rect(stem - 7, y + 1, 9, 6, w);
         }
-        for (let i = 0; i < 6; i++) rect(199 + Math.sin(i * 1.5 + pulse) * 8, 35 + i * 4, 3, 3, v);
       }
       let jump = Math.max(0, Math.sin(pulse * 2)) * 3;
       spaceman(c, 175, 94 - Math.round(jump), 2, 1);
@@ -1860,161 +1612,11 @@ export function mountFestival(host, signal) {
       }),
     ).observe(live);
     $("#lights").onclick = () => {
-      lit = (lit + 1) % 3;
+      lit = (lit + 1) % stageColors.length;
+      mode = 1 - mode;
       stage(0);
     };
-    choices("#live", (i) => {
-      mode = i;
-      bill.textContent = i ? "How do cars see?" : "Check one, two.";
-      $("#announce").textContent = i
-        ? "Proposed talks: computer vision, intelligent systems and driver assistance. Speaker names to follow."
-        : "Student jams and a closing cultural show are planned. No artist names announced yet.";
-      change(bill);
-      stage(0);
-    });
-    $("#announce").textContent =
-      "Student jams and a closing cultural show are planned. No artist names announced yet.";
-    const field = $("#game"),
-      cab = $(".cab"),
-      play = $("#startgame"),
-      prompt = $("#hint"),
-      lane = $(".lanes"),
-      game = field.getContext("2d"),
-      win = $("#nova");
-    let score = 0,
-      feet = 2,
-      target = 1,
-      drop = 0,
-      f = 0,
-      phase = "ready",
-      lastG = 0,
-      direction = 1;
-    if (badges.has("stars")) win.hidden = false;
-    function drawGame() {
-      let c = game;
-      let r = (x, y, w, h, v) => {
-        c.fillStyle = v;
-        c.fillRect(x, y, w, h);
-      };
-      r(0, 0, 240, 150, MC.space);
-      for (let i = 0; i < 5; i++) {
-        r(i * 48, 0, 47, 150, i % 2 ? MC.alternate : MC.surface);
-        r(i * 48, 133, 47, 17, i === feet ? MC.violet : MC.plum);
-        r(i * 48, 133, 47, 2, i === feet ? MC.accent : MC.violet);
-      }
-      for (let i = 1; i < 58; i++) {
-        let z = random(i * 4);
-        r(
-          Math.floor(random(i) * 240),
-          Math.floor(random(i * 3) * 126),
-          z > 0.88 ? 2 : 1,
-          z > 0.88 ? 2 : 1,
-          MC.violet + "88",
-        );
-      }
-      const star = (x, y, col) => {
-        for (let j = -5; j <= 5; j++) {
-          let k = !j ? 5 : Math.abs(j) < 2 ? 2 : Math.abs(j) < 3 ? 1 : 0;
-          r(x - k, y + j, k * 2 + 1, 1, col);
-        }
-        r(x - 1, y - 1, 3, 3, MC.text);
-      };
-      if (phase === "won") {
-        for (let i = 0; i < 6; i++) star(20 + i * 40, (35 - 12 * Math.sin((Math.PI * i) / 5)) | 0, MC.accent);
-      } else star(24 + 48 * target, 15 + Math.floor(105 * drop), MC.accent);
-      spaceman(c, 24 + feet * 48, 133, 2, direction);
-      for (let k = 0; k < 5; k++) r(22 + k * 48, 141, 5, 2, k === feet ? MC.accent : MC.muted);
-    }
-    function tick(t) {
-      if (phase !== "running" || stopped || reduced.matches) return;
-      if (lastG) drop += Math.min(t - lastG, 70) / (2300 - 120 * score);
-      lastG = t;
-      if (drop > 0.78 && feet === target) hit();
-      else if (drop >= 1) next(false);
-      drawGame();
-      if (phase === "running") f = schedule(tick);
-    }
-    function next(caught) {
-      const prev = target;
-      do {
-        target = Math.floor(Math.random() * 5);
-      } while (target === prev || target === feet);
-      drop = 0;
-      lastG = 0;
-      prompt.textContent = (caught ? "Nice catch! " : "") + "Star in lane " + (target + 1) + " of 5.";
-    }
-    function hit() {
-      score++;
-      $("#score").textContent = score + " / 6";
-      if (score === 6) {
-        phase = "won";
-        stamp("stars");
-        win.hidden = false;
-        win.click();
-        prompt.innerHTML = 'Aurora sky unlocked. <a href="#post">Make your postcard</a>';
-        play.textContent = "Play again";
-        unschedule(f);
-      } else next(true);
-      drawGame();
-    }
-    function move(i) {
-      if (phase !== "running") return;
-      direction = i < feet ? -1 : 1;
-      feet = Math.max(0, Math.min(4, i));
-      if (feet === target && (reduced.matches || stopped || drop > 0.78)) hit();
-      drawGame();
-    }
-    function stopPlay() {
-      if (phase === "running") {
-        phase = "paused";
-        play.textContent = "Resume";
-        prompt.textContent = "Game paused.";
-        unschedule(f);
-      }
-    }
-    play.onclick = () => {
-      if (phase === "running") return stopPlay();
-      if (phase !== "paused") {
-        score = 0;
-        feet = 2;
-        $("#score").textContent = "0 / 6";
-        next(false);
-      }
-      phase = "running";
-      lastG = 0;
-      play.textContent = "Pause";
-      prompt.textContent = "Star in lane " + (target + 1) + " of 5.";
-      drawGame();
-      if (!stopped && !reduced.matches) f = schedule(tick);
-    };
-    $("#minus").onclick = () => move(feet - 1);
-    $("#plus").onclick = () => move(feet + 1);
-    for (let i = 0; i < 5; i++) {
-      let b = document.createElement("button");
-      b.setAttribute("aria-label", "Lane " + (i + 1));
-      b.onclick = () => move(i);
-      lane.append(b);
-    }
-    cab.addEventListener("keydown", (e) => {
-      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-        e.preventDefault();
-        move(feet + (e.key === "ArrowLeft" ? -1 : 1));
-      }
-      if (e.key === "Escape") stopPlay();
-    });
-    track(
-      new IntersectionObserver(([e]) => {
-        if (!e.isIntersecting) stopPlay();
-      }),
-    ).observe(cab);
-    function still() {
-      stopPlay();
-      beat();
-    }
-    listen(document, "visibilitychange", still);
-    listen(reduced, "change", still);
-    $("#motion").addEventListener("click", still);
-    drawGame();
+    starCatch({ $, quiet, spaceman, stamp, unlocked: badges.has("stars"), schedule, unschedule, track, listen, reduced, beat });
   })();
 
   // Interactive skies and collectibles
@@ -2229,11 +1831,6 @@ export function mountFestival(host, signal) {
     bonus.setAttribute("aria-pressed", "false");
     bonus.hidden = finds.size !== 3;
     $(".buttons").append(bonus);
-    bonus.onclick = () => {
-      sky = 4;
-      for (let t of $(".buttons").children) t.setAttribute("aria-pressed", t === bonus);
-      printCard();
-    };
     ["#start", "#arrival", "#end"].forEach((selector, i) => {
       const button = document.createElement("button");
       button.className = "secret";
@@ -2280,7 +1877,7 @@ export function mountFestival(host, signal) {
           after(scenes, 1750);
         }
         if (finds.size === 3) bonus.hidden = false;
-        const words = finds.size === 3 ? "Orbit postcard unlocked" : finds.size + " / 3 stars";
+        const words = finds.size === 3 ? "Orbit postcard unlocked" : finds.size + " of 3 stars";
         status.textContent = words;
         button.dataset.note = words;
         clearTimeout(notice);

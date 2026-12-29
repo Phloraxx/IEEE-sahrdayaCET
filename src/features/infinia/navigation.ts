@@ -2,6 +2,19 @@
 export function festivalNavigation(host: HTMLElement, signal: AbortSignal, quiet: () => boolean) {
   // The server renders day summaries; the canvas and session cards can change
   // their heights on hydration. Re-align a deep link only until the user acts.
+  const links = [...host.querySelectorAll<HTMLAnchorElement>('#start nav a[href^="#"]')];
+  const chapterObserver = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      const link = links.find(a => a.hash === `#${  entry.target.id}`);
+      if (entry.isIntersecting) link?.setAttribute("aria-current", "location");
+      else link?.removeAttribute("aria-current");
+    }
+  }, {threshold: 0.08});
+  for (const link of links) {
+    const target = host.querySelector(link.hash);
+    if (target) chapterObserver.observe(target);
+  }
+  signal.addEventListener("abort", () => chapterObserver.disconnect(), {once:true});
   const fragment = location.hash;
   let pending = fragment ? document.getElementById(fragment.slice(1)) : null;
   if (!pending || !host.contains(pending) || !pending.matches("main > section, main > article, #workshop-archive"))
@@ -44,13 +57,17 @@ export function festivalNavigation(host: HTMLElement, signal: AbortSignal, quiet
     const top = from + target.getBoundingClientRect().top - offset;
     const end = Math.max(0, Math.min(top, document.documentElement.scrollHeight - innerHeight));
     const distance = end - from;
-    const duration = Math.min(1250, 420 + Math.sqrt(Math.abs(distance)) * 10);
+    const duration = Math.min(670, 210 + Math.sqrt(Math.abs(distance)) * 6);
     const start = performance.now();
+    const initialHeight = document.documentElement.scrollHeight;
     function step(now: number) {
       const t = quiet() || Math.abs(distance) < 2 ? 1 : Math.min(1, Math.max(0, (now - start) / duration));
-      // Quintic smoothstep: start and finish with zero velocity and acceleration.
-      const eased = t * t * t * (10 + t * (-15 + 6 * t));
-      window.scrollTo({ top: from + distance * eased, behavior: "instant" });
+      // Cosine easing limits peak velocity on the long flight to the arcade.
+      // Recalculate when lazy content changes how far there is to travel.
+      const eased = .5 - Math.cos(t * Math.PI) / 2;
+      const shifted = document.documentElement.scrollHeight !== initialHeight;
+      const destination = shifted || t === 1 ? window.scrollY + target.getBoundingClientRect().top - offset : end;
+      window.scrollTo({ top: from + (destination - from) * eased, behavior: "instant" });
       if (t < 1) frame = requestAnimationFrame(step);
       else {
         frame = 0;

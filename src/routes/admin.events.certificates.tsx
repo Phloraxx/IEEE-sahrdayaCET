@@ -32,6 +32,8 @@ function deliveryLabel(status: string) {
   if (status === "not_active") return "Not active";
   if (status === "not_queued") return "Not queued";
   if (status === "accepted" || status === "sent") return "Accepted";
+  if (status === "stubbed") return "Simulated";
+  if (status === "pending") return "Queued";
   if (status === "delivered") return "Delivered";
   if (["failed", "bounced", "suppressed", "complained"].includes(status)) return "Delivery issue";
   return status ? status.replace(/_/g, " ") : "Pending";
@@ -104,12 +106,12 @@ export default function AdminCertificates() {
       <div className="title-line">
         <div>
           <h1>Certificate Registry</h1>
-          <small>
-            {result.total} matching credentials · {result.summary.active} active · {result.summary.accepted}{" "}
-            accepted
+          <small role="status">
+            {result.total} {result.total === 1 ? "credential" : "credentials"} · {result.summary.active}{" "}
+            active
           </small>
         </div>
-        {filters.event && result.events.some(item => item.id === filters.event) && (
+        {filters.event && result.events.some((item) => item.id === filters.event) && (
           <Link className="lead" to={`/admin/events/${filters.event}?tab=certificates`}>
             Event certificates <ExternalLink size={15} />
           </Link>
@@ -119,27 +121,32 @@ export default function AdminCertificates() {
           Export CSV
         </a>
       </div>
-      <div className="tabs">
-        <button
-          aria-current={(filters.delivery || "all") === "all" ? "page" : undefined}
-          onClick={() => update({ delivery: "all", page: 1 })}
-        >
-          All deliveries
-        </button>
-        <button
-          aria-current={(filters.delivery || "all") === "failed" ? "page" : undefined}
-          onClick={() => update({ delivery: "failed", page: 1 })}
-        >
-          Delivery issues ({result.summary.failed})
-        </button>
-        <button
-          aria-current={(filters.delivery || "all") === "missing_email" ? "page" : undefined}
-          onClick={() => update({ delivery: "missing_email", page: 1 })}
-        >
-          Missing email ({result.summary.missingEmail})
-        </button>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Delivery filters">
+        {(
+          [
+            ["all", "All deliveries", result.summary.total],
+            ["accepted", "Accepted", result.summary.accepted],
+            ["failed", "Delivery issues", result.summary.failed],
+            ["missing_email", "Missing email", result.summary.missingEmail],
+          ] as const
+        ).map(([value, label, count]) => (
+          <Button
+            variant="outline"
+            key={value}
+            aria-pressed={(filters.delivery || "all") === value}
+            className="h-auto flex-col items-start gap-2 rounded-xl px-4 py-3 text-left aria-pressed:border-primary aria-pressed:bg-primary/5"
+            onClick={() => update({ delivery: value, page: 1 })}
+          >
+            <span className="text-xs font-medium">{label}</span>
+            <strong
+              className={`text-2xl tracking-tight tabular-nums ${count > 0 && value === "failed" ? "text-destructive" : count > 0 && value === "accepted" ? "text-emerald-700 dark:text-emerald-400" : ""}`}
+            >
+              {count}
+            </strong>
+          </Button>
+        ))}
       </div>
-      <div className="filters">
+      <div className="grid min-w-0 grid-cols-2 gap-2 rounded-2xl border border-border bg-card p-3 md:grid-cols-4 lg:grid-cols-6 [&>button]:w-full [&>button]:min-w-0 [&>button]:h-11 [&>button>span]:truncate [&>:first-child]:col-span-2">
         <SearchField
           label="Search certificates"
           value={query}
@@ -187,7 +194,10 @@ export default function AdminCertificates() {
             <SelectItem value="speaker">Speaker</SelectItem>
           </SelectContent>
         </Select>
-        <Select value={filters.delivery || "all"} onValueChange={(value) => update({ delivery: value, page: 1 })}>
+        <Select
+          value={filters.delivery || "all"}
+          onValueChange={(value) => update({ delivery: value, page: 1 })}
+        >
           <SelectTrigger aria-label="Filter by delivery state">
             <SelectValue />
           </SelectTrigger>
@@ -196,18 +206,35 @@ export default function AdminCertificates() {
             <SelectItem value="not_queued">Not queued</SelectItem>
             <SelectItem value="missing_email">Missing email</SelectItem>
             <SelectItem value="accepted">Accepted</SelectItem>
+            <SelectItem value="pending">Queued</SelectItem>
+            <SelectItem value="sending">Sending</SelectItem>
+            <SelectItem value="not_active">Not active</SelectItem>
+            <SelectItem value="stubbed">Simulated</SelectItem>
             <SelectItem value="failed">Failed</SelectItem>
           </SelectContent>
         </Select>
       </div>
 
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-xs text-muted-foreground">Accepted means the mail server received the message.</p>
+        {exportParams.size > 0 && (
+          <Button
+            variant="link"
+            onClick={() => {
+              setQuery("");
+              searchLater("");
+              setSearchParams({});
+            }}
+          >
+            Clear filters
+          </Button>
+        )}
+      </div>
       {result.certificates.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-card/50 px-6 py-16 text-center">
           <Award className="h-8 w-8 text-muted-foreground/40" />
           <p className="text-sm font-medium">No certificates match these filters</p>
-          <p className="text-xs text-muted-foreground">
-            Try a different event, state, type, delivery filter or search.
-          </p>
+          <p className="text-xs text-muted-foreground">Try a different search or clear your filters.</p>
         </div>
       ) : (
         <>
@@ -231,7 +258,7 @@ export default function AdminCertificates() {
                       <td className="px-4 py-3">
                         <p className="font-medium">{row.recipientName}</p>
                         <p className="mt-0.5 text-xs text-muted-foreground">
-                          {row.recipientEmail || "No email snapshot"}
+                          {row.recipientEmail || "No email"}
                         </p>
                       </td>
                       <td className="px-4 py-3">
@@ -288,8 +315,13 @@ export default function AdminCertificates() {
               <article key={row.id} className="rounded-2xl border border-border bg-card p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="truncate font-medium">{row.recipientName}</p>
-                    <p className="mt-1 break-all font-mono text-xs text-muted-foreground">{row.credentialId}</p>
+                    <p className="break-words font-medium">{row.recipientName}</p>
+                    <p className="mt-1 break-all text-xs text-muted-foreground">
+                      {row.recipientEmail || "No email"}
+                    </p>
+                    <p className="mt-1 break-all font-mono text-xs text-muted-foreground">
+                      {row.credentialId}
+                    </p>
                   </div>
                   <span
                     className={`shrink-0 rounded-full border px-2 py-1 text-[9px] font-semibold uppercase tracking-wider ${statusClasses(row.status)}`}

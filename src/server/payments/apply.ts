@@ -1,3 +1,4 @@
+import {pollingMode,referenceFor} from "./polling";
 /**
  * Apply a provider state to a registration and its payment ledger.
  *
@@ -67,6 +68,7 @@ function updateProviderData(
 		paymentId: payment.id,
 		providerStatus: payment.status,
 		requestedAmountPaise: payment.requestedAmountPaise,
+		charges: (current.paymentId === payment.id ? current.charges : undefined) ?? payment.charges,
 		payableAmountPaise: payment.payableAmountPaise,
 		payableAmount: payment.payableAmount,
 		paidAt: payment.paidAt || current.paidAt || "",
@@ -242,10 +244,15 @@ export async function applyProviderPaymentToRegistration(input: {
 			return { action: "", reason: "amount_not_payable" };
 		}
 
+		// A different valid adjustment still belongs to a different checkout.
+		if (livePaymentId && Number(live.payableAmountPaise) > 0 &&
+			Number(live.payableAmountPaise) !== input.payment.payableAmountPaise) {
+			return { action: "error", error: "PayGate payable amount differs from the saved checkout" };
+		}
 		if (input.revalidate !== false) {
 			const validated = validateProviderPayment(input.payment, finalPaise / 100, {
 				paymentId: input.payment.id,
-				externalId: registration.event_id,
+				externalId: pollingMode()?referenceFor(deploymentNamespace(),registration.id):registration.event_id,
 				registrationId: registration.id,
 				environment: deploymentNamespace(),
 			});

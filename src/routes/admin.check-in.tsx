@@ -1,7 +1,7 @@
 import { Roster } from "@/features/admin/roster";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { attendanceDesk } from "@/server/attendance/desk";
-import { useLoaderData, useSearchParams } from "react-router";
+import { Link, useLoaderData, useSearchParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Camera,
@@ -67,7 +67,9 @@ type FeedbackKind =
   | "unknown"
   | "error";
 interface ScanFeedback {
+  verifyFor?: string;
   kind: FeedbackKind;
+  decision?: "Recorded" | "Retry confirmed" | "Correction saved";
   title: string;
   message: string;
   /** What the operator should do next — admission is never implied without a success result. */
@@ -188,7 +190,7 @@ function feedbackFromError(error: unknown): ScanFeedback {
       recovery: "This person is already in. Do not record them again — direct them in and move to the next ticket.",
     };
   }
-  if (parsed.code === "WRONG_EVENT" || parsed.code === "WRONG_SESSION") {
+  if (parsed.code === "WRONG_WORKSHOP" || parsed.code === "WRONG_EVENT" || parsed.code === "WRONG_SESSION") {
     return {
       kind: "wrong",
       title: "Wrong event or session",
@@ -382,7 +384,7 @@ export default function AdminCheckIn() {
   }, [queryClient, selectedSession?.id]);
 
   const submitTicket = useCallback(
-    async (value: string, camera = false) => {
+    async (value: string, camera = false, memberProof?: string) => {
       const id = ticketIdFromScan(value) || value.trim();
       if (!id || busyRef.current) return;
       if (!selectedEvent) {
@@ -419,6 +421,7 @@ export default function AdminCheckIn() {
       try {
         if (selectedEvent.mode === "sessions" && selectedSession) {
           const result = await recordSessionAttendance({
+            memberProof,
             ticketId: id,
             eventId: selectedEvent.id,
             sessionId: selectedSession.id,
@@ -427,6 +430,7 @@ export default function AdminCheckIn() {
           });
           const next: ScanFeedback = {
             kind: result.replayed ? "duplicate" : "success",
+            decision: result.replayed ? "Retry confirmed" : "Recorded",
             title:
               result.registration.userName ||
               (result.replayed ? "Already recorded" : "Attendance recorded"),
@@ -447,6 +451,7 @@ export default function AdminCheckIn() {
           const registration = result.registration;
           const next: ScanFeedback = {
             kind: "success",
+            decision: "Recorded",
             title: registration?.userName || "Checked in",
             message: "Attendance recorded",
             ticketId: registration?.ticketId,
@@ -460,6 +465,11 @@ export default function AdminCheckIn() {
         refreshAttendance();
       } catch (error) {
         if (camera) stopScanner();
+        const parsed = attendanceRequestError(error);
+        if (parsed.code === "MEMBER_PROOF_REQUIRED") {
+          setFeedback({kind:"review", title:"Verify IEEE membership",message:parsed.message, ticketId:id,verifyFor:selectedSession?.id});
+          return;
+        }
         const next = feedbackFromError(error);
         setFeedback(next);
         operatorFeedback(
@@ -470,7 +480,7 @@ export default function AdminCheckIn() {
       } finally {
         busyRef.current = false;
         setSubmitting(false);
-        if (!camera)
+        if (!camera && !memberProof)
           window.requestAnimationFrame(() => {
             ticketInputRef.current?.focus();
             ticketInputRef.current?.select();
@@ -632,6 +642,7 @@ export default function AdminCheckIn() {
       refreshAttendance();
       setFeedback({
         kind: "success",
+        decision: "Correction saved",
         title: result.present ? "Attendance restored" : "Attendance corrected",
         message: "The correction was appended to the attendance history.",
       });
@@ -740,6 +751,14 @@ export default function AdminCheckIn() {
           </p>
         </div>
       </div>
+      <details className="rounded-xl border p-3 text-sm">
+        <summary className="cursor-pointer font-semibold">Gate checklist and connection problems</summary>
+        <ol className="mt-2 list-decimal space-y-2 pl-5">
+          <li>Verify the event and session before scanning. If the camera is unavailable, enter the ticket ID manually.</li>
+          <li>Only a recorded check-in confirms entry. A repeat ticket is not another admission. Check recent attendance before correcting a mistake.</li>
+          <li>If the connection drops, stop parallel lanes and refer attendees to the lead desk. Reconcile the last scan on reconnect. Offline checks cannot detect duplicates on other devices.</li>
+        </ol>
+      </details>
       {!isOnline && (
         <span role="status" className="font-semibold text-danger">
           Offline — scans are not queued
@@ -832,7 +851,7 @@ export default function AdminCheckIn() {
                           disabled={!session.attendanceEnabled}
                         >
                           {session.title}
-                          {session.checkInEnabled ? "" : " · scanner paused"}
+                          {session.attendanceEnabled && session.checkInEnabled ? "" : " · scanner paused"}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -861,11 +880,8 @@ export default function AdminCheckIn() {
             (!selectedSession.attendanceEnabled ||
               !selectedSession.checkInEnabled) && (
               <div className="rounded-xl border border-warning/30 bg-warning/5 px-4 py-3 text-sm text-muted-foreground">
-                Scanner check-in is paused for{" "}
-                <strong className="text-foreground">
-                  {selectedSession.title}
-                </strong>
-                .
+                {selectedSession.attendanceEnabled?"Scanning":"Attendance"} is off for <strong className="text-foreground">{selectedSession.title}</strong>.{" "}
+                {canCorrect && selectedEvent && <Link className="font-semibold underline" to={selectedEvent.festival?"/admin/infinia":`/admin/events/${selectedEvent.id}?tab=attendance`}>{selectedEvent.festival?"Manage workshop scanners":"Manage attendance"}</Link>}
               </div>
             )}
 
@@ -888,6 +904,7 @@ export default function AdminCheckIn() {
                   <CardContent className="flex items-start gap-3 p-5">
                     {feedbackIcon}
                     <div className="min-w-0 flex-1">
+                      <p className="mb-2 font-mono text-xs font-bold uppercase tracking-widest">{feedback.decision ?? (feedback.kind === "review" ? "Not yet recorded" : feedback.kind === "duplicate" ? "Stop · Already present" : "Hold · Verify before entry")}</p>
                       <p className="text-2xl font-semibold">{feedback.title}</p>
                       <p className="mt-1 text-base font-semibold">
                         {feedback.message}
@@ -896,6 +913,15 @@ export default function AdminCheckIn() {
                         <p className="mt-1 text-sm text-foreground/80">
                           {feedback.recovery}
                         </p>
+                      )}
+                      {feedback.verifyFor && feedback.verifyFor === selectedSession?.id && feedback.ticketId === ticketId && (
+                        <form className="mt-3 grid max-w-sm gap-2 animate-in fade-in slide-in-from-bottom-1 motion-reduce:animate-none" onSubmit={e=>{
+                          e.preventDefault();
+                          void submitTicket(ticketId,false,String(new FormData(e.currentTarget).get("proof")));
+                        }}>
+                          <Input aria-label="IEEE number on current card" placeholder="Number on current card" name="proof" autoComplete="off" inputMode="numeric" pattern="[0-9]{8,9}" maxLength={9} required />
+                          <Button type="submit" disabled={submitting}>Card and ID match · Admit</Button>
+                        </form>
                       )}
                       {feedback.ticketId && (
                         <p className="mt-2 font-mono text-xs text-muted-foreground">

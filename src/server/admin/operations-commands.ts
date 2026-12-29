@@ -3,6 +3,7 @@
  * dispatched (`applyRegistrationAction`) inside one audited transaction.
  */
 
+import { getEdition, readyTrack, tracks } from "@/server/festival/edition.server";
 import { query, withTransaction } from "@/lib/db.server";
 import { parseJsonObject } from "@/lib/json";
 import { audit } from "@/server/audit";
@@ -35,7 +36,8 @@ import {
 	updateRefundAttempt,
 	withdrawRefund,
 } from "@/server/payments/refunds";
-import { findLedgerForRegistration } from "@/server/payments/ledger";
+import { paymentConfirmationDisposition } from "@/server/payments/guard";
+import { manualQuote, offlinePayment } from "@/lib/offline-payment";
 import { eventHasSessions } from "@/server/attendance/service";
 import { enqueueForRegistration } from "@/server/notifications/outbox";
 import {
@@ -54,6 +56,7 @@ import {
 const ACTION_CAPABILITY: Record<RegistrationAdminAction, Capability> = {
 	"check-in": "checkin.manage",
 	cancel: "registrations.manage",
+	"cancel-paid": "registrations.manage",
 	"confirm-payment": "finance.manage",
 	restore: "registrations.manage",
 	"approve-review-refund": "finance.manage",
@@ -69,6 +72,7 @@ export interface RegistrationCommandInput {
 	action?: unknown;
 	note?: unknown;
 	reference?: unknown;
+	orderId?: unknown;
 	amountPaise?: unknown;
 	expectedRefundedPaise?: unknown;
 	expectedRefundId?: unknown;
@@ -87,7 +91,11 @@ export async function runRegistrationCommand(
 	const context = { id: event.id, societyId: event.society_id };
 
 	const action = str(input.action).trim() as RegistrationAdminAction;
-	const note = str(input.note).trim();
+	const note =
+		str(input.note).trim() ||
+		(actor.role === "admin" && action === "restore" ? "Restored by administrator" : "");
+	if (action === "cancel-paid" && actor.role !== "admin")
+		fail(403, "FORBIDDEN", "Only a branch admin can cancel a paid pass.");
 	const capacityOverride = input.capacityOverride === true;
 
 	// Unknown action: reject before consulting capabilities, so a typo is a 400
@@ -148,7 +156,7 @@ export async function runRegistrationCommand(
 			assignments: liveAssignments, reg, regStatus, payStatus, data, now, input,
 		});
 		if (commandSettled) return;
-		if (action === "cancel" || action === "restore" || action === "mark-refunded") {
+		if (action === "cancel" || action === "cancel-paid" || action === "restore" || action === "mark-refunded") {
 			await reconcileEventWaitlist(event.id, now);
 		}
 
@@ -173,6 +181,16 @@ export async function runRegistrationCommand(
 		if ((action === "confirm-payment" || action === "restore") &&
 		    str(settled.rows[0]?.registration_status) === "confirmed") {
 			await enqueueForRegistration(registrationId);
+			if (action === "restore") {
+				// Never revive a delivered, in-flight or bounced message. Only a ticket
+				// suppressed by cancellation gets another delivery attempt.
+				await query(`UPDATE notification_outbox SET status='pending', attempts=0,
+				             last_error='', next_attempt_at=?, updated_at=?,
+				             recipient=(SELECT user_email FROM registrations WHERE id=?)
+				             WHERE registration_id=? AND kind='ticket' AND status='failed'
+				               AND coalesce(sent_at,'')='' AND last_error LIKE 'NOTIFICATION_NO_LONGER_ELIGIBLE:%'`,
+					[now, now, registrationId, registrationId]);
+			}
 		}
 	});
 
@@ -182,7 +200,7 @@ export async function runRegistrationCommand(
 	const snapshot = registrationSnapshot(row);
 	const canViewFinance = hasEventCapability(actor, "finance.manage", context, assignments) ||
 		hasEventCapability(actor, "finance.view", context, assignments);
-	if (snapshot && !canViewFinance) snapshot.activeRefund = null;
+	if (snapshot && !canViewFinance) { snapshot.activeRefund = null; snapshot.manualQuote = null; snapshot.manualConfirmation = null; }
 	return { registration: snapshot };
 }
 
@@ -216,6 +234,51 @@ async function applyCheckIn(ctx: RegistrationCommandContext): Promise<boolean> {
 	return false;
 }
 
+// Only the pass changes. A captured payment stays on the ledger until a separate refund.
+async function applyCancelPaid(ctx: RegistrationCommandContext): Promise<boolean> {
+	const { reg, actor, registrationId, event, now, data, regStatus, payStatus } = ctx;
+	if (regStatus !== "confirmed" || payStatus !== "paid")
+		fail(409, "STATUS_CHANGED", "Reopen the registration to see its current status.");
+	if (
+		data.manualReview ||
+		reg.active_refund ||
+		num(reg.refunded_paise) > 0 ||
+		(
+			await query(
+				"SELECT 1 FROM registration_cancellation_requests WHERE registration_id=? AND status IN ('open','accepted')",
+				[registrationId],
+			)
+		).rows.length
+	)
+		fail(409, "REFUND_REVIEW", "Resolve the existing payment or refund review first.");
+	if (
+		num(reg.checked_in) ||
+		(await query("SELECT 1 FROM attendance_records WHERE registration_id=? LIMIT 1", [registrationId])).rows
+			.length ||
+		(
+			await query(
+				"SELECT 1 FROM events WHERE id=? AND (is_deleted=1 OR status IN ('completed','archived','cancelled') OR attendance_qualification_locked=1)",
+				[event.id],
+			)
+		).rows.length
+	)
+		fail(409, "ATTENDANCE_LOCKED", "A checked-in pass or closed event cannot be cancelled here.");
+	if (
+		(
+			await query(
+				"SELECT 1 FROM notification_outbox WHERE registration_id=? AND kind='ticket' AND status='sending'",
+				[registrationId],
+			)
+		).rows.length
+	)
+		fail(409, "SENDING", "Ticket email is being sent. Retry shortly.");
+	data.adminCancellation = { cancelledAt: now, cancelledBy: actor.id, refund: false };
+	await query(
+		`UPDATE registrations SET registration_status='cancelled', payment_data=?,updated_at=? WHERE id=?`,
+		[JSON.stringify(data), now, registrationId],
+	);
+	return false;
+}
 async function applyCancelRegistration(ctx: RegistrationCommandContext): Promise<boolean> {
 	const { actor, note, now, reg, regStatus, registrationId } = ctx;
 	if (regStatus !== "cancelled") {
@@ -247,59 +310,57 @@ async function applyConfirmPayment(ctx: RegistrationCommandContext): Promise<boo
 		if (regStatus !== "pending" || payStatus !== "pending" || num(reg.amount) <= 0) {
 			fail(409, "PAYMENT_NOT_PENDING", "This registration is not awaiting payment");
 		}
-		const existing = await findLedgerForRegistration(registrationId);
-		if (existing && existing.status !== "cancelled" && existing.final_fee_paise > 0) {
-			// A provider-backed row must be reconciled, never overwritten by hand.
-			const providerRow = await query<{ provider: string; provider_order_id: string | null }>(
-				`SELECT provider, provider_order_id FROM payments WHERE registration_id = ? ORDER BY created_at DESC LIMIT 1`,
-				[registrationId],
-			);
-			const provider = providerRow.rows[0];
-			if (provider && provider.provider !== "manual" && provider.provider_order_id) {
-				fail(
-					409,
-					"PROVIDER_PAYMENT_EXISTS",
-					"A provider-backed payment already exists. Reconcile or resolve that online payment instead of manually confirming it.",
-				);
-			}
+		const quote = manualQuote(reg, data);
+		if (!quote || quote.orderId !== str(input.orderId) ||
+			(!offlinePayment({ ...data, registrationSource: reg.registration_source }) && Number(input.amountPaise) !== quote.amountPaise)) {
+			fail(409, "CHECKOUT_CHANGED", "Payment details changed. Refresh and verify the exact amount again.");
 		}
-		if (data.provider === "paygate" && data.paymentId) {
-			fail(
-				409,
-				"PAYGATE_PAYMENT_EXISTS",
-				"A PayGate payment session already exists. Reconcile or resolve that online payment instead of manually confirming it.",
-			);
-		}
-
+		const disposition = await paymentConfirmationDisposition({id: registrationId, event_id: event.id, registration_status: regStatus});
+		if (disposition.blocked) fail(409, "EVENT_FINAL", disposition.reason);
+		const reference = str(input.reference).trim();
+		if (!reference || reference.length > 100 || reference.includes("\n") || reference.includes("\r")) fail(400, "REFERENCE_REQUIRED", "Enter the payment reference or receipt number.");
+		if ((await query(`SELECT 1 FROM registrations WHERE id <> ? AND payment_status = 'paid'
+			AND lower(trim(json_extract(CASE WHEN json_valid(payment_data) THEN payment_data END, '$.manualConfirmation.reference'))) = lower(?) LIMIT 1`,
+			[registrationId, reference])).rows.length) fail(409, "REFERENCE_USED", "This reference is already recorded on another payment.");
+		const { orderId, amountPaise } = quote;
 		const finalPaise = num(reg.final_fee_paise) || num(reg.amount) * 100;
 		const basePaise = num(reg.base_fee_paise) || finalPaise;
-		const discountPaiseValue = num(reg.discount_paise);
-
-		await query(
-			`INSERT INTO payments
-			   (id, registration_id, event_id, provider, receipt, status, base_fee_paise,
-			    discount_paise, final_fee_paise, collected_paise, refunded_paise, currency,
-			    payment_method, confirmation_source, captured_at, last_synced_at, manual_review,
-			    created_at, updated_at)
-			 VALUES (?,?,?,'manual',?,'captured',?,?,?,?,0,'INR',?,'admin',?,?,0,?,?)`,
-			[
-				crypto.randomUUID(), registrationId, event.id,
-				`manual_${registrationId}_${Date.now()}`.slice(0, 120),
-				basePaise, discountPaiseValue, finalPaise, finalPaise,
-				str(input.method || "offline").trim().slice(0, 80), now, now, now, now,
-			],
-		);
-
-		data.provider = "manual";
+		const method = orderId ? "upi" : "offline";
+		// Keep the bank order identity for late callbacks. Admin is the source of
+		// confirmation, not a second capture alongside the original UPI order.
+		const existing = (await query<{id:string; registration_id:string; status:string; provider_order_id:string; manual_review:number; collected_paise:number}>(
+			`SELECT * FROM payments WHERE (registration_id = ? AND status <> 'cancelled') OR (provider = 'paygate' AND provider_order_id = ?)`,
+			[registrationId, orderId || null])).rows;
+		if (existing.length) {
+			const row = existing[0]!;
+			if (existing.length !== 1 || !orderId || row.registration_id !== registrationId || row.provider_order_id !== orderId ||
+				row.manual_review || row.collected_paise || !["created", "pending"].includes(row.status)) {
+				fail(409, "LEDGER_CHANGED", "This payment needs finance review. Refresh before continuing.");
+			}
+			await query(`UPDATE payments SET status='captured', collected_paise=?, confirmation_source='admin', payment_method='upi',
+				captured_at=?, last_synced_at=?, updated_at=? WHERE id=?`, [amountPaise, now, now, now, row.id]);
+		} else {
+			await query(`INSERT INTO payments
+				(id,registration_id,event_id,provider,provider_order_id,receipt,status,base_fee_paise,discount_paise,final_fee_paise,
+				 collected_paise,refunded_paise,currency,payment_method,confirmation_source,captured_at,last_synced_at,manual_review,created_at,updated_at)
+				VALUES (?,?,?,?,?,?,'captured',?,?,?,?,0,'INR',?,'admin',?,?,0,?,?)`,
+				[crypto.randomUUID(), registrationId, event.id, orderId ? "paygate" : "manual", orderId || null,
+				`manual_${registrationId}_${Date.now()}`.slice(0,120), basePaise, num(reg.discount_paise), finalPaise, amountPaise, method, now, now, now, now]);
+		}
+		if (!orderId) data.provider = "manual";
+		data.paymentMethod = method;
 		data.providerStatus = "manual_paid";
+		data.paidAt = now;
+		data.payableAmountPaise = amountPaise;
+		data.payableAmount = (amountPaise / 100).toFixed(2);
 		data.manualConfirmation = {
 			confirmedAt: now,
 			confirmedBy: actor.id,
 			source: "admin",
-			reference: str(input.reference).trim(),
+			reference, amountPaise, method,
 			note,
 		};
-		if (!data.paidAt) data.paidAt = now;
+
 
 		await query(
 			`UPDATE registrations
@@ -326,13 +387,45 @@ async function applyRestoreRegistration(ctx: RegistrationCommandContext): Promis
 
 	const nowMs = Date.now();
 	const restoreUserId = str(reg.user_id);
+	if (
+		reg.active_refund ||
+		num(reg.refunded_paise) > 0 ||
+		(
+			await query(
+				"SELECT 1 FROM registration_cancellation_requests WHERE registration_id=? AND status IN ('open','accepted')",
+				[registrationId],
+			)
+		).rows.length
+	)
+		fail(409, "REFUND_REVIEW", "Check the existing refund before restoring.");
+	if (
+		(
+			await query(
+				`SELECT 1 FROM registrations WHERE event_id=? AND id<>? AND registration_status<>'cancelled' AND ((user_id IS NOT NULL AND user_id=?) OR (lower(trim(user_email))=lower(trim(?)) AND trim(user_email)<>'') OR (ieee_member_id=? AND ieee_member_id<>'')) LIMIT 1`,
+				[event.id, registrationId, restoreUserId, str(reg.user_email), str(reg.ieee_member_id)],
+			)
+		).rows.length
+	)
+		fail(409, "DUPLICATE", "An active registration already exists for this attendee.");
+	const edition = await getEdition(event.id);
+	if (edition?.selection === "required") {
+		const assignment = (
+			await query<{ session_id: string }>(
+				"SELECT session_id FROM festival_assignments WHERE registration_id=?",
+				[registrationId],
+			)
+		).rows[0];
+		const t = (await tracks(edition.id)).find((t) => t.session_id === assignment?.session_id);
+		if (!t || !readyTrack(t) || t.used >= t.capacity || Date.parse(t.ends_at) <= nowMs)
+			fail(409, "WORKSHOP_UNAVAILABLE", "The original workshop is full or unavailable.");
+	}
 	const capacity = await reserveEventCapacity(
 		event.id,
 		num(row.max_capacity),
 		restoreUserId || null,
 		nowMs,
 		new Date(nowMs).toISOString(),
-		capacityOverride,
+		edition ? false : capacityOverride,
 	);
 	if (!capacity.available) {
 		fail(409, "EVENT_FULL", "Event is full. Use an explicit capacity override to restore this attendee.");
@@ -468,8 +561,8 @@ async function applyReopenManualPayment(ctx: RegistrationCommandContext): Promis
 		fail(409, "REFUND_IN_PROGRESS", "A payment with an approved refund cannot be reopened");
 	}
 	const providerStatus = str(data.providerStatus);
-	if (providerStatus === "paid" || providerStatus === "captured") {
-		fail(409, "PROVIDER_ALREADY_PAID", "Provider reports this payment as paid; use refund/review actions instead");
+	if (data.paymentId || providerStatus === "paid" || providerStatus === "captured") {
+		fail(409, "PROVIDER_ALREADY_PAID", "Use refund or review actions for a verified UPI order.");
 	}
 	const previous = data.manualConfirmation;
 	data.manualConfirmationReversal = {
@@ -479,6 +572,7 @@ async function applyReopenManualPayment(ctx: RegistrationCommandContext): Promis
 		previous,
 	};
 	delete data.manualConfirmation;
+	data.providerStatus = "manual_pending";
 	await query(
 		`UPDATE payments SET status = 'cancelled', collected_paise = 0, manual_review = 0, updated_at = ?
 		  WHERE registration_id = ? AND provider = 'manual' AND status != 'cancelled'`,
@@ -508,6 +602,7 @@ async function applyRegistrationAction(ctx: RegistrationCommandContext): Promise
 	switch (ctx.action) {
 		case "check-in": return applyCheckIn(ctx);
 		case "cancel": return applyCancelRegistration(ctx);
+        case "cancel-paid": return applyCancelPaid(ctx);
 		case "confirm-payment": return applyConfirmPayment(ctx);
 		case "restore": return applyRestoreRegistration(ctx);
 		case "approve-review-refund": return applyApproveReviewRefund(ctx);

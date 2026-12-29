@@ -130,13 +130,13 @@ const galleryPhotos = [
   {
     src: "/media/sustainx/sustainx-03.webp",
     alt: "Student team presenting a sustainability idea",
-    eyebrow: "Pitch / 01",
+    eyebrow: "Pitch 01",
     caption: "A local problem becomes a proposition in front of the room.",
   },
   {
     src: "/media/sustainx/sustainx-04.webp",
     alt: "Student team presenting an energy project",
-    eyebrow: "Pitch / 02",
+    eyebrow: "Pitch 02",
     caption: "Concepts are explained, challenged and made more concrete in public.",
   },
   {
@@ -282,7 +282,7 @@ function LivePhotos() {
 
         <div className="mt-10 lg:hidden">
           <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-[0.18em] text-black/58" aria-hidden="true">
-            <span>Swipe the photos →</span><span>01 / 03</span>
+            <span>Swipe the photos →</span><span>1 of 3</span>
           </div>
           <div className="event-filter-scroll -mx-5 mt-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-5 sm:-mx-8 sm:px-8">
             {livePhotos.map((poster, index) => (
@@ -362,7 +362,7 @@ function LivePhotos() {
               <img src={livePhotos[selected]!.src} alt={livePhotos[selected]!.alt} className="max-h-[82svh] max-w-full object-contain" />
               <figcaption className="mt-4 flex w-full items-center justify-between gap-4 text-[10px] font-bold uppercase tracking-[0.18em] text-white/62">
                 <span><span className="text-[#8ce0d8]">{String(selected + 1).padStart(2, "0")} /</span> {livePhotos[selected]!.label}</span>
-                <span>{String(selected + 1).padStart(2, "0")} / {String(livePhotos.length).padStart(2, "0")}</span>
+                <span>{String(selected + 1).padStart(2, "0")} of {String(livePhotos.length).padStart(2, "0")}</span>
               </figcaption>
             </motion.figure>
           </div>
@@ -543,7 +543,7 @@ function EventGallery() {
                 <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#8ce0d8]">{galleryPhotos[selected]!.eyebrow}</p>
                 <p className="mt-1 text-sm leading-6 text-white/64">{galleryPhotos[selected]!.caption}</p>
               </div>
-              <span className="text-xs font-bold tabular-nums text-white/65">{String(selected + 1).padStart(2, "0")} / {String(galleryPhotos.length).padStart(2, "0")}</span>
+              <span className="text-xs font-bold tabular-nums text-white/65">{String(selected + 1).padStart(2, "0")} of {String(galleryPhotos.length).padStart(2, "0")}</span>
             </figcaption>
           </motion.figure>
         </motion.div>
@@ -557,7 +557,7 @@ function EventGallery() {
       <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
         <div className="grid gap-8 border-b border-black/14 pb-8 lg:grid-cols-12 lg:items-end">
           <div className="lg:col-span-8">
-            <p className="text-[10px] font-bold uppercase tracking-[0.27em] text-[#1f6f6e]">Inside SustainX / 20.08.26</p>
+            <p className="text-[10px] font-bold uppercase tracking-[0.27em] text-[#1f6f6e]">20 August 2026</p>
             <MaskedHeading className="mt-4">
               <h2 id="sustainx-gallery-title" className="max-w-5xl text-[clamp(3rem,7.3vw,7.4rem)] font-semibold leading-[0.84] tracking-[-0.072em]">
                 The event,<br />not the poster.
@@ -570,7 +570,7 @@ function EventGallery() {
         </div>
 
         <div className="mt-7 flex items-center justify-between text-[10px] font-bold uppercase tracking-[0.18em] text-black/58 lg:hidden" aria-hidden="true">
-          <span>Swipe the archive →</span><span>01 / 07</span>
+          <span>Swipe the archive →</span><span>1 of 7</span>
         </div>
         <div className="event-filter-scroll -mx-5 mt-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-4 sm:-mx-8 sm:px-8 lg:hidden">
           {galleryPhotos.map((photo, index) => (
@@ -712,7 +712,7 @@ export default function SustainXEventStory({ event, canonicalUrl, schemaJson }: 
             <Link to="/events" className="group inline-flex min-h-11 items-center gap-2 text-[9px] font-bold uppercase tracking-[0.2em] text-white/72 transition hover:text-white">
               <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" /> All events
             </Link>
-            <p className="text-right text-[10px] font-bold uppercase tracking-[0.22em] text-white/58">Event archive<br className="sm:hidden" /> / 20.08.26</p>
+            <p className="text-right text-[10px] font-bold uppercase tracking-[0.22em] text-white/58">Event archive<br className="sm:hidden" /> from 20 August 2026</p>
           </div>
 
           <div className="mt-auto pb-4 pt-28 sm:pt-36">
@@ -788,12 +788,12 @@ export default function SustainXEventStory({ event, canonicalUrl, schemaJson }: 
         <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
           <div className="grid gap-8 border-b border-white/16 pb-8 lg:grid-cols-12 lg:items-end">
             <div className="lg:col-span-9">
-              <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-[#8ce0d8]">The journey / three moves</p>
+              <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-[#8ce0d8]">The challenge</p>
               <MaskedHeading className="mt-4">
                 <h2 className="text-[clamp(3rem,7.2vw,7.3rem)] font-semibold leading-[0.85] tracking-[-0.07em]">Identify. Innovate. Present.</h2>
               </MaskedHeading>
             </div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/60 lg:col-span-3 lg:text-right">3 phases / 1 challenge</p>
+            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/60 lg:col-span-3 lg:text-right">Three phases</p>
           </div>
           <div className="mt-2">
             {/* The phases used to dim to 62% until 55% of each block was in
@@ -821,7 +821,7 @@ export default function SustainXEventStory({ event, canonicalUrl, schemaJson }: 
         <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
           <div className="grid gap-8 lg:grid-cols-12">
             <div className="lg:col-span-7">
-              <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-[#1f6f6e]">Challenge area / SDG 11</p>
+              <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-[#1f6f6e]">SDG 11</p>
               <MaskedHeading className="mt-4">
                 <h2 className="text-[clamp(3rem,7vw,7rem)] font-semibold leading-[0.86] tracking-[-0.07em]">The city was the brief.</h2>
               </MaskedHeading>

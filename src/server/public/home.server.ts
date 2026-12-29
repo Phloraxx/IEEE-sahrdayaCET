@@ -1,3 +1,4 @@
+import { isBranch } from "@/lib/branch-teams";
 import { buildFileUrl } from "@/lib/records";
 import { toListItem, visibleEvent } from "./events.server";
 import { fetchExecomData } from "./execom.server";
@@ -71,7 +72,7 @@ export async function fetchHomeData(): Promise<HomeData> {
 
     const societies: Society[] =
       societiesResult.status === "fulfilled"
-        ? societiesResult.value.map((row) => ({
+        ? societiesResult.value.filter(s => !isBranch(s.slug)).map((row) => ({
             id: row.id,
             name: row.name,
             slug: row.slug,

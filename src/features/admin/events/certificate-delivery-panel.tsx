@@ -32,6 +32,7 @@ function batchStatusClasses(status: string) {
 }
 
 function deliveryStatus(row: CertificateDeliveryRow) {
+  if (row.deliveryStatus === "stubbed") return <span className="text-xs font-medium text-muted-foreground">Simulated</span>;
   if (row.deliveryStatus === "sent") return <span className="inline-flex items-center gap-1.5 text-xs font-medium text-primary"><CheckCircle2 className="h-3.5 w-3.5" />Accepted by Gmail SMTP</span>;
   if (row.deliveryStatus === "pending" || row.deliveryStatus === "sending") return <span className="inline-flex items-center gap-1.5 text-xs font-medium text-primary"><Loader2 className={`h-3.5 w-3.5 ${row.deliveryStatus === "sending" ? "animate-spin" : ""}`} />{statusLabel(row.deliveryStatus)}</span>;
   if (row.deliveryStatus === "failed") return <span className="inline-flex items-center gap-1.5 text-xs font-medium text-danger"><AlertTriangle className="h-3.5 w-3.5" />SMTP failed</span>;

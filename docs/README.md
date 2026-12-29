@@ -6,6 +6,9 @@ history — see [`archive/`](./archive/).
 
 ## Current
 
+Local work: [participant journey plan](participant-experience.md) · [acceptance log](participant-checks.md).
+
+
 | Document | What it answers |
 |---|---|
 | [architecture.md](./architecture.md) | How the single runtime is put together: request ownership, data layer, rendering, caching. |
@@ -33,3 +36,5 @@ remains in git history at `ebf9513f`; see [`archive/README.md`](./archive/README
 
 If you need the history, read it there. If an archived document contradicts
 a current one, the current one wins.
+
+- [INFINIA staging controls, launch register and rollback](infinia-staging.md)

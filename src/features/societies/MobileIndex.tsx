@@ -4,11 +4,15 @@ import { Popover } from "radix-ui";
 import { motion, useReducedMotion } from "framer-motion";
 
 export default function MobileIndex({
+  title,
+  indexLabel,
   open,
   onOpenChange,
   trigger,
   children,
 }: {
+  title: string;
+  indexLabel: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   trigger: ReactElement;
@@ -24,7 +28,7 @@ export default function MobileIndex({
           align="end"
           sideOffset={14}
           collisionPadding={12}
-          aria-label="Societies"
+          aria-label={title}
           onOpenAutoFocus={(event) => {
             event.preventDefault();
             const selected = (
@@ -46,7 +50,7 @@ export default function MobileIndex({
             <div className="sb-rail-title">
               <List size={15} /> On this page
             </div>
-            <nav aria-label="Society index">{children}</nav>
+            <nav aria-label={indexLabel}>{children}</nav>
           </motion.div>
         </Popover.Content>
       </Popover.Portal>

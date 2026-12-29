@@ -24,7 +24,7 @@ test.describe("Home narrative", () => {
     const section = page.locator("section#execom");
     const directory = section.getByRole("link", { name: "View all teams" });
     await expect(directory).toBeVisible();
-    await expect(directory).toHaveAttribute("href", "/societies#core-team");
+    await expect(directory).toHaveAttribute("href", "/teams");
     if (await section.getByRole("list", { name: "Executive committee members" }).count()) {
       await expect(section.getByRole("listitem").first()).toBeVisible();
     } else {
