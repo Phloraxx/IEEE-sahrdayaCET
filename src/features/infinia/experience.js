@@ -9,7 +9,6 @@ import { effects } from "./effects";
 
 export function mountFestival(host, signal) {
   const { schedule, unschedule, after, track, listen } = lifetime(signal);
-  // Never gate a ticket, deep link or first visit on a cinematic. Replay is opt-in.
   function panorama(c, night, t) {
     let seed = 1781;
     const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -2122,4 +2121,5 @@ export function mountFestival(host, signal) {
   });
   signal.addEventListener("abort", cancel, { once: true });
   host.classList.add("enhanced");
+  intro();
 }
