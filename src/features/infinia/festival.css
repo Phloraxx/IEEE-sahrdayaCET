@@ -4278,13 +4278,6 @@ html:has(.infinia3 dialog[open]) {
   cursor: pointer;
   overflow: hidden;
 }
-.infinia3 .intro-iris {
-  position: absolute;
-  width: min(92vmax, 760px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, transparent 65%, #b99afb09 78%, #b99afb42 87%, #eae2ff80 88%, #b99afb2b 89%, transparent 99%);
-}
 .infinia3 #portal {
   position: absolute;
   inset: 0;
