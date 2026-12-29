@@ -30,11 +30,11 @@ test("keyboard search filters an anonymous public projection locally, then opens
   for (const item of items) {
     expect(
       Object.keys(item).every((k) =>
-        ["title", "section", "href", "aliases"].includes(k),
+        ["title", "section", "href", "aliases", "kind"].includes(k),
       ),
     ).toBe(true);
     expect(item.href).toMatch(
-      /^(?:\/(events|societies)\/[^/?#]+|\/societies#member-[\w%-]+)$/,
+      /^(?:\/(events|societies)\/[^/?#]+|\/(?:societies\/[^/?#]+|teams)#member-[\w%-]+)$/,
     );
   }
   expect(JSON.stringify(items)).not.toMatch(
@@ -81,26 +81,33 @@ test("More opens search on a short phone, closes to its trigger and retains page
   await expect(page.locator("#membership")).toBeInViewport();
 });
 
-test("a failed code retries and opens a stationary mobile pass with a readable ID", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await signInAs(page.context(), booking.email);
-  await page.route("**/qr.png", (r) => r.abort(), { times: 1 });
-  await page.goto(`/ticket/${booking.ticketId}`);
-  await ready(page);
-  await page.getByRole("button", { name: "Retry QR code" }).click();
-  const button = page.getByRole("button", { name: "Enlarge QR" });
-  await button.click();
-  const gate = page.getByRole("dialog", { name: "Event check-in" });
-  await expect(gate).toContainText(booking.ticketId!);
-  const qr = gate.getByRole("img", { name: "Admission QR" });
-  await expect
-    .poll(() => qr.evaluate((e) => (e as HTMLImageElement).naturalWidth))
-    .toBeGreaterThan(0);
-  await expect(qr).toBeInViewport({ ratio: 1 });
-  await page.keyboard.press("Escape");
-  await expect(button).toBeFocused();
+test.describe("Entry code recovery", () => {
+  // This case intercepts the QR request; Service Worker startup races network
+  // interception in Chromium. The following case tests the real offline worker.
+  test.use({ serviceWorkers: "block" });
+  test("a failed code retries and opens a stationary mobile pass with a readable ID", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signInAs(page.context(), booking.email);
+    await page.route("**/qr.png", (r) => r.abort(), { times: 1 });
+    await page.goto(`/ticket/${booking.ticketId}`, {
+      waitUntil: "domcontentloaded",
+    });
+    await ready(page);
+    await page.getByRole("button", { name: "Retry QR code" }).click();
+    const button = page.getByRole("button", { name: "Enlarge QR" });
+    await button.click();
+    const gate = page.getByRole("dialog", { name: "Event check-in" });
+    await expect(gate).toContainText(booking.ticketId!);
+    const qr = gate.getByRole("img", { name: "Admission QR" });
+    await expect
+      .poll(() => qr.evaluate((e) => (e as HTMLImageElement).naturalWidth))
+      .toBeGreaterThan(0);
+    await expect(qr).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press("Escape");
+    await expect(button).toBeFocused();
+  });
 });
 
 test("only the offline page is stored, a personal navigation can recover without caching private data", async ({
@@ -216,7 +223,7 @@ test("public ExeCom and society filters find a person by role, core name or shor
     page.getByRole("option", { name: /Sneha Thomas/ }),
   ).toBeVisible();
   await box.press("Enter");
-  const target = page.locator("figure:focus");
+  const target = page.locator('[id^="member-"]:focus');
   await expect(page).toHaveURL(/#member-e2e-execom-4$/);
   await expect(target).toContainText("Sneha Thomas");
   await expect(target).toBeInViewport();

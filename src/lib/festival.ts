@@ -75,7 +75,7 @@ export function festivalAction(c: Campaign, p: Participant = {}) {
       return account(
         p.certificate ? "View certificates" : "View recap and status",
       );
-    return account("My INFINIA");
+    return account("View my pass");
   }
   if (p.uncertain) return account("Check payment status • Do not pay twice");
   if (p.invalid) return account("View status and support");

@@ -199,6 +199,7 @@ export function Launch({ host }: { host: RefObject<HTMLDivElement | null> }) {
         : label
       : "Explore the fest";
     primary.toggleAttribute("data-forward", actionable);
+    primary.setAttribute("aria-label", actionable && action.label.includes(" • ") && !fallback ? action.label : primary.textContent!.trim());
     const pass = root.querySelector<HTMLAnchorElement>("#end [data-pass]")!;
     pass.href = target;
     pass.querySelector("span")!.textContent = label;

@@ -951,6 +951,12 @@ export function mountFestival(host, signal) {
     if (add) shortlist.add(id);
     else shortlist.delete(id);
     apply();
+    if (!reduced.matches && !stopped) {
+      for (const element of [$("#routeBtn b"), $("#myroute"), ...host.querySelectorAll(".session.chosen [aria-pressed=true]")]) {
+        if (element?.dataset.id && element.dataset.id !== id) continue;
+        element?.animate?.([{scale: "1"}, {scale: "1.12"}, {scale: "1"}], {duration: 210});
+      }
+    }
     $("#planStatus").textContent = session.title + (add ? " saved." : " removed.");
     host.querySelectorAll(".recommend").forEach((e) => e.classList.remove("recommend"));
     suggestion = null;
@@ -1026,6 +1032,15 @@ export function mountFestival(host, signal) {
           const idx = [...list.querySelectorAll("button")].indexOf(remove);
           toggleSession(item.id);
           refreshPlan();
+          const undo = $("#restorePick");
+          undo.hidden = false;
+          undo.textContent = "Undo removal · " + item.title;
+          undo.onclick = () => {
+            if (!shortlist.has(item.id)) toggleSession(item.id);
+            undo.hidden = true;
+            refreshPlan();
+            $("#editPlan").focus();
+          };
           const next = list.querySelectorAll("button");
           (next[idx] || next[idx - 1] || $("#editPlan")).focus();
         };
@@ -1039,6 +1054,7 @@ export function mountFestival(host, signal) {
     if (active.length) printRoute();
   }
   function openRoute() {
+    $("#restorePick").hidden = true;
     refreshPlan();
     route.showModal();
     route.scrollTop = 0;
@@ -1052,6 +1068,13 @@ export function mountFestival(host, signal) {
       );
   }
   $("#footPlan").onclick = $("#myroute").onclick = $("#routeBtn").onclick = openRoute;
+  const requestedPlan = () => {
+    if (location.hash !== "#plan" || route.open) return;
+    history.replaceState(history.state, "", location.pathname + location.search);
+    openRoute();
+  };
+  requestedPlan();
+  listen(window, "branch:plan", requestedPlan);
   $("#closeRoute").onclick = () => route.close();
   route.addEventListener("click", (e) => {
     if (e.target === route) route.close();

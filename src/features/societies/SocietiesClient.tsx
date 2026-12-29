@@ -65,8 +65,14 @@ function Chapter({ chapter: c }: { chapter: Chapters[number] }) {
         </div>
         <h2 id={`title-${c.slug}`}>{c.core ? "Core team" : c.name}</h2>
         {!c.core && summary && <p>{summary}</p>}
+        {!c.core && c.events[0] && (
+          <a className="sb-highlight" href={`#activity-${c.anchor}`}>
+            <small>{c.events[0].past ? "Recent activity" : "Coming up"}</small>
+            {c.events[0].title} ↓
+          </a>
+        )}
         {!c.core && (
-          <Link className="sb-more" to={`/societies/${c.slug}`}>
+          <Link className="sb-more" viewTransition to={`/societies/${c.slug}`}>
             Full profile
           </Link>
         )}
@@ -89,7 +95,7 @@ function Chapter({ chapter: c }: { chapter: Chapters[number] }) {
         {!c.core && (
           <>
             <h3>
-              Events <span>{number(c.events.length)}</span>
+              <span id={`activity-${c.anchor}`} className="sb-activity-label">Events</span> <span>{number(c.events.length)}</span>
             </h3>
             {c.events.length ? (
               <>

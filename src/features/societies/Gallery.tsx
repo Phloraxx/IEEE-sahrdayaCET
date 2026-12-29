@@ -9,7 +9,7 @@ import {
   type PropsWithChildren,
   type CSSProperties,
 } from "react";
-import { Link, useLocation } from "react-router";
+import { Link } from "react-router";
 import { List, X, ChevronDown } from "lucide-react";
 import Footer from "@/components/Footer";
 import { ChapterOrbit } from "./ChapterOrbit";
@@ -91,26 +91,13 @@ export function Gallery({
   strip,
   children,
 }: GalleryProps) {
+  const [preview, setPreview] = useState(-1);
   const mode = teams ? "Execom" : "Societies";
   const indexLabel = teams ? "Team index" : "Society index";
   const first = chapters[0]?.anchor;
   const main = useRef<HTMLElement>(null),
     rail = useRef<HTMLElement>(null);
 
-  const { hash, key } = useLocation();
-  useEffect(() => {
-    if (!hash.startsWith("#member-")) return;
-    const frame = requestAnimationFrame(() => {
-      const card = document.getElementById(hash.slice(1));
-      card?.focus({ preventScroll: true });
-      card?.scrollIntoView({
-        block: "center",
-        inline: "center",
-        behavior: "instant",
-      });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [hash, key]);
   const [active, setActive] = useState(-1);
   useEffect(() => {
     const root = main.current!,
@@ -207,7 +194,8 @@ export function Gallery({
             key={slug}
             href={`#${slug}`}
             onClick={(event) => jumpToChapter(event, slug)}
-            aria-label={label}
+            aria-label={mobile || !i || label.startsWith(`${chapters[i - 1]!.label  } `) || label === chapters[i-1]!.label
+              ? label : `${chapters[i - 1]!.label  } · ${  label}`}
             title={label}
             aria-current={i === active + 1 ? "location" : undefined}
             data-past={i < active + 1 || undefined}
@@ -314,6 +302,25 @@ export function Gallery({
               woven={teams}
               Frame={OrbitFrame}
             />
+            {!teams && (
+              <nav className="sb-map" aria-label="Explore society constellation">
+                <div className="sb-nodes">
+                {chapters.map(({name,anchor,label},i) => {
+                  const angle = i * Math.PI * 2 / chapters.length;
+                  return <a key={anchor} href={`#${anchor}`} aria-label={`${label} · ${name}`}
+                    onPointerEnter={() => setPreview(i)} onFocus={() => setPreview(i)} onBlur={() => setPreview(-1)}
+                    onPointerLeave={() => setPreview(-1)} onKeyDown={e => { if(e.key === "Escape") setPreview(-1); }}
+                    onClick={e => {setPreview(-1); jumpToChapter(e,anchor);}}
+                    style={{left: `${50+44.0625*Math.sin(angle)}%`, top:`${50-44.0625*Math.cos(angle)}%`}}>
+                    {label}
+                  </a>
+                })}
+                {chapters[preview] && <div key={preview} className="sb-selection" aria-hidden="true">
+                  <b>{chapters[preview]!.label}</b>{chapters[preview]!.name}
+                </div>}
+                </div>
+              </nav>
+            )}
             <div className="sb-heading">
               <p>IEEE Sahrdaya</p>
               <h1>

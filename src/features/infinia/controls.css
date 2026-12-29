@@ -292,3 +292,25 @@
 .infinia3 #start .lead .go[data-forward] {margin-top:clamp(16px,4svh,48px)}
 
 .infinia3 #end [data-opening]:not([hidden]) {display:block;}
+
+
+.infinia3 #start header nav a[aria-current="location"] {text-decoration:underline;text-underline-offset:6px}
+.infinia3 #restorePick:not([hidden]) {display:block;color:#ddc7ff;min-height:44px;text-decoration:underline;text-underline-offset:4px;}
+.infinia3 #restorePick[hidden]{display:none}
+@media(max-height:500px) and (orientation:landscape){
+  .infinia3 #start {height:100svh; min-height:300px}
+  .infinia3 #start .lead {top:52%;width:95%}
+  .infinia3 #start .festivalMark {width:min(44vw,73svh);margin-bottom:11px}
+  .infinia3 #start .lead h1 {font-size:clamp(15px,4.7svh,22px)}
+  .infinia3 #start .lead h1 span {display:inline-block}
+  .infinia3 #start .lead .go {margin-top:14px;min-height:44px;font-size:15px}
+  .infinia3 #start header {height:52px}
+  .infinia3 #start header nav {top:0;justify-content:center;gap:18px;width:auto;transform:translateX(-50%);}
+  .infinia3 #start header nav .navExtra {display:none}
+  .infinia3 #start header img.collegeMark:not(.ieee){width:88px}
+}
+@media(min-width:768px) and (max-height:500px){
+  .infinia3 #start .lead {top:63%}
+  .infinia3 #start header {height:92px}
+  .infinia3 #start header nav {top:70px}
+}
