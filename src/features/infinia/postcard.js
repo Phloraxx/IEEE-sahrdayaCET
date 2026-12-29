@@ -299,7 +299,44 @@ export function postcard({ $, spaceman, quiet, signal, listen }) {
   artwork.height = 1200;
   const a = artwork.getContext("2d");
   a.scale(4, 4);
-  let sky = 1;
+  let sky = 1,
+    currentFile,
+    revision = 0,
+    shareMode = "open",
+    renderTimer;
+  signal.addEventListener("abort", () => clearTimeout(renderTimer), {
+    once: true,
+  });
+  const share = $("#sharePost");
+  function prepareFile() {
+    currentFile = undefined;
+    const version = ++revision;
+    share.disabled = true;
+    clearTimeout(renderTimer);
+    renderTimer = setTimeout(
+      () =>
+        card.toBlob((blob) => {
+          if (!blob || signal.aborted || version !== revision) return;
+          currentFile = new File([blob], "INFINIA-3-postcard.png", {
+            type: "image/png",
+          });
+          const native =
+            navigator.share && navigator.canShare?.({ files: [currentFile] });
+          const copy =
+            !!navigator.clipboard?.write &&
+            typeof ClipboardItem !== "undefined" &&
+            (ClipboardItem.supports?.("image/png") ?? true);
+          shareMode = native ? "native" : copy ? "copy" : "open";
+          share.textContent = native
+            ? "Share"
+            : copy
+              ? "Copy image"
+              : "Open image";
+          share.hidden = share.disabled = false;
+        }, "image/png"),
+      90,
+    );
+  }
   function paint() {
     const scene = scenery(sky, spaceman);
     rect(a, 0, 0, 450, 300, paper);
@@ -311,7 +348,13 @@ export function postcard({ $, spaceman, quiet, signal, listen }) {
     a.drawImage(scene, 0, 0);
     a.restore();
     if (logo.complete && logo.naturalWidth) {
-      a.drawImage(logo, 24, 263, 90, (90 * logo.naturalHeight) / logo.naturalWidth);
+      a.drawImage(
+        logo,
+        24,
+        263,
+        90,
+        (90 * logo.naturalHeight) / logo.naturalWidth,
+      );
     } else {
       a.font = "bold 12px sans-serif";
       a.fillStyle = paper;
@@ -327,7 +370,7 @@ export function postcard({ $, spaceman, quiet, signal, listen }) {
       `INFINIA 3.0. ${label} sky over a mountain lake. Pip watches from a cliff.${name ? " Signed by " + name + "." : ""}`,
     );
     c.drawImage(artwork, 0, 0);
-    if (!name) return;
+    if (!name) return prepareFile();
     c.save();
     c.scale(4, 4);
     c.fillStyle = paper;
@@ -335,6 +378,7 @@ export function postcard({ $, spaceman, quiet, signal, listen }) {
     c.font = "26px Caveat, cursive";
     c.fillText(name, 425, 276, 280);
     c.restore();
+    prepareFile();
   }
   const fonts = Promise.allSettled([
     document.fonts.load("26px Caveat"),
@@ -368,30 +412,35 @@ export function postcard({ $, spaceman, quiet, signal, listen }) {
         { duration: 310, easing: "ease-out" },
       );
   });
-  const share = $("#sharePost");
-  if (
-    navigator.share &&
-    navigator.canShare?.({
-      files: [new File(["PNG"], "postcard.png", { type: "image/png" })],
-    })
-  )
-    share.hidden = false;
   async function exportCard(sharing) {
-    await fonts;
-    if (signal.aborted) return;
     try {
+      // Native share and clipboard must start in the click's activation window.
+      if (sharing) {
+        const file = currentFile;
+        if (!file) return;
+        feedback.textContent = "";
+        if (shareMode === "native") {
+          await navigator.share({ files: [file] });
+        } else if (shareMode === "copy") {
+          await navigator.clipboard.write([
+            new ClipboardItem({ "image/png": file }),
+          ]);
+          if (file === currentFile) feedback.textContent = "Image copied";
+        } else {
+          const url = URL.createObjectURL(file);
+          window.open(url, "_blank", "noopener,noreferrer");
+          setTimeout(() => URL.revokeObjectURL(url), 60000);
+          feedback.textContent = "Save the image from the new tab.";
+        }
+        return;
+      }
+      await fonts;
+      if (signal.aborted) return;
       const blob = await new Promise((resolve) =>
         card.toBlob(resolve, "image/png"),
       );
-      if (signal.aborted) return;
-      if (!blob) throw new Error("No PNG");
+      if (!blob || signal.aborted) return;
       const filename = "INFINIA-3-postcard.png";
-      if (sharing) {
-        await navigator.share({
-          files: [new File([blob], filename, { type: blob.type })],
-        });
-        return;
-      }
       const link = document.createElement("a");
       link.href = URL.createObjectURL(blob);
       link.download = filename;

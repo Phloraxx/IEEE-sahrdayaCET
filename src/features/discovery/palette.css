@@ -151,3 +151,15 @@ body:has(.branch-find[open]) {
     flex: auto;
   }
 }
+
+.branch-find mark {background:#c7eaff;color:#064374;border-radius:3px}
+.branch-find .find-hint {margin:10px 14px 20px;padding:14px;text-align:left;border-radius:14px;color:#005486;background:#e9f6ff}
+@media(max-width:767px){
+ .branch-find {margin: max(10px, env(safe-area-inset-top)) auto auto;max-height:calc(100dvh - 24px - env(safe-area-inset-top))}
+ .branch-find footer {display:none}
+}
+
+.branch-find header button.clear-find{font-size:13px;background:transparent;font-weight:600}
+.branch-find input{min-width:0}
+.branch-find [role=option] small{max-width:44%;text-wrap:balance}
+@media (max-height:500px){.branch-find .find-info{font-size:12px;padding-block:4px}.branch-find footer{display:none}}

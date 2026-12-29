@@ -231,3 +231,21 @@ Use a single contextual caption (e.g. “On stage”), not paired brand and chap
 ### Postcard
 
 The INFINIA editor prints a 3:2 landscape PNG at 1800 × 1200. The print shows Pip above a mountain lake, with the INFINIA wordmark and an optional handwritten name. Leave the sky free of copy. Dawn, Dusk and Midnight are always available; Star Catch reveals Aurora and collecting the three hidden stars reveals Orbit. The signature does not belong in storage, analytics, a URL or an account profile. Only a deliberate save or native file share exports the rendered image. Check the five-button layout at 320px, the download against the canvas and the save fallback without file sharing.
+
+### Experience review · search and participant states
+
+Search has a visible dock entry alongside More so that sign-in and help remain
+one tap away. Both launch the existing native palette; Ctrl/⌘ K is global
+outside staff pages. The public index uses a typed kind, not legacy fragment
+paths, for people, events and chapters. Never include private account data in
+that index or retain queries. Member fragment targets can be articles or
+figures, on a profile or Teams. Preserve focus on direct entry and navigation.
+
+Keep one homepage festival link. Only the authenticated festival response
+decides the next action. Saved plans do not reserve seats. Share the latest
+local postcard PNG on supported devices; otherwise offer a deliberate
+clipboard copy or image view, always retaining download. Test reduced motion,
+short landscape phones, all five skies, ExeCom filtering and keyboard focus.
+Registration progress counts form steps only; the checkout is separate.
+Keep pass and payment QR labels distinct and retain server-controlled eligibility.
+No public preview may collect payments or connect to a participant database.

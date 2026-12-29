@@ -860,11 +860,26 @@
 .reviewContact svg, .reviewEdit svg { flex: none; color: #d7bcff; }
 .boarding .reviewEdit { max-width:100%; text-align:left; overflow-wrap:anywhere; color:inherit; min-height:44px; transition:color .2s; }
 .boarding .reviewEdit:is(:hover,:focus-visible){color:#edcaff;}
-.boarding .flightNav { position:sticky; bottom:0; z-index:5; padding-block:6px max(6px,env(safe-area-inset-bottom)); background:linear-gradient(transparent,#000 28%); }
+/* Keep the actions in flow. A pinned footer covered the terms checkbox
+   and edit controls at short viewport heights and at increased text sizes. */
+.boarding .flightNav { padding-block:6px max(6px,env(safe-area-inset-bottom)); }
+.boarding .lockIn { min-height:44px; align-items:center; }
+.boarding .lockIn button[data-slot=checkbox] { flex-shrink:0; }
+.boarding .reviewContact { grid-template-columns:minmax(0,1fr); }
+.boarding .reviewContact button, .boarding .flightStub .reviewEdit { min-width:0; overflow-wrap:anywhere; }
+.boarding .flightStub b { white-space:nowrap; }
 @media (max-height:680px) {
   .boarding .world .flightMonitor {max-width:48px;margin-bottom:1px}
   .boarding .world {font-size:12px;padding:5px 4px}
   .boarding .worldGrid {gap:6px}
   .boarding .flightNav {margin-top:6px}
   .boarding .termTrigger {min-height:40px}
+}
+
+
+.stepCounter{font:600 12px/1.5 Manrope,sans-serif;color:#d3b4ff;letter-spacing:.1em;text-transform:uppercase;margin:0 0 6px}
+.fareNote{font-size:14px;line-height:1.4;color:#d2cbdc}
+@media(prefers-reduced-motion:no-preference){
+ .flightNav button:not(:disabled){transition:scale .13s ease}
+ .flightNav button:active{scale:.975}
 }

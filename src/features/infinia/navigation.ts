@@ -2,6 +2,19 @@
 export function festivalNavigation(host: HTMLElement, signal: AbortSignal, quiet: () => boolean) {
   // The server renders day summaries; the canvas and session cards can change
   // their heights on hydration. Re-align a deep link only until the user acts.
+  const links = [...host.querySelectorAll<HTMLAnchorElement>('#start nav a[href^="#"]')];
+  const chapterObserver = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      const link = links.find(a => a.hash === `#${  entry.target.id}`);
+      if (entry.isIntersecting) link?.setAttribute("aria-current", "location");
+      else link?.removeAttribute("aria-current");
+    }
+  }, {threshold: 0.08});
+  for (const link of links) {
+    const target = host.querySelector(link.hash);
+    if (target) chapterObserver.observe(target);
+  }
+  signal.addEventListener("abort", () => chapterObserver.disconnect(), {once:true});
   const fragment = location.hash;
   let pending = fragment ? document.getElementById(fragment.slice(1)) : null;
   if (!pending || !host.contains(pending) || !pending.matches("main > section, main > article, #workshop-archive"))
@@ -44,7 +57,7 @@ export function festivalNavigation(host: HTMLElement, signal: AbortSignal, quiet
     const top = from + target.getBoundingClientRect().top - offset;
     const end = Math.max(0, Math.min(top, document.documentElement.scrollHeight - innerHeight));
     const distance = end - from;
-    const duration = Math.min(1580, 270 + Math.sqrt(Math.abs(distance)) * 13);
+    const duration = Math.min(670, 210 + Math.sqrt(Math.abs(distance)) * 6);
     const start = performance.now();
     const initialHeight = document.documentElement.scrollHeight;
     function step(now: number) {

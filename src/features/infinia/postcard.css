@@ -204,3 +204,10 @@
     font-size: clamp(0.75rem, 3.8cqi, 0.92rem);
   }
 }
+
+.infinia3 #post .postActions #sharePost:not([hidden]){display:inline-flex;align-items:center;justify-content:center;min-height:48px;border:1px solid #ac90de;color:#dbc8ff;padding:0 18px;font-weight:600;font-size:16px}
+.infinia3 #post .postActions #sharePost[hidden]{display:none}
+@media(max-width:600px){
+ .infinia3 #post .postActions {gap:10px}
+ .infinia3 #post .postActions #download,.infinia3 #post .postActions #sharePost:not([hidden]){flex:1 0 122px;font-size:14px;padding-inline:6px;gap:5px;white-space:nowrap}
+}

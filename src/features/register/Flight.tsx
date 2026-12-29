@@ -26,7 +26,7 @@ const titles = [
   "Your pass",
   "Check your details",
 ];
-const stages = [...titles, "Payment", "Ticket ready"];
+const stages = titles;
 type Booking = Awaited<ReturnType<typeof offer>>;
 export function flightStep(key: string) {
   if (["name", "phone", "email"].includes(key)) return 0;
@@ -78,11 +78,11 @@ export function FlightShell({
             aria-label="Registration progress"
             getValueLabel={() => stages[step] ?? "Registration"}
             className="journeyMeter"
-            max={6}
-            value={Math.min(6, step + 1)}
+            max={stages.length}
+            value={step + 1}
           >
             <Progress.Indicator
-              style={{ transform: `scaleX(${Math.min(6, step + 1) / 6})` }}
+              style={{ transform: `scaleX(${(step + 1) / stages.length})` }}
             />
           </Progress.Root>
         )}
@@ -198,7 +198,8 @@ export function Flight({
     details,
     academic,
     <div key="planets">
-      <RadioGroup.Root
+      {booking.deferred && <p>Workshop selection opens later. You can reserve your festival pass now.</p>}
+      {!booking.deferred && <RadioGroup.Root
         name="workshop"
         value={workshop}
         onValueChange={(id) => {
@@ -228,7 +229,7 @@ export function Flight({
             </RadioGroup.Indicator>
           </RadioGroup.Item>
         ))}
-      </RadioGroup.Root>
+      </RadioGroup.Root>}
       {track && (
         <motion.div
           key={workshop}
@@ -241,6 +242,7 @@ export function Flight({
           {track.instructor && track.instructor !== "Coming soon" && (
             <p>With {track.instructor}</p>
           )}
+          {!track.starts_at && track.venue && <p>{track.venue}</p>}
           {track.starts_at && (
             <p>
               {formatDateTime(track.starts_at)} IST
@@ -297,10 +299,10 @@ export function Flight({
           <button
             type="button"
             className="reviewEdit"
-            aria-label={`Change workshop: ${track?.title}`}
+            aria-label={`Change workshop: ${track?.title ?? "Choose later"}`}
             onClick={() => go(2)}
           >
-            {track?.title} <Pencil size={14} aria-hidden="true" />
+            {track?.title ?? "Choose later"} <Pencil size={14} aria-hidden="true" />
           </button>
         }
         summary={
@@ -354,7 +356,7 @@ export function Flight({
           ? "I agree to pay real money for a staging-only booking. This is not a production pass."
           : "I agree to the terms and confirm my workshop."}
       </label>
-      <p>Checkout includes gateway fees (inclusive of GST).</p>
+      <p className="fareNote">Gateway fees include GST. Check the final total before paying.</p>
     </div>,
   ];
   return (
@@ -376,10 +378,14 @@ export function Flight({
           }
           e.preventDefault();
           if (validate(step)) go(step + 1);
+          else requestAnimationFrame(() => document.querySelector<HTMLElement>(
+            'form [aria-invalid="true"], #registration-errors'
+          )?.focus());
         }}
       >
+        <p className="stepCounter">Step {step + 1} of {titles.length}</p>
         <h1 ref={heading} tabIndex={-1}>
-          {titles[step]}
+          {step === 2 && booking.deferred ? "Workshop selection" : titles[step]}
         </h1>
         <AnimatePresence initial={false} mode="popLayout" custom={direction}>
           <motion.section
@@ -451,7 +457,7 @@ export function Flight({
                 ? "Reserving…"
                 : [
                     "Continue",
-                    "Find a workshop",
+                    booking.deferred ? "Workshop info" : "Find a workshop",
                     "Continue",
                     "Review my pass",
                     "Continue to payment",

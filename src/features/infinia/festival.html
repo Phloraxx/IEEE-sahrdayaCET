@@ -80,6 +80,51 @@
     </div>
   </article>
   <canvas aria-hidden="true" class="crossing" data-scene="sky" data-colors="space alternate"></canvas>
+  <section id="days" class="chapter" aria-labelledby="daysTitle">
+    <div class="gridpage">
+      <div class="overview">
+        <p class="eyebrow">Programme preview</p>
+        <div id="daysTitle"><h2>What’s on</h2></div>
+        <div class="tools">
+          <div class="switch" aria-label="Programme day" role="group">
+            <button aria-pressed="true">Day 01</button><button aria-pressed="false">Day 02</button>
+          </div>
+          <button id="routeBtn" aria-haspopup="dialog">My plan <b></b></button>
+          <button id="pick" aria-controls="agenda" aria-describedby="advice">
+            <canvas id="pip" width="32" height="25" aria-hidden="true"></canvas><span>Pip’s pick</span>
+          </button>
+          <span id="advice"></span>
+        </div>
+      </div>
+      <div id="agenda" role="group" aria-label="Programme preview">
+        <div class="dayFallback">
+          <h3>Day 01</h3>
+          <p>Meet your crew, explore the society zones and find the student stage.</p>
+          <h3>Day 02</h3>
+          <p>Preview the workshops, projects and closing performances.</p>
+        </div>
+      </div>
+      <p class="starMessage" role="status" id="planStatus"></p>
+    </div>
+    <div id="zones">
+      <div>
+        <h3>Dark Room</h3>
+        <p>
+          Can you light all nine tiles?
+        </p>
+      </div>
+      <button id="labnight" aria-label="Play Dark Room" aria-haspopup="dialog">Play Dark Room</button>
+    </div>
+  </section>
+  <dialog id="room" aria-labelledby="puzzletitle">
+    <div class="eyebrow" id="roomLevel"></div>
+    <h3 id="puzzletitle">Dark Room</h3>
+    <p>Light all nine. Each tap flips a tile and its neighbours in a cross.</p>
+    <div id="board" role="group" aria-label="Nine lights"></div>
+    <p id="moved" role="status"></p>
+    <div class="osfoot"><button id="undoLight">Undo</button><button id="resetboard">Reset</button><button id="leaveboard">Close</button></div>
+  </dialog>
+
   <article id="workshop" aria-labelledby="decode">
     <div class="when"><span>Day 02</span> <i></i> <span>6 tracks</span></div>
     <h2 id="decode">The lab opens soon.</h2>
@@ -139,6 +184,15 @@
   <dialog id="workshop-photo" aria-labelledby="photo-caption">
     <div><span id="photo-caption"></span><button type="button">Close</button></div>
   </dialog>
+  <section class="chapter" id="live" aria-labelledby="headline">
+    <div class="billed">
+      <p class="eyebrow">On stage</p>
+      <h2 id="headline">Turn it up.</h2>
+      <p id="announce" role="status">Artist and speaker lineups coming soon.</p>
+    </div>
+    <canvas id="show" aria-hidden="true" width="360" height="124"></canvas
+    ><button id="lights">Change lights</button>
+  </section>
   <section id="campus" aria-labelledby="campusTitle">
     <h2 id="campusTitle" aria-label="Meet me at Sahrdaya.">
       Meet me at<svg aria-hidden="true" viewBox="0 0 65 13" xmlns="http://www.w3.org/2000/svg">
@@ -188,60 +242,6 @@
       ></div>
     </div>
   </section>
-  <section id="days" class="chapter" aria-labelledby="daysTitle">
-    <div class="gridpage">
-      <div class="overview">
-        <p class="eyebrow">Programme preview</p>
-        <div id="daysTitle"><h2>What’s on</h2></div>
-        <div class="tools">
-          <div class="switch" aria-label="Programme day" role="group">
-            <button aria-pressed="true">Day 01</button><button aria-pressed="false">Day 02</button>
-          </div>
-          <button id="routeBtn" aria-haspopup="dialog">My plan <b></b></button>
-          <button id="pick" aria-controls="agenda" aria-describedby="advice">
-            <canvas id="pip" width="32" height="25" aria-hidden="true"></canvas><span>Pip’s pick</span>
-          </button>
-          <span id="advice"></span>
-        </div>
-      </div>
-      <div id="agenda" role="group" aria-label="Programme preview">
-        <div class="dayFallback">
-          <h3>Day 01</h3>
-          <p>Meet your crew, explore the society zones and find the student stage.</p>
-          <h3>Day 02</h3>
-          <p>Preview the workshops, projects and closing performances.</p>
-        </div>
-      </div>
-      <p class="starMessage" role="status" id="planStatus"></p>
-    </div>
-    <div id="zones">
-      <div>
-        <h3>Dark Room</h3>
-        <p>
-          Can you light all nine tiles?
-        </p>
-      </div>
-      <button id="labnight" aria-label="Play Dark Room" aria-haspopup="dialog">Play Dark Room</button>
-    </div>
-  </section>
-  <dialog id="room" aria-labelledby="puzzletitle">
-    <div class="eyebrow" id="roomLevel"></div>
-    <h3 id="puzzletitle">Dark Room</h3>
-    <p>Light all nine. Each tap flips a tile and its neighbours in a cross.</p>
-    <div id="board" role="group" aria-label="Nine lights"></div>
-    <p id="moved" role="status"></p>
-    <div class="osfoot"><button id="undoLight">Undo</button><button id="resetboard">Reset</button><button id="leaveboard">Close</button></div>
-  </dialog>
-
-  <section class="chapter" id="live" aria-labelledby="headline">
-    <div class="billed">
-      <p class="eyebrow">On stage</p>
-      <h2 id="headline">Turn it up.</h2>
-      <p id="announce" role="status">Artist and speaker lineups coming soon.</p>
-    </div>
-    <canvas id="show" aria-hidden="true" width="360" height="124"></canvas
-    ><button id="lights">Change lights</button>
-  </section>
   <canvas aria-hidden="true" class="crossing" data-scene="sky" data-colors="space alternate"></canvas>
   <section id="arcade" class="chapter" aria-labelledby="gameTitle">
     <div class="gridpage">
@@ -275,6 +275,7 @@
         <p class="routeNote">Save sessions from the programme to see them here.</p>
         <label for="traveler">Name on poster <span>optional</span></label
         ><input id="traveler" maxlength="24" placeholder="Your name" autocomplete="off" />
+        <button id="restorePick" hidden>Undo removal</button>
         <div id="savedPicks" role="group" aria-label="Selected sessions"></div>
         <div class="routeBottom">
           <button id="exportPlan">Save poster</button><button id="editPlan">Edit plan</button>

@@ -508,6 +508,7 @@ export default function PaymentPage({
     return (
       <FlightShell checkout planet={journey.planet}>
         <section className="payFlight" aria-labelledby="paymentHeading">
+          {canPay && <p className="stepCounter">Checkout · Payment QR</p>}
           <h1
             id="paymentHeading"
             ref={confirmedHeadingRef}
@@ -630,10 +631,15 @@ export default function PaymentPage({
                           : "Preparing your QR…"}
                   </p>
                   <div className="checkoutActions">
+                    {ready && !lab && payGateUpiUri.startsWith("upi://pay?") && (
+                      <Button asChild size="lg" className="md:hidden">
+                        <a href={payGateUpiUri}>Open UPI app</a>
+                      </Button>
+                    )}
                     {ready ? (
                       <Button asChild size="lg">
                         <a href={qrDataUrl} download="INFINIA-UPI.png">
-                          <Download aria-hidden="true" /> Download QR
+                          <Download aria-hidden="true" /> Save payment QR
                         </a>
                       </Button>
                     ) : (
