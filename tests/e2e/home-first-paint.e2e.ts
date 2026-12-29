@@ -51,7 +51,7 @@ test.describe("home first paint", () => {
     await expect(page.getByRole("heading", { name: "SAHRDAYA", exact: true }).first()).toBeVisible();
 
     // The whole page is usable without JavaScript.
-    await expect(page.getByRole("heading", { name: /What's happening/i })).toBeAttached();
+    await expect(page.locator("#events").getByRole("heading", { level: 2, name: /^(Coming up|Around the branch)\.$/i })).toBeAttached();
     await expect(page.getByRole("heading", { name: /behind the vision/i })).toBeAttached();
     await expect(page.getByRole("region", { name: "Past events gallery" })).toBeAttached();
     await expect(page.getByRole("link", { name: "Explore Events" })).toBeAttached();
