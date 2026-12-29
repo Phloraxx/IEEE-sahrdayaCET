@@ -169,7 +169,7 @@ export function rewind({
     else if (!clip) img.className = "rewind-photo";
     frame.style.setProperty("--focus", `${100 * x}% ${100 * y}%`);
     frame.style.removeProperty("--mobile-focus");
-    if (file === "2024-dancers" || file === "2025-game")
+    if (file === "2025-game")
       frame.style.setProperty("--mobile-focus", "12% 50%");
     frame.replaceChildren(img);
     year.textContent = file.slice(0, 4);
