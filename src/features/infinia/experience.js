@@ -463,30 +463,31 @@ export function mountFestival(host, signal) {
     cancel();
     if (stopped || reduced.matches || (!force && (scrollY > 2 || location.hash))) return;
     root.classList.add("intro");
-    const exit = [{ opacity: 1 }, { opacity: 0, translate: "0 -30%" }];
+    // Preserve the original three beats. The portal follows the last line,
+    // rather than shortening it or putting two phrases on screen together.
+    const boundaries = 1067, possibilities = 2083, portal = 3070;
     const a = (sel, frames, delay, duration, easing = "cubic-bezier(.18,.82,.22,1)") => {
-      const j = $(sel).animate(frames, { delay, duration, easing, fill: frames === exit ? "forwards" : "both" });
+      const j = $(sel).animate(frames, { delay, duration, easing, fill: "both" });
       jobs.push(j);
       return j;
     };
+    a("#one", [{ opacity: 1 }, { opacity: 0 }], 0, boundaries, "steps(1,end)");
+    // Use a separate visibility track: backwards fill must not expose the next word.
+    a("#two", [{ opacity: 0 }, { opacity: 1 }], 0, boundaries, "steps(1,end)");
+    a("#two", [{ visibility: "visible" }, { visibility: "hidden" }], 0, possibilities, "steps(1,end)");
+    a("#three", [{ opacity: 0 }, { opacity: 1 }], 0, possibilities, "steps(1,end)");
+    a("#three span", [{ translate: "0 110%" }, { translate: "none" }], possibilities, 500);
+    a("#center", [{ opacity: 1 }, { opacity: 0 }], portal - 150, 250, "ease-in");
     a("#mark", [
       { opacity: 0, transform: "scale(.48)", backgroundColor: MC.text },
-      { opacity: 1, transform: "scale(1)", offset: .21 },
-      { transform: "scale(1)", offset: .43 },
-      { transform: "scale(1.13)", backgroundColor: MC.accent, offset: .49 },
-      { transform: "scale(1)", offset: .58 },
-      { opacity: 1, transform: "scale(1)", offset: .88 },
-      { opacity: 0, transform: "scale(1.8)", backgroundColor: MC.highlight },
-    ], 0, 2350, "linear");
-    const rise = [{ opacity: 0, translate: "0 75%" }, { opacity: 1, translate: "none" }];
-    a("#one", rise, 350, 270);
-    a("#one", exit, 900, 150);
-    a("#two", rise, 1030, 240);
-    a("#two", exit, 2040, 190);
-    a("#three span", rise, 1500, 310);
-    a("#three", [{ opacity: 0 }, { opacity: 1 }], 1500, 180);
-    a("#three", exit, 2040, 190);
-    a(".intro-hint", [{ opacity: 0 }, { opacity: .65, offset: .2 }, { opacity: .65, offset: .86 }, { opacity: 0 }], 0, 2200, "linear");
+      { opacity: 1, transform: "scale(1)", offset: .16 },
+      { transform: "scale(1)", backgroundColor: MC.text, offset: .63 },
+      { transform: "scale(1.13)", backgroundColor: MC.accent, offset: .70 },
+      { transform: "scale(1)", offset: .78 },
+      { transform: "scale(1)", offset: .90 },
+      { transform: "scale(1.8)", backgroundColor: MC.highlight },
+    ], 0, portal + 100, "linear");
+    a(".intro-hint", [{ opacity: 0 }, { opacity: .65, offset: .2 }, { opacity: .65, offset: .86 }, { opacity: 0 }], 0, portal, "linear");
 
     // Draw in pixel cells on the reveal clock; the hero itself is behind the aperture.
     const sky = $("#portal");
@@ -505,8 +506,8 @@ export function mountFestival(host, signal) {
     glow.addColorStop(1, MC.space);
     function draw() {
       const t = clock.currentTime || 0;
-      const push = Math.max(0, (t - 1580) / 1370) ** 3;
-      const open = Math.max(0, Math.min(1, (t - 2230) / 720));
+      const push = Math.max(0, (t - possibilities) / (portal + 720 - possibilities)) ** 3;
+      const open = Math.max(0, Math.min(1, (t - portal) / 720));
       c.fillStyle = glow;
       c.fillRect(0, 0, w, h);
       for (const { x, y, light } of stars) {
@@ -538,8 +539,8 @@ export function mountFestival(host, signal) {
       if (open < 1) portalFrame = schedule(draw);
       else c.clearRect(0, 0, w, h);
     }
-    for (const [sel, delay, dy] of [["#land", 2420, 16], [".lead h1", 2460, 10], ["header", 2710, 0], [".go", 2830, 7]]) {
-      a(sel, [{ opacity: 0, transform: `translateY(${dy}px)` }, { opacity: 1, transform: "none" }], delay, 450);
+    for (const [sel, delay, dy] of [["#land", 190, 16], [".lead h1", 230, 10], ["header", 480, 0], [".go", 600, 7]]) {
+      a(sel, [{ opacity: 0, transform: `translateY(${dy}px)` }, { opacity: 1, transform: "none" }], portal + delay, 450);
     }
     const clock = jobs.at(-1);
     draw();
