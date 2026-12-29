@@ -89,7 +89,8 @@ test.describe("Infinia showcase and independent Altair archive", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.goto("/infinia");
-    await expect(page.locator(".infinia3.enhanced")).toBeAttached();
+    await expect(page.locator(".infinia3.intro.enhanced #gate")).toBeVisible();
+    await page.locator("#gate").click();
     await expect(page.locator("#gate")).toBeHidden();
     await expect(page.locator("#start .go")).toHaveCSS("opacity", "1");
     await page.locator("#replay").click();
