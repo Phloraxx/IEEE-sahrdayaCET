@@ -9,6 +9,16 @@ test("Rewind labels each edition, plays silent clips and respects page motion", 
   await expect(reel.locator(".rewind-mark")).toContainText("Rewind");
   await expect(reel.locator(".rewind-year")).toHaveText("2025");
   await expect(reel.locator(".rewind-year")).toHaveText("2024");
+  await expect(reel.locator("video")).toHaveAttribute("src", /2024-rc\.webm/);
+  // Swipe back through the opener to the lantern at the end of the loop.
+  const box = (await reel.boundingBox())!;
+  for (const year of ["2025", "2024"]) {
+    await page.mouse.move(box.x + 100, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 290, box.y + box.height / 2, { steps: 4 });
+    await page.mouse.up();
+    await expect(reel.locator(".rewind-year")).toHaveText(year);
+  }
   const lantern = reel.locator("video");
   await expect(lantern).toHaveAttribute("src", /2024-lantern.webm/);
   await expect
