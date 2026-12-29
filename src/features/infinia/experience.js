@@ -451,10 +451,9 @@ export function mountFestival(host, signal) {
   listen(window, "resize", story);
   listen(reduced, "change", story);
   const gate = $("#gate"),
-    mark = $("#mark"),
     root = host,
     fly = $("#fly");
-  let jobs = [];
+  const jobs = [];
   function cancel() {
     root.classList.remove("intro");
     jobs.splice(0).forEach((a) => a.cancel());
@@ -463,52 +462,96 @@ export function mountFestival(host, signal) {
     cancel();
     if (stopped || reduced.matches || (!force && (scrollY > 2 || location.hash))) return;
     root.classList.add("intro");
-    const a = (sel, frames, delay, duration, easing = "cubic-bezier(.18,.82,.22,1)") => {
-      const j = $(sel).animate(frames, { delay, duration, easing, fill: "both" });
-      jobs.push(j);
-      return j;
+    // Keep the cuts on the original beats. Each word settles before the
+    // next takes its place; the emblem carries the motion across the cuts.
+    const boundaries = 1067, possibilities = 2083, portal = 3070;
+    const glide = "cubic-bezier(.22,1,.36,1)";
+    const flow = "cubic-bezier(.42,0,.22,1)";
+    const animate = (selector, frames, delay, duration, easing = glide) => {
+      const job = $(selector).animate(frames, { delay, duration, easing, fill: "both" });
+      jobs.push(job);
+      return job;
     };
-    const show = (sel, x, y, t) => a(sel, [{ opacity: x }, { opacity: y }], 0, t, "steps(1,end)");
-    show("#one", 1, 0, 1067);
-    show("#two", 0, 1, 1067);
-    a("#two", [{ visibility: "visible" }, { visibility: "hidden" }], 0, 2083, "steps(1,end)");
-    show("#three", 0, 1, 2083);
-    a("#three span", [{ transform: "translateY(110%)" }, { transform: "translateY(0)" }], 2083, 500);
-    a(
-      "#mark",
-      [
-        { opacity: 0, transform: "scale(.04)" },
-        { opacity: 1, transform: "scale(1)" },
-      ],
-      0,
-      1000,
-      "cubic-bezier(.14,.8,.34,1)",
-    );
-    a("#mark", [{ backgroundColor: MC.text }, { backgroundColor: MC.accent }], 2020, 310);
-    a("#center", [{ opacity: 1 }, { opacity: 0 }], 3070, 365, "cubic-bezier(.45,0,.3,1)");
-    a(
-      "#gate",
-      [{ backgroundColor: MC.space }, { backgroundColor: MC.space + "00" }],
-      3220,
-      340,
-      "ease-in-out",
-    );
-    for (const [sel, d, dy, time] of [
-      ["#land", 3230, 20, 730],
-      [".lead h1", 3300, 10, 610],
-      ["header", 3440, 0, 480],
-      [".go", 3500, 7, 520],
-    ])
-      a(
-        sel,
-        [
-          { opacity: 0, transform: `translateY(${dy}px)` },
-          { opacity: 1, transform: "none" },
-        ],
-        d,
-        time,
-      );
-    jobs[jobs.length - 1].onfinish = cancel;
+    const phrase = (selector, start, end) => {
+      animate(selector, [
+        { opacity: 0, translate: "0 .35em", easing: glide },
+        { opacity: 1, translate: "0 0", offset: .35 },
+        { opacity: 1, translate: "0 0", offset: .82, easing: "ease-in" },
+        { opacity: 0, translate: "0 -.18em" },
+      ], start, end - start, "linear");
+    };
+    phrase("#one", 0, boundaries);
+    phrase("#two", boundaries, possibilities);
+    animate("#three", [{ opacity: 0 }, { opacity: 1 }], possibilities, 260);
+    // The emblem occupies x=10..405 in the 1755 × 207 wordmark.
+    // Measure the live layout so the same move lands on phones and wide screens.
+    const logo = $(".festivalMark").getBoundingClientRect();
+    const mark = $("#mark").getBoundingClientRect();
+    const dx = logo.left + logo.width * 207.5 / 1755 - (mark.left + mark.width / 2);
+    const dy = logo.top + logo.height / 2 - (mark.top + mark.height / 2);
+    const scale = logo.width * 395 / 1755 / mark.width;
+    const landing = portal + 660;
+    animate("#three span", [
+      { translate: "0 105%", opacity: 1, easing: glide },
+      { translate: "0 0", offset: 500 / (portal - possibilities), opacity: 1 },
+      { translate: "0 0", offset: .84, opacity: 1, easing: "ease-in" },
+      { translate: "0 -15%", opacity: 0 },
+    ], possibilities, portal - possibilities, "linear");
+    animate("#mark", [
+      { opacity: 0, transform: "scale(.34)", easing: glide },
+      { opacity: 1, transform: "scale(.96)", offset: 966 / landing },
+      { opacity: 1, transform: "scale(1.04)", offset: portal / landing, easing: flow },
+      { opacity: 1, transform: `translate(${dx}px, ${dy}px) scale(${scale})` },
+    ], 0, landing, "linear");
+    animate("#mark", [
+      { backgroundColor: MC.text, easing: glide },
+      { backgroundColor: MC.accent, offset: .25 },
+      { backgroundColor: MC.accent, offset: .64 },
+      { backgroundColor: "#fff" },
+    ], possibilities - 60, landing - possibilities + 60, "linear");
+    animate(".intro-hint", [
+      { opacity: 0 }, { opacity: .54, offset: .25 }, { opacity: .54, offset: .82 }, { opacity: 0 },
+    ], 0, portal, "linear");
+
+    // Bake stars and glow into one surface.
+    const sky = $("#portal");
+    const w = sky.width = innerWidth, h = sky.height = innerHeight;
+    const c = sky.getContext("2d");
+    const glow = c.createRadialGradient(w/2, h/2, 0, w/2, h/2, Math.min(w * .65, h * .58));
+    glow.addColorStop(0, MC.surface);
+    glow.addColorStop(.48, MC.alternate);
+    glow.addColorStop(1, MC.space);
+    c.fillStyle = glow;
+    c.fillRect(0, 0, w, h);
+    for (let i = 1; i <= (w < 760 ? 85 : 240); i++) {
+      const x = random(i * 9.1) * w, y = random(i * 22.31) * h;
+      if (Math.abs(y - h / 2) < 50 && Math.abs(x - w / 2) < Math.min(w * .45, 360)) continue;
+      const size = i % 11 === 0 ? 2 : 1;
+      c.globalAlpha = .22 + random(i + 93) * .62;
+      c.fillStyle = i % 7 ? MC.accent : MC.text;
+      c.fillRect(Math.round(x), Math.round(y), size, size);
+      if (i % 23 === 0) {
+        c.globalAlpha = .56;
+        c.fillRect(Math.round(x) - 2, Math.round(y), 5, 1);
+        c.fillRect(Math.round(x), Math.round(y) - 2, 1, 5);
+      }
+    }
+    animate("#portal", [{ opacity: 1 }, { opacity: 0 }], portal - 80, 780, flow);
+    // Unveil the lettering beside the traveling mark, then swap in the
+    // real SVG underneath it. Never show a second emblem during the move.
+    animate(".festivalMark", [
+      { clipPath: "inset(0 76% 0 24%)", easing: glide },
+      { clipPath: "inset(0 0 0 24%)", offset: .99, easing: "steps(1,end)" },
+      { clipPath: "inset(0 0 0 0)" },
+    ], landing - 90, 590, "linear");
+    animate("#center", [{ opacity: 1 }, { opacity: 0 }], landing + 500, 90);
+    for (const [sel, delay, lift] of [
+      ["#land", 0, 18], ["header", 450, 0], [".lead h1 span:first-of-type", 690, 10],
+      [".lead h1 span:last-of-type", 770, 10], [".go", 900, 6],
+    ]) {
+      animate(sel, [{ opacity: 0, translate: `0 ${lift}px` }, { opacity: 1, translate: "0 0" }], portal + delay, 550);
+    }
+    jobs.at(-1).onfinish = cancel;
   }
   $("#replay").onclick = () => {
     cancel();
@@ -2120,6 +2163,8 @@ export function mountFestival(host, signal) {
     $,
   });
   signal.addEventListener("abort", cancel, { once: true });
+  // Do not cover the page again if the loading curtain already timed out.
+  const timedOut = getComputedStyle(gate).visibility === "hidden";
   host.classList.add("enhanced");
-  intro();
+  if (!timedOut) intro();
 }
