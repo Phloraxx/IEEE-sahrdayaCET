@@ -230,15 +230,16 @@ const Footer: React.FC<FooterProps> = ({ mobileActionClearance = false }) => {
           </div>
 
           {/* Bottom Bar */}
-          <div className={`flex flex-col items-center justify-between gap-3 px-1 pb-5 pt-5 md:flex-row md:gap-4 md:px-0 md:pt-6 ${mobileActionClearance ? "md:pb-20 lg:pb-6" : "md:pb-6"}`}>
-            <div className="text-center font-mono text-[10px] tracking-wider text-white/60 md:text-left">
+          <div className={`grid items-center gap-3 py-5 lg:grid-cols-[1fr_auto_1fr] lg:py-6 ${mobileActionClearance ? "md:pb-20 lg:pb-6" : "md:pb-6"}`}>
+            <div className="text-center font-mono text-[10px] tracking-wider text-white/60 lg:text-left">
               &copy; {currentYear} IEEE SAHRDAYA SB &mdash; ALL RIGHTS RESERVED
-              <p className="mt-2 text-xs tracking-normal text-white/80">
-                Made with <span role="img" aria-label="love">❤️</span> by Sourav P Bijoy
-              </p>
             </div>
 
-            <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 md:gap-6">
+            <p className="text-center text-sm text-white/60">
+              Made with <span role="img" aria-label="love">❤️</span> by <span className="font-medium text-white">Sourav P Bijoy</span>
+            </p>
+
+            <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 lg:justify-self-end xl:gap-6">
               {/* Social Links */}
               {[...BRANCH_SOCIAL_LINKS, { label: "GitHub", href: "https://github.com/IEEE-Sahrdaya" }].map((social) => (
                 <a
