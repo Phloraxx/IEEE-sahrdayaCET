@@ -85,11 +85,24 @@ test.describe("Infinia showcase and independent Altair archive", () => {
     await expect(page.locator("#gate")).not.toBeVisible();
   });
 
+  test("the portal hands off to the hero and respects reduced motion", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto("/infinia", { waitUntil: "domcontentloaded" });
+    await expect(page.locator(".intro #portal")).toBeVisible();
+    await expect(page.locator("#gate")).toBeHidden({ timeout: 6000 });
+    await expect(page.locator("#start .go")).toHaveCSS("opacity", "1");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.reload();
+    await expect(page.locator(".infinia3.enhanced")).toBeAttached();
+    await expect(page.locator("#gate")).toBeHidden();
+  });
+
   test("aligns the festival logos with the branch dock and opens the labelled workshop archive", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.goto("/infinia");
-    await expect(page.locator(".infinia3.enhanced")).toBeAttached();
+    await expect(page.locator(".infinia3.intro.enhanced #gate")).toBeVisible();
+    await page.locator("#gate").click();
     await expect(page.locator("#gate")).toBeHidden();
     await expect(page.locator("#start .go")).toHaveCSS("opacity", "1");
     await page.locator("#replay").click();

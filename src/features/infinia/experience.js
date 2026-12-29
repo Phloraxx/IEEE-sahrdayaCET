@@ -9,7 +9,6 @@ import { effects } from "./effects";
 
 export function mountFestival(host, signal) {
   const { schedule, unschedule, after, track, listen } = lifetime(signal);
-  // Never gate a ticket, deep link or first visit on a cinematic. Replay is opt-in.
   function panorama(c, night, t) {
     let seed = 1781;
     const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -452,64 +451,99 @@ export function mountFestival(host, signal) {
   listen(window, "resize", story);
   listen(reduced, "change", story);
   const gate = $("#gate"),
-    mark = $("#mark"),
     root = host,
     fly = $("#fly");
-  let jobs = [];
+  let jobs = [], portalFrame = 0;
   function cancel() {
     root.classList.remove("intro");
+    unschedule(portalFrame);
     jobs.splice(0).forEach((a) => a.cancel());
   }
   function intro(force = false) {
     cancel();
     if (stopped || reduced.matches || (!force && (scrollY > 2 || location.hash))) return;
     root.classList.add("intro");
+    const exit = [{ opacity: 1 }, { opacity: 0, translate: "0 -30%" }];
     const a = (sel, frames, delay, duration, easing = "cubic-bezier(.18,.82,.22,1)") => {
-      const j = $(sel).animate(frames, { delay, duration, easing, fill: "both" });
+      const j = $(sel).animate(frames, { delay, duration, easing, fill: frames === exit ? "forwards" : "both" });
       jobs.push(j);
       return j;
     };
-    const show = (sel, x, y, t) => a(sel, [{ opacity: x }, { opacity: y }], 0, t, "steps(1,end)");
-    show("#one", 1, 0, 1067);
-    show("#two", 0, 1, 1067);
-    a("#two", [{ visibility: "visible" }, { visibility: "hidden" }], 0, 2083, "steps(1,end)");
-    show("#three", 0, 1, 2083);
-    a("#three span", [{ transform: "translateY(110%)" }, { transform: "translateY(0)" }], 2083, 500);
-    a(
-      "#mark",
-      [
-        { opacity: 0, transform: "scale(.04)" },
-        { opacity: 1, transform: "scale(1)" },
-      ],
-      0,
-      1000,
-      "cubic-bezier(.14,.8,.34,1)",
-    );
-    a("#mark", [{ backgroundColor: MC.text }, { backgroundColor: MC.accent }], 2020, 310);
-    a("#center", [{ opacity: 1 }, { opacity: 0 }], 3070, 365, "cubic-bezier(.45,0,.3,1)");
-    a(
-      "#gate",
-      [{ backgroundColor: MC.space }, { backgroundColor: MC.space + "00" }],
-      3220,
-      340,
-      "ease-in-out",
-    );
-    for (const [sel, d, dy, time] of [
-      ["#land", 3230, 20, 730],
-      [".lead h1", 3300, 10, 610],
-      ["header", 3440, 0, 480],
-      [".go", 3500, 7, 520],
-    ])
-      a(
-        sel,
-        [
-          { opacity: 0, transform: `translateY(${dy}px)` },
-          { opacity: 1, transform: "none" },
-        ],
-        d,
-        time,
-      );
-    jobs[jobs.length - 1].onfinish = cancel;
+    a("#mark", [
+      { opacity: 0, transform: "scale(.48)", backgroundColor: MC.text },
+      { opacity: 1, transform: "scale(1)", offset: .21 },
+      { transform: "scale(1)", offset: .43 },
+      { transform: "scale(1.13)", backgroundColor: MC.accent, offset: .49 },
+      { transform: "scale(1)", offset: .58 },
+      { opacity: 1, transform: "scale(1)", offset: .88 },
+      { opacity: 0, transform: "scale(1.8)", backgroundColor: MC.highlight },
+    ], 0, 2350, "linear");
+    const rise = [{ opacity: 0, translate: "0 75%" }, { opacity: 1, translate: "none" }];
+    a("#one", rise, 350, 270);
+    a("#one", exit, 900, 150);
+    a("#two", rise, 1030, 240);
+    a("#two", exit, 2040, 190);
+    a("#three span", rise, 1500, 310);
+    a("#three", [{ opacity: 0 }, { opacity: 1 }], 1500, 180);
+    a("#three", exit, 2040, 190);
+    a(".intro-hint", [{ opacity: 0 }, { opacity: .65, offset: .2 }, { opacity: .65, offset: .86 }, { opacity: 0 }], 0, 2200, "linear");
+
+    // Draw in pixel cells on the reveal clock; the hero itself is behind the aperture.
+    const sky = $("#portal");
+    const w = sky.width = Math.round(innerWidth / (innerWidth < 760 ? 4 : 6));
+    const h = sky.height = Math.round(innerHeight * w / innerWidth);
+    const c = sky.getContext("2d");
+    const half = $("#mark").offsetWidth * w / innerWidth / 4;
+    const edge = Math.hypot(w, h) / 2 + 2;
+    const stars = Array.from({ length: w < 150 ? 74 : 175 }, (_, i) => ({
+      x: (random(i * 9.1) - .5) * w,
+      y: (random(i * 22.31) - .5) * h,
+      light: random(i + 93),
+    }));
+    const glow = c.createRadialGradient(w/2, h/2, 0, w/2, h/2, Math.min(w,h) * .53);
+    glow.addColorStop(0, MC.surface);
+    glow.addColorStop(1, MC.space);
+    function draw() {
+      const t = clock.currentTime || 0;
+      const push = Math.max(0, (t - 1580) / 1370) ** 3;
+      const open = Math.max(0, Math.min(1, (t - 2230) / 720));
+      c.fillStyle = glow;
+      c.fillRect(0, 0, w, h);
+      for (const { x, y, light } of stars) {
+        c.globalAlpha = (.14 + light * .48) * (.78 + .22 * Math.sin(t / 320 + x));
+        c.fillStyle = light > .8 ? MC.pixel : MC.accent;
+        const drift = 1 + push * (1 + light);
+        c.fillRect(Math.round(w/2 + x*drift), Math.round(h/2 + y*drift), 1, 1);
+      }
+      c.globalAlpha = 1;
+      if (open > 0) {
+        const r = edge * open ** 2;
+        const gap = half * (1 - open);
+        // Two openings grow from the infinity symbol, then merge into one.
+        for (const [radius, color] of [[r + 2, MC.plum], [r + 1, MC.accent], [r, null]]) {
+          if (color) c.fillStyle = color;
+          for (let y = 0; y < h; y++) {
+            const dy = y - h / 2;
+            if (Math.abs(dy) > radius) continue;
+            const dx = Math.sqrt(radius * radius - dy * dy);
+            for (const x of [w / 2 - gap, w / 2 + gap]) {
+              const left = Math.round(x - dx);
+              const width = Math.round(x + dx) - left;
+              if (color) c.fillRect(left, y, width, 1);
+              else c.clearRect(left, y, width, 1);
+            }
+          }
+        }
+      }
+      if (open < 1) portalFrame = schedule(draw);
+      else c.clearRect(0, 0, w, h);
+    }
+    for (const [sel, delay, dy] of [["#land", 2420, 16], [".lead h1", 2460, 10], ["header", 2710, 0], [".go", 2830, 7]]) {
+      a(sel, [{ opacity: 0, transform: `translateY(${dy}px)` }, { opacity: 1, transform: "none" }], delay, 450);
+    }
+    const clock = jobs.at(-1);
+    draw();
+    clock.onfinish = cancel;
   }
   $("#replay").onclick = () => {
     cancel();
@@ -2121,5 +2155,8 @@ export function mountFestival(host, signal) {
     $,
   });
   signal.addEventListener("abort", cancel, { once: true });
+  // Do not cover the page again if the loading curtain already timed out.
+  const timedOut = getComputedStyle(gate).visibility === "hidden";
   host.classList.add("enhanced");
+  if (!timedOut) intro();
 }
