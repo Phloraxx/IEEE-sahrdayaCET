@@ -428,7 +428,7 @@
 }
 .infinia3 #center {
   position: relative;
-  width: clamp(44px, 6.6vw, 116px);
+  width: clamp(48px, 7.2vw, 124px);
   aspect-ratio: 1520/805;
 }
 .infinia3 #mark {
@@ -2826,7 +2826,7 @@ html:has(.infinia3 dialog[open]) {
     font-size: 12px;
   }
   .infinia3 #center b {
-    font-size: 3.35vw;
+    font-size: 4vw;
   }
 }
 @media (max-height: 560px) and (orientation: landscape) {
@@ -4259,4 +4259,35 @@ html:has(.infinia3 dialog[open]) {
 }
 @keyframes pass-drift {
   to { transform: translateY(-9px) rotate(4deg); }
+}
+
+/* Cover the first paint only while the enhancement loads. A blocked
+   script must never leave a curtain over the server-rendered page. */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .infinia3:not(.enhanced):not(:has(:target)) #gate {
+    display: grid;
+    animation: infinia-fallback 1.5s step-end forwards;
+  }
+  .infinia3:not(.enhanced) #gate > * { visibility: hidden; }
+}
+@keyframes infinia-fallback {
+  to { visibility: hidden; }
+}
+.infinia3.intro #gate {
+  background: transparent;
+  cursor: pointer;
+  overflow: hidden;
+}
+.infinia3 #portal {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.infinia3 .intro-hint {
+  position: absolute;
+  bottom: max(7svh, 32px);
+  font: 500 11px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: .13em;
 }
