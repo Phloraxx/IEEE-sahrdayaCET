@@ -868,3 +868,11 @@
   .boarding .flightNav {margin-top:6px}
   .boarding .termTrigger {min-height:40px}
 }
+
+
+.stepCounter{font:600 12px/1.5 Manrope,sans-serif;color:#d3b4ff;letter-spacing:.1em;text-transform:uppercase;margin:0 0 6px}
+.fareNote{font-size:14px;line-height:1.4;color:#d2cbdc}
+@media(prefers-reduced-motion:no-preference){
+ .flightNav button:not(:disabled){transition:scale .13s ease}
+ .flightNav button:active{scale:.975}
+}

@@ -666,3 +666,38 @@
 .sb-core .sb-linked-team {display:flex;overflow-x:auto;gap:20px;padding:12px;scroll-snap-type:x mandatory}
 .sb-linked-team figure {flex:0 0 clamp(200px,50vw,270px);scroll-snap-align:center}
 .sb-roster figure:target, .sb-roster figure:focus {outline:3px solid currentColor;outline-offset:6px;border-radius:12px}
+
+
+.sb-map{display:none}
+.sb-highlight {display:block;width:fit-content;max-width:min(39ch,100%);margin:16px 0 8px;font-size:16px;font-weight:650;line-height:1.25;text-wrap:balance}
+.sb-highlight small{display:block;margin-bottom:6px;font-size:11px;text-transform:uppercase;letter-spacing:.1em}
+.sb-highlight:hover{text-decoration:underline}
+.sb-content h3 .sb-activity-label{font:inherit;color:inherit;scroll-margin-top:120px}
+@media(min-width:768px),(max-width:767px) and (min-height:680px){
+ .sb-story:not(.sb-execom) .sb-orbit text {visibility:hidden}
+ .sb-map{display:block;position:absolute;width:min(58vw,78svh);aspect-ratio:1;top:45%;left:54%;transform:translate(-50%,-50%);pointer-events:none}
+ .sb-map a{display:grid;place-items:center;position:absolute;translate:-50% -50%;pointer-events:auto;min-width:44px;min-height:44px;padding:4px;font:600 clamp(11px,1vw,16px) monospace;letter-spacing:.04em;border-radius:50%}
+ .sb-map a:is(:focus-visible,:hover){background:#fff;color:#064bb3;box-shadow:0 0 35px #8ddcff}
+ .sb-selection{display:grid;place-content:center;text-align:center;position:absolute;left:50%;top:50%;translate:-50% -50%;width:40%;aspect-ratio:1;padding:5%;border-radius:50%;background:#03449df5;box-shadow:0 0 32px #98e7ff73;color:white;line-height:1.2;font-weight:600;font-size:clamp(13px,1.35vw,23px)}
+ .sb-selection b {font:600 13px monospace;color:#bcefff;letter-spacing:.1em;margin-bottom:.6em}
+}
+@media(min-width:768px) and (max-aspect-ratio:1.45){.sb-map{width:min(56vw,64svh);left:58%;top:39%}}
+@media(prefers-reduced-motion:no-preference){
+ .sb-selection{animation:sb-preview .17s ease-out}
+ .sb-map a{transition:color .15s,background .15s,box-shadow .15s}
+ @keyframes sb-preview{from{opacity:0;scale:.92}}
+ .sb-roster figure img{transition:scale .24s ease-out}
+ .sb-roster figure:is(:hover,:focus-within) img{scale:1.035}
+}
+
+@media(max-width:767px) and (min-height:680px) {
+ .sb-stage:has(.sb-map) .sb-orbit, .sb-map {grid-area:1/1}
+ .sb-map{position:relative;top:auto;left:auto;transform:none;place-self:stretch;width:100%;height:100%;aspect-ratio:auto;container-type:size}
+ .sb-nodes{position:absolute;left:50%;top:50%;width:min(100cqw,100cqh,440px);aspect-ratio:1;translate:-50% -50%}
+ .sb-map a{font-size:11px}
+ .sb-selection{width:46%;font-size:12px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .sb-map a:is(:hover,:focus-visible){scale:1.08}
+ .sb-map a{transition:scale .15s,background .15s,color .15s}
+}

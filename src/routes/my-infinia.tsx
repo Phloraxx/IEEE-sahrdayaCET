@@ -207,7 +207,7 @@ export default function MyInfinia() {
           {d.ticket && (
             <section className="pass-workshop">
               <div>
-                <h2 className="pass-label">My workshop</h2>
+                <h2 className="pass-label">{!finished && d.session ? "Your workshop" : "My workshop"}</h2>
                 {d.session ? (
                   <>
                     <h3>{d.session.title}</h3>
@@ -232,7 +232,7 @@ export default function MyInfinia() {
                   {d.session.venue && (
                     <Link to={venueUrl(d.session.venue)}>
                       <MapPin size={17} />
-                      {d.session.venue}
+                      {d.session.venue} · Directions
                     </Link>
                   )}
                 </div>

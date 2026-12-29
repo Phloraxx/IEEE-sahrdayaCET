@@ -37,6 +37,13 @@ export const Hero: React.FC = () => {
   // Kept for the reduced-motion contract: the entrance is CSS, so this does
   // not gate the server markup, and the star layers read the same preference.
   useHydratedReducedMotion();
+  const cue = React.useRef<HTMLAnchorElement>(null);
+  React.useEffect(() => {
+    const updateCue = () => { if (cue.current) cue.current.hidden = window.scrollY > 48; };
+    updateCue();
+    window.addEventListener("scroll", updateCue, {passive: true});
+    return () => window.removeEventListener("scroll", updateCue);
+  }, []);
 
   return (
     <section className="relative min-h-dvh flex flex-col items-center justify-center z-0 px-4 py-20 sm:py-24 overflow-hidden [@media(max-height:500px)_and_(orientation:landscape)]:pt-12 [@media(max-height:500px)_and_(orientation:landscape)]:md:pt-24 [@media(max-height:500px)_and_(orientation:landscape)]:md:pb-3">
@@ -119,6 +126,14 @@ export const Hero: React.FC = () => {
           </div>
         </div>
         <FestivalAction />
+        <div className="relative w-full">
+          <a ref={cue} href="#events" className="branch-cue" aria-label="Around the branch">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true">
+              <path d="M1 1h4v3h3v3h2V4h3V1h4v4h-3v3h-3v3H7V8H4V5H1z"/>
+              <path opacity=".5" d="M1 8h4v3h3v3h2v-3h3V8h4v4h-3v3h-3v3H7v-3H4v-3H1z"/>
+            </svg>
+          </a>
+        </div>
       </div>
     </section>
   );

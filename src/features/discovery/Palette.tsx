@@ -1,40 +1,85 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { useAuth } from "@/lib/auth-context";
-import { commands, search, type Destination } from "./directory";
+import { commands, search, suggestion, type Destination } from "./directory";
 import "./palette.css";
-export default function Palette({ close }: { close: () => void }) {
+import { useFestival } from "@/features/infinia/Action";
+export default function Palette({
+  close,
+  initialScope,
+}: {
+  close: () => void;
+  initialScope: string;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [items, setItems] = useState<Destination[]>([]);
   const [phase, setPhase] = useState("loading");
-  const [scope, setScope] = useState("All");
+  const [scope, setScope] = useState(initialScope);
   const [index, select] = useState(0);
   const { hasWorkspace, workspacePath } = useAuth();
   const navigate = useNavigate();
-  const results = search(
-    [
-      ...commands,
-      ...(hasWorkspace
-        ? [
-            {
-              title: "IEEE Workspace",
-              section: "Staff",
-              href: workspacePath,
-              aliases: "admin desk",
-            },
-          ]
-        : []),
-      ...items,
-    ].filter((item) => {
-      if (scope === "ExeCom") return item.href.startsWith("/societies#member-");
-      if (scope === "Societies") return item.section === "Society";
-      if (scope === "Events") return item.href.startsWith("/events/");
-      return true;
-    }),
-    query,
-  );
+  const { action } = useFestival();
+  const personal = action.href === "/my-infinia";
+  const actionable = personal || action.href.startsWith("/register/");
+  const scoped: Destination[] = [
+    ...commands.map((c) =>
+      c.href === "/my-infinia" && personal
+        ? {
+            ...c,
+            title: action.label.split(" • ")[0]!,
+            aliases: `${c.aliases} my infinia`,
+          }
+        : c,
+    ),
+    ...(hasWorkspace
+      ? [
+          {
+            title: "IEEE Workspace",
+            section: "Staff",
+            href: workspacePath,
+            aliases: "admin desk",
+          },
+        ]
+      : []),
+    ...items,
+  ].filter((item) => {
+    if (scope === "ExeCom") return item.kind === "person";
+    if (scope === "Societies") return item.kind === "society";
+    if (scope === "Events") return item.kind === "event";
+    return true;
+  });
+  const quick = !query.trim() && scope === "All";
+  const paths = [
+    actionable ? action.href : "/infinia",
+    "/my-events",
+    "/infinia#days",
+    "/infinia#campus",
+    "/verify",
+    "/infinia#post",
+  ];
+  const matches = quick
+    ? paths.flatMap((path) => {
+        const item = scoped.find((c) => c.href === path);
+        return item
+          ? [item]
+          : path === action.href
+            ? [{ title: action.label, href: path, section: "Tech fest" }]
+            : [];
+      })
+    : search(scoped, query);
+  if (personal && !quick) {
+    const place = matches.findIndex((c) => c.href === action.href);
+    if (place > 0 && /ticket|pass|receipt|payment|qr/i.test(query)) {
+      matches.unshift(...matches.splice(place, 1));
+    }
+  }
+  const results = matches;
+  const hint =
+    !results.length && phase === "ready"
+      ? suggestion(scoped, query)
+      : undefined;
   const active = Math.min(index, results.length - 1);
   useEffect(() => {
     const dialog = ref.current!;
@@ -81,7 +126,15 @@ export default function Palette({ close }: { close: () => void }) {
   }
   function go(item: Destination) {
     dismiss();
-    void navigate(item.href, { viewTransition: true });
+    const transition =
+      !item.href.includes("#") &&
+      !/^\/(my-|register|payment|ticket|admin)/.test(item.href);
+    void Promise.resolve(
+      navigate(item.href, { viewTransition: transition }),
+    ).then(() => {
+      if (item.href.endsWith("#plan"))
+        window.dispatchEvent(new Event("branch:plan"));
+    });
   }
   return (
     <dialog
@@ -130,11 +183,21 @@ export default function Palette({ close }: { close: () => void }) {
             }
           }}
         />
-        <button
-          type="button"
-          aria-label="Close search"
-          onClick={dismiss}
-        >
+        {query && (
+          <button
+            type="button"
+            aria-label="Clear search"
+            className="clear-find"
+            onClick={() => {
+              setQuery("");
+              select(0);
+              input.current?.focus();
+            }}
+          >
+            Clear
+          </button>
+        )}
+        <button type="button" aria-label="Close search" onClick={dismiss}>
           ×
         </button>
       </header>
@@ -160,10 +223,25 @@ export default function Palette({ close }: { close: () => void }) {
           ? "Directory unavailable · Page shortcuts only"
           : phase === "loading"
             ? "Loading the public directory…"
-            : results.length
-              ? `${results.length} ${results.length === 1 ? "result" : "results"}`
-              : "No matches. Try a shorter name or “help”."}
+            : quick
+              ? "Quick actions"
+              : results.length
+                ? `${results.length} ${results.length === 1 ? "result" : "results"}`
+                : "No matches. Try a shorter name or “help”."}
       </div>
+      {hint && (
+        <button
+          type="button"
+          className="find-hint"
+          onClick={() => {
+            setQuery(hint);
+            select(0);
+            input.current?.focus();
+          }}
+        >
+          Did you mean <strong>{hint}</strong>?
+        </button>
+      )}
       <div role="listbox" aria-label="Search results" id="find-list">
         {results.map((item, i) => (
           <button
@@ -176,7 +254,7 @@ export default function Palette({ close }: { close: () => void }) {
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => go(item)}
           >
-            <span>{item.title}</span>
+            <span>{highlight(item.title, query)}</span>
             <small>{item.section}</small>
             <span aria-hidden="true">↗</span>
           </button>
@@ -186,5 +264,19 @@ export default function Palette({ close }: { close: () => void }) {
         ↑ ↓ Move &nbsp; · &nbsp; Enter to open &nbsp; · &nbsp; Esc to close
       </footer>
     </dialog>
+  );
+}
+
+function highlight(title: string, query: string) {
+  const term = query.trim().toLowerCase();
+  const at = title.toLowerCase().indexOf(term);
+  return !term || at === -1 ? (
+    title
+  ) : (
+    <>
+      {title.slice(0, at)}
+      <mark>{title.slice(at, at + term.length)}</mark>
+      {title.slice(at + term.length)}
+    </>
   );
 }

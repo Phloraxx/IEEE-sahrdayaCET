@@ -64,7 +64,7 @@ function FlyIn({ finish }: { finish: () => void }) {
       className="flyIn"
       initial={{ opacity: 1 }}
       animate={{ opacity: 0 }}
-      transition={{ delay: 2.32, duration: 0.43 }}
+      transition={{ delay: 0.52, duration: 0.18 }}
       onAnimationComplete={finish}
     >
       <div className="approach" aria-hidden="true">
@@ -73,7 +73,7 @@ function FlyIn({ finish }: { finish: () => void }) {
             key={i}
             style={{
               rotate: `${i * 137.5}deg`,
-              animationDelay: `${1.5 + (i % 7) * 0.04}s`,
+              animationDelay: `${0.1 + (i % 7) * 0.02}s`,
             }}
           />
         ))}
@@ -86,7 +86,7 @@ function FlyIn({ finish }: { finish: () => void }) {
               key={i}
               style={{
                 rotate: `${(i * 360) / 14}deg`,
-                animationDelay: `${0.58 + (i % 3) * 0.055}s`,
+                animationDelay: `${0.12 + (i % 3) * 0.035}s`,
               }}
             />
           ))}
@@ -108,7 +108,7 @@ function FlyIn({ finish }: { finish: () => void }) {
             strokeWidth="2"
             initial={{ pathLength: 0, rotate: -90 }}
             animate={{ pathLength: 1 }}
-            transition={{ duration: 0.46 }}
+            transition={{ duration: 0.22 }}
           />
           <motion.path
             d="M26 44l12 12 24-25"
@@ -116,7 +116,7 @@ function FlyIn({ finish }: { finish: () => void }) {
             strokeWidth="6"
             initial={{ pathLength: 0 }}
             animate={{ pathLength: 1 }}
-            transition={{ duration: 0.32, delay: 0.33 }}
+            transition={{ duration: 0.18, delay: 0.18 }}
           />
         </svg>
         <div role="status">Payment approved</div>
@@ -176,7 +176,7 @@ export function FestivalTicket({
     };
     document.addEventListener("keydown", skip);
     // Fallback only: the motion completion normally reveals the pass first.
-    const timer = window.setTimeout(() => setFlight(false), 3000);
+    const timer = window.setTimeout(() => setFlight(false), 1000);
     return () => {
       window.clearTimeout(timer);
       document.removeEventListener("keydown", skip);
@@ -283,7 +283,7 @@ export function FestivalTicket({
                     <p>Show only at check-in.</p>
                     <div className="gateTools">
                       <a download="infinia-entry.png" href={code}>
-                        <Download size={16} /> Save QR
+                        <Download size={16} /> Save entry QR
                       </a>
                     </div>
                   </>

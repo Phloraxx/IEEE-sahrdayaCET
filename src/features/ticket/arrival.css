@@ -252,7 +252,7 @@
 }
 .approachCopy {
   position: relative;
-  animation: jumpGate 2.7s both;
+  animation: jumpGate .68s both;
 }
 .approachCopy > svg {
   margin: 0 auto 20px;
@@ -265,13 +265,13 @@
   font-size: clamp(28px, 5vw, 52px);
   font-weight: 720;
   letter-spacing: -0.055em;
-  animation: approval 0.38s 0.35s both;
+  animation: approval .18s .15s both;
 }
 .arrivalPip {
   margin: 26px auto 0;
   max-width: 364px;
   text-align: left;
-  animation: pilotLands 0.62s 0.58s both;
+  animation: pilotLands .22s .18s both;
 }
 .flyIn > button {
   position: absolute;
@@ -294,7 +294,7 @@
   width: 3px;
   height: 5px;
   background: #e7d6ff;
-  animation: passSpeed 0.65s ease-in both;
+  animation: passSpeed .34s ease-in both;
   transform-origin: top;
 }
 .approachRidge {
@@ -302,14 +302,14 @@
   inset: 0;
   background: url(/media/infinia/3/ridge.png) bottom center/100% 44% no-repeat;
   image-rendering: pixelated;
-  animation: ridgeDive 2.7s both;
+  animation: ridgeDive .68s both;
   transform-origin: 50% 67%;
 }
 .arrival[data-flight="true"] :is(main, header) {
-  animation: passLanding 2.75s both;
+  animation: passLanding .7s both;
 }
 .arrival[data-flight="true"] .pass-pilot {
-  animation: landPip 0.64s 2.28s both;
+  animation: landPip .23s .43s both;
 }
 @keyframes jumpGate {
   0%,
@@ -401,7 +401,7 @@
   height: 5px;
   background: #e2d7ff;
   transform-origin: top center;
-  animation: sparks 0.82s ease-out both;
+  animation: sparks .37s ease-out both;
 }
 .sealStars i:nth-child(odd) {
   background: #cea1ff;
