@@ -268,9 +268,9 @@ export function Gallery({
             key={label}
             className="sb-start"
             aria-current="page"
-            title={teams ? "Meet the team" : "Explore communities"}
+            title={teams ? "Meet the team" : "Explore societies"}
             href={`#${first}`}
-            aria-label={teams ? "Execom members" : "Explore communities"}
+            aria-label={teams ? "Execom members" : "Explore societies"}
             onClick={(event) => jumpToChapter(event, first)}
           >
             {content}

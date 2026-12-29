@@ -10,18 +10,16 @@ test("date teaser and all-day calendar are available without sign in", async ({
   request,
 }) => {
   await page.goto("/infinia");
-  await expect(page.locator("[data-pass]")).toHaveCount(2);
+  await expect(page.locator("[data-pass]")).toHaveCount(1);
   await expect(page.locator("#end [data-pass]")).toHaveAttribute(
     "href",
     "/infinia-3.ics",
   );
   await expect(page.locator("#start .go")).toHaveText("Explore the fest");
   await expect(page.locator("body")).not.toContainText(/30 Dec|₹1,?600/);
-  await page.getByRole("button", { name: "View 6 tracks" }).click();
-  await expect(page.locator("#labWindow")).toBeVisible();
-  await expect(page.locator("#labWindow .crt")).toHaveCount(6);
-  await page.keyboard.press("Escape");
-  await expect(page.locator("#showTracks")).toBeFocused();
+  await expect(page.locator("#decode")).toHaveText("The lab opens soon.");
+  await expect(page.locator("#showTracks")).toBeHidden();
+  await expect(page.locator("#trackList .soon")).toBeHidden();
   await page.locator("#campusAtlas input").fill("3207");
   await expect(page.locator("#campusAtlas h2")).toContainText(
     "Decennial Block",
@@ -61,10 +59,13 @@ test("registration updates both calls to action and the six lab computers togeth
   );
   await page.goto("/infinia#workshop");
   await expect(
-    page.locator('[data-pass][href="/register/synthetic"]'),
+    page.locator('#start .go[href="/register/synthetic"], #end [data-pass][href="/register/synthetic"]'),
   ).toHaveCount(2);
+  await expect(page.locator("#start nav")).not.toContainText("Register");
+  await expect(page.locator("#start .lead a")).toHaveCount(1);
   await expect(page.locator(".soon")).toBeHidden();
-  await page.locator("#showTracks").click();
+  await page.getByRole("button", { name: "View 6 tracks" }).click();
+  await expect(page.locator("#labWindow")).toBeVisible();
   await expect(page.locator(".labPosters .crt")).toHaveCount(6);
   await expect(page.locator(".labPosters button").first()).toContainText(
     "Full",
@@ -79,6 +80,8 @@ test("registration updates both calls to action and the six lab computers togeth
   expect(
     await page.evaluate(() => document.body.scrollWidth),
   ).toBeLessThanOrEqual(390);
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#showTracks")).toBeFocused();
 });
 test("existing saved workshop migrates independently of registration", async ({
   page,
@@ -100,7 +103,7 @@ test("existing saved workshop migrates independently of registration", async ({
       JSON.parse(localStorage.getItem("ieee-infinia-3-flight-v2")!),
     ),
   ).toEqual({ ids: ["crew"], stamps: ["room"] });
-  await expect(page.locator("#start [data-pass]")).toHaveAttribute(
+  await expect(page.locator("#start .go")).toHaveAttribute(
     "href",
     "#ask",
   );
@@ -170,7 +173,7 @@ test("closed and event-day views do not revert to Coming soon or the previous ev
     );
     await page.goto("/infinia");
     await expect(page.locator("#trackList .soon strong")).toHaveText(title);
-    await expect(page.locator("#start [data-pass]")).toHaveAttribute(
+    await expect(page.locator("#start .go")).toHaveAttribute(
       "href",
       href,
     );

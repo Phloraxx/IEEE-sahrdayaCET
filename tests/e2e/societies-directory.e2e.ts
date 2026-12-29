@@ -9,7 +9,7 @@ test.describe('societies directory', () => {
   })
 
   test('overview opens the first chapter and exposes the inline committee', async ({ page }) => {
-    const start = page.getByRole('link', { name: 'Explore communities' })
+    const start = page.getByRole('link', { name: 'Explore societies' })
     const first = page.locator('main section[aria-labelledby]').first()
     await expect(start).toHaveAttribute('href', `#${await first.getAttribute('id')}`)
     await start.click()
