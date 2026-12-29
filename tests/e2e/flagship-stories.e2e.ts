@@ -90,7 +90,7 @@ test.describe("Infinia showcase and independent Altair archive", () => {
     await page.goto("/infinia", { waitUntil: "domcontentloaded" });
     const beats = await page.locator(".intro #gate").evaluate(gate => {
       const animations = gate.getAnimations({ subtree: true });
-      return [1066, 1067, 2082, 2083, 2750].map(time => {
+      return [650, 1067, 1068, 1900, 2083, 2084, 2750].map(time => {
         for (const animation of animations) {
           animation.pause();
           animation.currentTime = time;
@@ -102,7 +102,7 @@ test.describe("Infinia showcase and independent Altair archive", () => {
       });
     });
     expect(beats).toEqual([
-      ["Beyond."], ["Boundaries."], ["Boundaries."], ["Into possibilities."], ["Into possibilities."],
+      ["Beyond."], [], ["Boundaries."], ["Boundaries."], [], ["Into possibilities."], ["Into possibilities."],
     ]);
   });
 

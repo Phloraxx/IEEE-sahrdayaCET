@@ -428,7 +428,7 @@
 }
 .infinia3 #center {
   position: relative;
-  width: clamp(44px, 6.6vw, 116px);
+  width: clamp(48px, 7.2vw, 124px);
   aspect-ratio: 1520/805;
 }
 .infinia3 #mark {
@@ -2826,7 +2826,7 @@ html:has(.infinia3 dialog[open]) {
     font-size: 12px;
   }
   .infinia3 #center b {
-    font-size: 3.85vw;
+    font-size: 4vw;
   }
 }
 @media (max-height: 560px) and (orientation: landscape) {
@@ -4276,13 +4276,20 @@ html:has(.infinia3 dialog[open]) {
 .infinia3.intro #gate {
   background: transparent;
   cursor: pointer;
+  overflow: hidden;
+}
+.infinia3 .intro-iris {
+  position: absolute;
+  width: min(92vmax, 760px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, transparent 65%, #b99afb09 78%, #b99afb42 87%, #eae2ff80 88%, #b99afb2b 89%, transparent 99%);
 }
 .infinia3 #portal {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  image-rendering: pixelated;
 }
 .infinia3 .intro-hint {
   position: absolute;
