@@ -259,8 +259,6 @@
 .infinia3 #start header nav {top:calc(100% + 15px);transform:translate(-50%,-50%); gap:clamp(18px,1.9vw,36px);}
 .infinia3 #start header nav :is(a,button,#myroute,.quick,.navExtra) {color:#fff; font:500 clamp(15px,1.2vw,20px)/1.25 var(--sans);letter-spacing:-.025em;}
 .infinia3 #start header nav :is(a,button):hover { color:#d4b5ff; }
-.infinia3 #start header nav .heroPass[hidden] { display:none; }
-.infinia3 #start header nav .heroPass:not([hidden]) { color:#dfcbff; font-weight:600; }
 .infinia3 #start .lead { top:48%; }
 .infinia3 #start .lead h1 {font:400 clamp(22px,min(2.52vw,4.3svh),54px)/1.16 Sneak, var(--sans);letter-spacing:-.012em;padding:0;}
 .infinia3 #start .festivalMark { display:block; width:min(48vw,78svh,1060px);height:auto;margin:0 auto clamp(24px,4.1svh,58px); }
@@ -278,7 +276,6 @@
  .infinia3 #start header nav {top:90%;transform:translateX(-50%);width:min(91%,420px);justify-content:space-between;gap:0;}
  .infinia3 #start header nav :is(a,button,#myroute,.quick,.navExtra){font-size:clamp(13px,3.65vw,16px);}
  .infinia3 #start header nav .navExtra:not([href="#workshop"]) {display:none;}
- .infinia3 #start header nav .heroPass:not([hidden]) {max-width:25vw;white-space:normal;text-align:center;}
  .infinia3 #start .lead {top:47%;}
  .infinia3 #start .lead h1 {font-size:clamp(23px,6.35vw,32px);line-height:1.13;}
  .infinia3 #start .lead h1 span {display:block;}
@@ -291,7 +288,7 @@
  .infinia3 #start .festivalMark {margin-bottom:18px;}
 }
 
-.infinia3 #start .lead .heroExplore:not([hidden]) {display:flex;align-items:center;justify-content:center;margin:4px auto 0;font:600 15px var(--sans);color:white;width:fit-content;}
-.infinia3 #start .lead .heroExplore[hidden] {display:none}
 .infinia3 #start .go[data-forward] svg {rotate:-90deg}
 .infinia3 #start .lead .go[data-forward] {margin-top:clamp(16px,4svh,48px)}
+
+.infinia3 #end [data-opening]:not([hidden]) {display:block;}

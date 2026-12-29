@@ -71,9 +71,8 @@ export function useFestival(guide = false) {
   return current?.key === key ? current.data : initial;
 }
 export function FestivalAction() {
-  const { action, mode } = useFestival();
+  const { mode } = useFestival();
   if (mode === "archived") return null;
-  const siteOnly = action.href === explore.href;
   return (
     <div className="festival-home-links">
       <Link
@@ -98,19 +97,6 @@ export function FestivalAction() {
           alt="INFINIA 3.0"
         />
       </Link>
-      {!siteOnly ? (
-        <Link
-          className="festival-home-next"
-          to={action.href}
-          aria-label={action.label}
-        >
-          {action.label.split(" • ")[0]}
-        </Link>
-      ) : action.label !== explore.label ? (
-        <span className="festival-home-note">
-          {action.label.split(" • ")[0]}
-        </span>
-      ) : null}
     </div>
   );
 }

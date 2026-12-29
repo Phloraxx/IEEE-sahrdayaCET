@@ -142,28 +142,6 @@
   height: auto;
   min-width: 0;
 }
-.festival-home-next,
-.festival-home-note {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  gap: 7px;
-  font-size: 15px;
-  font-weight: 650;
-  color: #362067;
-}
-.festival-home-next {
-  padding-inline: 14px;
-  background: #ffffffeb;
-  border: 1px solid #c2b6dd;
-  border-radius: 10px;
-  text-decoration: none;
-}
-.festival-home-next:is(:hover, :focus-visible) {
-  background: #eee6ff;
-  border-color: #7f63c0;
-}
 @media (max-width: 639px) {
   .festival-home-links {
     flex-direction: column;
@@ -192,9 +170,6 @@
   }
   .festival-home-logo {
     width: 110px;
-  }
-  .festival-home-next {
-    font-size: 14px;
   }
 }
 @media (prefers-reduced-motion: no-preference) {

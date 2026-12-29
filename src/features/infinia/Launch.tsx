@@ -191,49 +191,37 @@ export function Launch({ host }: { host: RefObject<HTMLDivElement | null> }) {
             : "Save the dates"
       : action.label.split(" • ")[0]!;
     const primary = root.querySelector<HTMLAnchorElement>("#start .go")!;
-    const explore = root.querySelector<HTMLAnchorElement>(".heroExplore")!;
     const actionable = !fallback || past || mode === "live";
-    explore.hidden = !actionable;
     primary.href = actionable ? target : "#ask";
     primary.querySelector("span")!.textContent = actionable
       ? label === "Register for INFINIA"
         ? "Register now"
         : label
       : "Explore the fest";
-    const warning=root.querySelector('[data-pilot-warning]') ?? document.createElement('p');
-    warning.setAttribute('data-pilot-warning','');
-    warning.textContent=notice?.includes('Real UPI')?notice:'';
-    if(warning.textContent)primary.parentElement!.after(warning);
-    else warning.remove();
     primary.toggleAttribute("data-forward", actionable);
-    root.querySelectorAll<HTMLAnchorElement>("[data-pass]").forEach((a) => {
-      const hero = a.classList.contains("heroPass");
-      if (hero) a.hidden = target === launch.calendar;
-      if (hero && a.hidden) return;
-      a.href = target;
-      a.querySelector("span")!.textContent =
-        hero && label === "Register for INFINIA" ? "Register" : label;
-      a.setAttribute("aria-label", fallback ? label : action.label);
-      a.toggleAttribute("data-calendar", target === launch.calendar);
-    });
-    root.querySelectorAll("[data-opening]").forEach((p) => {
-      p.textContent = notice || "Registration coming soon";
-    });
+    const pass = root.querySelector<HTMLAnchorElement>("#end [data-pass]")!;
+    pass.href = target;
+    pass.querySelector("span")!.textContent = label;
+    pass.setAttribute("aria-label", fallback ? label : action.label);
+    pass.toggleAttribute("data-calendar", target === launch.calendar);
+    const opening = root.querySelector<HTMLElement>("[data-opening]")!;
+    opening.textContent = notice ?? "Registration coming soon";
+    opening.hidden = notice === "";
     const node = root.querySelector<HTMLElement>("#trackList")!;
     const preview = node.querySelector<HTMLElement>(".soon")!;
-    preview.hidden = released;
+    preview.hidden = released || soon;
     const button = root.querySelector<HTMLButtonElement>("#showTracks")!;
-    button.hidden = !preview.hidden;
+    button.hidden = !released;
+    if (!released) node.querySelector<HTMLDialogElement>("dialog")!.close();
     if (!preview.hidden) {
-      node.querySelector<HTMLDialogElement>("dialog")!.close();
-      preview.querySelector("strong")!.textContent = soon ? "Six tracks" : past
+      preview.querySelector("strong")!.textContent = past
         ? "Workshops complete"
         : workshopState === "offline"
           ? "Status unavailable"
           : workshopState === "paused"
             ? "Registration paused"
             : "Registration closed";
-      preview.querySelector("p")!.textContent = soon ? "Workshop details coming soon." : past
+      preview.querySelector("p")!.textContent = past
         ? "Check your attendance and recap in My INFINIA."
         : "See My INFINIA for your workshop.";
     }

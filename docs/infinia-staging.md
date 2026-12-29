@@ -4,6 +4,8 @@
 
 ## Explicit real-money pilot (not a rehearsal)
 
+The homepage links to INFINIA once. Registration and personalised actions live on the festival page, not in its navigation. Keep pilot warnings in the booking terms, consent and payment screen, not in the public hero, footer or sign-in prompt. The postcard uses the festival wordmark independently of the header logos.
+
 Only the staging festival may opt into real INR collections. Require zero pending orders before changing collectors, an active PayGate relay, verified participant email and fresh consent. Use the dedicated scoped loopback adapter, staging-only key, polling and status reads with jobs enabled. Never reuse the merchant key in the web app. No simulator in pilot mode. The pilot is **not** a production ticket. A paid cancellation does not refund; booking again is a separate charge. Pause checkout on relay issues, retain status polling and mail until outstanding orders settle. Never change provider mid-order.
 
 With mail in allowlist mode, only confirmed, provider-paid pilot tickets to the matching verified account qualify for direct delivery. Other recipients and historic lab tickets retain the normal mail policy. Verify relay status, SMTP acceptance and actual inbox delivery separately. Discounted entrants must show a current IEEE card and photo ID unless previously verified in People. Scanner operators enter the card number to match the claim and log verification; refer discrepancies to the desk. No automatic IEEE directory lookup.
