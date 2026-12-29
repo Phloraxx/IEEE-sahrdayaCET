@@ -4,13 +4,14 @@ for (const width of [320, 390]) {
   test(`mobile help is reachable and routes close the sheet at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 320 ? 480 : 844 });
     await page.goto("/contact");
+    await page.waitForSelector('html[data-hydrated="true"]');
     const more = page.getByRole("button", { name: "Open more navigation" });
     await expect(more).toHaveAttribute("aria-current", "page");
     await more.click();
     const dialog = page.getByRole("dialog", { name: "Site navigation" });
     const help = dialog.getByRole("navigation", { name: "Mobile help navigation" });
     await expect(help.getByRole("link", { name: "Contact & support" })).toHaveAttribute("aria-current", "page");
-    for (const label of ["Contact & support", "Verify a certificate", "Programme fees", "About the branch"]) {
+    for (const label of ["Contact & support", "Verify a certificate", "Workshop & seminar fees", "About the branch"]) {
       const link = help.getByRole("link", { name: label, exact: true });
       await link.scrollIntoViewIfNeeded();
       await expect(link).toBeInViewport();
@@ -18,7 +19,7 @@ for (const width of [320, 390]) {
     }
     // The sticky close control stays reachable after scrolling to secondary links.
     await expect(dialog.getByRole("button", { name: "Close menu" })).toBeInViewport();
-    await help.getByRole("link", { name: "Programme fees", exact: true }).click();
+    await help.getByRole("link", { name: "Workshop & seminar fees", exact: true }).click();
     await expect(page).toHaveURL(/\/pricing$/);
     await expect(dialog).toHaveCount(0);
     await expect(more).toHaveAttribute("aria-current", "page");
@@ -34,7 +35,11 @@ test("contact shortcuts explain account access and lead to public certificate he
   await expect(shortcuts.getByRole("link", { name: /Tickets & registrations/ })).toContainText("Sign-in required");
   await expect(shortcuts.getByRole("link", { name: /Tickets & registrations/ })).toHaveAttribute("href", "/my-events");
   // Inspect contact destinations; never activate mail, telephone or external map links.
-  await expect(page.locator('main a[href^="mailto:"]')).toHaveAttribute("href", "mailto:ieee@sahrdaya.ac.in");
+  const emailLinks = page.locator('main a[href^="mailto:"]');
+  await expect(emailLinks).toHaveCount(2);
+  for (const link of await emailLinks.all()) {
+    await expect(link).toHaveAttribute("href", "mailto:ieee@sahrdaya.ac.in");
+  }
   await shortcuts.getByRole("link", { name: /Verify a certificate/ }).click();
   await expect(page).toHaveURL(/\/verify$/);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
