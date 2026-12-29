@@ -483,20 +483,37 @@ export function mountFestival(host, signal) {
     phrase("#one", 0, boundaries);
     phrase("#two", boundaries, possibilities);
     animate("#three", [{ opacity: 0 }, { opacity: 1 }], possibilities, 260);
-    animate("#three span", [{ translate: "0 105%" }, { translate: "0 0" }], possibilities, 500);
-    animate("#center", [{ opacity: 1 }, { opacity: 0 }], portal - 170, 310, "ease-in-out");
+    // The emblem occupies x=10..405 in the 1755 × 207 wordmark.
+    // Measure the live layout so the same move lands on phones and wide screens.
+    const logo = $(".festivalMark").getBoundingClientRect();
+    const mark = $("#mark").getBoundingClientRect();
+    const dx = logo.left + logo.width * 207.5 / 1755 - (mark.left + mark.width / 2);
+    const dy = logo.top + logo.height / 2 - (mark.top + mark.height / 2);
+    const scale = logo.width * 395 / 1755 / mark.width;
+    const landing = portal + 660;
+    animate("#three span", [
+      { translate: "0 105%", opacity: 1, easing: glide },
+      { translate: "0 0", offset: 500 / (portal - possibilities), opacity: 1 },
+      { translate: "0 0", offset: .84, opacity: 1, easing: "ease-in" },
+      { translate: "0 -15%", opacity: 0 },
+    ], possibilities, portal - possibilities, "linear");
     animate("#mark", [
       { opacity: 0, transform: "scale(.34)", easing: glide },
-      { opacity: 1, transform: "scale(.96)", offset: .3 },
-      { transform: "scale(1.04)", offset: .88, easing: "ease-in" },
-      { opacity: 1, transform: "scale(1.55)" },
-    ], 0, portal + 150, "linear");
-    animate("#mark", [{ backgroundColor: MC.text }, { backgroundColor: MC.accent }], possibilities - 60, 400);
+      { opacity: 1, transform: "scale(.96)", offset: 966 / landing },
+      { opacity: 1, transform: "scale(1.04)", offset: portal / landing, easing: flow },
+      { opacity: 1, transform: `translate(${dx}px, ${dy}px) scale(${scale})` },
+    ], 0, landing, "linear");
+    animate("#mark", [
+      { backgroundColor: MC.text, easing: glide },
+      { backgroundColor: MC.accent, offset: .25 },
+      { backgroundColor: MC.accent, offset: .64 },
+      { backgroundColor: "#fff" },
+    ], possibilities - 60, landing - possibilities + 60, "linear");
     animate(".intro-hint", [
       { opacity: 0 }, { opacity: .54, offset: .25 }, { opacity: .54, offset: .82 }, { opacity: 0 },
     ], 0, portal, "linear");
 
-    // Bake stars and glow into one surface. Only the small iris needs to scale.
+    // Bake stars and glow into one surface.
     const sky = $("#portal");
     const w = sky.width = innerWidth, h = sky.height = innerHeight;
     const c = sky.getContext("2d");
@@ -519,15 +536,20 @@ export function mountFestival(host, signal) {
         c.fillRect(Math.round(x), Math.round(y) - 2, 1, 5);
       }
     }
-    animate("#portal", [{ opacity: 1 }, { opacity: 0 }], portal, 820, flow);
-    animate(".intro-iris", [
-      { opacity: 0, transform: "scale(.055)", easing: "ease-in" },
-      { opacity: .8, transform: "scale(.19)", offset: .26, easing: "cubic-bezier(.3,0,.32,1)" },
-      { opacity: 0, transform: "scale(1)" },
-    ], portal - 135, 1050, "linear");
-
-    for (const [sel, delay, dy] of [["#land", 30, 12], [".lead h1", 140, 8], ["header", 340, 0], [".go", 470, 6]]) {
-      animate(sel, [{ opacity: 0, translate: "0 " + dy + "px" }, { opacity: 1, translate: "0 0" }], portal + delay, 650);
+    animate("#portal", [{ opacity: 1 }, { opacity: 0 }], portal - 80, 780, flow);
+    // Unveil the lettering beside the traveling mark, then swap in the
+    // real SVG underneath it. Never show a second emblem during the move.
+    animate(".festivalMark", [
+      { clipPath: "inset(0 76% 0 24%)", easing: glide },
+      { clipPath: "inset(0 0 0 24%)", offset: .99, easing: "steps(1,end)" },
+      { clipPath: "inset(0 0 0 0)" },
+    ], landing - 90, 590, "linear");
+    animate("#center", [{ opacity: 1 }, { opacity: 0 }], landing + 500, 90);
+    for (const [sel, delay, lift] of [
+      ["#land", 0, 18], ["header", 450, 0], [".lead h1 span:first-of-type", 690, 10],
+      [".lead h1 span:last-of-type", 770, 10], [".go", 900, 6],
+    ]) {
+      animate(sel, [{ opacity: 0, translate: `0 ${lift}px` }, { opacity: 1, translate: "0 0" }], portal + delay, 550);
     }
     jobs.at(-1).onfinish = cancel;
   }
