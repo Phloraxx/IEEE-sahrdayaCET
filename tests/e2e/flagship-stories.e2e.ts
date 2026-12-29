@@ -91,7 +91,7 @@ test.describe("Infinia showcase and independent Altair archive", () => {
     await page.goto("/infinia");
     await expect(page.locator(".infinia3.enhanced")).toBeAttached();
     await expect(page.locator("#gate")).toBeHidden();
-    await expect(page.locator("#start [data-pass]")).toHaveCSS("opacity", "1");
+    await expect(page.locator("#start .go")).toHaveCSS("opacity", "1");
     await page.locator("#replay").click();
     await expect(page.locator(".infinia3.intro.enhanced")).toBeAttached();
     await expect(page.getByRole("button", { name: "Skip intro" })).toHaveCount(0);
@@ -478,10 +478,9 @@ test.describe("Infinia showcase and independent Altair archive", () => {
   });
 });
 
-test("homepage keeps the illustrated festival site link distinct from registration and account actions", async ({page})=>{
+test("homepage shows only the illustrated festival link across registration and account states", async ({page})=>{
   await page.emulateMedia({reducedMotion:"reduce"});
   const site = page.getByRole("link", {name:"Explore INFINIA 3.0", exact:true});
-  const next = page.locator(".festival-home-next");
   for (const action of [
     {label:"Register for INFINIA", href:"/register/synthetic"},
     {label:"Complete payment", href:"/my-infinia"},
@@ -492,13 +491,10 @@ test("homepage keeps the illustrated festival site link distinct from registrati
     await page.goto("/");
     await expect(site).toHaveAttribute("href","/infinia");
     await expect(site.locator(".festival-home-logo")).toBeVisible();
-    if (action.href==="/infinia") { await expect(next).toHaveCount(0); continue; }
-    await expect(next).toHaveAccessibleName(action.label);
-    await expect(next).toHaveAttribute("href",action.href);
+    await expect(page.locator(".festival-home-links a")).toHaveCount(1);
     for(const [width,height] of [[320,568],[390,844],[430,932],[568,320],[844,390],[768,1024],[1440,960]] as const){
       await page.setViewportSize({width,height});
       await expect(site).toBeInViewport({ratio:1});
-      await expect(next).toBeInViewport({ratio:1});
     }
   }
   await expect(site).toHaveCSS('background-color','rgb(87, 49, 166)');

@@ -293,7 +293,7 @@ export function postcard({ $, spaceman, quiet, signal, listen }) {
     c = card.getContext("2d"),
     sign = $("#sign"),
     feedback = $("#cardFeedback"),
-    logo = $("header img");
+    logo = $(".festivalMark");
   const artwork = document.createElement("canvas");
   artwork.width = 1800;
   artwork.height = 1200;
@@ -311,7 +311,7 @@ export function postcard({ $, spaceman, quiet, signal, listen }) {
     a.drawImage(scene, 0, 0);
     a.restore();
     if (logo.complete && logo.naturalWidth) {
-      a.drawImage(logo, 24, 263, 90, 10.6);
+      a.drawImage(logo, 24, 263, 90, (90 * logo.naturalHeight) / logo.naturalWidth);
     } else {
       a.font = "bold 12px sans-serif";
       a.fillStyle = paper;
