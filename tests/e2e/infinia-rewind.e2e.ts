@@ -16,6 +16,7 @@ test("Rewind labels each edition, plays silent clips and respects page motion", 
       lantern.evaluate((v: HTMLVideoElement) => v.muted && v.currentTime > 0),
     )
     .toBe(true);
+  await expect(reel.locator(".rewind-frame img")).toBeHidden();
   await page.locator("#motion").click();
   await reel.scrollIntoViewIfNeeded();
   await expect(reel).not.toHaveAttribute("data-running", "");
