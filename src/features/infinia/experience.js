@@ -453,98 +453,83 @@ export function mountFestival(host, signal) {
   const gate = $("#gate"),
     root = host,
     fly = $("#fly");
-  let jobs = [], portalFrame = 0;
+  const jobs = [];
   function cancel() {
     root.classList.remove("intro");
-    unschedule(portalFrame);
     jobs.splice(0).forEach((a) => a.cancel());
   }
   function intro(force = false) {
     cancel();
     if (stopped || reduced.matches || (!force && (scrollY > 2 || location.hash))) return;
     root.classList.add("intro");
-    // Preserve the original three beats. The portal follows the last line,
-    // rather than shortening it or putting two phrases on screen together.
+    // Keep the cuts on the original beats. Each word settles before the
+    // next takes its place; the emblem carries the motion across the cuts.
     const boundaries = 1067, possibilities = 2083, portal = 3070;
-    const a = (sel, frames, delay, duration, easing = "cubic-bezier(.18,.82,.22,1)") => {
-      const j = $(sel).animate(frames, { delay, duration, easing, fill: "both" });
-      jobs.push(j);
-      return j;
+    const glide = "cubic-bezier(.22,1,.36,1)";
+    const flow = "cubic-bezier(.42,0,.22,1)";
+    const animate = (selector, frames, delay, duration, easing = glide) => {
+      const job = $(selector).animate(frames, { delay, duration, easing, fill: "both" });
+      jobs.push(job);
+      return job;
     };
-    a("#one", [{ opacity: 1 }, { opacity: 0 }], 0, boundaries, "steps(1,end)");
-    // Use a separate visibility track: backwards fill must not expose the next word.
-    a("#two", [{ opacity: 0 }, { opacity: 1 }], 0, boundaries, "steps(1,end)");
-    a("#two", [{ visibility: "visible" }, { visibility: "hidden" }], 0, possibilities, "steps(1,end)");
-    a("#three", [{ opacity: 0 }, { opacity: 1 }], 0, possibilities, "steps(1,end)");
-    a("#three span", [{ translate: "0 110%" }, { translate: "none" }], possibilities, 500);
-    a("#center", [{ opacity: 1 }, { opacity: 0 }], portal - 150, 250, "ease-in");
-    a("#mark", [
-      { opacity: 0, transform: "scale(.48)", backgroundColor: MC.text },
-      { opacity: 1, transform: "scale(1)", offset: .16 },
-      { transform: "scale(1)", backgroundColor: MC.text, offset: .63 },
-      { transform: "scale(1.13)", backgroundColor: MC.accent, offset: .70 },
-      { transform: "scale(1)", offset: .78 },
-      { transform: "scale(1)", offset: .90 },
-      { transform: "scale(1.8)", backgroundColor: MC.highlight },
-    ], 0, portal + 100, "linear");
-    a(".intro-hint", [{ opacity: 0 }, { opacity: .65, offset: .2 }, { opacity: .65, offset: .86 }, { opacity: 0 }], 0, portal, "linear");
+    const phrase = (selector, start, end) => {
+      animate(selector, [
+        { opacity: 0, translate: "0 .35em", easing: glide },
+        { opacity: 1, translate: "0 0", offset: .35 },
+        { opacity: 1, translate: "0 0", offset: .82, easing: "ease-in" },
+        { opacity: 0, translate: "0 -.18em" },
+      ], start, end - start, "linear");
+    };
+    phrase("#one", 0, boundaries);
+    phrase("#two", boundaries, possibilities);
+    animate("#three", [{ opacity: 0 }, { opacity: 1 }], possibilities, 260);
+    animate("#three span", [{ translate: "0 105%" }, { translate: "0 0" }], possibilities, 500);
+    animate("#center", [{ opacity: 1 }, { opacity: 0 }], portal - 170, 310, "ease-in-out");
+    animate("#mark", [
+      { opacity: 0, transform: "scale(.34)", easing: glide },
+      { opacity: 1, transform: "scale(.96)", offset: .3 },
+      { transform: "scale(1.04)", offset: .88, easing: "ease-in" },
+      { opacity: 1, transform: "scale(1.55)" },
+    ], 0, portal + 150, "linear");
+    animate("#mark", [{ backgroundColor: MC.text }, { backgroundColor: MC.accent }], possibilities - 60, 400);
+    animate(".intro-hint", [
+      { opacity: 0 }, { opacity: .54, offset: .25 }, { opacity: .54, offset: .82 }, { opacity: 0 },
+    ], 0, portal, "linear");
 
-    // Draw in pixel cells on the reveal clock; the hero itself is behind the aperture.
+    // Bake stars and glow into one surface. Only the small iris needs to scale.
     const sky = $("#portal");
-    const w = sky.width = Math.round(innerWidth / (innerWidth < 760 ? 4 : 6));
-    const h = sky.height = Math.round(innerHeight * w / innerWidth);
+    const w = sky.width = innerWidth, h = sky.height = innerHeight;
     const c = sky.getContext("2d");
-    const half = $("#mark").offsetWidth * w / innerWidth / 4;
-    const edge = Math.hypot(w, h) / 2 + 2;
-    const stars = Array.from({ length: w < 150 ? 74 : 175 }, (_, i) => ({
-      x: (random(i * 9.1) - .5) * w,
-      y: (random(i * 22.31) - .5) * h,
-      light: random(i + 93),
-    }));
-    const glow = c.createRadialGradient(w/2, h/2, 0, w/2, h/2, Math.min(w,h) * .53);
+    const glow = c.createRadialGradient(w/2, h/2, 0, w/2, h/2, Math.min(w * .65, h * .58));
     glow.addColorStop(0, MC.surface);
+    glow.addColorStop(.48, MC.alternate);
     glow.addColorStop(1, MC.space);
-    function draw() {
-      const t = clock.currentTime || 0;
-      const push = Math.max(0, (t - possibilities) / (portal + 720 - possibilities)) ** 3;
-      const open = Math.max(0, Math.min(1, (t - portal) / 720));
-      c.fillStyle = glow;
-      c.fillRect(0, 0, w, h);
-      for (const { x, y, light } of stars) {
-        c.globalAlpha = (.14 + light * .48) * (.78 + .22 * Math.sin(t / 320 + x));
-        c.fillStyle = light > .8 ? MC.pixel : MC.accent;
-        const drift = 1 + push * (1 + light);
-        c.fillRect(Math.round(w/2 + x*drift), Math.round(h/2 + y*drift), 1, 1);
+    c.fillStyle = glow;
+    c.fillRect(0, 0, w, h);
+    for (let i = 1; i <= (w < 760 ? 85 : 240); i++) {
+      const x = random(i * 9.1) * w, y = random(i * 22.31) * h;
+      if (Math.abs(y - h / 2) < 50 && Math.abs(x - w / 2) < Math.min(w * .45, 360)) continue;
+      const size = i % 11 === 0 ? 2 : 1;
+      c.globalAlpha = .22 + random(i + 93) * .62;
+      c.fillStyle = i % 7 ? MC.accent : MC.text;
+      c.fillRect(Math.round(x), Math.round(y), size, size);
+      if (i % 23 === 0) {
+        c.globalAlpha = .56;
+        c.fillRect(Math.round(x) - 2, Math.round(y), 5, 1);
+        c.fillRect(Math.round(x), Math.round(y) - 2, 1, 5);
       }
-      c.globalAlpha = 1;
-      if (open > 0) {
-        const r = edge * open ** 2;
-        const gap = half * (1 - open);
-        // Two openings grow from the infinity symbol, then merge into one.
-        for (const [radius, color] of [[r + 2, MC.plum], [r + 1, MC.accent], [r, null]]) {
-          if (color) c.fillStyle = color;
-          for (let y = 0; y < h; y++) {
-            const dy = y - h / 2;
-            if (Math.abs(dy) > radius) continue;
-            const dx = Math.sqrt(radius * radius - dy * dy);
-            for (const x of [w / 2 - gap, w / 2 + gap]) {
-              const left = Math.round(x - dx);
-              const width = Math.round(x + dx) - left;
-              if (color) c.fillRect(left, y, width, 1);
-              else c.clearRect(left, y, width, 1);
-            }
-          }
-        }
-      }
-      if (open < 1) portalFrame = schedule(draw);
-      else c.clearRect(0, 0, w, h);
     }
-    for (const [sel, delay, dy] of [["#land", 190, 16], [".lead h1", 230, 10], ["header", 480, 0], [".go", 600, 7]]) {
-      a(sel, [{ opacity: 0, transform: `translateY(${dy}px)` }, { opacity: 1, transform: "none" }], portal + delay, 450);
+    animate("#portal", [{ opacity: 1 }, { opacity: 0 }], portal, 820, flow);
+    animate(".intro-iris", [
+      { opacity: 0, transform: "scale(.055)", easing: "ease-in" },
+      { opacity: .8, transform: "scale(.19)", offset: .26, easing: "cubic-bezier(.3,0,.32,1)" },
+      { opacity: 0, transform: "scale(1)" },
+    ], portal - 135, 1050, "linear");
+
+    for (const [sel, delay, dy] of [["#land", 30, 12], [".lead h1", 140, 8], ["header", 340, 0], [".go", 470, 6]]) {
+      animate(sel, [{ opacity: 0, translate: "0 " + dy + "px" }, { opacity: 1, translate: "0 0" }], portal + delay, 650);
     }
-    const clock = jobs.at(-1);
-    draw();
-    clock.onfinish = cancel;
+    jobs.at(-1).onfinish = cancel;
   }
   $("#replay").onclick = () => {
     cancel();
