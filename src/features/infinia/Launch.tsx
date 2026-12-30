@@ -224,7 +224,9 @@ export function Launch({ host }: { host: RefObject<HTMLDivElement | null> }) {
             : "Registration closed";
       preview.querySelector("p")!.textContent = past
         ? "Check your attendance and recap in My INFINIA."
-        : "See My INFINIA for your workshop.";
+        : workshopState === "paused"
+          ? notice || "Registration is temporarily paused."
+          : "See My INFINIA for your workshop.";
     }
     // Keep the original animated heading for the teaser, not an open or past lab.
     const title = root.querySelector<HTMLElement>("#decode")!;

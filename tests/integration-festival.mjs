@@ -150,7 +150,18 @@ try {
     (await guide(Date.parse("2027-01-18T00:00:00+05:30"))).workshopState,
     "ended",
   );
-  await query("UPDATE events SET price=1000,base_fee_paise=100000");
+  await query("UPDATE events SET registration_start=NULL");
+  assert.equal((await guide()).workshopState, "soon");
+  await assert.rejects(edit("sales", { enable: "yes" }));
+  await edit("pause", { desk: "reservation" });
+  await edit("resume", { desk: "reservation" });
+  assert.equal((await dashboard()).e.sales_enabled, 0);
+  await query("UPDATE events SET registration_start=?, registration_deadline=?", [iso(1440), iso(2880)]);
+  await edit("sales", { enable: "yes" });
+  assert.equal((await guide()).workshopState, "soon");
+  assert.equal((await guide(Date.parse(iso(1441)))).workshopState, "open");
+  await edit("sales", { enable: "no" });
+  await query("UPDATE events SET registration_start=?,registration_deadline=?,price=1000,base_fee_paise=100000", [iso(-60), iso(220)]);
   await assert.rejects(edit("sales", { enable: "yes" }));
   await query("UPDATE events SET price=1600,base_fee_paise=160000");
   await edit("sales", { enable: "yes" });
@@ -247,7 +258,15 @@ try {
   assert(!(await createRegistration(noChoice)).ok);
   await edit("pause", { desk: "reservation" });
   assert.equal((await createRegistration(input(0))).ok, false);
+  const hold = await guide();
+  assert.equal(hold.workshopState, "paused");
+  assert.match(hold.notice, /high demand.*reopen soon/i);
+  assert.equal(hold.workshops.length, 0);
+  assert.equal((await dashboard()).event.registration_open, 1);
+  assert.equal((await dashboard()).e.checkout_pause, "");
+  assert.equal((await guide(Date.parse(iso(221)))).workshopState, "closed");
   await edit("resume", { desk: "reservation" });
+  assert.equal((await guide()).workshopState, "open");
   const results = await burst("registration", 550, (i) =>
     createRegistration(input(i)),
   );
@@ -375,7 +394,7 @@ try {
   const confirmed = await account("u0");
   assert(confirmed.ticket);
   assert.equal(confirmed.qrState, "disabled");
-  assert.equal(confirmed.action.label, "My INFINIA");
+  assert.deepEqual(confirmed.action, { label: "View my pass", href: "/my-infinia" });
   await query(`UPDATE events SET check_in_enabled=1`);
   assert.equal((await account("u0")).action.label, "Show my ticket");
   assert.equal(

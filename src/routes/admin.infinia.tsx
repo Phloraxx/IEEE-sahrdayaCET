@@ -262,11 +262,11 @@ export default function InfiniaDesk() {
                 intent:
                   key === "sales"
                     ? "sales"
-                    : key === "reservation" || key === "checkout"
-                      ? on
-                        ? "resume"
-                        : "pause"
-                      : "toggle",
+                    : key === "reservation"
+                      ? on ? "pause" : "resume"
+                      : key === "checkout"
+                        ? on ? "resume" : "pause"
+                        : "toggle",
                 desk: key,
                 enable: on ? "yes" : "no",
                 revision: String(data.revision),
@@ -340,7 +340,7 @@ export default function InfiniaDesk() {
             data-live={data.open && !data.reservation && !data.checkout}
           >
             {data.reservation
-              ? "Reservations paused"
+              ? "Registration paused"
               : data.checkout
                 ? "Checkout paused"
                 : data.open
@@ -364,8 +364,14 @@ export default function InfiniaDesk() {
             "sales",
             "Registration",
             data.enabled,
-            "Follows the booking window",
+            "Enable sales within the booking window",
             false,
+          )}
+          {switchRow(
+            "reservation",
+            "Pause registration",
+            !!data.reservation,
+            "Show a high-demand notice and stop new bookings. Existing payments can continue. Resuming never turns sales on.",
           )}
           {switchRow(
             "entry",
@@ -561,12 +567,6 @@ export default function InfiniaDesk() {
               <h2>
                 <Ticket size={19} /> Registration & entry
               </h2>
-              {switchRow(
-                "reservation",
-                "Reservations",
-                !data.reservation,
-                "Hold seats during checkout",
-              )}
               {switchRow(
                 "checkout",
                 "Checkout",

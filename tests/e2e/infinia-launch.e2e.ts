@@ -165,7 +165,9 @@ test("closed and event-day views do not revert to Coming soon or the previous ev
             workshopState,
             owner: "unauthenticated",
             action: { href: "/infinia", label: "Explore INFINIA 3.0" },
-            notice: title,
+            notice: workshopState === "paused"
+              ? "Registration is temporarily paused due to high demand. We’ll reopen soon."
+              : title,
             workshops: [],
           },
         }),
@@ -173,6 +175,10 @@ test("closed and event-day views do not revert to Coming soon or the previous ev
     );
     await page.goto("/infinia");
     await expect(page.locator("#trackList .soon strong")).toHaveText(title);
+    if (workshopState === "paused") {
+      await expect(page.locator("#trackList .soon p")).toContainText(/high demand.*reopen soon/i);
+      await expect(page.locator("[data-opening]")).toContainText(/high demand.*reopen soon/i);
+    }
     await expect(page.locator("#start .go")).toHaveAttribute(
       "href",
       href,
