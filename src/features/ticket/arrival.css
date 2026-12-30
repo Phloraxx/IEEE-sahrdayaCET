@@ -294,7 +294,7 @@
   width: 3px;
   height: 5px;
   background: #e7d6ff;
-  animation: passSpeed .75s ease-in both;
+  animation: passSpeed .78s ease-in both;
   transform-origin: top;
 }
 .approachRidge {
@@ -309,15 +309,15 @@
   animation: passLanding var(--arrival-duration) both;
 }
 .arrival[data-flight="true"] .pass-pilot {
-  animation: landPip .55s calc(var(--arrival-duration) - .56s) both;
+  animation: landPip .64s calc(var(--arrival-duration) - .65s) both;
 }
 @keyframes jumpGate {
   0%,
-  78% {
+  64% {
     opacity: 1;
     transform: none;
   }
-  88%,
+  79%,
   100% {
     transform: scale(0.4) translateY(-15%);
     opacity: 0;
@@ -328,11 +328,11 @@
     opacity: 0.25;
     transform: scale(1);
   }
-  78% {
+  66% {
     opacity: 0.74;
     transform: scale(1.12);
   }
-  93%,
+  86%,
   100% {
     opacity: 0;
     transform: scale(5) translateY(12%);
@@ -368,11 +368,11 @@
 }
 @keyframes passLanding {
   0%,
-  83% {
+  77% {
     opacity: 0;
     transform: perspective(900px) translateY(80px) rotateX(19deg) scale(0.66);
   }
-  97% {
+  95% {
     opacity: 1;
     transform: scale(1.014);
   }

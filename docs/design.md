@@ -249,5 +249,5 @@ clipboard copy or image view, always retaining download. Test reduced motion,
 short landscape phones, all five skies, ExeCom filtering and keyboard focus.
 Registration progress counts form steps only; the checkout is separate.
 Keep pass and payment QR labels distinct and retain server-controlled eligibility.
-For an owner's newly confirmed paid INFINIA ticket, the 3.6-second arrival keeps the approval and Pip still together for about two seconds before the pass lands. Replay uses the same timing. Skip and Escape reveal the pass immediately; reduced motion bypasses the arrival. Never delay payment verification or ticket issuance for this effect.
+For an owner's newly confirmed paid INFINIA ticket, the 4.35-second arrival has two beats. The tick draws with small sparks and Pip stays readable for about two seconds. At 2.8 seconds the separate full-screen radial star flight starts as the approval recedes, the ridge zooms and the pass lands. Do not run that flight under the tick. Replay uses the same timing. Skip and Escape reveal the pass immediately; reduced motion bypasses the arrival. Never delay payment verification or ticket issuance for this effect.
 No public preview may collect payments or connect to a participant database.
