@@ -1,7 +1,7 @@
 import { infiniaPilot } from "@/server/payments/paygate";
 import { infiniaLab } from "@/server/payments/infinia-lab.server";
 import { pollingMode } from "@/server/payments/polling";
-import { bookingDay, passFeeINR } from "./lineup.server";
+import { passFeeINR } from "./lineup.server";
 import { query } from "@/lib/db.server";
 import {
   launch,
@@ -132,8 +132,7 @@ export async function readiness(e: Edition, now: number) {
       missing.push("16–17 January 2027 IST");
     if (event.id === "infinia-3-staging") {
       if (!infiniaLab(event.id) && !infiniaPilot(event.id)) missing.push("Connect the staging collector");
-    } else if (localDay(event.registration_start) !== bookingDay)
-      missing.push("Set the opening time on 30 December 2026 IST");
+    }
     if (
       !event.venue?.trim() ||
       event.time_tbc ||
@@ -156,9 +155,13 @@ export async function readiness(e: Edition, now: number) {
       Number(event.price) !== passFeeINR
     )
       missing.push(`Finance approval and ₹${passFeeINR} pass price`);
-    if (
-      !paymentConfigured(getConfig()) ||
-      (!pollingMode() && !webhookConfigured(getConfig()))
+    const payment = getConfig();
+    // A stale v4 URL/key in a running production container is not a collector.
+    if (payment.production && !pollingMode())
+      missing.push("Connect a production polling collector");
+    else if (
+      !paymentConfigured(payment) ||
+      (!pollingMode() && !webhookConfigured(payment))
     )
       missing.push(
         pollingMode()

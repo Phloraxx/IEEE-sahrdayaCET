@@ -2,7 +2,6 @@ import { infiniaPilot } from "@/server/payments/paygate";
 import { infiniaLab } from "@/server/payments/infinia-lab.server";
 import { displaySettings } from "@/server/festival/display.server";
 import {
-  bookingDay,
   passFeeINR,
   memberFeeINR,
 } from "@/server/festival/lineup.server";
@@ -44,34 +43,27 @@ export async function guide(now = Date.now()) {
   const e = await getEdition();
   const status = e ? await readiness(e, now) : null;
   if (!status?.open) {
-    const today = localDay(new Date(now).toISOString());
-    const before = today < bookingDay;
-    const laterToday =
-      today === bookingDay &&
-      now < Date.parse(status?.event?.registration_start || "");
-    const ended =
-      today > launch.end || now >= Date.parse(status?.event?.end_date || "");
-    const paused = Boolean(e?.reservation_pause || e?.checkout_pause);
-    const notice =
-      before || laterToday
-        ? "Registration coming soon"
-        : ended
-          ? "Thank you for joining us"
-          : paused
-            ? "Registration is paused"
-            : "Registration is closed";
-    return {
-      notice,
-      workshopState:
-        before || laterToday
-          ? "soon"
-          : ended
-            ? "ended"
-            : paused
-              ? "paused"
-              : "closed",
-      workshops: [],
-    };
+    // Use the actual booking window, not the original promotional launch date.
+    const event = status?.event;
+    const start = Date.parse(event?.registration_start || "");
+    const end = Date.parse(event?.registration_deadline || "");
+    const ended = localDay(new Date(now).toISOString()) > launch.end ||
+      now >= Date.parse(event?.end_date || "");
+    const empty = { workshops: [] };
+    if (ended) return { ...empty, notice: "Thank you for joining us", workshopState: "ended" };
+    if (!Number.isFinite(end) || now < end) {
+      if (e?.reservation_pause)
+        return {
+          ...empty,
+          notice: "Registration is temporarily paused due to high demand. We’ll reopen soon.",
+          workshopState: "paused",
+        };
+      if (e?.checkout_pause)
+        return { ...empty, notice: "Checkout is temporarily paused.", workshopState: "paused" };
+      if (!Number.isFinite(start) || now < start)
+        return { ...empty, notice: "Registration coming soon", workshopState: "soon" };
+    }
+    return { ...empty, notice: "Registration is closed", workshopState: "closed" };
   }
   const flags = await displaySettings();
   if (infiniaPilot(e?.event_id)) return { notice: "", workshopState: "soon", workshops: [] };

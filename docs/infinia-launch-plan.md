@@ -4,7 +4,7 @@ Base: origin/dev 02942718. Local worktree, no remote writes, live credentials, l
 
 ## Fixed facts & boundaries
 
-- Sat 16 and Sun 17 January 2027 · Sahrdaya College of Engineering and Technology, Kodakara. Registration and workshop selection open together on 30 December 2026, IST. Use the configured event start-of-sales time, not an assumed launch hour. No automatic opening from date alone.
+- Sat 16 and Sun 17 January 2027 · Sahrdaya College of Engineering and Technology, Kodakara. Registration and workshop selection open together within the organiser-configured event window (IST), not on a hard-coded date. No automatic opening from date alone.
 - 6 simultaneous workshops × 50 seats, one required per participant, total 300 including pending holds and outstanding offers. No unnamed or deferred workshop booking. Keep unannounced names, fees, room assignments, artists and instructors out of the teaser. Default to closed. No sample content in the build.
 - Preserve authentication, finance, eligibility, refund, waitlist, audit and attendance safeguards. No new schema. No offline admission or financial decisions.
 
