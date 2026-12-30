@@ -1,11 +1,19 @@
+/* Time Capsule: the photograph and wipe share a print-local coordinate system.
+   Use the section's width as the scale for the paper, type and stickers. */
 .infinia3 #rewind {
   position: relative;
   isolation: isolate;
+  container-type: inline-size;
   width: min(100%, 1630px);
   aspect-ratio: 1.83;
   margin: 0 auto;
   overflow: hidden;
-  background: var(--space);
+  background: radial-gradient(
+    ellipse at center,
+    #593376,
+    #211539 46%,
+    var(--space) 75%
+  );
   touch-action: pan-y pinch-zoom;
   cursor: pointer;
   user-select: none;
@@ -19,32 +27,81 @@
 .infinia3 #rewind * {
   pointer-events: none;
 }
-.infinia3
-  #rewind
-  :is(.rewind-frame, canvas, picture, picture img, .rewind-stars) {
+.infinia3 #rewind::before,
+.infinia3 #rewind::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+.infinia3 #rewind::before {
+  background: url("/media/infinia/rewind/sky.webp") center/100% 100%;
+  image-rendering: pixelated;
+  mask-image: linear-gradient(transparent, black 16% 84%, transparent);
+  opacity: 0.62;
+}
+.infinia3 #rewind::after {
+  background: url("/media/infinia/rewind/doodles.svg") center/100% 100%
+    no-repeat;
+  opacity: 0.87;
+}
+.infinia3 .rewind-album {
+  position: absolute;
+  width: 55%;
+  height: 77%;
+  left: 22.5%;
+  top: 12%;
+  font: 400 1cqw/1 var(--sans);
+  transform: rotate(var(--print-angle, -4deg));
+}
+.infinia3 .rewind-album::before,
+.infinia3 .rewind-print {
+  position: absolute;
+  inset: 0;
+}
+.infinia3 .rewind-album::before {
+  content: "";
+  background: repeating-linear-gradient(
+    45deg,
+    #947ac8 0 0.11em,
+    #bca5ee 0.11em 0.5em
+  );
+  border: 1em solid #bca5ee;
+  transform: rotate(9deg) translate(0.38em, 0.35em);
+  box-shadow: 0 0.6em 3em #09021299;
+}
+.infinia3 .rewind-print {
+  background: #fbf3e2;
+  box-shadow: 0 0.32em 1.4em #1b102b61;
+}
+.infinia3 .rewind-print::after,
+.infinia3 .rewind-tape::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("/media/infinia/rewind/grain.webp");
+  mix-blend-mode: multiply;
+  opacity: 0.52;
+}
+.infinia3 .rewind-window {
+  position: absolute;
+  inset: 3.3% 2.45% auto;
+  height: 79%;
+  overflow: hidden;
+  background: var(--space);
+}
+.infinia3 .rewind-window :is(.rewind-frame, canvas, img, video) {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-}
-.infinia3 #rewind canvas {
-  height: 96%;
-}
-.infinia3 #rewind .rewind-frame {
-  overflow: hidden;
-  height: 96%;
 }
 .infinia3 .rewind-frame > :is(img, video) {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
   max-width: none;
   object-fit: cover;
   object-position: var(--focus, 55% 35%);
 }
-/* Each video supplies its own poster. Don't blend a second, stationary
-   lantern into the night sky once the film starts. */
+/* The video supplies its own poster. Never superimpose a still lantern. */
 .infinia3 .rewind-frame:has(video) > img {
   visibility: hidden;
 }
@@ -53,118 +110,146 @@
   left: 50%;
   top: -4%;
   width: auto;
-  height: 130%;
-  aspect-ratio: 9 / 16;
+  height: 116%;
+  aspect-ratio: 9/16;
   transform: translateX(-50%);
   mix-blend-mode: screen;
 }
-.infinia3 #rewind .rewind-mark {
+.infinia3 .rewind-tape {
   position: absolute;
-  bottom: 8%;
-  left: 50%;
-  transform: translateX(-50%);
+  left: 35%;
+  top: -4%;
+  width: 31%;
+  height: 10%;
+  background: #d7b8f1ce;
+  transform: rotate(-3deg);
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    99% 12%,
+    100% 26%,
+    98.8% 42%,
+    100% 53%,
+    99% 65%,
+    100% 82%,
+    99% 90%,
+    100% 100%,
+    0 100%,
+    1% 89%,
+    0 80%,
+    1% 67%,
+    0 50%,
+    1% 34%,
+    0 24%,
+    1% 10%
+  );
+}
+.infinia3 .rewind-mark {
+  position: absolute;
+  left: 5%;
+  bottom: 0;
+  height: 18%;
   display: flex;
-  gap: 0.56em;
   align-items: center;
-  font: 600 clamp(16px, 1.7vw, 27px) / 1 var(--sans);
-  letter-spacing: -0.045em;
-  color: var(--accent);
-  filter: drop-shadow(0 1px 7px #08070d);
+  gap: 1.45em;
+  color: #24183b;
 }
 .infinia3 .rewind-logo {
   display: block;
   width: 6.2em;
   overflow: hidden;
+  font-size: 2.15em;
+  filter: brightness(0.12);
 }
 .infinia3 .rewind-logo img {
   display: block;
   width: 117.25%;
   max-width: none;
 }
+.infinia3 .rewind-mark span:last-of-type {
+  font:
+    400 5.65em/0.9 Caveat,
+    cursive;
+  letter-spacing: -0.05em;
+  transform: rotate(-3deg) translateY(-4%);
+}
+.infinia3 .rewind-mark svg {
+  position: absolute;
+  width: 55%;
+  right: -2%;
+  bottom: 6%;
+  height: 19%;
+}
 .infinia3 .rewind-year {
-  display: flex;
-  align-items: center;
-  gap: 1em;
-  font: 500 max(11px, 0.64em) / 1 var(--mono);
-  letter-spacing: 0.075em;
-  color: var(--text);
-}
-.infinia3 .rewind-year::before {
-  content: "";
-  width: 0.34em;
-  height: 0.34em;
-  background: var(--pixel);
-}
-.infinia3 #rewind[data-paused] .rewind-year::before {
-  width: 0.56em;
-  height: 0.7em;
-  background: linear-gradient(
-    90deg,
-    var(--pixel) 35%,
-    transparent 35% 65%,
-    var(--pixel) 65%
-  );
-}
-.infinia3 .rewind-mark::before,
-.infinia3 .rewind-mark::after {
-  content: "";
   position: absolute;
-  height: 1px;
-  width: clamp(24px, 6vw, 100px);
-  right: 109%;
-  background: linear-gradient(90deg, transparent, #c5a3ff80);
-}
-.infinia3 .rewind-mark::after {
-  left: 109%;
-  right: auto;
-  transform: rotate(180deg);
-}
-.infinia3 .rewind-stars::before,
-.infinia3 .rewind-stars::after {
-  content: "";
-  position: absolute;
-  top: 26%;
-  left: 7%;
-  width: clamp(9px, 1.1vw, 16px);
+  display: grid;
+  place-items: center;
+  width: 22%;
   aspect-ratio: 1;
-  background: var(--accent);
+  bottom: -2.9%;
+  right: -3.6%;
+  transform: rotate(14deg);
+  background: #defb78;
+  color: #1c1534;
+  font: 400 1.85em/1 var(--font-pixel-loaded);
   clip-path: polygon(
-    43% 0,
-    57% 0,
-    57% 30%,
-    70% 30%,
-    70% 43%,
-    100% 43%,
-    100% 57%,
-    70% 57%,
-    70% 70%,
-    57% 70%,
-    57% 100%,
-    43% 100%,
-    43% 70%,
-    30% 70%,
-    30% 57%,
-    0 57%,
-    0 43%,
-    30% 43%,
-    30% 30%,
-    43% 30%
+    50% 0,
+    57% 11%,
+    67% 3%,
+    70% 16%,
+    82% 11%,
+    81% 24%,
+    94% 23%,
+    89% 35%,
+    100% 40%,
+    91% 49%,
+    100% 58%,
+    88% 63%,
+    94% 76%,
+    80% 75%,
+    82% 89%,
+    70% 84%,
+    67% 97%,
+    57% 89%,
+    50% 100%,
+    43% 89%,
+    33% 97%,
+    30% 84%,
+    18% 89%,
+    19% 76%,
+    6% 77%,
+    11% 65%,
+    0 60%,
+    9% 51%,
+    0 42%,
+    12% 37%,
+    6% 24%,
+    20% 25%,
+    18% 11%,
+    30% 16%,
+    33% 3%,
+    43% 11%
   );
-  animation: rewind-star 2.4s ease-in-out infinite alternate paused;
 }
-.infinia3 .rewind-stars::after {
-  top: 63%;
-  left: 92%;
-  background: var(--pixel);
-  animation-delay: -1.5s;
+.infinia3 .rewind-sticker {
+  position: absolute;
+  left: -7%;
+  top: 6%;
+  width: 14%;
+  transform: rotate(-17deg);
+  image-rendering: pixelated;
+  filter: drop-shadow(0.33em 0 white) drop-shadow(-0.33em 0 white)
+    drop-shadow(0 0.33em white) drop-shadow(0 -0.33em white)
+    drop-shadow(0 0.3em 0.2em #140e3566);
 }
-@keyframes rewind-star {
-  from {
-    opacity: 0.25;
-  }
-  to {
-    opacity: 1;
-  }
+.infinia3 .rewind-spark {
+  position: absolute;
+  width: 11%;
+  top: 7%;
+  right: -7%;
+  color: #ff9cde;
+  transform: rotate(19deg);
+  filter: drop-shadow(0 0.22em 0 #492b88);
 }
 @keyframes rewind-drift {
   to {
@@ -175,25 +260,50 @@
   .infinia3 .rewind-frame img.rewind-photo {
     animation: rewind-drift 5.5s ease-in-out both paused;
   }
-  .infinia3 #rewind[data-running] .rewind-photo,
-  .infinia3 #rewind[data-running] .rewind-stars::before,
-  .infinia3 #rewind[data-running] .rewind-stars::after {
+  .infinia3 #rewind[data-running] .rewind-photo {
     animation-play-state: running;
   }
-}
-@media (max-width: 850px) {
-  .infinia3 #rewind {
-    aspect-ratio: 1.43;
+  .infinia3 #rewind[data-running] .rewind-album {
+    transition: transform 0.8s cubic-bezier(0.2, 0.84, 0.25, 1.1);
   }
 }
 @media (max-width: 600px) {
   .infinia3 #rewind {
     aspect-ratio: 0.82;
   }
+  .infinia3 #rewind::before {
+    background-size: 173% 100%;
+  }
+  .infinia3 #rewind::after {
+    transform: scale(1.3, 0.95);
+  }
+  .infinia3 .rewind-album {
+    width: 75%;
+    left: 12.5%;
+    height: 68%;
+    top: 16%;
+    font-size: 1.39cqw;
+  }
+  .infinia3 .rewind-album::before {
+    transform: rotate(7deg);
+  }
+  .infinia3 .rewind-tape {
+    width: 39%;
+    left: 29%;
+    height: 7%;
+  }
+  .infinia3 .rewind-sticker {
+    width: 17%;
+    left: -8%;
+  }
+  .infinia3 .rewind-mark {
+    font-size: 0.92em;
+  }
+  .infinia3 .rewind-year {
+    width: 25%;
+    bottom: -1%;
+  }
   .infinia3 .rewind-frame > :is(img, video) {
     object-position: var(--mobile-focus, var(--focus, 55% 35%));
-  }
-  .infinia3 #rewind .rewind-mark {
-    bottom: 9%;
   }
 }
