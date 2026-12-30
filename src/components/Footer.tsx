@@ -3,29 +3,40 @@ import { Link } from "react-router";
 import { BRANCH_SOCIAL_LINKS } from "@/lib/social-links";
 
 function PartnerLogo({
+  href,
   src,
   alt,
   width,
   height,
   invert = false,
+  opacity = "opacity-70",
 }: {
+  href: string;
   src: string;
   alt: string;
   width: number;
   height: number;
   invert?: boolean;
+  opacity?: "opacity-70" | "opacity-80";
 }) {
   return (
-    <img
-      loading="lazy"
-      src={src}
-      alt={alt}
-      width={width}
-      height={height}
-      className={`h-auto max-h-9 w-full max-w-[7rem] object-contain sm:h-11 sm:max-h-none sm:w-auto sm:max-w-none lg:h-16 ${
-        invert ? "brightness-0 invert" : "brightness-100"
-      }`}
-    />
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={`inline-flex min-h-11 min-w-0 items-center justify-center px-2 ${opacity} transition-opacity duration-300 hover:opacity-100 sm:px-0`}
+    >
+      <img
+        loading="lazy"
+        src={src}
+        alt={alt}
+        width={width}
+        height={height}
+        className={`h-auto max-h-9 w-full max-w-28 object-contain sm:h-11 sm:max-h-none sm:w-auto sm:max-w-none lg:h-16 ${
+          invert ? "brightness-0 invert" : ""
+        }`}
+      />
+    </a>
   );
 }
 
@@ -162,49 +173,30 @@ const Footer: React.FC<FooterProps> = ({ mobileActionClearance = false }) => {
             </div>
           </div>
           {/* Logos Row */}
-          <div className="py-3">
-            <div className="grid grid-cols-3 items-stretch divide-x divide-white/40 sm:flex sm:items-center sm:justify-center sm:gap-8 sm:divide-x-0 md:gap-16">
-              <a
-                href="https://ieee-link.org/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-11 min-w-0 items-center justify-center px-2 opacity-70 transition-opacity duration-300 hover:opacity-100 sm:px-0"
-              >
-                <PartnerLogo
-                  src="/IEEELink_footer.png"
-                  alt="IEEE LINK"
-                  width={314}
-                  height={76}
-                  invert
-                />
-              </a>
-              <a
-                href="https://www.sahrdaya.ac.in"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-11 min-w-0 items-center justify-center px-2 opacity-70 transition-opacity duration-300 hover:opacity-100 sm:px-0"
-              >
-                <PartnerLogo
-                  src="/sahrdaya-25.svg"
-                  alt="Sahrdaya College of Engineering and Technology"
-                  width={2965}
-                  height={1056}
-                />
-              </a>
-              <a
-                href="https://ieeekerala.org"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-11 min-w-0 items-center justify-center px-2 opacity-80 transition-opacity duration-300 hover:opacity-100 sm:px-0"
-              >
-                <PartnerLogo
-                  src="/keralaSection_footer.png"
-                  alt="IEEE Kerala Section"
-                  width={557}
-                  height={135}
-                />
-              </a>
-            </div>
+          <div className="grid grid-cols-3 py-3 divide-x divide-white/40 sm:flex sm:items-center sm:justify-center sm:gap-8 sm:divide-x-0 md:gap-16">
+            <PartnerLogo
+              href="https://ieee-link.org/"
+              src="/IEEELink_footer.png"
+              alt="IEEE LINK"
+              width={314}
+              height={76}
+              invert
+            />
+            <PartnerLogo
+              href="https://www.sahrdaya.ac.in"
+              src="/sahrdaya-25.svg"
+              alt="Sahrdaya College of Engineering and Technology"
+              width={2965}
+              height={1056}
+            />
+            <PartnerLogo
+              href="https://ieeekerala.org"
+              src="/keralaSection_footer.png"
+              alt="IEEE Kerala Section"
+              width={557}
+              height={135}
+              opacity="opacity-80"
+            />
           </div>
 
           <nav aria-label="Branch and attendee links" className="flex flex-wrap items-center justify-center gap-x-6 gap-y-1">
