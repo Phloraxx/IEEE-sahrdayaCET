@@ -66,8 +66,10 @@ export function FestivalPass({
 
 // One timeline for the approval, pass landing and fail-safe. It only starts
 // after the owner has a confirmed, paid ticket.
-const arrivalSeconds = 3.6;
-const fadeSeconds = 0.5;
+// The radial flight follows the readable tick and Pip, not the seal sparks.
+const flightStart = 2.8;
+const arrivalSeconds = flightStart + 1.55;
+const fadeSeconds = 0.53;
 const arrivalStyle = {
   "--arrival-duration": `${arrivalSeconds}s`,
 } as CSSProperties;
@@ -90,7 +92,7 @@ function FlyIn({ finish }: { finish: () => void }) {
             key={i}
             style={{
               rotate: `${i * 137.5}deg`,
-              animationDelay: `${0.15 + (i % 7) * 0.04}s`,
+              animationDelay: `${flightStart + (i % 7) * 0.054}s`,
             }}
           />
         ))}

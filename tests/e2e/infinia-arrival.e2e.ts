@@ -38,6 +38,14 @@ test("INFINIA holds payment approval, supports skip and replay, and respects red
       undefined,
       { timeout: 4500 },
     );
+    // The full-screen star flight is a second beat after the approval seal.
+    const rays = page.locator(".approach i");
+    await expect(rays).toHaveCount(36);
+    const delays = await rays.evaluateAll((nodes) =>
+      nodes.map((node) => parseFloat(getComputedStyle(node).animationDelay)),
+    );
+    expect(Math.min(...delays)).toBeGreaterThanOrEqual(2.7);
+    expect(Math.max(...delays)).toBeLessThan(3.3);
     await expect(pass).toBeFocused({ timeout: 3000 });
     const replay = page.getByRole("button", { name: "Replay arrival" });
     await replay.click();
