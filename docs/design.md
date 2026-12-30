@@ -249,4 +249,5 @@ clipboard copy or image view, always retaining download. Test reduced motion,
 short landscape phones, all five skies, ExeCom filtering and keyboard focus.
 Registration progress counts form steps only; the checkout is separate.
 Keep pass and payment QR labels distinct and retain server-controlled eligibility.
+For an owner's newly confirmed paid INFINIA ticket, the 3.6-second arrival keeps the approval and Pip still together for about two seconds before the pass lands. Replay uses the same timing. Skip and Escape reveal the pass immediately; reduced motion bypasses the arrival. Never delay payment verification or ticket issuance for this effect.
 No public preview may collect payments or connect to a participant database.
