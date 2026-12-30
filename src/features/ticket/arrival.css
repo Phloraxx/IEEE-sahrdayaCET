@@ -252,7 +252,7 @@
 }
 .approachCopy {
   position: relative;
-  animation: jumpGate .68s both;
+  animation: jumpGate var(--arrival-duration) both;
 }
 .approachCopy > svg {
   margin: 0 auto 20px;
@@ -265,13 +265,13 @@
   font-size: clamp(28px, 5vw, 52px);
   font-weight: 720;
   letter-spacing: -0.055em;
-  animation: approval .18s .15s both;
+  animation: approval .35s .22s both;
 }
 .arrivalPip {
   margin: 26px auto 0;
   max-width: 364px;
   text-align: left;
-  animation: pilotLands .22s .18s both;
+  animation: pilotLands .5s .36s both;
 }
 .flyIn > button {
   position: absolute;
@@ -294,7 +294,7 @@
   width: 3px;
   height: 5px;
   background: #e7d6ff;
-  animation: passSpeed .34s ease-in both;
+  animation: passSpeed .75s ease-in both;
   transform-origin: top;
 }
 .approachRidge {
@@ -302,22 +302,22 @@
   inset: 0;
   background: url(/media/infinia/3/ridge.png) bottom center/100% 44% no-repeat;
   image-rendering: pixelated;
-  animation: ridgeDive .68s both;
+  animation: ridgeDive var(--arrival-duration) both;
   transform-origin: 50% 67%;
 }
 .arrival[data-flight="true"] :is(main, header) {
-  animation: passLanding .7s both;
+  animation: passLanding var(--arrival-duration) both;
 }
 .arrival[data-flight="true"] .pass-pilot {
-  animation: landPip .23s .43s both;
+  animation: landPip .55s calc(var(--arrival-duration) - .56s) both;
 }
 @keyframes jumpGate {
   0%,
-  58% {
+  78% {
     opacity: 1;
     transform: none;
   }
-  77%,
+  88%,
   100% {
     transform: scale(0.4) translateY(-15%);
     opacity: 0;
@@ -328,11 +328,11 @@
     opacity: 0.25;
     transform: scale(1);
   }
-  60% {
+  78% {
     opacity: 0.74;
     transform: scale(1.12);
   }
-  85%,
+  93%,
   100% {
     opacity: 0;
     transform: scale(5) translateY(12%);
@@ -368,11 +368,11 @@
 }
 @keyframes passLanding {
   0%,
-  72% {
+  83% {
     opacity: 0;
     transform: perspective(900px) translateY(80px) rotateX(19deg) scale(0.66);
   }
-  94% {
+  97% {
     opacity: 1;
     transform: scale(1.014);
   }
@@ -401,7 +401,7 @@
   height: 5px;
   background: #e2d7ff;
   transform-origin: top center;
-  animation: sparks .37s ease-out both;
+  animation: sparks .82s ease-out both;
 }
 .sealStars i:nth-child(odd) {
   background: #cea1ff;
