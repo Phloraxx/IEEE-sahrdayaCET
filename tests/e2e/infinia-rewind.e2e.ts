@@ -7,6 +7,8 @@ test("Rewind labels each edition, plays silent clips and respects page motion", 
   const reel = page.locator("#rewind");
   await expect(reel).toHaveAttribute("data-running", "");
   await expect(reel.locator(".rewind-mark")).toContainText("Rewind");
+  await expect(reel.locator(".rewind-sticker")).toBeVisible();
+  await expect(reel.locator(".rewind-window canvas")).toBeVisible();
   await expect(reel.locator(".rewind-year")).toHaveText("2025");
   await expect(reel.locator(".rewind-year")).toHaveText("2024");
   await expect(reel.locator("video")).toHaveAttribute("src", /2024-rc\.webm/);
@@ -39,6 +41,13 @@ test("Rewind on mobile: tap, swipe and reduced motion", async ({ page }) => {
   await page.goto("/infinia#rewind");
   const reel = page.locator("#rewind");
   await expect(reel.locator("img.rewind-photo")).toHaveCount(1);
+  const bounds = (await reel.boundingBox())!;
+  for (const item of [".rewind-mark", ".rewind-year", ".rewind-sticker"]) {
+    const rect = (await reel.locator(item).boundingBox())!;
+    expect(rect.x).toBeGreaterThanOrEqual(bounds.x);
+    expect(rect.x + rect.width).toBeLessThanOrEqual(bounds.x + bounds.width);
+    expect(rect.y + rect.height).toBeLessThanOrEqual(bounds.y + bounds.height);
+  }
   await reel.click();
   await expect(reel.locator(".rewind-year")).toHaveText("2024");
   await expect(reel.locator("video,button")).toHaveCount(0);

@@ -194,19 +194,26 @@
     ><button id="lights">Change lights</button>
   </section>
   <section id="rewind" aria-label="INFINIA Rewind" aria-roledescription="slideshow" aria-describedby="rewind-help" tabindex="0">
-    <div class="rewind-frame">
-      <img src="/media/infinia/rewind/2025-stage.webp" alt="Two performers in blue stage light" loading="lazy" decoding="async" />
-    </div>
-    <canvas aria-hidden="true"></canvas>
-    <picture aria-hidden="true">
-      <source media="(max-width: 600px)" srcset="/media/infinia/rewind/edge-mobile.webp" />
-      <img src="/media/infinia/rewind/edge.webp" alt="" loading="lazy" decoding="async" />
-    </picture>
-    <span class="rewind-stars" aria-hidden="true"></span>
-    <div class="rewind-mark">
-      <span class="rewind-logo"><img src="/media/infinia/3/wordmark.svg" alt="INFINIA" /></span>
-      <span>Rewind</span>
-      <span class="rewind-year">2025</span>
+    <div class="rewind-album">
+      <div class="rewind-print">
+        <div class="rewind-window">
+          <div class="rewind-frame">
+            <img src="/media/infinia/rewind/2025-stage.webp" alt="Two performers in blue stage light" loading="lazy" decoding="async" />
+          </div>
+          <canvas aria-hidden="true"></canvas>
+        </div>
+        <div class="rewind-mark">
+          <span class="rewind-logo"><img src="/media/infinia/3/wordmark.svg" alt="INFINIA" /></span>
+          <span>Rewind</span>
+          <svg viewBox="0 0 150 15" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M3 11Q110 -3 147 6Q53 7 46 14" stroke="#9060de" stroke-width="2.6" fill="none"/>
+          </svg>
+        </div>
+        <span class="rewind-year">2025</span>
+        <span class="rewind-tape" aria-hidden="true"></span>
+      </div>
+      <img class="rewind-sticker" src="/media/infinia/3/pip.png" alt="" loading="lazy" />
+      <svg viewBox="0 0 100 100" class="rewind-spark" aria-hidden="true"><path fill="currentColor" d="M45 0h10v37L81 10l8 8-27 27h38v10H62l27 26-8 9-26-27v37H45V63L19 90l-8-9 27-26H0V45h38L11 18l8-8 26 27z"/></svg>
     </div>
     <span class="sr-only" id="rewind-help">Tap or press Enter to advance. Swipe either way to browse. Hold or press Space to pause or resume.</span>
   </section>

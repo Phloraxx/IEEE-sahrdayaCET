@@ -6,16 +6,25 @@ const indexOf = (n) => (n + memories.length) % memories.length;
 // Freeze the outgoing frame only for the wipe. The browser handles playback and
 // the slow push-in, so idle slides don't require a canvas render loop.
 function pixelWipe(canvas, frame, direction, schedule, unschedule) {
-  const { width, height, left, top } = frame.getBoundingClientRect();
+  // Work in print-local coordinates: a rotated bounding box would make
+  // the outgoing image jump in scale just as the pixel wipe starts.
+  const width = frame.clientWidth,
+    height = frame.clientHeight;
   const video = frame.querySelector("video");
   const source = video?.readyState >= 2 ? video : frame.querySelector("img");
   const w = source.videoWidth || source.naturalWidth,
     h = source.videoHeight || source.naturalHeight;
   if (!w || !h || !width || !height) return;
-  const rect = source.getBoundingClientRect();
-  const scale = Math.max(rect.width / w, rect.height / h);
-  const [fx, fy] = getComputedStyle(source)
-    .objectPosition.split(" ")
+  const style = getComputedStyle(source);
+  const transform =
+    style.transform === "none"
+      ? new DOMMatrix()
+      : new DOMMatrix(style.transform);
+  const sw = source.offsetWidth,
+    sh = source.offsetHeight;
+  const scale = Math.max(sw / w, sh / h);
+  const [fx, fy] = style.objectPosition
+    .split(" ")
     .map((x) => parseFloat(x) / 100);
   const ratio = Math.min(2, window.devicePixelRatio, 1600 / width);
   canvas.width = Math.round(width * ratio);
@@ -24,10 +33,20 @@ function pixelWipe(canvas, frame, direction, schedule, unschedule) {
   ctx.scale(ratio, ratio);
   ctx.fillStyle = "#08070d";
   ctx.fillRect(0, 0, width, height);
+  // The still pushes in around its centre; the portrait lantern is translated.
+  ctx.translate(source.offsetLeft + sw / 2, source.offsetTop + sh / 2);
+  ctx.transform(
+    transform.a,
+    transform.b,
+    transform.c,
+    transform.d,
+    transform.e,
+    transform.f,
+  );
   ctx.drawImage(
     source,
-    rect.left - left + (rect.width - w * scale) * fx,
-    rect.top - top + (rect.height - h * scale) * fy,
+    (sw - w * scale) * fx - sw / 2,
+    (sh - h * scale) * fy - sh / 2,
     w * scale,
     h * scale,
   );
@@ -173,6 +192,10 @@ export function rewind({
       frame.style.setProperty("--mobile-focus", "12% 50%");
     frame.replaceChildren(img);
     year.textContent = file.slice(0, 4);
+    host.style.setProperty(
+      "--print-angle",
+      `${[-4, 3, -2, 4, -3, 2][index % 6]}deg`,
+    );
     sync();
   }
 
