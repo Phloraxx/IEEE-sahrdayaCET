@@ -34,6 +34,7 @@ function pixelWipe(canvas, frame, direction, schedule, unschedule) {
   ctx.fillStyle = "#08070d";
   ctx.fillRect(0, 0, width, height);
   // The still pushes in around its centre; the portrait lantern is translated.
+  ctx.save();
   ctx.translate(source.offsetLeft + sw / 2, source.offsetTop + sh / 2);
   ctx.transform(
     transform.a,
@@ -50,6 +51,8 @@ function pixelWipe(canvas, frame, direction, schedule, unschedule) {
     w * scale,
     h * scale,
   );
+  // Wipe from the print's top-left, not the outgoing photo's centre.
+  ctx.restore();
 
   const step = Math.ceil(width / (width < 600 ? 52 : 96));
   const cells = [];

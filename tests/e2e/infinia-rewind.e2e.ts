@@ -59,3 +59,38 @@ test("Rewind on mobile: tap, swipe and reduced motion", async ({ page }) => {
   await expect(reel.locator(".rewind-year")).toHaveText("2025");
   await expect(reel).not.toHaveAttribute("data-running", "");
 });
+
+test("Rewind wipes both rows of the print, not just its lower right corner", async ({
+  page,
+}) => {
+  const now = Date.now();
+  await page.clock.install({ time: now });
+  await page.goto("/infinia#rewind");
+  const reel = page.locator("#rewind");
+  await expect(reel).toHaveAttribute("data-running", "");
+  // Fast-forward to the first automatic advance, then sample the wipe midway.
+  await page.clock.pauseAt(now + 60_000);
+  await expect(reel.locator(".rewind-frame img")).toHaveAttribute(
+    "src",
+    /2024-rc\.webp/,
+  );
+  await page.clock.runFor(470);
+  const corners = await reel
+    .locator("canvas")
+    .evaluate((canvas: HTMLCanvasElement) => {
+      const ctx = canvas.getContext("2d")!;
+      const alpha = (x: number, y: number) =>
+        ctx.getImageData(x, y, 1, 1).data[3];
+      const right = canvas.width - 4,
+        bottom = canvas.height - 4;
+      return [
+        alpha(3, 3),
+        alpha(3, bottom),
+        alpha(right, 3),
+        alpha(right, bottom),
+      ];
+    });
+  expect(corners).toEqual([0, 0, 255, 255]);
+  await page.clock.runFor(450);
+  await expect(reel.locator("canvas")).toHaveJSProperty("width", 0);
+});
