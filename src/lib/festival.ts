@@ -88,7 +88,7 @@ export function festivalAction(c: Campaign, p: Participant = {}) {
   if (c.full)
     return c.waitlist
       ? register("Join waitlist")
-      : { label: "Sold out • Explore INFINIA", href: "/infinia" };
+      : account("I’m interested");
   return register("Register for INFINIA");
 }
 
@@ -97,10 +97,8 @@ export const launch = {
   start: "2027-01-16",
   end: "2027-01-17",
   workshops: 6,
-  seats: 50,
   calendar: "/infinia-3.ics",
 } as const;
-export const passLimit = launch.workshops * launch.seats;
 export function localDay(value?: string | null) {
   return value && Number.isFinite(Date.parse(value))
     ? istInput(value).slice(0, 10)

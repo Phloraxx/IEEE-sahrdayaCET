@@ -1,3 +1,5 @@
+import { useLocation } from "react-router";
+import { registrationLink } from "@/lib/festival-claim";
 import { PlanetMonitor } from "./PlanetMonitor";
 import { useEffect, useState, type RefObject } from "react";
 import { motion, useReducedMotion } from "framer-motion";
@@ -5,10 +7,11 @@ import { createPortal } from "react-dom";
 import { useFestival, type Workshop } from "./Action";
 import { launch, workshopRequirements } from "@/lib/festival";
 import { formatDateTime } from "@/lib/dates";
-import { MapPin } from "lucide-react";
+import { ArrowRight, MapPin } from "lucide-react";
 import { CampusAtlas } from "./CampusAtlas";
 import { venueUrl } from "./venues";
 import "./launch.css";
+import "./availability.css";
 
 function Tracks({
   list,
@@ -17,9 +20,12 @@ function Tracks({
   list?: Workshop[];
   action: { href: string; label: string };
 }) {
+  const { search } = useLocation();
   const [active, select] = useState<string>();
   const quiet = useReducedMotion();
   const track = list?.find((t) => t.id === active);
+  const booking = action.href.startsWith("/register/") && action.label !== "Join waitlist";
+  const unavailable = booking && track?.availability === "Full";
   return (
     <div className="machineDeck">
       <ol className="labPosters">
@@ -32,13 +38,7 @@ function Tracks({
                 {item?.title || `Track 0${i + 1}`}
               </span>
               {item && (
-                <small>
-                  {item.left == null
-                    ? "View details"
-                    : item.left
-                      ? `${item.left} left`
-                      : "Full"}
-                </small>
+                <small data-availability={item.availability}>{item.availability}</small>
               )}
             </>
           );
@@ -73,6 +73,7 @@ function Tracks({
               animate={{ opacity: 1, y: 0 }}
             >
               <strong>{track.title}</strong>
+              {unavailable && <p>This workshop is full. Choose an open track to register.</p>}
               {track.instructor && ` · ${track.instructor}`}
               {workshopRequirements(track.prerequisites) && (
                 <p>Requirements: {track.prerequisites}</p>
@@ -94,11 +95,12 @@ function Tracks({
               )}
             </motion.div>
           ) : (
-            <p>Pick a track to see the details.</p>
+            <p>Select a workshop to see what you’ll need.</p>
           )}
-          {action.href !== "/infinia" && (
-            <a className="trackLink" href={action.href}>
-              {action.label.split(" • ")[0]}
+          {action.href !== "/infinia" && !unavailable && (
+            <a className="trackLink" href={registrationLink(action.href, search, booking ? track?.id : undefined)}>
+              {booking && track ? "Choose this workshop" : action.label.split(" • ")[0]}
+              <ArrowRight size={16} aria-hidden="true" />
             </a>
           )}
         </div>
@@ -108,7 +110,8 @@ function Tracks({
 }
 // Enhance the static poster without replacing its game canvases, dialogs or focus.
 export function Launch({ host }: { host: RefObject<HTMLDivElement | null> }) {
-  const { action, workshops, notice, mode, workshopState } = useFestival(true);
+  const { search } = useLocation();
+  const { action, workshops, notice, mode, workshopState, availability } = useFestival(true);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [atlas, setAtlas] = useState<HTMLElement | null>(null);
   const [visible, setVisible] = useState(false);
@@ -180,7 +183,7 @@ export function Launch({ host }: { host: RefObject<HTMLDivElement | null> }) {
           : mode === "live"
             ? "/infinia#campus"
             : launch.calendar
-      : action.href;
+      : registrationLink(action.href, search);
     const label = fallback
       ? full
         ? "Sold out · Workshops"
@@ -206,8 +209,26 @@ export function Launch({ host }: { host: RefObject<HTMLDivElement | null> }) {
     pass.setAttribute("aria-label", fallback ? label : action.label);
     pass.toggleAttribute("data-calendar", target === launch.calendar);
     const opening = root.querySelector<HTMLElement>("[data-opening]")!;
-    opening.textContent = notice ?? "Registration coming soon";
-    opening.hidden = notice === "";
+    const soldOut = availability === "Full";
+    const interest = action.label === "I’m interested";
+    const eyebrow = root.querySelector<HTMLElement>("#end .eyebrow")!;
+    const signal = root.querySelector<HTMLElement>("#start .passSignal")!;
+    const heading = root.querySelector<HTMLElement>("[data-ticket-heading]")!;
+    heading.textContent = soldOut && interest ? "Still want to join" : "See you at INFINIA";
+    heading.nextElementSibling!.textContent = soldOut && interest ? "?" : ".";
+    signal.hidden = !availability || action.href === "/my-infinia" && !interest;
+    for (const node of [eyebrow, signal]) {
+      if (availability) {
+        node.dataset.availability = availability;
+        node.textContent = soldOut ? "Sold out" : availability === "Open" ? "Registration open" : "Passes filling fast";
+      } else {
+        delete node.dataset.availability;
+        node.textContent = "Registration";
+      }
+    }
+    opening.textContent = soldOut && action.href === "/my-infinia" && !interest
+      ? "" : notice ?? "Registration coming soon";
+    opening.hidden = !opening.textContent;
     const node = root.querySelector<HTMLElement>("#trackList")!;
     const preview = node.querySelector<HTMLElement>(".soon")!;
     preview.hidden = released || soon;
@@ -236,7 +257,7 @@ export function Launch({ host }: { host: RefObject<HTMLDivElement | null> }) {
       .querySelector("#workshop")!
       .setAttribute("aria-labelledby", soon ? title.id : altTitle.id);
     button.setAttribute("aria-description", labTitle);
-  }, [action, notice, host, released, mode, workshopState, soon]);
+  }, [action, notice, host, released, mode, workshopState, soon, search, availability]);
   return (
     <>
       {visible &&

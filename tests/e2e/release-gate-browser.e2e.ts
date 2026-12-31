@@ -406,3 +406,57 @@ test.describe("release gate — browser", () => {
 		await expect(page.locator("#capacity")).toHaveValue("71");
 	});
 });
+
+test("INFINIA private referrals and count-free workshop links", async ({ page }) => {
+  requireReleaseGate();
+  const db = new Database(releaseGateDbPath());
+  const eventId = `ref-${randomUUID()}`;
+  try {
+    db.prepare(`INSERT INTO events(id,title,slug,date,status,registration_open,registration_mode)
+      VALUES(?, 'INFINIA Test', ?, '2027-01-16T07:00:00Z', 'draft', 0, 'internal')`).run(eventId,eventId);
+    db.prepare("INSERT INTO festival_editions(id,event_id) VALUES('infinia-3',?)").run(eventId);
+    await page.emulateMedia({ reducedMotion:"reduce" });
+    await signInAsAdmin(page);
+    await page.goto("/admin/infinia");
+    await page.getByRole("tab",{name:"Referrals"}).click();
+    await page.locator("textarea[name=roster]").fill("Pip Test,ci-admin@example.test\nPip Two,ci-member@example.test");
+    await page.getByRole("button",{name:"Generate codes"}).click();
+    await expect(page.getByText("PIP02",{exact:true})).toBeVisible();
+    for (const width of [1280,390]) {
+      await page.setViewportSize({width,height:900});
+      await expect.poll(() => page.evaluate(()=>document.body.scrollWidth)).toBeLessThanOrEqual(width);
+    }
+    await page.goto("/my-infinia");
+    await expect(page.getByText("Your referrals")).toBeVisible();
+    await expect(page.getByText("PIP",{exact:true})).toBeVisible();
+    await expect(page.locator("body")).not.toContainText("PIP02");
+    await page.context().clearCookies();
+    await page.route("**/api/session?festival=3&guide=1", route=>route.fulfill({json:{
+      action:{label:"Register for INFINIA",href:"/register/synthetic"},
+      owner:"unauthenticated",mode:"registration",workshopState:"open",
+      workshops:Array.from({length:6},(_,i)=>({id:`w${i}`,title:`Lab ${i+1}`,availability:i?"Filling fast":"Full"})),
+    }}));
+    await page.goto("/infinia?ref=pip#workshop");
+    await expect(page.locator("#start .go")).toHaveAttribute("href","/register/synthetic?ref=PIP");
+    await page.locator("#showTracks").click();
+    await expect(page.locator(".labPosters")).not.toContainText(/\d+ (seats?|left)/i);
+    await page.getByRole("button",{name:/Lab 6/}).click();
+    const next = "/register/synthetic?ref=PIP&workshop=w5";
+    await expect(page.locator(".trackLink")).toHaveAttribute("href",next);
+    const start = await page.request.get(`/auth/google?next=${encodeURIComponent(next)}`,{maxRedirects:0});
+    const state = new URL(start.headers().location!).searchParams.get("state");
+    expect(state).toBeTruthy();
+    // The API client does not replay Secure cookies on HTTP loopback.
+    const cookie = start.headersArray().find(h => h.name.toLowerCase() === "set-cookie")?.value.split(";")[0];
+    const callback = await page.request.get(`/auth/google/callback?code=release-gate-code&state=${encodeURIComponent(state!)}`,{
+      headers: { cookie: cookie ?? "" }, maxRedirects:0
+    });
+    expect(callback.headers().location).toBe(next);
+  } finally {
+    db.prepare("DELETE FROM admin_audit_log WHERE event_id=?").run(eventId);
+    db.prepare("DELETE FROM festival_referrals WHERE event_id=?").run(eventId);
+    db.prepare("DELETE FROM festival_editions WHERE event_id=?").run(eventId);
+    db.prepare("DELETE FROM events WHERE id=?").run(eventId);
+    db.close();
+  }
+});

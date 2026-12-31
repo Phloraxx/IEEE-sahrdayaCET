@@ -1,0 +1,120 @@
+/* The same labels and colours are used for the public lab and reservation step. */
+.infinia3 [data-availability],
+.boarding [data-availability] {
+  --signal: #77e8be;
+}
+.infinia3 [data-availability="Filling fast"],
+.boarding [data-availability="Filling fast"] {
+  --signal: #ffcf83;
+}
+.infinia3 [data-availability="Full"],
+.boarding [data-availability="Full"] {
+  --signal: #ffa5b9;
+}
+.infinia3 #end .eyebrow[data-availability],
+.infinia3 .labPosters small[data-availability],
+.infinia3 #start .passSignal[data-availability]:not([hidden]),
+.boarding .world small[data-availability] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  color: var(--signal);
+  background: color-mix(in srgb, var(--signal) 9%, #100d19);
+  border: 1px solid color-mix(in srgb, var(--signal) 19%, transparent);
+  border-radius: 30px;
+  padding: 0.34em 0.76em;
+  font: 570 12px/1.15 var(--sans, sans-serif);
+  letter-spacing: 0.005em;
+  text-transform: none;
+}
+.infinia3 [data-availability]::before,
+.boarding .world [data-availability]::before {
+  content: "";
+  width: 0.48em;
+  height: 0.48em;
+  background: currentColor;
+  flex: none;
+  transform: rotate(45deg);
+}
+.infinia3 #start .passSignal[data-availability]:not([hidden]) {
+  display: flex;
+  margin: 12px auto 0;
+  width: fit-content;
+}
+.infinia3 #end .eyebrow[data-availability] {
+  margin: 0 auto 14px;
+  font-size: clamp(13px, 1.15vw, 16px);
+  padding: 0.45em 1em;
+}
+.infinia3 #end [data-ticket-heading] {
+  font-weight: inherit;
+}
+.infinia3 #end .ending:has([data-availability]) .passArt {
+  margin-bottom: 16px;
+}
+.infinia3 #end [data-opening]:not([hidden]) {
+  display: block;
+  text-wrap: balance;
+}
+.infinia3 .labPosters li button:has([data-availability]) {
+  padding: 10px 4px 12px;
+  gap: 0;
+}
+.infinia3 .labPosters .trackCaption {
+  text-wrap: balance;
+}
+.infinia3 .labPosters li button .trackCaption {
+  flex: 1;
+  padding-bottom: 6px;
+}
+.infinia3
+  .labPosters
+  li
+  button:has([data-availability="Full"]):not(:hover, [aria-pressed="true"])
+  .crt {
+  filter: saturate(0.45) brightness(0.76);
+}
+.infinia3 .labPosters li button[aria-pressed="true"] {
+  background: linear-gradient(165deg, #bd96ff21, #8060d317);
+  border-color: #bd9bff;
+}
+.infinia3 .labPosters li button:focus-visible {
+  outline: 2px solid white;
+}
+.infinia3 .labReadout {
+  padding-top: 18px;
+}
+.infinia3 .labReadout strong {
+  font-size: 16px;
+}
+.infinia3 .labReadout p {
+  margin: 3px 0 0;
+}
+.infinia3 #trackList .labReadout .trackLink {
+  min-height: 46px;
+  gap: 0.7em;
+}
+@media (max-width: 580px) {
+  .infinia3 .labPosters:has([data-availability]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .infinia3 .labPosters li button:has([data-availability]) {
+    padding: 8px 3px;
+  }
+  .infinia3 .labPosters li button .crt {
+    max-width: min(24vw, 11dvh);
+    margin-bottom: min(4.8vw, 2.2dvh);
+  }
+  .infinia3 .labPosters li button .trackCaption {
+    padding-bottom: 3px;
+  }
+  .infinia3 .labPosters small[data-availability] {
+    font-size: 11px;
+  }
+  .infinia3 .labReadout {
+    padding-top: 11px;
+    margin-top: 10px;
+  }
+}

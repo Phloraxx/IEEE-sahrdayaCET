@@ -66,7 +66,7 @@ describe("INFINIA release", () => {
               expect(act({}).label).toBe("Register for INFINIA");
             else
               expect(act({}).label).toContain(
-                waitlist ? "Join waitlist" : "Sold out",
+                waitlist ? "Join waitlist" : "I’m interested",
               );
           }
     });

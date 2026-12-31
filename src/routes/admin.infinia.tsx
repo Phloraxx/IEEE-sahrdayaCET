@@ -1,3 +1,6 @@
+import { ReferralDesk } from "@/features/admin/ReferralDesk";
+import { interestReport } from "@/server/festival/interest.server";
+import { referralReport } from "@/server/festival/referrals.server";
 import { infiniaPilot } from "@/server/payments/paygate";
 import { infiniaLab } from "@/server/payments/infinia-lab.server";
 import { Tabs, Progress, Switch } from "radix-ui";
@@ -76,6 +79,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
       drafts: e.event_id ? [] : await linkableEvents(),
     };
   return {
+    interest: await interestReport(event.id),
+    referrals: await referralReport(event.id),
     event: { id: event.id, checkIn: Boolean(event.check_in_enabled) },
     lab: infiniaLab(event.id),
     pilot: infiniaPilot(event.id),
@@ -135,6 +140,7 @@ export async function action({ request }: ActionFunctionArgs) {
     intent !== "toggle" &&
     !pause &&
     intent !== "prepare" &&
+    intent !== "referrals" &&
     intent !== "link" &&
     intent !== "sales"
   )
@@ -459,7 +465,11 @@ export default function InfiniaDesk() {
           <Tabs.Trigger value="money">
             Payments & mail{stats.review > 0 ? ` (${stats.review})` : ""}
           </Tabs.Trigger>
+          <Tabs.Trigger value="referrals">Referrals</Tabs.Trigger>
         </Tabs.List>
+        <Tabs.Content value="referrals">
+          <ReferralDesk rows={data.referrals} revision={data.revision} busy={busy || stale} />
+        </Tabs.Content>
         <Tabs.Content value="overview">
           <div className="pulseGrid" aria-label="Festival totals">
             {metrics.map(({ title, Icon, n }, i) => (
@@ -479,6 +489,17 @@ export default function InfiniaDesk() {
               </Card>
             ))}
           </div>
+          <Card>
+            <details>
+              <summary className="cursor-pointer font-semibold">Pass interest · {data.interest.length}</summary>
+              <p className="my-2 text-sm text-muted-foreground">Opted in after sell-out. Contact manually if passes reopen. No seats are held.</p>
+              <ul className="divide-y">
+                {data.interest.map(person => <li key={person.email} className="flex flex-wrap justify-between gap-2 py-2">
+                  <span>{person.name}</span><span className="break-all">{person.email}</span>
+                </li>)}
+              </ul>
+            </details>
+          </Card>
           <Card className="trackBoard">
             <h2>Workshop places</h2>
             {!data.workshops.length && <p>Complete setup to see tracks.</p>}
@@ -577,7 +598,7 @@ export default function InfiniaDesk() {
                 "waitlist",
                 "Waitlist",
                 data.waitlist,
-                "Accept requests when sold out",
+                "Off: collect interest only. On: reserve released passes for people in line.",
               )}
             </Card>
             <Card>
@@ -589,12 +610,6 @@ export default function InfiniaDesk() {
                 "Pass prices",
                 data.display.prices,
                 `Show ₹${data.fee} and ₹${data.memberFee} while open`,
-              )}
-              {switchRow(
-                "seats",
-                "Seats remaining",
-                data.display.seats,
-                "Show availability by workshop",
               )}
               {switchRow(
                 "instructors",
