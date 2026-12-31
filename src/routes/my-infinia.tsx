@@ -72,9 +72,7 @@ function Admission({
         <p role="status" className="mb-3 text-sm">
           {state === "past"
             ? "Check-in has ended."
-            : state === "disabled"
-              ? "Your entry QR will appear here when check-in opens."
-              : "Show your ticket ID to the help desk."}
+            : "Show your ticket ID to the help desk."}
         </p>
       )}
       {failed && state === "eligible" && (

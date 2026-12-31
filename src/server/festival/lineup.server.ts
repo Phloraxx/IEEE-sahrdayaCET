@@ -3,7 +3,7 @@
 // These values must stay out of browser bundles. The sales control gates the fee.
 export const workshopSeats = 50;
 export const passFeeINR = 1600;
-export const memberFeeINR = 1400;
+export const memberFeeINR = 1200;
 
 export const lineup = {
   terms:

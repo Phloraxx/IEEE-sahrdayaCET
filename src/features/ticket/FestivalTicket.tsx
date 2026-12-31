@@ -252,7 +252,7 @@ export function FestivalTicket({
           <h1 ref={heading} tabIndex={-1}>
             {valid ? "Your festival pass" : label}
           </h1>
-          {state === "eligible" && (
+          {valid && (
             <GateView
               festival
               id={ticket.id}
@@ -273,7 +273,7 @@ export function FestivalTicket({
           data-testid="ticket-check-in-panel"
           data-check-in-state={state}
         >
-          {state === "eligible" ? (
+          {valid ? (
             <>
               {!failed ? (
                 <span className="orbitCode">
@@ -306,7 +306,7 @@ export function FestivalTicket({
                   </>
                 ) : (
                   <>
-                    <p>Show only at check-in.</p>
+                    <p>{state === "disabled" ? "Save now. Check-in is not open." : "Show only at check-in."}</p>
                     <div className="gateTools">
                       <a download="infinia-entry.png" href={code}>
                         <Download size={16} /> Save entry QR
@@ -316,11 +316,6 @@ export function FestivalTicket({
                 )}
               </div>
             </>
-          ) : state === "disabled" ? (
-            <Pip
-              step={6}
-              tip="Your entry QR will appear here when check-in opens."
-            />
           ) : (
             <p>{message}</p>
           )}

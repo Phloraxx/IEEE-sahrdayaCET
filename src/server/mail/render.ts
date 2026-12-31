@@ -26,7 +26,6 @@ interface RegistrationEventRow extends TicketRegistration {
 	event_title: string | null;
 	event_date: string | null;
  event_time_tbc:number;
- event_check_in_enabled:number;
 	event_venue: string | null;
 	event_requirements: string | null;
 	event_end_date: string | null;
@@ -38,7 +37,7 @@ interface RegistrationEventRow extends TicketRegistration {
 const REGISTRATION_SELECT = `
 	SELECT f.id festival, s.title workshop, r.id, r.user_name, r.user_email, r.ticket_id, r.final_fee_paise,
 	       r.payment_status, r.payment_data, r.registration_status,
-	       e.id AS event_id, e.title AS event_title, e.date AS event_date, e.time_tbc AS event_time_tbc, e.check_in_enabled AS event_check_in_enabled,
+	       e.id AS event_id, e.title AS event_title, e.date AS event_date, e.time_tbc AS event_time_tbc,
 	       e.venue AS event_venue, e.requirements AS event_requirements,
 	       e.end_date AS event_end_date, e.status AS event_status,
 	       e.is_deleted AS event_is_deleted
@@ -55,7 +54,7 @@ function toEvent(row: RegistrationEventRow): TicketEvent | null {
 		title: row.event_title,
 		date: row.event_date,
   timeTbc:row.event_time_tbc===1,
-  qrEnabled:row.event_check_in_enabled===1,
+  qrEnabled:row.event_status==="published",
 		venue: row.event_venue,
 		requirements: row.event_requirements,
 	};
@@ -109,7 +108,7 @@ async function renderTicket(row: RegistrationEventRow): Promise<RenderedMail> {
         const art = "media/infinia/pass-header.png";
         const cover = await readFile(`build/client/${art}`).catch(()=>readFile(`public/${art}`));
         const attachments: RenderedMail["attachments"] = [{cid:"infinia-art@ieeesahrdaya.com",filename:"infinia.png",contentType:"image/png",content:cover}];
-        const qr = row.event_check_in_enabled===1 && row.event_status==="published";
+        const qr = row.event_status==="published";
         if(qr) attachments.push({cid:"infinia-entry@ieeesahrdaya.com",filename:"entry.png",contentType:"image/png",content:await festivalEntryPng(`${siteUrl()}/ticket/${encodeURIComponent(row.ticket_id)}`)});
         const receipt = row.payment_status==="paid" && Number(row.final_fee_paise)>0;
         if(receipt) attachments.push(await receiptAttachment(toRegistration(row),toEvent(row)));
