@@ -1,7 +1,7 @@
 # INFINIA 3.0 · Organiser guide
 
 **16–17 January 2027 · Sahrdaya, Kodakara · all times IST**
-Registration and workshop selection open together during the configured registration window (IST) only when enabled. Six workshops, **50 seats each**. Standard **₹1,600** · declared IEEE member **₹1,400**. Each pass includes exactly one workshop; selection is final at registration. The provider may add a separate payment-matching adjustment at checkout. No automatic sale just because the date changed.
+Registration and workshop selection open together during the configured registration window (IST) only when enabled. Six workshops, **50 seats each**. Standard **₹1,600** · declared IEEE member **₹1,200**. Each pass includes exactly one workshop; selection is final at registration. The provider may add a separate payment-matching adjustment at checkout. No automatic sale just because the date changed.
 
 ## Right now — keep the announcement live locally
 

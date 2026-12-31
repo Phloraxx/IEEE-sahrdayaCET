@@ -212,7 +212,7 @@ try {
     edit("toggle", { desk, enable: on ? "yes" : "no" });
   assert.doesNotMatch((await guide()).notice, /₹/);
   await toggle("prices", true);
-  assert.match((await guide()).notice, /₹1600.*₹1400/);
+  assert.match((await guide()).notice, /₹1600.*₹1200/);
   assert.doesNotMatch((await guide(Date.parse(iso(-61)))).notice, /₹/);
   await toggle("prices", false);
   await assert.rejects(toggle("seats", false));
@@ -399,8 +399,8 @@ try {
   await query(`UPDATE events SET check_in_enabled=0`);
   const confirmed = await account("u0");
   assert(confirmed.ticket);
-  assert.equal(confirmed.qrState, "disabled");
-  assert.equal(confirmed.action.label, "View my pass");
+  assert.equal(confirmed.qrState, "eligible");
+  assert.equal(confirmed.action.label, "Show my ticket");
   await query(`UPDATE events SET check_in_enabled=1`);
   assert.equal((await account("u0")).action.label, "Show my ticket");
   assert.equal(
@@ -552,6 +552,8 @@ try {
   const { setTransportForTesting } =
     await import("../src/server/mail/transport.server.ts");
   let captured = 0;
+  // A confirmed ticket must include its entry QR before the desk opens.
+  await query("UPDATE events SET check_in_enabled=0");
   setTransportForTesting({
     sendMail: async (mail) => {
       assert.equal(mail.to, "capture@example.invalid");
@@ -584,6 +586,7 @@ try {
     );
   }
   assert.equal(captured, 299);
+  await query("UPDATE events SET check_in_enabled=1");
   console.log("mail", { ms: Math.round(performance.now() - start), captured });
   assert.equal(
     (
@@ -800,7 +803,7 @@ try {
     ...claim(i),
     formResponses: {
       ...claim(i).formResponses,
-      quotePaise: 140000,
+      quotePaise: 120000,
       ieeeMembershipId: "012345678",
       referralCode: "PIP",
     },
@@ -833,8 +836,8 @@ try {
   const member = await row(
     `SELECT final_fee_paise, discount_paise, json_extract(form_responses,'$.referralCode') ref FROM registrations WHERE ieee_member_id='012345678'`,
   );
-  assert.equal(member.final_fee_paise, 140000);
-  assert.equal(member.discount_paise, 20000);
+  assert.equal(member.final_fee_paise, 120000);
+  assert.equal(member.discount_paise, 40000);
   assert.equal(member.ref, "PIP");
   const friend = claim(503);
   friend.formResponses.referralCode = "pip";

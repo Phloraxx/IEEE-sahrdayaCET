@@ -69,13 +69,14 @@ export default function TicketPage({ festival, track, ticketData, joinDetails, j
   const reduceMotion = Boolean(useReducedMotion());
 
   const checkInState = getTicketCheckInState(ticketData?.ticket?.registrationStatus, ticketData?.event);
+  const showQr = checkInState === "eligible" || checkInState === "disabled";
   const isPast = checkInState === "past";
   const ticketStateLabel: Record<TicketCheckInState, string> = { eligible: "Ready", cancelled: "Cancelled", past: "History", unpublished: "Unavailable", unconfirmed: "Pending", disabled: "Paused" };
   const privateAccessLoading = false;
   const privateAccessError = joinError;
 
   const handleDownloadQR = () => {
-    if (checkInState !== "eligible" || !ticketData.ticket) return;
+    if (!showQr || !ticketData.ticket) return;
 
     const anchor = document.createElement("a");
     anchor.href = `/ticket/${ticketData.ticket.id}/qr.png`;
@@ -185,7 +186,7 @@ export default function TicketPage({ festival, track, ticketData, joinDetails, j
             </div>
           </section>
 
-          {checkInState === "eligible" ? (
+          {showQr ? (
             <aside data-testid="ticket-check-in-panel" data-check-in-state={checkInState} className="journey-stub flex flex-col items-center justify-center bg-white p-5 text-center sm:p-8">
               <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-[#00629B]">Check-in code</p>
               <div className="mt-3 w-full max-w-[248px] bg-white p-2">
@@ -193,7 +194,7 @@ export default function TicketPage({ festival, track, ticketData, joinDetails, j
                   <img key={qrAttempt} src={`/ticket/${encodeURIComponent(ticket.id)}/qr.png`} width="420" height="420" onError={()=>setQrError(true)} ref={node=>{if(node?.complete && !node.naturalWidth) setQrError(true)}} alt="Event ticket QR code" className="h-auto w-full" />
                 ) : <div role="alert" className="py-5 text-sm text-slate-700"><p>The QR code could not load. Show your ticket ID to check-in staff if needed.</p><button type="button" onClick={()=>{setQrError(false);setQrAttempt(value=>value+1)}} className="min-h-11 font-semibold text-ieee-blue">Retry QR code</button></div>}
               </div>
-              <h2 className="mt-6 text-2xl font-semibold tracking-[-0.04em]">{registration?.checkedIn ? "Already checked in" : online ? "Your ticket" : "Show this at check-in."}</h2>
+              <h2 className="mt-6 text-2xl font-semibold tracking-[-0.04em]">{registration?.checkedIn ? "Already checked in" : checkInState === "disabled" ? "Check-in is not open" : online ? "Your ticket" : "Show this at check-in."}</h2>
               <p className="mt-2 max-w-xs text-sm leading-6 text-black/58">Keep the code private. Download only on your own device and delete it after the event.</p>
               <div className="mt-4 flex flex-wrap justify-center gap-3">{!qrError && <GateView id={ticket.id}/>}
               <motion.button
