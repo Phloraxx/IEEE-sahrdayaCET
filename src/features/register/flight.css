@@ -464,7 +464,7 @@
     background 0.25s;
 }
 .boarding .world:disabled {
-  opacity: 0.48;
+  opacity: 0.78;
 }
 .boarding .world[aria-checked="true"] {
   border-color: var(--lav);

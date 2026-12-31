@@ -18,3 +18,13 @@ export function festivalPhone(input: unknown): boolean {
   const digits = input.replace(/\D/g, "");
   return /^\d{10,15}$/.test(digits) && !/^0+$/.test(digits);
 }
+
+// Only propagate booking choices, never arbitrary landing-page parameters.
+export function registrationLink(path: string, search: string, workshop?: string) {
+  if (!path.startsWith("/register/")) return path;
+  const params = new URLSearchParams();
+  const ref = new URLSearchParams(search).get("ref")?.trim();
+  if (ref && referralPattern.test(ref)) params.set("ref", ref.toUpperCase());
+  if (workshop) params.set("workshop", workshop);
+  return params.size ? `${path}?${params}` : path;
+}

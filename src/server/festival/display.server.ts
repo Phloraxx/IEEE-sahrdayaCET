@@ -5,7 +5,6 @@ import { edition } from "@/lib/festival";
 // metadata only; participant loaders still explicitly select each public field.
 export const displayLabels = {
   prices: "Poster prices",
-  seats: "Poster seat counts",
   timetable: "Workshop rooms and times",
   instructors: "Poster instructors",
 } as const;
@@ -13,7 +12,6 @@ export type DisplayKey = keyof typeof displayLabels;
 export async function displaySettings() {
   const flags = {
     prices: false,
-    seats: true,
     timetable: false,
     instructors: true,
   };

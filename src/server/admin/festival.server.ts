@@ -1,3 +1,5 @@
+import { importReferrals } from "@/server/festival/referrals.server";
+import { workshopSeats } from "@/server/festival/lineup.server";
 import {
   displaySettings,
   displayLabels,
@@ -112,6 +114,13 @@ export async function editFestival(
       detail: unknown = null,
       prior: unknown = null;
     switch (intent) {
+      case "referrals": {
+        if (!before.event_id) reject("Link the festival first.");
+        const added = await importReferrals(before.event_id, required("roster", 60000));
+        detail = { added };
+        note = `Added ${added.length} referral codes`;
+        break;
+      }
       case "link": {
         const id = required("event");
         if (
@@ -312,7 +321,7 @@ export async function editFestival(
           !(Date.parse(session.ends_at) > Date.parse(session.starts_at))
         )
           reject("Set the session room and times first.");
-        if (cap !== launch.seats || cap < (current?.used ?? 0))
+        if (cap !== workshopSeats || cap < (current?.used ?? 0))
           reject("Each workshop must have exactly 50 seats.");
         const released = Number(value("release") === "yes");
         if (current?.used && !released)
@@ -357,6 +366,6 @@ export async function editFestival(
         edition,
       ],
     );
-    return { message: "Changes saved and recorded." };
+    return { message: intent === "referrals" ? note : "Changes saved and recorded." };
   });
 }

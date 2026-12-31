@@ -22,7 +22,7 @@ const input = {
 const booking = {
   revision: "one",
   deferred: false,
-  choices: [{ session_id: "moon", used: 49, capacity: 50 }],
+  choices: [{ session_id: "moon", availability: "Filling fast" }],
 };
 const read = () => loadFlightProgress("a", "fest", booking);
 
@@ -67,7 +67,7 @@ describe("INFINIA browser progress", () => {
     saveFlightProgress("a", "fest", input);
     const full = {
       ...booking,
-      choices: [{ ...booking.choices[0]!, used: 50 }],
+      choices: [{ ...booking.choices[0]!, availability: "Full" }],
     };
     expect(loadFlightProgress("a", "fest", full)).toMatchObject({
       workshop: "",

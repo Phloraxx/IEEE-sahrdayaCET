@@ -24,10 +24,10 @@ export interface PublicRegistrationEvent {
   isPaid: boolean;
   bannerUrl: string;
   registrationOpen: boolean;
-  maxCapacity: number;
-  registeredCount: number;
+  maxCapacity?: number;
+  registeredCount?: number;
   waitlistEnabled: boolean;
-  waitlistReservedCount: number;
+  waitlistReservedCount?: number;
   collectIeeeMember: boolean;
   ieeeMemberDiscountPercent: number;
   eligibleSemesters: string[];
@@ -51,8 +51,8 @@ export interface EventWaitlistResponse {
   enabled: boolean;
   registrationOpen: boolean;
   full: boolean;
-  capacity: number;
-  occupied: number;
+  capacity?: number;
+  occupied?: number;
   state: EventWaitlistState | null;
 }
 

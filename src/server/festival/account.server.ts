@@ -77,8 +77,14 @@ export async function account(user?: string, now = Date.now()) {
       wait?.status === "offered" && Date.parse(wait.offer_expires_at) > now;
   }
   const action = festivalAction(c, participant);
+  const canExpressInterest = c.open && c.full && !c.waitlist && !r?.found && !wait;
+  const interested = !!(user && event && !r?.found && (
+    await query("SELECT 1 FROM festival_interest WHERE edition=? AND user_id=?", [edition, user])
+  ).rows.length);
   return {
-    action,
+    canExpressInterest,
+    interested,
+    action: canExpressInterest && interested ? { label: "View my request", href: "/my-infinia" } : action,
     mode: c.mode,
     registration: r?.found ? r.registrationId : null,
     paymentRequired: r?.paymentRequired,

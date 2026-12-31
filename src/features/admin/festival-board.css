@@ -144,6 +144,7 @@
 }
 .festivalViews {
   display: flex;
+  flex-wrap: wrap;
   gap: clamp(12px, 2vw, 28px);
   margin-bottom: 19px;
   border-bottom: 1px solid var(--border);
@@ -438,3 +439,6 @@
     transition: none !important;
   }
 }
+
+.festivalDesk .referralSubmit { justify-self: start; }
+.festivalDesk .referralIdentity { flex: 1 1 12rem; }

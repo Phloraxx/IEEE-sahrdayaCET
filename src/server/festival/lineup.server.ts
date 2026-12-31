@@ -1,7 +1,7 @@
 /** Edit these six titles to match the event's sessions exactly, then review in
  * /admin/infinia. Keep this server-only. Never ship demo speakers or prices. */
 // These values must stay out of browser bundles. The sales control gates the fee.
-export const bookingDay = "2026-12-30";
+export const workshopSeats = 50;
 export const passFeeINR = 1600;
 export const memberFeeINR = 1400;
 

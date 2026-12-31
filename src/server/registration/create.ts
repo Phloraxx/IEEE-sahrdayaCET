@@ -1,3 +1,4 @@
+import { knownReferral } from "@/server/festival/referrals.server";
 import { infiniaPilot } from "@/server/payments/paygate";
 import {claimError} from "@/lib/festival-claim";
 import {memberFeeINR,passFeeINR} from "@/server/festival/lineup.server";
@@ -263,6 +264,8 @@ export async function createRegistration(input: CreateInput): Promise<CreateResu
 				const referral = responses.referralCode ?? '';
 				const error = claimError(id,referral);
 				if (error) return fail(400,'INVALID_CLAIM',error);
+				if (!(await knownReferral(input.eventId, String(referral))))
+					return fail(400,"INVALID_CLAIM","Referral code not found. Check the code or leave it blank.");
 				membershipId=String(id);
 				if(membershipId) {
 					const duplicate = await query("SELECT 1 FROM registrations WHERE event_id=? AND ieee_member_id=? AND registration_status <> 'cancelled' LIMIT 1",[input.eventId,membershipId]);
