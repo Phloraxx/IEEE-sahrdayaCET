@@ -244,6 +244,16 @@ try {
   );
   await assert.rejects(toggle("seats", true));
   await toggle("instructors", true);
+  // Announced dates, unpublished timetable: bookings are independent of
+  // public session hours. Partial dates must still fail readiness.
+  await query("UPDATE events SET time_tbc=1");
+  assert.equal((await dashboard()).open,false);
+  await query("UPDATE events SET date='2027-01-15T18:30:00.000Z',end_date='2027-01-17T18:29:59.000Z'");
+  assert.equal((await dashboard()).open,true);
+  assert.equal((await guide()).workshops.length,6);
+  assert((await guide()).workshops.every(t=>!t.start && !t.end && !t.venue));
+  await assert.rejects(toggle("timetable",true),/Confirm event times/);
+  await query("UPDATE events SET time_tbc=0,date='2027-01-16T02:30:00Z',end_date='2027-01-17T15:30:00Z'");
   await toggle("timetable", true);
   assert((await guide()).workshops.every((t) => t.start && t.venue && t.end));
   assert(

@@ -251,6 +251,7 @@ export async function editFestival(
         } else if (Object.hasOwn(displayLabels, key)) {
           const name = key as DisplayKey;
           if (name === "timetable" && on) {
+            if (event.time_tbc) reject("Confirm event times before releasing the timetable.");
             const list = await tracks(edition);
             if (
               list.length !== launch.workshops ||

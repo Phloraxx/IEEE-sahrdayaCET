@@ -1,3 +1,4 @@
+import { localDay } from "@/lib/festival";
 import type { LoaderFunctionArgs } from "react-router";
 import { requireUser } from "@/server/auth/session.server";
 import { personalSchedule } from "@/server/festival/account.server";
@@ -22,8 +23,12 @@ export async function loader({ request }: LoaderFunctionArgs) {
     "BEGIN:VEVENT",
     `UID:infinia-3-${id}@ieeesahrdaya.com`,
     `DTSTAMP:${date(new Date().toISOString())}`,
-    `DTSTART:${date(start)}`,
-    `DTEND:${date(end)}`,
+    ...(event.time_tbc && id === "festival"
+      ? [
+          `DTSTART;VALUE=DATE:${localDay(start).replaceAll("-", "")}`,
+          `DTEND;VALUE=DATE:${localDay(new Date(Date.parse(end) + 86400000).toISOString()).replaceAll("-", "")}`,
+        ]
+      : [`DTSTART:${date(start)}`, `DTEND:${date(end)}`]),
     `SUMMARY:${text(title)}`,
     `LOCATION:${text(venue)}`,
     "END:VEVENT",
@@ -33,7 +38,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     "VERSION:2.0",
     "PRODID:-//IEEE Sahrdaya//Festival//EN",
     ...entry("festival", event.title, event.venue, event.date, event.end_date),
-    ...(session?.starts_at
+    ...(!event.time_tbc && session?.starts_at
       ? entry(
           "workshop",
           session.title,
