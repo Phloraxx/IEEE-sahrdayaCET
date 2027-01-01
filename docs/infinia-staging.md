@@ -20,8 +20,9 @@ The pilot merchant adapter must accept ₹1,200 and ₹1,600 on creation and sti
 
 For polling orders, persist the returned fee, GST on that fee and matching
 adjustment in integer paise. Require a complete breakdown that adds to the
-provider total, or no breakdown for older responses. Show the frozen amounts
-in checkout and receipts; never add fees to the returned QR amount or recalculate
+provider total, or no breakdown for older responses. Show the exact total and the fee rate at INFINIA checkout. Keep the
+itemised amounts on receipts. Offer QR download and payment status checks,
+not a UPI app link. Never add fees to the returned QR amount or recalculate
 an old quote from current prices. This does not authorize a production collector
 switch: an unscoped pilot is not a production merchant.
 
