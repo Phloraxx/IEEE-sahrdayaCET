@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { closeDatabase, query } from "@/lib/db.server";
 import { isPastEvent } from "@/lib/event-lifecycle";
 import { isPublicDisplayEvent } from "@/lib/public-event-filter";
@@ -168,7 +168,9 @@ describe("perf: SQL past-count and batched waitlist (DB-backed)", () => {
 		expect(offered?.entry).toMatchObject({ id: "w-9", status: "offered", position: 0 });
 	});
 
-	it("attendee waitlist state matches the same position rule, incl. joined_at ties", async () => {
+	it("attendee waitlist state matches the same position rule, incl. joined_at ties", async ({ onTestFinished }) => {
+		const clock = vi.spyOn(Date, "now").mockReturnValue(Date.parse(NOW));
+		onTestFinished(() => { clock.mockRestore(); });
 		const actor = (id: string) => ({ id, role: "user" });
 		const main = await getWaitlistState(actor("u-main"), "ev-wait");
 		expect(main.state).toMatchObject({ id: "w-3", status: "waiting", position: 3 });
