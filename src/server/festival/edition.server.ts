@@ -1,3 +1,4 @@
+import { displaySettings } from "./display.server";
 import { infiniaPilot } from "@/server/payments/paygate";
 import { infiniaLab } from "@/server/payments/infinia-lab.server";
 import { pollingMode } from "@/server/payments/polling";
@@ -6,6 +7,7 @@ import { query } from "@/lib/db.server";
 import {
   launch,
   localDay,
+  instant,
   edition,
   timeline,
   type Mode,
@@ -136,12 +138,16 @@ export async function readiness(e: Edition, now: number) {
     if (event.id === "infinia-3-staging") {
       if (!infiniaLab(event.id) && !infiniaPilot(event.id)) missing.push("Connect the staging collector");
     }
-    if (
-      !event.venue?.trim() ||
-      event.time_tbc ||
-      !(Date.parse(event.end_date || "") > Date.parse(event.date))
-    )
-      missing.push("Confirmed venue and times");
+    if (!event.venue?.trim() || !(Date.parse(event.end_date || "") > Date.parse(event.date)))
+      missing.push("Confirmed venue and festival dates");
+    // Date-only passes are valid before the programme is released. Never
+    // substitute made-up event times or allow the internal slots to be shown.
+    if (event.time_tbc && (
+      event.date !== instant(`${launch.start}T00:00`) ||
+      localDay(event.end_date) !== launch.end ||
+      Date.parse(event.end_date || "") < Date.parse(instant(`${launch.end}T23:59`)!) ||
+      (await displaySettings()).timetable
+    )) missing.push("Use full festival dates with a hidden timetable, or confirm event times");
     if (
       !(
         Date.parse(event.registration_start || "") <
