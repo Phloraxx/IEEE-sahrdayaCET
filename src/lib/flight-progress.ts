@@ -1,6 +1,10 @@
 import { z } from "zod";
 import { PROGRAMMES } from "./academic-options";
-import { clearFlightProgress, flightProgressKey } from "./registration-memory";
+import { EMPTY_REGISTRATION_PROFILE, clearFlightProgress, flightProgressKey } from "./registration-memory";
+
+export function newFlightProfile(accountName?: string | null) {
+  return { ...EMPTY_REGISTRATION_PROFILE, name: accountName?.trim().split(/\s+/)[0] ?? "" };
+}
 
 // Allow only editable fields. Consent, account email, prices and payment state
 // must never come from the browser's saved copy.
