@@ -23,7 +23,7 @@ adjustment in integer paise. Require a complete breakdown that adds to the
 provider total, or no breakdown for older responses. Show the frozen amounts
 in checkout and receipts; never add fees to the returned QR amount or recalculate
 an old quote from current prices. This does not authorize a production collector
-switch: a pilot is not a production collector.
+switch: an unscoped pilot is not a production merchant.
 
 ## Operators
 
