@@ -201,6 +201,33 @@ describe("INFINIA polling v1", () => {
       checkCollector(live, "https://example.test", false),
     ).rejects.toThrow();
   });
+  it("admits only an authenticated production scope, not the pilot or staging credentials", async () => {
+    const endpoint="https://paygate.ieeesahrdaya.com";
+    const key="fixture-production-key-".repeat(2);
+    for (const [k,v] of Object.entries({
+      SITE_URL:"https://ieeesahrdaya.com",DEPLOY_ENV:"production",JOBS_ENABLED:"1",
+      PAYMENTS_ENABLED:"true",PAYGATE_CLIENT_NAMESPACE:"production",
+      PAYGATE_URL:endpoint,PAYGATE_SANDBOX:"0",PAYGATE_STATUS_READ:"1",
+      INFINIA_MERCHANT:"production",INFINIA_MERCHANT_KEY:key,PAYGATE_WEBHOOK_SECRET:"",
+    })) vi.stubEnv(k,v);
+    expect(paymentConfigured(getConfig())).toBe(true);
+    const opts={key,requireReady:true};
+    const health=(scope:string,ready:boolean)=>async (_:unknown, init?:RequestInit)=>{
+      expect(new Headers(init?.headers).get("authorization")).toBe(`Bearer ${key}`);
+      expect(init?.redirect).toBe("error");
+      return Response.json({ok:true,polling:true,pilot:true,lab:false,scope,ready});
+    };
+    const valid=health("infinia-3-production",true);
+    await expect(checkCollector(valid,endpoint,true,false,opts)).resolves.toBeUndefined();
+    await expect(checkCollector(health("infinia-3-staging",true),endpoint,true,false,opts)).rejects.toThrow();
+    await expect(checkCollector(health("",true),endpoint,true,false,opts)).rejects.toThrow();
+    await expect(checkCollector(health("infinia-3-production",false),endpoint,true,false,opts)).rejects.toThrow();
+    await expect(checkCollector(valid,"https://other.invalid",true,false,opts)).rejects.toThrow();
+    await expect(checkCollector(valid,endpoint,false,false,opts)).rejects.toThrow();
+    vi.stubEnv("INFINIA_MERCHANT_KEY","");
+    vi.stubEnv("PAYGATE_API_KEY","legacy".repeat(10));
+    expect(paymentConfigured(getConfig())).toBe(false);
+  });
   it("requires explicit non-pilot identity for production", async () => {
     const health = (pilot?:boolean) => async () => Response.json({ok:true, polling:true, lab:false, pilot});
     await expect(checkCollector(health(), "https://example.test", true)).rejects.toThrow();

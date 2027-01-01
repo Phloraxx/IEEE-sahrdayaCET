@@ -15,8 +15,17 @@ export async function checkCollector(
   url: string,
   production: boolean,
   pilot = false,
+  productionMerchant?: { key: string; requireReady: boolean },
 ) {
+  if (productionMerchant && (
+    !production || pilot || url !== "https://paygate.ieeesahrdaya.com" ||
+    productionMerchant.key.length < 32
+  )) throw Error("Invalid INFINIA merchant configuration");
   const r = await fetchImpl(`${url}/health`, {
+    ...(productionMerchant ? {
+      headers: { Authorization: `Bearer ${productionMerchant.key}` },
+      cache: "no-store" as const,
+    } : {}),
     signal: AbortSignal.timeout(4000),
     redirect: "error",
   });
@@ -26,7 +35,10 @@ export async function checkCollector(
     info?.ok !== true ||
     info.polling !== true ||
     info.lab !== !(production || pilot) ||
-    (pilot
+    (productionMerchant
+      ? info.pilot !== true || info.scope !== "infinia-3-production" ||
+        typeof info.ready !== "boolean" || (productionMerchant.requireReady && !info.ready)
+      : pilot
       ? production || info.pilot !== true || info.scope !== "infinia-3-staging"
       : info.pilot !== false)
   )
