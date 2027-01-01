@@ -44,6 +44,7 @@ export const PUBLISHED_STATUSES = new Set(["pending", "paid", "expired", "cancel
 
 export interface PayGateConfig {
 	stagingPilot?: boolean;
+	festivalMerchant?: boolean;
 	url: string;
 	apiKey: string;
 	webhookSecret: string;
@@ -138,9 +139,11 @@ export function getConfig(): PayGateConfig {
 	// Keep the lab credential separate from the legacy merchant during rehearsal.
 	const lab = !production && pollingMode() && sandboxDeclared();
 	const stagingPilot = infiniaPilot("infinia-3-staging");
-	const apiKey = stagingPilot ? process.env.INFINIA_STAGING_KEY! : String((lab ? process.env.PAYGATE_LAB_API_KEY : undefined) ?? process.env.PAYGATE_API_KEY ?? "").trim();
+	const festivalMerchant = production && process.env.INFINIA_MERCHANT === "production";
+	const apiKey = festivalMerchant ? (process.env.INFINIA_MERCHANT_KEY ?? "").trim() : stagingPilot ? process.env.INFINIA_STAGING_KEY! : String((lab ? process.env.PAYGATE_LAB_API_KEY : undefined) ?? process.env.PAYGATE_API_KEY ?? "").trim();
 	return {
 		stagingPilot,
+		festivalMerchant,
 		url,
 		apiKey,
 		webhookSecret: String(process.env.PAYGATE_WEBHOOK_SECRET ?? "").trim(),
@@ -178,6 +181,13 @@ export function statusReadEnabled(config: { url?: string; apiKey?: string }): bo
  * never inherits live access from a production endpoint or key.
  */
 export function paymentConfigured(config: PayGateConfig): boolean {
+	if (config.festivalMerchant && (
+		!config.production || config.stagingPilot || !pollingMode() || sandboxDeclared() ||
+		config.url !== "https://paygate.ieeesahrdaya.com" || deploymentNamespace() !== "production" ||
+		process.env.SITE_URL !== "https://ieeesahrdaya.com" || process.env.JOBS_ENABLED !== "1" ||
+		process.env.PAYMENTS_ENABLED !== "true" || config.webhookSecret ||
+		config.apiKey !== process.env.INFINIA_MERCHANT_KEY
+	)) return false;
 	const ready = Boolean(config.url && config.apiKey.length >= 32);
 	if (!ready || (pollingMode() && (!config.statusRead || !pollingReady(config.url)))) return false;
 	return config.production || config.sandbox || Boolean(config.stagingPilot && infiniaPilot("infinia-3-staging") && config.url===process.env.PAYGATE_URL && config.apiKey===process.env.INFINIA_STAGING_KEY);

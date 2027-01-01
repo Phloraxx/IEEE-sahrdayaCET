@@ -1,7 +1,7 @@
 import { setupFestival } from "./setup-infinia.server";
 import { importReferrals } from "@/server/festival/referrals.server";
 import { checkCollector } from "@/server/payments/polling";
-import { getConfig } from "@/server/payments/paygate";
+import { getConfig, paymentConfigured } from "@/server/payments/paygate";
 import { workshopSeats } from "@/server/festival/lineup.server";
 import {
   displaySettings,
@@ -107,11 +107,12 @@ export async function editFestival(
   // No network inside the SQLite writer. Never gate an emergency pause.
   const config = getConfig();
   if (config.production && ((intent === "sales" && value("enable") === "yes") || intent === "resume")) {
-    if (!config.url.startsWith("https://")) reject("Configure production PayGate before resuming.");
+    if (!config.url.startsWith("https://") || !paymentConfigured(config)) reject("Configure production PayGate before resuming.");
     try {
-      await checkCollector(fetch, config.url, true);
+      await checkCollector(fetch, config.url, true, false, config.festivalMerchant
+        ? { key: config.apiKey, requireReady: true } : undefined);
     } catch {
-      reject("Production PayGate is unavailable or still in pilot mode. Sales have not changed.");
+      reject("Check PayGate merchant access, phone status and receiving capacity. Sales have not changed.");
     }
   }
   return withTransaction(async () => {
