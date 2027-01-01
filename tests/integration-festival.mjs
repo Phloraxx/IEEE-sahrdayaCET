@@ -108,7 +108,7 @@ try {
   assert.deepEqual((await referralReport("test")).map(r=>r.code), ["FEST","PIP","PIP02"]);
   assert.equal(await myReferral("test-admin"),null);
   await query("UPDATE users SET email_verified=1 WHERE id='test-admin'");
-  assert.deepEqual(await myReferral("test-admin"),{code:"PIP",paid:0,pending:0});
+  assert.deepEqual(await myReferral("test-admin"),{code:"PIP",points:0,paid:0,pending:0});
   await query(`UPDATE events SET status='published',registration_open=1`);
   await assert.rejects(edit("sales", { enable: "yes" }));
   // Only a synthetic booking policy, never a website content editor.
@@ -843,7 +843,7 @@ try {
   friend.formResponses.referralCode = "pip";
   const delayed = await createRegistration(friend);
   assert(delayed.ok);
-  assert.deepEqual(await myReferral("test-admin"),{code:"PIP",paid:0,pending:2});
+  assert.deepEqual(await myReferral("test-admin"),{code:"PIP",points:0,paid:0,pending:2});
   assert.equal((await referralReport("test")).find(r=>r.code==="PIP").pending,2);
   const late = await startPayment(
     delayed.registrationId,

@@ -419,15 +419,54 @@ test("INFINIA private referrals and count-free workshop links", async ({ page })
     await signInAsAdmin(page);
     await page.goto("/admin/infinia");
     await page.getByRole("tab",{name:"Referrals"}).click();
-    await page.locator("textarea[name=roster]").fill("Pip Test,ci-admin@example.test\nPip Two,ci-member@example.test");
+    await page.locator("textarea[name=roster]").fill("Pip Test,ci-admin@example.test\nPip Two,ci-member@example.test\nRobin Test,robin@example.test");
     await page.getByRole("button",{name:"Generate codes"}).click();
     await expect(page.getByText("PIP02",{exact:true})).toBeVisible();
+    await expect(page).toHaveURL(/tab=referrals/);
+    await page.reload();
+    await expect(page.getByRole("heading",{name:"Referral leaderboard"})).toBeVisible();
+    await page.getByRole("searchbox",{name:"Search referrals"}).fill("pip02");
+    await expect(page.getByText("1 of 3 codes")).toBeVisible();
+    await page.getByRole("checkbox",{name:"With pending payments"}).click();
+    await page.getByRole("button",{name:"Clear filters"}).click();
+    await expect(page.getByText("3 of 3 codes")).toBeVisible();
+    const add = db.prepare(`INSERT INTO registrations(id,event_id,form_responses,payment_status,registration_status)
+      VALUES(?,?,json_object('referralCode',?,'college',?),?,?)`);
+    const campus = "IEEE SaHrDaYa College";
+    const other = "Other Institute";
+    const paid = (code:string, college:string) =>
+      add.run(randomUUID(),eventId,code,college,"paid","confirmed");
+    paid("PIP",campus);
+    paid("PIP",other);
+    paid("PIP02",other);
+    paid("ROBIN",campus);
+    add.run(randomUUID(),eventId,"ROBIN",other,"pending","pending");
+    await page.reload();
+    const standings = page.getByRole("list",{name:"Referral standings"});
+    await expect(standings.locator(".referralPoints")).toHaveText(["3 pts","2 pts","1 pt"]);
+    await page.getByRole("checkbox",{name:"With pending payments"}).click();
+    await expect(standings).toContainText("#3");
+    await expect(standings).not.toContainText("PIP");
+    await page.getByRole("checkbox",{name:"With pending payments"}).click();
     for (const width of [1280,390]) {
       await page.setViewportSize({width,height:900});
       await expect.poll(() => page.evaluate(()=>document.body.scrollWidth)).toBeLessThanOrEqual(width);
     }
+    paid("PIP02",campus);
+    await page.reload();
+    await expect(standings.getByText("#1",{exact:false})).toHaveCount(2);
+    await expect(standings).toContainText("#3");
+    // Two outside passes outrank three campus passes, regardless of pass count.
+    paid("ROBIN",campus);
+    paid("ROBIN",campus);
+    paid("PIP02",other);
+    db.prepare("DELETE FROM registrations WHERE event_id=? AND json_extract(form_responses,'$.referralCode')='PIP02' AND json_extract(form_responses,'$.college')=?").run(eventId,campus);
+    await page.reload();
+    await expect(standings.locator("code").first()).toHaveText("PIP02");
+    await expect(standings.locator(".referralPoints")).toHaveText(["4 pts","3 pts","3 pts"]);
     await page.goto("/my-infinia");
     await expect(page.getByText("Your referrals")).toBeVisible();
+    await expect(page.getByText("3 points · 2 paid · 0 pending")).toBeVisible();
     await expect(page.getByText("PIP",{exact:true})).toBeVisible();
     await expect(page.locator("body")).not.toContainText("PIP02");
     await page.context().clearCookies();
@@ -454,6 +493,7 @@ test("INFINIA private referrals and count-free workshop links", async ({ page })
     expect(callback.headers().location).toBe(next);
   } finally {
     db.prepare("DELETE FROM admin_audit_log WHERE event_id=?").run(eventId);
+    db.prepare("DELETE FROM registrations WHERE event_id=?").run(eventId);
     db.prepare("DELETE FROM festival_referrals WHERE event_id=?").run(eventId);
     db.prepare("DELETE FROM festival_editions WHERE event_id=?").run(eventId);
     db.prepare("DELETE FROM events WHERE id=?").run(eventId);

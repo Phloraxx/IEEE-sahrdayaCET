@@ -19,6 +19,7 @@ import { useEffect, useState } from "react";
 import {
   Form,
   Link,
+  useSearchParams,
   useActionData,
   useLoaderData,
   useNavigation,
@@ -156,6 +157,8 @@ export async function action({ request }: ActionFunctionArgs) {
   }
 }
 export default function InfiniaDesk() {
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("tab") ?? "";
   const reduced = useReducedMotion();
   const data = useLoaderData<typeof loader>();
   const reply = useActionData<typeof action>();
@@ -458,7 +461,16 @@ export default function InfiniaDesk() {
         </p>
       </div>
 
-      <Tabs.Root defaultValue="services">
+      <Tabs.Root
+        value={["overview", "money", "referrals"].includes(tab) ? tab : "services"}
+        activationMode="manual"
+        onValueChange={(value) => {
+          const next = new URLSearchParams(params);
+          if (value === "services") next.delete("tab");
+          else next.set("tab", value);
+          setParams(next, { replace: true, preventScrollReset: true });
+        }}
+      >
         <Tabs.List className="festivalViews" aria-label="Desk views">
           <Tabs.Trigger value="services">Controls</Tabs.Trigger>
           <Tabs.Trigger value="overview">Overview</Tabs.Trigger>

@@ -130,7 +130,7 @@ export default function MyInfinia() {
                 <strong>{d.referral.code}</strong>
                 <ReferralLink code={d.referral.code} />
               </p>
-              <p>{d.referral.paid} paid · {d.referral.pending} pending</p>
+              <p>{d.referral.points} {d.referral.points === 1 ? "point" : "points"} · {d.referral.paid} paid · {d.referral.pending} pending</p>
             </section>
           )}
           {d.ticket ? (

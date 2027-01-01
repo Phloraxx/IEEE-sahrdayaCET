@@ -70,8 +70,14 @@ export async function knownReferral(event: string, code: string) {
   );
 }
 
+const paidPass = "r.registration_status='confirmed' AND r.payment_status='paid'";
+const college = "json_extract(r.form_responses,'$.college')";
 const totals = `
-  count(*) FILTER (WHERE r.registration_status='confirmed' AND r.payment_status='paid') AS paid,
+  coalesce(sum(CASE
+    WHEN json_type(r.form_responses,'$.college') IS NOT 'text' OR trim(${college})='' THEN 0
+    WHEN instr(lower(${college}), 'sahrdaya') > 0 THEN 1
+    ELSE 2 END) FILTER (WHERE ${paidPass}), 0) AS points,
+  count(*) FILTER (WHERE ${paidPass}) AS paid,
   count(*) FILTER (WHERE r.registration_status='pending' AND r.payment_status='pending') AS pending`;
 const attribution = `LEFT JOIN registrations r ON r.event_id=f.event_id
   AND f.code=json_extract(r.form_responses,'$.referralCode')`;
@@ -82,11 +88,14 @@ export async function referralReport(event: string) {
       name: string;
       email: string;
       code: string;
+      rank: number | null;
+      points: number;
       paid: number;
       pending: number;
     }>(
-      `SELECT f.name, f.email, f.code, ${totals} FROM festival_referrals f
-     ${attribution} WHERE f.event_id=? GROUP BY f.code ORDER BY paid DESC,f.code`,
+      `SELECT *, CASE WHEN points>0 THEN rank() OVER (ORDER BY points DESC) END AS rank
+       FROM (SELECT f.name, f.email, f.code, ${totals} FROM festival_referrals f
+     ${attribution} WHERE f.event_id=? GROUP BY f.code) ORDER BY points DESC,code`,
       [event],
     )
   ).rows;
@@ -95,7 +104,7 @@ export async function referralReport(event: string) {
 export async function myReferral(userId: string) {
   return (
     (
-      await query<{ code: string; paid: number; pending: number }>(
+      await query<{ code: string; points: number; paid: number; pending: number }>(
         `SELECT f.code, ${totals} FROM users u
      JOIN festival_editions e ON e.id=?
      JOIN festival_referrals f ON f.event_id=e.event_id AND f.email=u.email
