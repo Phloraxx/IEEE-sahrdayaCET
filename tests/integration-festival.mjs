@@ -416,10 +416,25 @@ try {
   await assert.rejects(runRegistrationCommand(finance,order,{...proof,reference:''}),{code:'REFERENCE_REQUIRED'});
   await assert.rejects(runRegistrationCommand(finance,order,{...proof,amountPaise:160000}),{code:'CHECKOUT_CHANGED'});
   await assert.rejects(runRegistrationCommand(finance,order,{...proof,orderId:'other'}),{code:'CHECKOUT_CHANGED'});
+  await query(`INSERT INTO payments(id,registration_id,event_id,provider,provider_order_id,status,confirmation_source,base_fee_paise,final_fee_paise)
+    SELECT 'current-250',id,event_id,'paygate','fixture-250','pending','paygate',160000,160000 FROM registrations WHERE id=?`,[order]);
+  // A retry can coexist with a failed QR. Never bypass a second live order or a review.
+  await query(`INSERT INTO payments(id,registration_id,event_id,provider,provider_order_id,status,confirmation_source)
+    SELECT 'previous-250',registration_id,event_id,'paygate','older-250','pending','paygate'
+    FROM payments WHERE provider_order_id='fixture-250'`);
+  await assert.rejects(runRegistrationCommand(finance,order,proof),{code:'LEDGER_CHANGED'});
+  await query("UPDATE payments SET status='failed',manual_review=1 WHERE id='previous-250'");
+  await assert.rejects(runRegistrationCommand(finance,order,proof),{code:'LEDGER_CHANGED'});
+  await query("UPDATE payments SET manual_review=0 WHERE id='previous-250'");
+  // The latest QR can expire before the phone reports the credit; the registration still holds the seat.
+  await query("UPDATE registrations SET payment_data=json_set(payment_data,'$.providerStatus','expired') WHERE id=?",[order]);
+  await assert.rejects(runRegistrationCommand(finance,order,proof),{code:'LEDGER_CHANGED'});
+  await query("UPDATE payments SET status='failed' WHERE id='current-250'");
   const manuallyPaid = await runRegistrationCommand(finance,order,proof);
   assert.equal(manuallyPaid.registration.manualConfirmation.reference,proof.reference);
   assert.equal(manuallyPaid.registration.provider,'manual');
   assert(manuallyPaid.registration.ticketId);
+  assert.deepEqual(await row("SELECT status,collected_paise FROM payments WHERE id='previous-250'"),{status:'failed',collected_paise:0});
   await assert.rejects(runRegistrationCommand(finance,results[251].registrationId,{...proof,orderId:'fixture-251',amountPaise:160000+adjustments[251]}),{code:'REFERENCE_USED'});
   await burst("signed fake payments", 300, notify);
   await burst("replays", 300, notify);
@@ -455,7 +470,7 @@ try {
     "0",
   );
   const stats = await row(
-    `SELECT count(DISTINCT ticket_id) tickets,(SELECT registered_count FROM events) seats,(SELECT count(*) FROM notification_outbox) messages,(SELECT count(DISTINCT collected_paise) FROM payments) amounts,(SELECT sum(collected_paise) FROM payments) collected FROM registrations WHERE registration_status='confirmed'`,
+    `SELECT count(DISTINCT ticket_id) tickets,(SELECT registered_count FROM events) seats,(SELECT count(*) FROM notification_outbox) messages,(SELECT count(DISTINCT collected_paise) FROM payments WHERE collected_paise>0) amounts,(SELECT sum(collected_paise) FROM payments) collected FROM registrations WHERE registration_status='confirmed'`,
   );
   console.log(stats);
   assert.deepEqual(stats, {

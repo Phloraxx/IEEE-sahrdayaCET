@@ -328,13 +328,24 @@ async function applyConfirmPayment(ctx: RegistrationCommandContext): Promise<boo
 		const method = orderId ? "upi" : "offline";
 		// Keep the bank order identity for late callbacks. Admin is the source of
 		// confirmation, not a second capture alongside the original UPI order.
-		const existing = (await query<{id:string; registration_id:string; status:string; provider_order_id:string; manual_review:number; collected_paise:number}>(
-			`SELECT * FROM payments WHERE (registration_id = ? AND status <> 'cancelled') OR (provider = 'paygate' AND provider_order_id = ?)`,
+		const existing = (await query<{id:string; registration_id:string; status:string; provider_order_id:string; manual_review:number; collected_paise:number; clean_failure:number}>(
+			`SELECT p.*,
+			        (p.provider = 'paygate' AND p.status = 'failed' AND p.manual_review = 0
+			         AND coalesce(p.review_reason, '') = '' AND p.collected_paise = 0 AND p.refunded_paise = 0
+			         AND p.captured_payment_id IS NULL AND p.captured_at IS NULL
+			         AND NOT EXISTS (SELECT 1 FROM payment_attempts a WHERE a.payment_id = p.id AND a.status <> 'failed')
+			         AND NOT EXISTS (SELECT 1 FROM payment_refunds f WHERE f.payment_id = p.id)) AS clean_failure
+			   FROM payments p WHERE (p.registration_id = ? AND p.status <> 'cancelled')
+			     OR (p.provider = 'paygate' AND p.provider_order_id = ?)`,
 			[registrationId, orderId || null])).rows;
-		if (existing.length) {
-			const row = existing[0]!;
-			if (existing.length !== 1 || !orderId || row.registration_id !== registrationId || row.provider_order_id !== orderId ||
-				row.manual_review || row.collected_paise || !["created", "pending"].includes(row.status)) {
+		if (existing.length || data.providerStatus === "expired") {
+			// Only ignore uncredited failures of a different order. A missing current
+			// order must not fall through to the new-ledger-row path below.
+			const candidates = existing.filter(p => !p.clean_failure || !p.provider_order_id || p.provider_order_id === orderId);
+			const row = candidates[0];
+			if (candidates.length !== 1 || !row || !orderId || row.registration_id !== registrationId || row.provider_order_id !== orderId ||
+				row.manual_review || row.collected_paise ||
+				(data.providerStatus === "expired" ? !row.clean_failure : !["created", "pending"].includes(row.status))) {
 				fail(409, "LEDGER_CHANGED", "This payment needs finance review. Refresh before continuing.");
 			}
 			await query(`UPDATE payments SET status='captured', collected_paise=?, confirmation_source='admin', payment_method='upi',
