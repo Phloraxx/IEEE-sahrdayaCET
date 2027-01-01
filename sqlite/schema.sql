@@ -988,3 +988,20 @@ CREATE TABLE IF NOT EXISTS festival_assignments (
   session_id TEXT NOT NULL REFERENCES festival_tracks(session_id), assigned_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS festival_assignment_session ON festival_assignments(session_id);
+
+-- v9 festival referral directory
+CREATE TABLE IF NOT EXISTS festival_referrals (
+  event_id TEXT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  code TEXT NOT NULL COLLATE NOCASE,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL COLLATE NOCASE,
+  PRIMARY KEY (event_id, code),
+  UNIQUE (event_id, email)
+);
+
+CREATE TABLE IF NOT EXISTS festival_interest (
+  edition TEXT NOT NULL REFERENCES festival_editions(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ')),
+  PRIMARY KEY (edition, user_id)
+);

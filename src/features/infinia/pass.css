@@ -218,3 +218,17 @@
     flex-shrink: 0;
   }
 }
+
+.infinia-pass .leaveInterest {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 12px;
+  padding: 0 18px;
+  font-size: 15px;
+  color: #e5d8ff;
+  border: 1px solid #ac8cd780;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.infinia-pass .leaveInterest:hover { background: #ffffff10; }

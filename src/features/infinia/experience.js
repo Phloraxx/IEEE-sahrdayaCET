@@ -161,6 +161,19 @@ export function mountFestival(host, signal) {
     anim = 0;
   let stopped = false,
     travelling = false;
+  let syncRewind;
+  const nearRewind = track(new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting) return;
+    nearRewind.disconnect();
+    void import("./rewind").then(({ rewind }) => {
+      if (!signal.aborted) {
+        syncRewind = rewind({
+          host: $("#rewind"), signal, listen, track, schedule, unschedule, reduced, paused: () => stopped,
+        });
+      }
+    }).catch(() => { /* The server-rendered still and edition label remain usable. */ });
+  }, { rootMargin: "480px 0px" }));
+  nearRewind.observe($("#rewind"));
   const travelTo = festivalNavigation(host, signal, () => reduced.matches || stopped);
   const pilot = [
       "    ######   ",
@@ -699,6 +712,7 @@ export function mountFestival(host, signal) {
     stopped = !stopped;
     $("#motion").textContent = stopped ? "Resume motion" : "Pause motion";
     root.classList.toggle("quiet", stopped);
+    syncRewind?.();
     story();
     resume();
   };

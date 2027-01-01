@@ -1,3 +1,4 @@
+import { knownReferral } from "@/server/festival/referrals.server";
 import { query, withTransaction } from "@/lib/db.server";
 import { evaluateAudienceEligibility } from "@/lib/event-audience";
 import { parseJsonStringArray } from "@/lib/json";
@@ -187,6 +188,8 @@ export async function editAttendee(actor: Actor, id: string, form: FormData) {
         ).rows.length
       )
         fail(409, "DUPLICATE", "This membership ID already has a pass.");
+      if (referral !== r.formResponses?.referralCode && !(await knownReferral(r.eventId, referral)))
+        fail(400, "REFERRAL", "Referral code not found. Check the code or leave it blank.");
       answers.referralCode = referral;
       if (memberId) answers.ieeeMembershipId = memberId;
       const assignment = (

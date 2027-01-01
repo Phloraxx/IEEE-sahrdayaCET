@@ -28,7 +28,7 @@ export async function checkCollector(
     info.lab !== !(production || pilot) ||
     (pilot
       ? production || info.pilot !== true || info.scope !== "infinia-3-staging"
-      : info.pilot)
+      : info.pilot !== false)
   )
     throw Error("Unexpected PayGate mode");
 }

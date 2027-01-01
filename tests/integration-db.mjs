@@ -156,7 +156,7 @@ try {
 			.prepare("SELECT count(*) AS n FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")
 			.get().n;
 		// The fixture starts short of this: the upgrade has to add the rest.
-		check(tables === 32, "the upgraded database has 32 tables", tables);
+		check(tables === 34, "the upgraded database has 34 tables", tables);
 
 		const integrity = raw.pragma("integrity_check", { simple: true });
 		check(integrity === "ok", "integrity_check", integrity);
@@ -807,6 +807,8 @@ try {
 		check((await repo.lookupTicket("TKT-NOPE")) === undefined, "lookupTicket misses unknown ids");
 	}
 
+	// Open registration fixtures must stay in the future across calendar rollovers.
+	const nextYearEvent = (month) => new Date(Date.UTC(new Date().getUTCFullYear() + 1, month - 1, 1)).toISOString();
 	section("registration — create, replay, eligibility, capacity, cancel");
 	{
 		const raw = new Database(dbPath);
@@ -820,19 +822,19 @@ try {
 			 VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
 		);
 		insEvent.run("f0000000-0000-4000-8000-000000000001", "Capacity Event", "capacity-event",
-			"2027-01-01T00:00:00.000Z", "published", "internal", 1, 3,
+			nextYearEvent(1), "published", "internal", 1, 3,
 			"e0000000-0000-4000-8000-000000000001", 0, null, 1);
 		// A second, untouched capacity-3 event for the concurrency race.
 		insEvent.run("f0000000-0000-4000-8000-000000000004", "Race Event", "race-event",
-			"2027-04-01T00:00:00.000Z", "published", "internal", 1, 3,
+			nextYearEvent(4), "published", "internal", 1, 3,
 			"e0000000-0000-4000-8000-000000000001", 0, null, 1);
 		// Restricted to S5, for the eligibility test.
 		insEvent.run("f0000000-0000-4000-8000-000000000002", "S5 Only", "s5-only",
-			"2027-02-01T00:00:00.000Z", "published", "internal", 1, 50,
+			nextYearEvent(2), "published", "internal", 1, 50,
 			"e0000000-0000-4000-8000-000000000001", 0, JSON.stringify(["S5"]), 1);
 		// Paid event for pricing.
 		insEvent.run("f0000000-0000-4000-8000-000000000003", "Paid Event", "paid-event",
-			"2027-03-01T00:00:00.000Z", "published", "internal", 1, 50,
+			nextYearEvent(3), "published", "internal", 1, 50,
 			"e0000000-0000-4000-8000-000000000001", 50000, null, 1);
 
 		const users = [];
@@ -1043,11 +1045,11 @@ try {
 		);
 		// Capacity 1, waitlist on, 60-minute offers.
 		insEvent.run("e2000000-0000-4000-8000-000000000001", "Waitlist Event", "waitlist-event",
-			"2027-07-01T00:00:00.000Z", "published", "internal", 1, 1,
+			nextYearEvent(7), "published", "internal", 1, 1,
 			"e1000000-0000-4000-8000-000000000001", 0, 1, 1, 60);
 		// Capacity 1, waitlist off — used for the expiry path.
 		insEvent.run("e2000000-0000-4000-8000-000000000002", "Expiry Event", "expiry-event",
-			"2027-08-01T00:00:00.000Z", "published", "internal", 1, 1,
+			nextYearEvent(8), "published", "internal", 1, 1,
 			"e1000000-0000-4000-8000-000000000001", 0, 1, 1, 60);
 
 		const wlUsers = [];
@@ -1182,7 +1184,7 @@ try {
 			`INSERT INTO events (id,title,slug,date,status,registration_mode,registration_open,max_capacity,society_id,base_fee_paise,allow_self_cancellation)
 			 VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
 		).run("f2000000-0000-4000-8000-000000000001", "Paid Event", "paid-event-2",
-			"2027-09-01T00:00:00.000Z", "published", "internal", 1, 10,
+			nextYearEvent(9), "published", "internal", 1, 10,
 			"f1000000-0000-4000-8000-000000000001", 50000, 1);
 
 		const payUsers = [];

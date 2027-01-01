@@ -505,7 +505,14 @@ export function RegistrationDetail({
             <dt className="text-muted-foreground">IEEE member</dt>
             <dd>{reg.ieeeMember ? "Yes" : "No"}</dd>
             <dt className="text-muted-foreground">Membership ID</dt>
-            <dd className="font-mono text-xs">{reg.ieeeMemberId || "—"}</dd>
+            <dd className="font-mono text-xs">
+              {reg.ieeeMemberId || "—"}
+              {reg.ieeeMemberId && (
+                <a className="ml-2 font-sans underline" href="https://ieee.org/mv/" target="_blank" rel="noreferrer">
+                  Check in IEEE Membership Validator ↗
+                </a>
+              )}
+            </dd>
           </dl>
         </Disclosure>
       )}

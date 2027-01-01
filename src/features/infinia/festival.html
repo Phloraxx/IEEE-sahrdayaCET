@@ -19,6 +19,7 @@
         <span>Beyond boundaries.</span> <span>Into possibilities.</span>
       </h1>
       <a class="go" href="#ask"><span>Explore the fest</span></a>
+      <div class="passSignal" hidden></div>
     </div>
     <canvas id="land" aria-hidden="true"></canvas>
   </section>
@@ -193,6 +194,30 @@
     <canvas id="show" aria-hidden="true" width="360" height="124"></canvas
     ><button id="lights">Change lights</button>
   </section>
+  <section id="rewind" aria-label="INFINIA Rewind" aria-roledescription="slideshow" aria-describedby="rewind-help" tabindex="0">
+    <div class="rewind-album">
+      <div class="rewind-print">
+        <div class="rewind-window">
+          <div class="rewind-frame">
+            <img src="/media/infinia/rewind/2025-stage.webp" alt="Two performers in blue stage light" loading="lazy" decoding="async" />
+          </div>
+          <canvas aria-hidden="true"></canvas>
+        </div>
+        <div class="rewind-mark">
+          <span class="rewind-logo"><img src="/media/infinia/3/wordmark.svg" alt="INFINIA" /></span>
+          <span>Rewind</span>
+          <svg viewBox="0 0 150 15" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M3 11Q110 -3 147 6Q53 7 46 14" stroke="#9060de" stroke-width="2.6" fill="none"/>
+          </svg>
+        </div>
+        <span class="rewind-year">2025</span>
+        <span class="rewind-tape" aria-hidden="true"></span>
+      </div>
+      <img class="rewind-sticker" src="/media/infinia/3/pip.png" alt="" loading="lazy" />
+      <svg viewBox="0 0 100 100" class="rewind-spark" aria-hidden="true"><path fill="currentColor" d="M45 0h10v37L81 10l8 8-27 27h38v10H62l27 26-8 9-26-27v37H45V63L19 90l-8-9 27-26H0V45h38L11 18l8-8 26 27z"/></svg>
+    </div>
+    <span class="sr-only" id="rewind-help">Tap or press Enter to advance. Swipe either way to browse. Hold or press Space to pause or resume.</span>
+  </section>
   <section id="campus" aria-labelledby="campusTitle">
     <h2 id="campusTitle" aria-label="Meet me at Sahrdaya.">
       Meet me at<svg aria-hidden="true" viewBox="0 0 65 13" xmlns="http://www.w3.org/2000/svg">
@@ -314,7 +339,7 @@
         <path d="M25 10h4v6h4v2h5v4h-5v2h-4v6h-4v-6h-4v-2h-5v-4h5v-2h4zM42 5h3v4h-3zm0 7h3v5h-3zm0 9h3v5h-3zm0 9h3v5h-3z"/>
       </svg>
       <div class="eyebrow">Registration</div>
-      <h3 role="heading" aria-level="2">See you at INFINIA<span>.</span></h3>
+      <h3 role="heading" aria-level="2"><b data-ticket-heading>See you at INFINIA</b><span>.</span></h3>
       <p><span class="coordinates">16–17 Jan 2027 at Sahrdaya, Kodakara</span><span data-opening>Registration coming soon</span></p>
       <div class="passLinks">
         <a href="/infinia-3.ics" data-pass><span>Save the dates</span></a>
@@ -351,7 +376,8 @@
     <div class="motionControls">
       <button id="motion">Pause motion</button><button id="replay">Replay intro</button>
     </div>
-    <span class="signature">Made with <span role="img" aria-label="love">❤️</span> by <strong>Sourav P Bijoy</strong></span>
+    <span class="signature">Made with <span role="img" aria-label="love">❤️</span> by <strong>Sourav P Bijoy</strong>
+      &amp;&nbsp;<strong>Aradhana&nbsp;<span role="img" aria-label="Rose">🌹</span></strong></span>
     <a href="#start">Back to top</a>
   </div>
 </footer>

@@ -33,6 +33,21 @@ const TAGLINE = ["INNOVATE", "CONNECT", "INSPIRE"] as const;
 const WORD_START = 240;
 const WORD_STEP = 60;
 
+const NewYear = React.lazy(() => import("./NewYear"));
+
+function SeasonalSky() {
+  const [active, setActive] = React.useState(false);
+  React.useEffect(() => {
+    const now = Date.now();
+    const end = Date.parse("2027-01-08T00:00:00+05:30");
+    if (now < Date.parse("2027-01-01T00:00:00+05:30") || now >= end) return;
+    setActive(true);
+    const timer = window.setTimeout(() => setActive(false), end - now);
+    return () => clearTimeout(timer);
+  }, []);
+  return active ? <React.Suspense fallback={null}><NewYear /></React.Suspense> : null;
+}
+
 export const Hero: React.FC = () => {
   // Kept for the reduced-motion contract: the entrance is CSS, so this does
   // not gate the server markup, and the star layers read the same preference.
@@ -76,6 +91,7 @@ export const Hero: React.FC = () => {
           }} />
         ))}
       </div>
+      <SeasonalSky />
       <div className="w-full h-full flex flex-col items-center justify-center relative">
         <div className="text-center relative [@media(min-height:600px)]:-top-8 min-[375px]:max-sm:scale-[1.2] transform translate-y-[-10%]" data-testid="hero-identity">
           {/* Main title. Mask clips, inner div rises, headings stay static and

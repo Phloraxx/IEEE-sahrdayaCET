@@ -1,18 +1,18 @@
 import { infiniaPilot } from "@/server/payments/paygate";
 import { infiniaLab } from "@/server/payments/infinia-lab.server";
 import { pollingMode } from "@/server/payments/polling";
-import { bookingDay, passFeeINR } from "./lineup.server";
+import { workshopSeats, passFeeINR } from "./lineup.server";
 import { query } from "@/lib/db.server";
 import {
   launch,
   localDay,
-  passLimit,
   edition,
   timeline,
   type Mode,
   type Transition,
 } from "@/lib/festival";
 import {
+  deploymentNamespace,
   getConfig,
   paymentConfigured,
   webhookConfigured,
@@ -74,6 +74,10 @@ export function readyTrack(t: Track) {
     Date.parse(t.ends_at) > Date.parse(t.starts_at)
   );
 }
+export function availability(used: number, capacity: number) {
+  if (used >= capacity) return "Full" as const;
+  return used >= capacity * 0.7 ? "Filling fast" as const : "Open" as const;
+}
 // Never serialize the internal session slot or room before the announcement.
 export function participantTrack(t: Track, publishWorkshopSchedule = false) {
   return {
@@ -81,8 +85,7 @@ export function participantTrack(t: Track, publishWorkshopSchedule = false) {
     title: t.title,
     instructor: t.instructor,
     prerequisites: t.prerequisites,
-    capacity: t.capacity,
-    used: t.used,
+    availability: availability(t.used, t.capacity),
     venue: publishWorkshopSchedule ? t.venue : "",
     starts_at: publishWorkshopSchedule ? t.starts_at : "",
     ends_at: publishWorkshopSchedule ? t.ends_at : "",
@@ -123,7 +126,7 @@ export async function readiness(e: Edition, now: number) {
       missing.push("Approved published event");
     if (event.registration_mode !== "internal" || !event.registration_open)
       missing.push("Internal registration enabled on event");
-    if (Number(event.max_capacity) !== passLimit)
+    if (Number(event.max_capacity) !== launch.workshops * workshopSeats)
       missing.push("Set capacity to 300 passes");
     if (
       localDay(event.date) !== launch.start ||
@@ -132,8 +135,7 @@ export async function readiness(e: Edition, now: number) {
       missing.push("16–17 January 2027 IST");
     if (event.id === "infinia-3-staging") {
       if (!infiniaLab(event.id) && !infiniaPilot(event.id)) missing.push("Connect the staging collector");
-    } else if (localDay(event.registration_start) !== bookingDay)
-      missing.push("Set the opening time on 30 December 2026 IST");
+    }
     if (
       !event.venue?.trim() ||
       event.time_tbc ||
@@ -156,9 +158,14 @@ export async function readiness(e: Edition, now: number) {
       Number(event.price) !== passFeeINR
     )
       missing.push(`Finance approval and ₹${passFeeINR} pass price`);
+    const config = getConfig();
+    if (config.production && (!pollingMode() || deploymentNamespace() !== "production" ||
+      !/^https:\/\//.test(config.url) || !["1","true"].includes(process.env.PAYMENTS_ENABLED ?? "") ||
+      process.env.JOBS_ENABLED !== "1" || config.webhookSecret))
+      missing.push("Enable production PayGate polling and jobs without legacy webhook credentials");
     if (
-      !paymentConfigured(getConfig()) ||
-      (!pollingMode() && !webhookConfigured(getConfig()))
+      !paymentConfigured(config) ||
+      (!pollingMode() && !webhookConfigured(config))
     )
       missing.push(
         pollingMode()
@@ -179,8 +186,8 @@ export async function readiness(e: Edition, now: number) {
     available.length !== launch.workshops ||
     available.some(
       (t) =>
-        t.capacity !== launch.seats ||
-        t.used > launch.seats ||
+        t.capacity !== workshopSeats ||
+        t.used > workshopSeats ||
         localDay(t.starts_at) !== launch.end ||
         localDay(t.ends_at) !== launch.end,
     )

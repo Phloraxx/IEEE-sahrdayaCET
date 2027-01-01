@@ -1,6 +1,6 @@
 import { registrationAction } from "@/lib/registration-state";
 import {getEdition} from '@/server/festival/edition.server';
-import {offer} from '@/server/festival/booking.server';
+import {offer,publicOffer} from '@/server/festival/booking.server';
 /**
  * `/register/:eventId` — the attendee registration form, server-first.
  *
@@ -47,7 +47,14 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   }
 
   const edition=await getEdition(event.id);
-  const festival=edition?await offer(edition,Date.now()):null;
+  const festival=edition?await publicOffer(edition,Date.now()):null;
+  const useWaitlist = event.waitlistEnabled && (event.maxCapacity ?? 0) > 0;
+  if (festival) {
+    // Never serialize festival inventory into React Router data, even for signed-in accounts.
+    delete event.maxCapacity;
+    delete event.registeredCount;
+    delete event.waitlistReservedCount;
+  }
   if (festival && !festival.open) throw redirect("/infinia#workshop");
   const context = await getSessionUser(request);
   if (!context) {
@@ -66,10 +73,14 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   }
 
   let waitlist: EventWaitlistResponse | null = null;
-  if (event.waitlistEnabled && event.maxCapacity > 0) {
+  if (useWaitlist) {
     waitlist = await getWaitlistState({ id: user.id, role: context.user.role }, event.id).catch(() => null);
   }
 
+  if (festival && waitlist) {
+    delete waitlist.capacity;
+    delete waitlist.occupied;
+  }
   return { event,festival, user, myRegistration, waitlist, memory };
 }
 
