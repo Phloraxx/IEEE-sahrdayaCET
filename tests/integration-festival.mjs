@@ -38,7 +38,9 @@ const { createRegistration } =
   await import("../src/server/registration/create.ts");
 const { dashboard, editFestival } =
   await import("../src/server/admin/festival.server.ts");
-const { offer } = await import("../src/server/festival/booking.server.ts");
+const { setInterest,interestReport } = await import("../src/server/festival/interest.server.ts");
+const { myReferral, referralReport } = await import("../src/server/festival/referrals.server.ts");
+const { offer, publicOffer } = await import("../src/server/festival/booking.server.ts");
 const { guide } = await import("../src/server/public/festival.server.ts");
 const { account, personalSchedule } =
   await import("../src/server/festival/account.server.ts");
@@ -99,6 +101,36 @@ try {
     ["2027-01-16T02:30:00Z", "2027-01-17T15:30:00Z", iso(-60), iso(220)],
   );
   await edit("link", { event: "test" });
+  // Use the real domain command and rollback so the remaining legacy fixture
+  // still exercises independently-created sessions.
+  const { withTransaction } = await import("../src/lib/db.server.ts");
+  const setup = {
+    confirmed:"yes", start:"2027-01-01T18:00", deadline:"2027-01-15T23:59",
+    eventStart:"2027-01-16T09:00",eventEnd:"2027-01-17T18:00",workshopStart:"10:00",
+    workshops: JSON.stringify(Array.from({length:6},(_,i)=>({title:"Workshop "+i,instructor:"Fixture",prerequisites:"None"}))),
+  };
+  await assert.rejects(edit("setup",{...setup,workshopStart:"17:00"}),/three-hour/);
+  await assert.rejects(edit("setup",{...setup,workshops:"[]"}),/six distinct/);
+  await assert.rejects(withTransaction(async()=>{
+    await edit("setup",setup);
+    const ready = await dashboard();
+    assert.equal(ready.tracks.length,6);
+    assert.equal(ready.event.registration_start,"2027-01-01T12:30:00.000Z");
+    assert.equal(ready.event.ieee_member_discount_percent,25);
+    assert.equal(ready.event.registration_open,0);
+    assert.equal(ready.e.sales_enabled,0);
+    assert.equal(ready.tracks[5].title,"Workshop 5");
+    await assert.rejects(edit("setup",setup),/already exist/);
+    throw Error("rollback fixture setup");
+  }),/rollback fixture setup/);
+  const roster = "Pip Test,admin@example.invalid\nPip Two\tpip2@example.invalid\nFest,fest@example.invalid";
+  await edit("referrals", { roster });
+  await edit("referrals", { roster });
+  await assert.rejects(edit("referrals",{roster:"Extra,extra@example.invalid\nConflict,admin@example.invalid"}));
+  assert.deepEqual((await referralReport("test")).map(r=>r.code), ["FEST","PIP","PIP02"]);
+  assert.equal(await myReferral("test-admin"),null);
+  await query("UPDATE users SET email_verified=1 WHERE id='test-admin'");
+  assert.deepEqual(await myReferral("test-admin"),{code:"PIP",points:0,paid:0,pending:0});
   await query(`UPDATE events SET status='published',registration_open=1`);
   await assert.rejects(edit("sales", { enable: "yes" }));
   // Only a synthetic booking policy, never a website content editor.
@@ -158,11 +190,14 @@ try {
   assert.equal((await guide(Date.parse(iso(-61)))).workshopState, "soon");
   assert.equal((await guide()).workshopState, "open");
   assert.deepEqual(
-    (await guide()).workshops.map((w) => w.left),
-    [50, 50, 50, 50, 50, 50],
+    (await guide()).workshops.map((w) => w.availability),
+    Array(6).fill("Open"),
   );
   const { e } = await dashboard();
   const { revision } = await offer(e, now);
+  for (const dto of [await publicOffer(e,now), await guide()]) {
+    assert.doesNotMatch(JSON.stringify(dto), /"(left|capacity|used|occupied)":/);
+  }
   assert.equal((await offer(e, Date.parse(iso(220)))).open, false);
   await query(
     `WITH RECURSIVE seq(x) AS (SELECT 0 UNION ALL SELECT x+1 FROM seq WHERE x<549) INSERT INTO users(id,email,name) SELECT 'u'||x,'u'||x||'@example.invalid','Synthetic' FROM seq`,
@@ -199,15 +234,15 @@ try {
     edit("toggle", { desk, enable: on ? "yes" : "no" });
   assert.doesNotMatch((await guide()).notice, /₹/);
   await toggle("prices", true);
-  assert.match((await guide()).notice, /₹1600.*₹1400/);
+  assert.match((await guide()).notice, /₹1600.*₹1200/);
   assert.doesNotMatch((await guide(Date.parse(iso(-61)))).notice, /₹/);
   await toggle("prices", false);
-  await toggle("seats", false);
+  await assert.rejects(toggle("seats", false));
   await toggle("instructors", false);
   assert(
-    (await guide()).workshops.every((t) => t.left === null && !t.instructor),
+    (await guide()).workshops.every((t) => !("left" in t) && !t.instructor),
   );
-  await toggle("seats", true);
+  await assert.rejects(toggle("seats", true));
   await toggle("instructors", true);
   await toggle("timetable", true);
   assert((await guide()).workshops.every((t) => t.start && t.venue && t.end));
@@ -242,6 +277,8 @@ try {
   );
   await toggle("entry", false);
   await assert.rejects(toggle("scanners", true));
+  await setInterest("u500",true);
+  assert.equal((await interestReport("test")).length,0);
   const noChoice = input(0);
   delete noChoice.formResponses.workshop;
   assert(!(await createRegistration(noChoice)).ok);
@@ -254,9 +291,19 @@ try {
   const successful = results.filter((x) => x.ok);
   assert.equal(successful.length, 300, JSON.stringify(results[0]));
   assert.deepEqual(
-    (await guide()).workshops.map((w) => w.left),
-    [0, 0, 0, 0, 0, 0],
+    (await guide()).workshops.map((w) => w.availability),
+    Array(6).fill("Full"),
   );
+  assert.equal((await account("u500")).action.label,"I’m interested");
+  await setInterest("u0",true);
+  await setInterest("u500",true);
+  await setInterest("u500",true);
+  assert.equal((await interestReport("test")).length,1);
+  assert.equal((await account("u500")).interested,true);
+  assert.equal((await dashboard()).occupied,300);
+  assert.equal((await row("SELECT count(*) n FROM event_waitlist")).n,0);
+  await setInterest("u500",false);
+  assert.equal((await interestReport("test")).length,0);
   const repeat = await createRegistration(input(0));
   assert.equal(repeat.registrationId, results[0].registrationId);
   const adjustments = Array.from({ length: 599 }, (_, i) => i + 1).filter(
@@ -374,8 +421,8 @@ try {
   await query(`UPDATE events SET check_in_enabled=0`);
   const confirmed = await account("u0");
   assert(confirmed.ticket);
-  assert.equal(confirmed.qrState, "disabled");
-  assert.equal(confirmed.action.label, "My INFINIA");
+  assert.equal(confirmed.qrState, "eligible");
+  assert.equal(confirmed.action.label, "Show my ticket");
   await query(`UPDATE events SET check_in_enabled=1`);
   assert.equal((await account("u0")).action.label, "Show my ticket");
   assert.equal(
@@ -488,6 +535,7 @@ try {
     });
     correction.set("workshop", "0");
     await editAttendee(admin, regId, correction);
+    assert.equal((await referralReport("test")).find(r=>r.code==="FEST").paid,1);
     await assert.rejects(editAttendee(admin, regId, correction), {
       code: "STALE",
     });
@@ -526,6 +574,8 @@ try {
   const { setTransportForTesting } =
     await import("../src/server/mail/transport.server.ts");
   let captured = 0;
+  // A confirmed ticket must include its entry QR before the desk opens.
+  await query("UPDATE events SET check_in_enabled=0");
   setTransportForTesting({
     sendMail: async (mail) => {
       assert.equal(mail.to, "capture@example.invalid");
@@ -558,6 +608,7 @@ try {
     );
   }
   assert.equal(captured, 299);
+  await query("UPDATE events SET check_in_enabled=1");
   console.log("mail", { ms: Math.round(performance.now() - start), captured });
   assert.equal(
     (
@@ -774,14 +825,15 @@ try {
     ...claim(i),
     formResponses: {
       ...claim(i).formResponses,
-      quotePaise: 140000,
+      quotePaise: 120000,
       ieeeMembershipId: "012345678",
-      referralCode: "PIP-26",
+      referralCode: "PIP",
     },
   });
   for (const change of [
     { ieeeMembershipId: "bad" },
     { referralCode: "**" },
+    { referralCode: "UNKNOWN" },
     { quotePaise: 160000 },
     { ieeeMembershipId: "" },
   ]) {
@@ -806,13 +858,15 @@ try {
   const member = await row(
     `SELECT final_fee_paise, discount_paise, json_extract(form_responses,'$.referralCode') ref FROM registrations WHERE ieee_member_id='012345678'`,
   );
-  assert.equal(member.final_fee_paise, 140000);
-  assert.equal(member.discount_paise, 20000);
-  assert.equal(member.ref, "PIP-26");
+  assert.equal(member.final_fee_paise, 120000);
+  assert.equal(member.discount_paise, 40000);
+  assert.equal(member.ref, "PIP");
   const friend = claim(503);
-  friend.formResponses.referralCode = "PIP-26";
+  friend.formResponses.referralCode = "pip";
   const delayed = await createRegistration(friend);
   assert(delayed.ok);
+  assert.deepEqual(await myReferral("test-admin"),{code:"PIP",points:0,paid:0,pending:2});
+  assert.equal((await referralReport("test")).find(r=>r.code==="PIP").pending,2);
   const late = await startPayment(
     delayed.registrationId,
     "u503",

@@ -14,7 +14,8 @@ export async function ticketQrDetails(ticketId: string, now = Date.now()) {
       date: row.event_date,
       endDate: row.event_end_date,
       timeTbc: row.event_time_tbc === 1,
-      checkInEnabled: row.event_check_in_enabled === 1,
+      // Display is independent of the scan desk switch. Admission still checks it.
+      checkInEnabled: true,
       isDeleted: row.event_is_deleted === 1,
     },
     now,

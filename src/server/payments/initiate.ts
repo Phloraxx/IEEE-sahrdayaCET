@@ -246,7 +246,7 @@ async function createAtProvider(
 	if(await checkoutBlocked(registration.event_id)) return null;
 	const config = getConfig();
 	const fetchImpl = options.fetchImpl;
-	if (config.stagingPilot && (registration.event_id !== "infinia-3-staging" || parseData(registration.payment_data).pilotConsent !== true || !["1400.00","1600.00"].includes(String(body.amount)))) return null;
+	if (config.stagingPilot && (registration.event_id !== "infinia-3-staging" || parseData(registration.payment_data).pilotConsent !== true || !["1200.00","1600.00"].includes(String(body.amount)))) return null;
 	if(pollingMode()) await callProvider(async()=>{await checkCollector(fetchImpl,config.url,config.production,config.stagingPilot); return new Response()});
 	const response = await callProvider(() =>
 		fetchImpl(`${config.url}${PAYGATE_STATUS_PATH}`, {

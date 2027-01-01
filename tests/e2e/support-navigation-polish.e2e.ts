@@ -117,3 +117,39 @@ test.describe("public programme information without JavaScript", () => {
     }
   });
 });
+
+test("mobile labels stay inside the split dock beside INFINIA", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/infinia");
+  const dock = page.locator(".branch-nav");
+  await expect(dock.locator('[data-split]')).toHaveAttribute("href", "/infinia");
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [320, 360, 379, 380, 390, 412, 430]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const scale of [1, 1.2]) {
+      const failures = await dock.evaluate(async (nav, factor) => {
+        const tabs = [...nav.querySelectorAll<HTMLElement>(".branch-tab")];
+        for (const tab of tabs) {
+          tab.style.transition = "none";
+          tab.style.removeProperty("font-size");
+        }
+        const size = parseFloat(getComputedStyle(tabs[0]!).fontSize);
+        if (factor !== 1) for (const tab of tabs) tab.style.fontSize = `${size * factor}px`;
+        // Measure after the inherited label sizes have reached layout.
+        await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+        return tabs.flatMap(tab => {
+          const plate = tab.getBoundingClientRect();
+          const label = tab.querySelector(":scope > span:not(.branch-glyph)")!.getBoundingClientRect();
+          // Allow for the dock's 0.6vw split (2–5px) plus breathing room.
+          const gap = Math.min(5, Math.max(2, window.innerWidth * 0.006));
+          const padding = Math.min(label.left - plate.left, plate.right - label.right);
+          return plate.width < 44 || plate.height < 44 || padding < Math.max(4, gap + 1)
+            ? [tab.getAttribute("aria-label")]
+            : [];
+        });
+      }, scale);
+      expect(failures, `${width}px, ${scale}x text`).toEqual([]);
+    }
+  }
+});

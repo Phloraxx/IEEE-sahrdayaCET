@@ -52,7 +52,7 @@ test("registration updates both calls to action and the six lab computers togeth
           venue: "3207",
           start: "2027-01-17T04:30:00Z",
           end: "2027-01-17T07:30:00Z",
-          left: i * 10,
+          availability: i ? "Open" : "Full",
         })),
       },
     }),

@@ -2,11 +2,11 @@ import { infiniaPilot } from "@/server/payments/paygate";
 import { infiniaLab } from "@/server/payments/infinia-lab.server";
 import { displaySettings } from "@/server/festival/display.server";
 import {
-  bookingDay,
   passFeeINR,
   memberFeeINR,
 } from "@/server/festival/lineup.server";
 import {
+  availability,
   clock,
   getEdition,
   readiness,
@@ -45,15 +45,13 @@ export async function guide(now = Date.now()) {
   const status = e ? await readiness(e, now) : null;
   if (!status?.open) {
     const today = localDay(new Date(now).toISOString());
-    const before = today < bookingDay;
-    const laterToday =
-      today === bookingDay &&
-      now < Date.parse(status?.event?.registration_start || "");
+    const start = status?.event?.registration_start;
+    const before = start ? now < Date.parse(start) : !e?.sales_enabled && today < launch.start;
     const ended =
       today > launch.end || now >= Date.parse(status?.event?.end_date || "");
     const paused = Boolean(e?.reservation_pause || e?.checkout_pause);
     const notice =
-      before || laterToday
+      before
         ? "Registration coming soon"
         : ended
           ? "Thank you for joining us"
@@ -63,7 +61,7 @@ export async function guide(now = Date.now()) {
     return {
       notice,
       workshopState:
-        before || laterToday
+        before
           ? "soon"
           : ended
             ? "ended"
@@ -82,10 +80,13 @@ export async function guide(now = Date.now()) {
     };
   }
   return {
+    availability: availability(status.occupied, status.capacity),
     notice:
       (status.full
-        ? "All 300 seats are taken"
-        : "Choose your workshop when you register") +
+        ? status.event?.waitlist_enabled
+          ? "Join the waitlist for a chance at a released pass."
+          : "Tell us you’re interested in any passes that open up."
+        : "Choose one workshop when you register.") +
       (flags.prices
         ? ` · ₹${passFeeINR} standard · ₹${memberFeeINR} IEEE`
         : ""),
@@ -100,10 +101,7 @@ export async function guide(now = Date.now()) {
         venue: t.venue,
         start: t.starts_at,
         end: t.ends_at,
-        left:
-          flags.seats || t.capacity === t.used
-            ? Math.max(0, t.capacity - t.used)
-            : null,
+        availability: t.availability,
       })),
   };
 }

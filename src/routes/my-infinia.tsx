@@ -1,3 +1,5 @@
+import { ReferralLink } from "@/features/infinia/ReferralLink";
+import { myReferral } from "@/server/festival/referrals.server";
 import { FestivalPass } from "@/features/ticket/FestivalTicket";
 import { workshopRequirements } from "@/lib/festival";
 import { Passport } from "@/features/infinia/Passport";
@@ -5,7 +7,8 @@ import { venueUrl } from "@/features/infinia/venues";
 import { formatDateTime } from "@/lib/dates";
 import { GateView } from "@/features/ticket/GateView";
 import { useState } from "react";
-import { Link, useLoaderData, type LoaderFunctionArgs } from "react-router";
+import { setInterest } from "@/server/festival/interest.server";
+import { Link, useFetcher, useLoaderData, type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
 import { requireUser } from "@/server/auth/session.server";
 import { personalSchedule } from "@/server/festival/account.server";
 import "@/features/infinia/pass.css";
@@ -25,7 +28,15 @@ export const meta = () => [
 export const headers = () => ({ "Cache-Control": "private, no-store" });
 export async function loader({ request }: LoaderFunctionArgs) {
   const { user } = await requireUser(request);
-  return personalSchedule(user.id);
+  const [schedule, referral] = await Promise.all([personalSchedule(user.id), myReferral(user.id)]);
+  return { ...schedule, referral };
+}
+export async function action({ request }: ActionFunctionArgs) {
+  if (request.method !== "POST") throw new Response(null, {status:405});
+  const { user } = await requireUser(request);
+  const intent = (await request.formData()).get("intent");
+  if (intent !== "interest" && intent !== "withdraw") throw new Response(null, {status:400});
+  return setInterest(user.id, intent === "interest");
 }
 const stamp = (s: string) => `${formatDateTime(s)} IST`;
 function Admission({
@@ -61,9 +72,7 @@ function Admission({
         <p role="status" className="mb-3 text-sm">
           {state === "past"
             ? "Check-in has ended."
-            : state === "disabled"
-              ? "Your entry QR will appear here when check-in opens."
-              : "Show your ticket ID to the help desk."}
+            : "Show your ticket ID to the help desk."}
         </p>
       )}
       {failed && state === "eligible" && (
@@ -93,6 +102,7 @@ function registrationLabel(d: Awaited<ReturnType<typeof personalSchedule>>) {
 
 export default function MyInfinia() {
   const d = useLoaderData<typeof loader>();
+  const interest = useFetcher<typeof action>();
   const finished = ["post-event", "archived"].includes(d.mode);
   return (
     <>
@@ -113,6 +123,16 @@ export default function MyInfinia() {
             </Link>
             <h1>My INFINIA</h1>
           </header>
+          {d.referral && (
+            <section className="pass-summary">
+              <h2>Your referrals</h2>
+              <p className="flex flex-wrap items-center gap-4">
+                <strong>{d.referral.code}</strong>
+                <ReferralLink code={d.referral.code} />
+              </p>
+              <p>{d.referral.points} {d.referral.points === 1 ? "point" : "points"} · {d.referral.paid} paid · {d.referral.pending} pending</p>
+            </section>
+          )}
           {d.ticket ? (
             <FestivalPass
               id={d.ticket}
@@ -137,7 +157,16 @@ export default function MyInfinia() {
             </FestivalPass>
           ) : (
             <section className="pass-summary">
-              <h2>{registrationLabel(d)}</h2>
+              <h2>{d.canExpressInterest ? (d.interested ? "You’re on the interest list" : "Passes are sold out") : registrationLabel(d)}</h2>
+              {(d.canExpressInterest || d.interested) && (
+                <interest.Form method="post">
+                  <p>{d.interested ? "The organisers may email you if passes reopen. No pass has been reserved." : "The organisers may contact you at your sign-in email if passes reopen. Joining is free and doesn’t reserve a pass."}</p>
+                  <button type="submit" className={d.interested ? "leaveInterest" : "festival-action"} name="intent" value={d.interested ? "withdraw" : "interest"} disabled={interest.state !== "idle"}>
+                    {interest.state !== "idle" ? "Saving…" : d.interested ? "Remove me" : "I’m interested"}
+                  </button>
+                </interest.Form>
+              )}
+              {interest.data && <p role="status" className={d.interested ? "sr-only" : undefined}>{interest.data.message}</p>}
               {(d.paymentRequired || d.manualReview) && (
                 <p>
                   If you’ve already paid, don’t pay again.{" "}

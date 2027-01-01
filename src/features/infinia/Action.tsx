@@ -12,13 +12,14 @@ export type Workshop = {
   venue: string;
   start: string;
   end: string;
-  left: number | null;
+  availability: "Open" | "Filling fast" | "Full";
 };
 type Snapshot = {
   action: typeof explore;
   mode: Mode;
   workshops?: Workshop[];
   notice?: string;
+  availability?: Workshop["availability"];
   workshopState?: "soon" | "open" | "paused" | "closed" | "ended" | "offline";
 };
 const initial: Snapshot = { action: explore, mode: "teaser" };
