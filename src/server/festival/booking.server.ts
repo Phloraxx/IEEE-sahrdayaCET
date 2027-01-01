@@ -14,9 +14,9 @@ export async function offer(e: Edition, now: number) {
   const terms = released
     .filter((x) => ["Eligibility", "Pass terms"].includes(x.section))
     .map((x) => x.copy);
-  if (event?.refund_policy) terms.push(event.refund_policy);
   const pilot = infiniaPilot(event?.id);
-  if (pilot) terms.push("Staging only. Real UPI payment. This is not a production event pass.");
+  if (!pilot && event?.refund_policy) terms.push(event.refund_policy);
+  if (pilot) terms.push("Staging only. This is a real UPI transfer, not a production event pass. Confirm refund arrangements with the organisers before paying.");
   const revision = createHash("sha256")
     .update(
       JSON.stringify([

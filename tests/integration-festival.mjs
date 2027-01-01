@@ -101,6 +101,28 @@ try {
     ["2027-01-16T02:30:00Z", "2027-01-17T15:30:00Z", iso(-60), iso(220)],
   );
   await edit("link", { event: "test" });
+  // Use the real domain command and rollback so the remaining legacy fixture
+  // still exercises independently-created sessions.
+  const { withTransaction } = await import("../src/lib/db.server.ts");
+  const setup = {
+    confirmed:"yes", start:"2027-01-01T18:00", deadline:"2027-01-15T23:59",
+    eventStart:"2027-01-16T09:00",eventEnd:"2027-01-17T18:00",workshopStart:"10:00",
+    workshops: JSON.stringify(Array.from({length:6},(_,i)=>({title:"Workshop "+i,instructor:"Fixture",prerequisites:"None"}))),
+  };
+  await assert.rejects(edit("setup",{...setup,workshopStart:"17:00"}),/three-hour/);
+  await assert.rejects(edit("setup",{...setup,workshops:"[]"}),/six distinct/);
+  await assert.rejects(withTransaction(async()=>{
+    await edit("setup",setup);
+    const ready = await dashboard();
+    assert.equal(ready.tracks.length,6);
+    assert.equal(ready.event.registration_start,"2027-01-01T12:30:00.000Z");
+    assert.equal(ready.event.ieee_member_discount_percent,25);
+    assert.equal(ready.event.registration_open,0);
+    assert.equal(ready.e.sales_enabled,0);
+    assert.equal(ready.tracks[5].title,"Workshop 5");
+    await assert.rejects(edit("setup",setup),/already exist/);
+    throw Error("rollback fixture setup");
+  }),/rollback fixture setup/);
   const roster = "Pip Test,admin@example.invalid\nPip Two\tpip2@example.invalid\nFest,fest@example.invalid";
   await edit("referrals", { roster });
   await edit("referrals", { roster });

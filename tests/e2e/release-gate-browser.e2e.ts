@@ -418,6 +418,16 @@ test("INFINIA private referrals and count-free workshop links", async ({ page })
     await page.emulateMedia({ reducedMotion:"reduce" });
     await signInAsAdmin(page);
     await page.goto("/admin/infinia");
+    await page.getByText(/One-time setup/).click();
+    await expect(page.getByLabel("Registration opens (IST)")).toHaveValue("2027-01-01T18:00");
+    await expect(page.getByLabel("Registration closes (IST)")).toHaveValue("");
+    const reservations = page.getByRole("switch",{name:"Reservations",exact:true});
+    await reservations.click();
+    await expect(page.getByText("Reservations paused",{exact:true})).toBeVisible();
+    await page.reload();
+    await expect(reservations).not.toBeChecked();
+    await reservations.click();
+    await expect(page.getByText("Registration closed",{exact:true})).toBeVisible();
     await page.getByRole("tab",{name:"Referrals"}).click();
     await page.locator("textarea[name=roster]").fill("Pip Test,ci-admin@example.test\nPip Two,ci-member@example.test\nRobin Test,robin@example.test");
     await page.getByRole("button",{name:"Generate codes"}).click();

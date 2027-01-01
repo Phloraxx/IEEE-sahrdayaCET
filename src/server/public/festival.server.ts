@@ -45,7 +45,8 @@ export async function guide(now = Date.now()) {
   const status = e ? await readiness(e, now) : null;
   if (!status?.open) {
     const today = localDay(new Date(now).toISOString());
-    const before = now < Date.parse(status?.event?.registration_start || "");
+    const start = status?.event?.registration_start;
+    const before = start ? now < Date.parse(start) : !e?.sales_enabled && today < launch.start;
     const ended =
       today > launch.end || now >= Date.parse(status?.event?.end_date || "");
     const paused = Boolean(e?.reservation_pause || e?.checkout_pause);

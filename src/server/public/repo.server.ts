@@ -196,7 +196,7 @@ export async function getPublicEventBySlug(slug: string): Promise<EventRow | und
 	const result = await query<EventRow>(
 		`SELECT ${EVENT_COLUMNS}, ${SOCIETY_COLUMNS}
 		   FROM events e
-		   LEFT JOIN societies s ON s.id = e.society_id
+		   LEFT JOIN societies s ON s.id = e.society_id AND s.is_hidden = 0
 		  WHERE ${standardEvent} AND e.slug = ? AND e.is_deleted = 0 AND e.status IN ('published', 'completed')
 		  LIMIT 1`,
 		[slug],

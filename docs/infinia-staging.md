@@ -14,6 +14,8 @@ With mail in allowlist mode, only confirmed, provider-paid pilot tickets to the 
 
 Configure the `ieee-staging` environment, never the image. Confirm no pending legacy orders before switching. Use the isolated lab's `PAYGATE_URL` (HTTPS or container loopback), its server-only merchant `PAYGATE_LAB_API_KEY` (overrides the legacy key only for non-production polling sandbox), `PAYGATE_BENEFICIARY`, `PAYGATE_MODE=polling`, `PAYGATE_SANDBOX=1`, `PAYGATE_STATUS_READ=1` and `JOBS_ENABLED=1`. Leave the polling webhook unset. Check `/health` returns `ok`, `lab` and `polling` true and no pilot. Do not relabel a live or pilot collector as a sandbox. If there is no isolated lab, keep checkout disabled.
 
+The pilot merchant adapter must accept ₹1,200 and ₹1,600 on creation and still read historical ₹1,400 orders. Keep pilot and production data, credentials and reconciliation independent. Production needs a non-pilot collector, not a relabelled pilot. A successful health response alone is not payment acceptance.
+
 ## Frozen payment quotes
 
 For polling orders, persist the returned fee, GST on that fee and matching
@@ -49,7 +51,7 @@ switch: a pilot is not a production collector.
 
 ## Referrals and interest
 
-Test **INFINIA → Referrals** with synthetic names and test sign-in emails only. The v9 migration creates empty referral and interest tables; it does not import a roster, change sales or send mail. Keep volunteer sheets off staging and out of Git. Verify per-account isolation in My INFINIA. Test sold-out interest and queue modes separately with fixtures: the interest list reserves nothing, while enabling Waitlist lets the queue reserve released passes. The pilot may intentionally hide the public workshops. Never disable pilot protections to preview them.
+Use only synthetic names and test sign-in emails in automated checks. The v9 migration creates empty referral and interest tables; it does not import a roster, change sales or send mail. Protect existing authorised pilot data: never reseed the pilot, commit volunteer sheets, or copy staging records to production as part of deployment. Verify per-account isolation in My INFINIA. Test sold-out interest and queue modes separately with fixtures: the interest list reserves nothing, while enabling Waitlist lets the queue reserve released passes. The pilot may intentionally hide the public workshops. Never disable pilot protections to preview them.
 
 ## Duty desk and rollback
 
@@ -59,7 +61,7 @@ Test **INFINIA → Referrals** with synthetic names and test sign-in emails only
 
 ## Evidence and limits
 
-Run `bunx tsx tests/integration-festival.mjs` locally on a clean checkout with locked dependencies. It constructs its own temporary database, synthetic records and in-memory provider and mail capture. Local Mac arm64, Node 26, single JS process, overlapping requests, SQLite serialized writes. Not a network benchmark. Example rehearsal: 550 attempts, 500 accepted, 50 refused, six full tracks; p50/p95/p99 500/1247/1256 ms. 500 fake checkout requests 81/88/89 ms, signed events 94/162/169 ms, 500 replays 40/64/68 ms. 500 distinct collected amounts totalling 25,126,265 paise, 500 tickets, 1,000 captured messages in 40 passes (368 ms in memory, not SMTP). At batch 25 and one pass/minute, allow at least 40 minutes and check available daily quota before campaigns. Default daily limit 1,500; 500 extra messages leave no resend headroom.
+Run `bunx tsx tests/integration-festival.mjs` locally on a clean checkout with locked dependencies. It constructs its own temporary database, synthetic records and in-memory provider and mail capture. Local Mac arm64, Node 26, single JS process, overlapping requests, SQLite serialized writes. Not a network benchmark. The six-track fixture accepts 300 of 550 attempts, then exercises 300 simulated payment notifications, replays and admissions. This does not establish live payment capacity. Check each receiving route’s rolling 24-hour budget and phone status before opening.
 
 Provider loss simulation: 20 unavailable reads in ~1.25s, 100 in ~10.1s with synthetic immediate probes. Provider grace of 600s plus the current 600s lookahead makes a 15-minute session eligible immediately. Keep 20 reads per minute and 15s start budget; 100 is not proven safe with network latency or quotas. The 594 allowed adjustments and rejected boundaries are exercised separately. No real provider status, delivery or device evidence is implied.
 

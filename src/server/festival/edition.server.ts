@@ -12,6 +12,7 @@ import {
   type Transition,
 } from "@/lib/festival";
 import {
+  deploymentNamespace,
   getConfig,
   paymentConfigured,
   webhookConfigured,
@@ -157,9 +158,14 @@ export async function readiness(e: Edition, now: number) {
       Number(event.price) !== passFeeINR
     )
       missing.push(`Finance approval and ₹${passFeeINR} pass price`);
+    const config = getConfig();
+    if (config.production && (!pollingMode() || deploymentNamespace() !== "production" ||
+      !/^https:\/\//.test(config.url) || !["1","true"].includes(process.env.PAYMENTS_ENABLED ?? "") ||
+      process.env.JOBS_ENABLED !== "1" || config.webhookSecret))
+      missing.push("Enable production PayGate polling and jobs without legacy webhook credentials");
     if (
-      !paymentConfigured(getConfig()) ||
-      (!pollingMode() && !webhookConfigured(getConfig()))
+      !paymentConfigured(config) ||
+      (!pollingMode() && !webhookConfigured(config))
     )
       missing.push(
         pollingMode()
