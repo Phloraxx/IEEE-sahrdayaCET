@@ -1,6 +1,7 @@
 import { readCharges, type PaymentCharges } from "@/lib/payment-charges";
 import {pollingMode,pollingWire,referenceFor,checkCollector,checkoutDisplay} from "./polling";
-import { checkoutBlocked } from "@/server/festival/edition.server";
+import { edition } from "@/lib/festival";
+import { checkoutBlocked, getEdition } from "@/server/festival/edition.server";
 /**
  * Payment initiation — port of `createPaymentForRegistration` and
  * `paymentSession` from the legacy helper, corrected against the
@@ -246,8 +247,12 @@ async function createAtProvider(
 	if(await checkoutBlocked(registration.event_id)) return null;
 	const config = getConfig();
 	const fetchImpl = options.fetchImpl;
+	if (config.festivalMerchant && (
+		(await getEdition(registration.event_id))?.id !== edition ||
+		!["1200.00", "1600.00"].includes(String(body.amount))
+	)) return null;
 	if (config.stagingPilot && (registration.event_id !== "infinia-3-staging" || parseData(registration.payment_data).pilotConsent !== true || !["1200.00","1600.00"].includes(String(body.amount)))) return null;
-	if(pollingMode()) await callProvider(async()=>{await checkCollector(fetchImpl,config.url,config.production,config.stagingPilot); return new Response()});
+	if(pollingMode()) await callProvider(async()=>{await checkCollector(fetchImpl,config.url,config.production,config.stagingPilot,config.festivalMerchant ? { key: config.apiKey, requireReady: false } : undefined); return new Response()});
 	const response = await callProvider(() =>
 		fetchImpl(`${config.url}${PAYGATE_STATUS_PATH}`, {
 			method: "POST",redirect:"error",
@@ -427,7 +432,7 @@ export async function startPayment(
 	}
 
 	const config = getConfig();
-	if (!paymentConfigured(config) || (config.stagingPilot && registration.event_id !== "infinia-3-staging")) {
+	if (!paymentConfigured(config) || (config.festivalMerchant && (await getEdition(registration.event_id))?.id !== edition) || (config.stagingPilot && registration.event_id !== "infinia-3-staging")) {
 		return {
 			ok: false,
 			status: 503,
