@@ -114,6 +114,16 @@ describe("INFINIA polling v1", () => {
     expect(new URL(wire!.upi_uri).searchParams.get("am")).toBe(total);
     expect(validateProviderPayment(wire, 1400).ok).toBe(false);
   });
+  it("uses the assigned route as payee rather than a lab or arbitrary display name", () => {
+    vi.stubEnv("PAYGATE_BENEFICIARY","route-upi-id");
+    for (const upi_id of ["one@bank","two@bank"]) {
+      const payment = decode({upi_id,recipient:"Rehearsal",upi_uri:"untrusted"});
+      const params = new URL(payment!.upi_uri).searchParams;
+      expect(params.get("pa")).toBe(upi_id);
+      expect(params.get("pn")).toBe(upi_id);
+      expect(validateProviderPayment(payment,1400).ok).toBe(true);
+    }
+  });
   it("carries the quoted breakdown into checkout without charging twice", () => {
     const quote = { fee: "28.00", gst: "5.04", matching_adjustment: "0.01", payable_amount: "1433.05" };
     const checked = validateProviderPayment(decode(quote), 1400);

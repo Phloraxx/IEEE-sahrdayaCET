@@ -99,7 +99,8 @@ export function pollingWire(
   const note = `PayGate ${d.id}`;
   const params = {
     pa: d.upi_id,
-    pn: beneficiary(),
+    // Existing collector routes use their own UPI ID as their payee label.
+    pn: beneficiary() === "route-upi-id" ? d.upi_id : beneficiary(),
     am: d.payable_amount,
     cu: "INR",
     tn: "IEEE Sahrdaya",
