@@ -46,6 +46,7 @@ The homepage is expressive/brand-first rather than dashboard-like:
 - The first programme introduction states branch identity, faculty supervision, college affiliation and site purpose in visible server-rendered text, outside the hero;
 - the hero is pinned for one viewport of scroll while the programme rises over it as a rounded, shadowed sheet (`.hero-stage` / `.hero-handoff` in `globals.css`). The stage height and the sheet's negative margin are the same number and must stay in step. The wordmark itself keeps its original staggered reveal; nothing inside the hero animates against the scroll. Reduced motion returns to plain document order;
 - restrained star/shooting-star motion;
+- From 1–7 January 2027 (IST), a lazy client layer adds Pip’s once-per-session year swap, tap fireworks, seven-tap finale and INFINIA invitation. Reduced motion keeps the static greeting. The identity stays server-rendered.
 - bento-style `WHAT'S HAPPENING` section;
 - current event information remains dynamic, but its homepage hero visual is intentionally the stable `/AGM.webp` image instead of arbitrary event-poster ratios;
 - the curated event-photo strip restores the June 2026 light gallery: a white canvas, -3 degree oversized moving photo strip, centered Explore Events action, and large black scrolling category names; retain a pause control and reduced-motion behavior.
