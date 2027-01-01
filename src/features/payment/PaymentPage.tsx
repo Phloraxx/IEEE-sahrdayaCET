@@ -631,11 +631,6 @@ export default function PaymentPage({
                           : "Preparing your QR…"}
                   </p>
                   <div className="checkoutActions">
-                    {ready && !lab && payGateUpiUri.startsWith("upi://pay?") && (
-                      <Button asChild size="lg" className="md:hidden">
-                        <a href={payGateUpiUri}>Open UPI app</a>
-                      </Button>
-                    )}
                     {ready ? (
                       <Button asChild size="lg">
                         <a href={qrDataUrl} download="INFINIA-UPI.png">

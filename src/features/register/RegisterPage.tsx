@@ -2,7 +2,7 @@ import { Input } from "@/components/ui/input";
 import {Flight,FlightShell,flightStep} from "./Flight";
 import {claimError,memberPattern,festivalPhone,registrationLink} from "@/lib/festival-claim";
 import "@/features/ticket/journey.css";
-import {loadFlightProgress, saveFlightProgress} from "@/lib/flight-progress";
+import {loadFlightProgress, newFlightProfile, saveFlightProgress} from "@/lib/flight-progress";
 import type {publicOffer} from '@/server/festival/booking.server';
 import {istInput} from '@/lib/festival';
 import { RegistrationPolicies } from "@/components/legal/RegistrationPolicies";
@@ -295,8 +295,8 @@ export default function RegisterPage({ festival,owner,eventId, initialEvent, ini
 
     const apply = (profile: RegistrationProfileMemory) => {
       if (!active) return;
-      const source = saved ?? draft ?? profile;
-      setName(saved ? saved.name : source.name || user.name || "");
+      const source = saved ?? draft ?? (festival ? newFlightProfile(user.name) : profile);
+      setName(festival ? source.name : source.name || user.name || "");
       setPhone(source.phone);
       setCollege(source.college);
       const rememberedProgramme = normalizeProgramme(source.branch);
@@ -607,12 +607,12 @@ export default function RegisterPage({ festival,owner,eventId, initialEvent, ini
 
   const ProfileInput=festival?Input:"input";
   const academicFields=<>
-<label className="sm:col-span-2"><FieldLabel label="College or institution *" complete={college.trim().length >= 2 && !errors.college} /><ProfileInput id="registration-college" aria-invalid={Boolean(errors.college)} aria-describedby={errors.college ? "registration-college-error" : undefined} value={college} onChange={(e) => setCollege(e.target.value)} autoComplete="organization" className={`${fieldClass} ${errors.college ? "border-rose-500" : ""}`} placeholder="Your college or institution" />{errors.college && <span id="registration-college-error" className="mt-1.5 block text-xs text-rose-600">{errors.college}</span>}</label>
+<label className="sm:col-span-2"><FieldLabel label="College or institution *" complete={college.trim().length >= 2 && !errors.college} /><ProfileInput id="registration-college" aria-invalid={Boolean(errors.college)} aria-describedby={errors.college ? "registration-college-error" : undefined} value={college} onChange={(e) => setCollege(e.target.value)} autoComplete={festival ? "off" : "organization"} className={`${fieldClass} ${errors.college ? "border-rose-500" : ""}`} placeholder="Your college or institution" />{errors.college && <span id="registration-college-error" className="mt-1.5 block text-xs text-rose-600">{errors.college}</span>}</label>
 <AcademicSelectors event={event} programmeCode={programmeCode} branch={branch} semester={semester} onProgrammeCode={setProgrammeCode} onBranch={setBranch} onSemester={setSemester} errors={errors} /></>;
   const identityFields=<>
-                      <label className="sm:col-span-2"><FieldLabel label="Full name *" complete={name.trim().length >= 2 && !errors.name} /><ProfileInput id="registration-name" aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? "registration-name-error" : undefined} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" className={`${fieldClass} ${errors.name ? "border-rose-500" : ""}`} placeholder="Your full name" />{errors.name && <span id="registration-name-error" className="mt-1.5 block text-xs text-rose-600">{errors.name}</span>}</label>
+                      <label className="sm:col-span-2"><FieldLabel label="Full name *" complete={name.trim().length >= 2 && !errors.name} /><ProfileInput id="registration-name" aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? "registration-name-error" : undefined} value={name} onChange={(e) => setName(e.target.value)} autoComplete={festival ? "off" : "name"} className={`${fieldClass} ${errors.name ? "border-rose-500" : ""}`} placeholder="Your full name" />{errors.name && <span id="registration-name-error" className="mt-1.5 block text-xs text-rose-600">{errors.name}</span>}</label>
                       <label htmlFor="registration-email"><FieldLabel label="Email" complete={Boolean(email)} /><ProfileInput id="registration-email" value={email} readOnly autoComplete="email" className={fieldClass} /><span className="mt-1 block text-[10px] text-black/58">From your signed-in account</span></label>
-                      <label><FieldLabel label="Phone *" complete={(festival ? festivalPhone(phone) : phone.replace(/\D/g, "").length >= 10) && !errors.phone} /><ProfileInput id="registration-phone" aria-invalid={Boolean(errors.phone)} aria-describedby={errors.phone ? "registration-phone-error" : undefined} value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" inputMode="tel" autoComplete="tel" className={`${fieldClass} ${errors.phone ? "border-rose-500" : ""}`} placeholder="+91 98765 43210" />{errors.phone && <span id="registration-phone-error" className="mt-1.5 block text-xs text-rose-600">{errors.phone}</span>}</label>
+                      <label><FieldLabel label="Phone *" complete={(festival ? festivalPhone(phone) : phone.replace(/\D/g, "").length >= 10) && !errors.phone} /><ProfileInput id="registration-phone" aria-invalid={Boolean(errors.phone)} aria-describedby={errors.phone ? "registration-phone-error" : undefined} value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" inputMode="tel" autoComplete={festival ? "off" : "tel"} className={`${fieldClass} ${errors.phone ? "border-rose-500" : ""}`} placeholder="+91 98765 43210" />{errors.phone && <span id="registration-phone-error" className="mt-1.5 block text-xs text-rose-600">{errors.phone}</span>}</label>
                       {!festival&&academicFields}</>;
   const additionalFields=<>                        {event.formFields.map((field) => (
                           <div key={field.id}>

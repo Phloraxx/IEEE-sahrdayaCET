@@ -1,3 +1,4 @@
+import { infiniaGatewayFees } from "@/lib/payment-copy";
 import { PlanetMonitor } from "@/features/infinia/PlanetMonitor";
 import { Pip, flightLines } from "./Pip";
 import { useRef, useState, type ReactNode } from "react";
@@ -360,7 +361,7 @@ export function Flight({
           ? "I agree to pay real money for a staging-only booking. This is not a production pass."
           : "I agree to the terms and confirm my workshop."}
       </label>
-      <p className="fareNote">Gateway fees include GST. Check the final total before paying.</p>
+      <p className="fareNote">{infiniaGatewayFees}</p>
     </div>,
   ];
   return (

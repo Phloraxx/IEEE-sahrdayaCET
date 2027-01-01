@@ -131,7 +131,7 @@ describe("INFINIA polling v1", () => {
     expect(checked.payment.charges).toEqual({ fee: 2800, gst: 504, adjustment: 1 });
     expect(new URL(checked.payment.upiUri).searchParams.get("am")).toBe("1433.05");
     expect(quoteSummary(checked.payment, "pass")).toBe(
-      "₹1400.00 pass + ₹28.00 Gateway fee + ₹5.04 GST on fee + ₹0.01 Matching adjustment",
+      "Gateway fees: 2% + 18% GST",
     );
     expect(decode({ fee: "0.00", gst: "0.00", matching_adjustment: "0.01" })?.charges)
       .toEqual({ fee: 0, gst: 0, adjustment: 1 });
