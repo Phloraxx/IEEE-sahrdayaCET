@@ -8,7 +8,7 @@ import EventsPageClient from "@/features/events/EventsPageClient";
 import { CanonicalLink } from "@/components/CanonicalLink";
 import type { SocietyStripItem } from "@/components/SocietyStrip";
 
-const description = "Explore upcoming workshops and seminars at IEEE Sahrdaya Student Branch or browse the archive of past events.";
+const description = "Upcoming workshops, seminars and past events at IEEE Sahrdaya.";
 
 export const meta = () => publicMeta({
   path: "/events",
@@ -51,7 +51,6 @@ export default function EventsPage() {
   return (
     <>
       <CanonicalLink path="/events" />
-    <>
       {itemListSchema && (
         <script
           type="application/ld+json"
@@ -66,7 +65,6 @@ export default function EventsPage() {
       <ErrorBoundary>
         <EventsPageClient initialEvents={initialEvents} societies={societies} />
       </ErrorBoundary>
-    </>
     </>
   );
 }
