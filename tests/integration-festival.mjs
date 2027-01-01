@@ -426,6 +426,10 @@ try {
   await query("UPDATE payments SET status='failed',manual_review=1 WHERE id='previous-250'");
   await assert.rejects(runRegistrationCommand(finance,order,proof),{code:'LEDGER_CHANGED'});
   await query("UPDATE payments SET manual_review=0 WHERE id='previous-250'");
+  // The latest QR can expire before the phone reports the credit; the registration still holds the seat.
+  await query("UPDATE registrations SET payment_data=json_set(payment_data,'$.providerStatus','expired') WHERE id=?",[order]);
+  await assert.rejects(runRegistrationCommand(finance,order,proof),{code:'LEDGER_CHANGED'});
+  await query("UPDATE payments SET status='failed' WHERE id='current-250'");
   const manuallyPaid = await runRegistrationCommand(finance,order,proof);
   assert.equal(manuallyPaid.registration.manualConfirmation.reference,proof.reference);
   assert.equal(manuallyPaid.registration.provider,'manual');

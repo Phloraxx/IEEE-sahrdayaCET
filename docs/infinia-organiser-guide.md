@@ -77,4 +77,4 @@ When the configured payee labels are the receiving UPI IDs themselves, `PAYGATE_
 
 ### Manual confirmation after a retry
 
-Verify the current order’s exact credit in the bank statement and enter its real UTR once. An older failed PayGate order with no funds or review flags does not block confirmation. A second live order, disputed credit or payment against an older QR still needs finance review.
+Verify the current order’s exact credit in the bank statement and enter its real UTR once. If the latest QR expired but the registration is still pending, record only an already verified transfer. Never request a new payment to an expired QR. An older failed PayGate order with no funds or review flags does not block confirmation. A second live order, disputed credit or payment against an older QR still needs finance review.
