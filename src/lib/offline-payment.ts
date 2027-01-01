@@ -47,7 +47,7 @@ export function manualQuote(
   const amountPaise = Number(data.payableAmountPaise);
   if (
     data.provider !== "paygate" ||
-    data.providerStatus !== "pending" ||
+    (data.providerStatus !== "pending" && data.providerStatus !== "expired") ||
     typeof data.paymentId !== "string" ||
     !data.paymentId ||
     !Number.isSafeInteger(amountPaise) ||

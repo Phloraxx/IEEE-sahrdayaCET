@@ -338,13 +338,14 @@ async function applyConfirmPayment(ctx: RegistrationCommandContext): Promise<boo
 			   FROM payments p WHERE (p.registration_id = ? AND p.status <> 'cancelled')
 			     OR (p.provider = 'paygate' AND p.provider_order_id = ?)`,
 			[registrationId, orderId || null])).rows;
-		if (existing.length) {
+		if (existing.length || data.providerStatus === "expired") {
 			// Only ignore uncredited failures of a different order. A missing current
 			// order must not fall through to the new-ledger-row path below.
 			const candidates = existing.filter(p => !p.clean_failure || !p.provider_order_id || p.provider_order_id === orderId);
 			const row = candidates[0];
 			if (candidates.length !== 1 || !row || !orderId || row.registration_id !== registrationId || row.provider_order_id !== orderId ||
-				row.manual_review || row.collected_paise || !["created", "pending"].includes(row.status)) {
+				row.manual_review || row.collected_paise ||
+				(data.providerStatus === "expired" ? !row.clean_failure : !["created", "pending"].includes(row.status))) {
 				fail(409, "LEDGER_CHANGED", "This payment needs finance review. Refresh before continuing.");
 			}
 			await query(`UPDATE payments SET status='captured', collected_paise=?, confirmation_source='admin', payment_method='upi',
