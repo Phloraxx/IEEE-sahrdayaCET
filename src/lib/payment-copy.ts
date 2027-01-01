@@ -9,12 +9,15 @@ export function paymentCopy(message: string) {
 
 export const gatewayFees = "gateway fees (inclusive of GST)";
 
+export const infiniaGatewayFees = "Gateway fees: 2% + 18% GST";
+
 export function quoteSummary(session: {
   requestedAmountPaise: number;
   payableAmountPaise: number;
   charges?: PaymentCharges;
 }, item: "fee" | "pass") {
   const { requestedAmountPaise: base, payableAmountPaise: total, charges } = session;
+  if (item === "pass" && charges && charges.fee > 0 && charges.gst > 0) return infiniaGatewayFees;
   const money = (n: number) => `₹${(n / 100).toFixed(2)}`;
   const extras = charges
     ? chargeRows(charges).map(([label, n]) => `${money(n)} ${label}`).join(" + ")

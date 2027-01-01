@@ -1,3 +1,4 @@
+import { newFlightProfile } from "@/lib/flight-progress";
 import { describe, expect, it, vi } from "vitest";
 import {
   clearRegistrationDraft,
@@ -64,4 +65,12 @@ describe("registration memory", () => {
     expect(loadRegistrationProfile("user-a", broken).name).toBe("");
     expect(() => saveRegistrationProfile("user-a", profile, broken)).not.toThrow();
   });
+});
+
+it("prefills only the first name on a fresh INFINIA form", () => {
+  expect(newFlightProfile("  Ada   May Lovelace ")).toEqual({
+    name: "Ada", phone: "", college: "", branch: "", semester: "",
+    isIeeeMember: false, ieeeMembershipId: "",
+  });
+  expect(newFlightProfile(null).name).toBe("");
 });
