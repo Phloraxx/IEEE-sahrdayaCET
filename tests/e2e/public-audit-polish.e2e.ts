@@ -114,6 +114,7 @@ for (const width of [320, 390, 768, 1440]) {
 test('mobile sign-in closes back to the More control', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/events');
+  await page.waitForSelector('html[data-hydrated="true"]');
   const more = page.getByRole('button', { name: 'Open more navigation' });
   await more.click();
   await page.getByRole('dialog', { name: 'Site navigation' }).getByRole('button', { name: 'Sign in', exact: true }).click();

@@ -1,13 +1,13 @@
 import { Input } from "@/components/ui/input";
 import {Flight,FlightShell,flightStep} from "./Flight";
-import {claimError,memberPattern,festivalPhone} from "@/lib/festival-claim";
+import {claimError,memberPattern,festivalPhone,registrationLink} from "@/lib/festival-claim";
 import "@/features/ticket/journey.css";
 import {loadFlightProgress, saveFlightProgress} from "@/lib/flight-progress";
-import type {offer} from '@/server/festival/booking.server';
+import type {publicOffer} from '@/server/festival/booking.server';
 import {istInput} from '@/lib/festival';
 import { RegistrationPolicies } from "@/components/legal/RegistrationPolicies";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useFetcher, useNavigate, useRevalidator } from "react-router";
+import { Link, useFetcher, useLocation, useNavigate, useRevalidator } from "react-router";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   ArrowLeft,
@@ -43,7 +43,7 @@ import { registrationAction, type MyEventRegistration } from "@/lib/registration
 import type { FormField } from "@/types";
 
 interface PageProps {
-  festival?:Awaited<ReturnType<typeof offer>>|null;
+  festival?:Awaited<ReturnType<typeof publicOffer>>|null;
   owner?:string;
   eventId: string;
   initialEvent?: PublicRegistrationEvent | null;
@@ -253,6 +253,7 @@ export default function RegisterPage({ festival,owner,eventId, initialEvent, ini
   const [isIeeeMember, setIsIeeeMember] = useState(false);
   const [ieeeMembershipId, setIeeeMembershipId] = useState("");
   const [customFields, setCustomFields] = useState<Record<string, string>>({});
+  const { search } = useLocation();
   const [referral,setReferral]=useState("");
   const [workshop,choose]=useState('');
   const [flightStepIndex, setFlightStepIndex] = useState(0);
@@ -304,9 +305,13 @@ export default function RegisterPage({ festival,owner,eventId, initialEvent, ini
       setSemester(normalizeSemester(source.semester) || source.semester);
       setIsIeeeMember(!festival && (draft ?? profile).isIeeeMember);
       setIeeeMembershipId(festival ? saved?.ieeeMembershipId ?? "" : source.ieeeMembershipId);
+      if (festival) {
+        const params = new URLSearchParams(search);
+        const requested = festival.choices.find(t => t.session_id === params.get("workshop") && t.availability !== "Full");
+        setReferral(params.get("ref")?.trim().toUpperCase().slice(0,32) || saved?.referral || "");
+        choose(requested?.session_id || saved?.workshop || "");
+      }
       if (saved) {
-        setReferral(saved.referral);
-        choose(saved.workshop);
         setFlightStepIndex(saved.step);
         setCustomFields(current => Object.fromEntries(event.formFields.map(({id}) => [id, saved.customFields[id] ?? current[id] ?? ""])));
       }
@@ -317,7 +322,7 @@ export default function RegisterPage({ festival,owner,eventId, initialEvent, ini
     apply(registrationMemory?.found ? registrationMemory.profile : localProfile);
 
     return () => { active = false; };
-  }, [event, user?.id, user?.name, registrationMemory, festival, owner]);
+  }, [event, user?.id, user?.name, registrationMemory, festival, owner, search]);
 
   // Compare against the hydrated form: merely opening a page must not write
   // contact details, renew the expiry or overwrite another tab's edits.
@@ -496,7 +501,7 @@ export default function RegisterPage({ festival,owner,eventId, initialEvent, ini
       if (!value || (field.type === "checkbox" && value !== "true")) next[field.id] = `${field.label} is required`;
     }
     if (event?.isPaid && couponCode.trim() && appliedCouponCode !== couponCode.trim().toUpperCase()) next.coupon = "Apply or clear the coupon code before continuing";
-    if(festival&&!festival.deferred&&!festival.choices.some(t=>t.session_id===workshop&&t.used<t.capacity))next.workshop='Choose an available workshop';
+    if(festival&&!festival.deferred&&!festival.choices.some(t=>t.session_id===workshop&&t.availability!=="Full"))next.workshop='Choose an available workshop';
     if(festival&&claimError(ieeeMembershipId,referral))next.claim=claimError(ieeeMembershipId,referral);
     if (!acceptedTerms) next.terms = "Please confirm the information before continuing";
     // Validate just the visible chapter on Next. Always recheck everything on submission.
@@ -519,7 +524,7 @@ export default function RegisterPage({ festival,owner,eventId, initialEvent, ini
       setSubmitting(false);
       if (festival && data.code === "CHECK_BOOKING") setCheckBooking(true);
       const lostSeat = festival && data.code === "FESTIVAL_UNAVAILABLE" && !festival.deferred &&
-        !festival.choices.some(t => t.session_id === workshop && t.used < t.capacity);
+        !festival.choices.some(t => t.session_id === workshop && t.availability !== "Full");
       if (lostSeat) {
         choose("");
         setAcceptedTerms(false);
@@ -595,8 +600,8 @@ export default function RegisterPage({ festival,owner,eventId, initialEvent, ini
 
   const eventHref = festival ? "/infinia" : event.slug ? `/events/${event.slug}` : "/events";
   const seatsLeft = festival
-    ? festival.open && !hasWaitlistOffer ? Math.max(0, festival.capacity - festival.occupied) : null
-    : event.maxCapacity > 0 ? Math.max(0, event.maxCapacity - occupiedSeats) : null;
+    ? null
+    : event.maxCapacity && event.maxCapacity > 0 ? Math.max(0, event.maxCapacity - occupiedSeats) : null;
   const effectiveAmount = pricingPreview?.amount ?? event.price;
   const effectivePaid = effectiveAmount > 0;
 
@@ -618,7 +623,7 @@ export default function RegisterPage({ festival,owner,eventId, initialEvent, ini
                         ))}</>;
   const rate=festival?.memberPrice&&memberPattern.test(ieeeMembershipId)?festival.memberPrice:event.price;
   if(festival){
-    if(!user)return <FlightShell><section><h1>Register for INFINIA</h1><a className="depart" href={`/auth/google?next=${encodeURIComponent(`/register/${eventId}`)}`}>Sign in with Google</a></section></FlightShell>;
+    if(!user)return <FlightShell><section><h1>Register for INFINIA</h1><a className="depart" href={`/auth/google?next=${encodeURIComponent(registrationLink(`/register/${eventId}`, search, new URLSearchParams(search).get("workshop")?.slice(0,128)))}`}>Sign in with Google</a></section></FlightShell>;
     if(registrationState?.found && !submitting)return <FlightShell><div className="returning"><StatusCard event={event} state={registrationState}/><a href="/my-infinia">My INFINIA</a></div></FlightShell>;
     if(action==="closed")return <FlightShell><section><h1>{waitlistState?.state?.status==='waiting'?"You’re in line.":capacityFull?"All seats taken.":"Registration closed."}</h1>{capacityFull&&event.waitlistEnabled&&(waitlistState?.state?.status==='waiting'?<button className="depart" disabled={waitlistBusy} onClick={handleLeaveWaitlist}>Leave waitlist</button>:<><div className="flightFields"><AcademicSelectors event={event} programmeCode={programmeCode} branch={branch} semester={semester} onProgrammeCode={setProgrammeCode} onBranch={setBranch} onSemester={setSemester}/></div><button className="depart" disabled={waitlistBusy} onClick={handleJoinWaitlist}>Join waitlist</button></>)}</section></FlightShell>;
     return <Flight key={festival.revision} booking={festival} checkBooking={checkBooking} phone={phone} college={college} details={<>{hasWaitlistOffer&&<p>Reserved until {istInput(waitlistState?.state?.offerExpiresAt||'')} IST</p>}<div className="flightFields">{identityFields}</div></>} validate={validate} academic={<div className="flightFields">{academicFields}{additionalFields}</div>} step={flightStepIndex} setStep={setFlightStepIndex} workshop={workshop} choose={choose} identity={name.trim()} rate={rate} member={ieeeMembershipId} onID={setIeeeMembershipId} referral={referral} onReferral={setReferral} accepted={acceptedTerms} onAccept={setAcceptedTerms} resetErrors={()=>{setErrors({});setSubmitError(null)}} busy={submitting} errors={errors} failure={submitError} submit={handleSubmit}/>;

@@ -5,7 +5,7 @@ import { motion, useReducedMotion, AnimatePresence } from "framer-motion";
 import { RadioGroup, Accordion, Progress } from "radix-ui";
 import NumberFlow from "@number-flow/react";
 import { ArrowLeft, Pencil, Check, ChevronDown } from "lucide-react";
-import type { offer } from "@/server/festival/booking.server";
+import type { publicOffer } from "@/server/festival/booking.server";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,7 @@ import { formatDateTime } from "@/lib/dates";
 import { memberPattern } from "@/lib/festival-claim";
 import "@fontsource-variable/manrope";
 import "./flight.css";
+import "@/features/infinia/availability.css";
 
 const art = "/media/infinia/3/";
 const titles = [
@@ -27,7 +28,7 @@ const titles = [
   "Check your details",
 ];
 const stages = titles;
-type Booking = Awaited<ReturnType<typeof offer>>;
+type Booking = Awaited<ReturnType<typeof publicOffer>>;
 export function flightStep(key: string) {
   if (["name", "phone", "email"].includes(key)) return 0;
   if (key === "workshop") return 2;
@@ -214,16 +215,14 @@ export function Flight({
           <RadioGroup.Item
             key={t.session_id}
             value={t.session_id}
-            disabled={t.used >= t.capacity}
+            disabled={t.availability === "Full"}
             className="world"
           >
             <span className="flightMonitor">
               <PlanetMonitor planet={i} />
             </span>
             <span className="monitorTitle">{t.title}</span>
-            <small>
-              {t.used >= t.capacity ? "Full" : `${t.capacity - t.used} left`}
-            </small>
+            <small data-availability={t.availability}>{t.availability}</small>
             <RadioGroup.Indicator>
               <Check size={14} />
             </RadioGroup.Indicator>
@@ -269,13 +268,13 @@ export function Flight({
         />
       </label>
       <label>
-        Referral code <em>Optional</em>
+        Referral code <em>Optional · No discount</em>
         <Input
           autoComplete="off"
           maxLength={32}
           value={referral}
-          onChange={(e) => onReferral(e.target.value.trim())}
-          placeholder="From a friend or campus rep"
+          onChange={(e) => onReferral(e.target.value.trim().toUpperCase())}
+          placeholder="From an INFINIA volunteer"
         />
       </label>
       <div className="fare" aria-live="polite">
@@ -315,6 +314,11 @@ export function Flight({
           </>
         }
       />
+      {referral && (
+        <button type="button" className="reviewEdit" onClick={() => go(3)}>
+          Referral: {referral} <Pencil size={14} aria-hidden="true" />
+        </button>
+      )}
       <div className="reviewContact">
         <button
           type="button"

@@ -14,9 +14,9 @@ export async function offer(e: Edition, now: number) {
   const terms = released
     .filter((x) => ["Eligibility", "Pass terms"].includes(x.section))
     .map((x) => x.copy);
-  if (event?.refund_policy) terms.push(event.refund_policy);
   const pilot = infiniaPilot(event?.id);
-  if (pilot) terms.push("Staging only. Real UPI payment. This is not a production event pass.");
+  if (!pilot && event?.refund_policy) terms.push(event.refund_policy);
+  if (pilot) terms.push("Staging only. This is a real UPI transfer, not a production event pass. Confirm refund arrangements with the organisers before paying.");
   const revision = createHash("sha256")
     .update(
       JSON.stringify([
@@ -71,6 +71,11 @@ export async function offer(e: Edition, now: number) {
         : [],
   };
 }
+export async function publicOffer(e: Edition, now: number) {
+  const { open, pilot, full, memberPrice, terms, revision, deferred, choices } = await offer(e, now);
+  return { open, pilot, full, memberPrice, terms, revision, deferred, choices };
+}
+
 export async function verifyBooking(
   details: Awaited<ReturnType<typeof offer>>,
   template: string | null,
@@ -113,7 +118,7 @@ export async function verifyBooking(
   if (
     !details.deferred &&
     !details.choices.some(
-      (t) => t.session_id === responses.workshop && t.used < t.capacity,
+      (t) => t.session_id === responses.workshop && t.availability !== "Full",
     )
   )
     return "Choose an available workshop. No seat has been booked.";
@@ -127,6 +132,10 @@ export async function recordBooking(
   responses: Record<string, unknown>,
   now: string,
 ) {
+  await query(
+    "DELETE FROM festival_interest WHERE edition=? AND user_id=(SELECT user_id FROM registrations WHERE id=?)",
+    [e.id, id],
+  );
   if (e.selection === "required")
     await query(
       "INSERT INTO festival_assignments(registration_id,session_id,assigned_at) VALUES(?,?,?)",

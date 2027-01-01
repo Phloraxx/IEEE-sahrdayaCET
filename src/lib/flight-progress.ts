@@ -41,7 +41,7 @@ export function loadFlightProgress(
   booking: {
     revision: string;
     deferred: boolean;
-    choices: readonly { session_id: string; used: number; capacity: number }[];
+    choices: readonly { session_id: string; availability: string }[];
   },
 ) {
   try {
@@ -60,7 +60,7 @@ export function loadFlightProgress(
     }
     if (
       !booking.choices.some(
-        (t) => t.session_id === value.workshop && t.used < t.capacity,
+        (t) => t.session_id === value.workshop && t.availability !== "Full",
       )
     ) {
       value.workshop = "";

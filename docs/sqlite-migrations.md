@@ -55,20 +55,22 @@ and `sqlite_master` alone — no writes until the plan is decided:
 | --- | --- |
 | No tables (or only unrelated ones) | **create**: apply `schema.sql`, stamp the version |
 | `user_version = 1`, `2` or `3` (any shape) | refuse `DB_TOO_OLD`: restore a backup from a supported build |
-| `user_version = 4`, exactly the v4 shape | **upgrade**: `v4 → v5 → v6 → v7 → v8` in one transaction |
+| `user_version = 4`, exactly the v4 shape | **upgrade**: `v4 → v5 → v6 → v7 → v8 → v9` in one transaction |
 | `user_version = 4`, not the v4 shape | refuse `DB_SHAPE_INVALID` |
-| `user_version = 5`, exactly the v5 shape | **upgrade**: `v5 → v6 → v7 → v8` (adds `rate_buckets`) in one transaction |
+| `user_version = 5`, exactly the v5 shape | **upgrade**: `v5 → v6 → v7 → v8 → v9` (adds `rate_buckets`) in one transaction |
 | `user_version = 5`, shape mismatch (incl. blog tables retained) | refuse `DB_SHAPE_INVALID` |
-| `user_version = 6`, shipped v6 shape | **upgrade**: `v6 → v7 → v8` in one transaction |
-| `user_version = 7`, shipped v7 shape | **upgrade**: `v7 → v8` in one transaction |
-| `user_version = 8`, current v8 shape | **none**: already current |
+| `user_version = 6`, shipped v6 shape | **upgrade**: `v6 → v7 → v8 → v9` in one transaction |
+| `user_version = 7`, shipped v7 shape | **upgrade**: `v7 → v8 → v9` in one transaction |
+| `user_version = 8`, shipped v8 shape | **upgrade**: `v8 → v9` adds empty festival referral and interest tables |
+| `user_version = 9`, current v9 shape | **none**: already current |
 | `user_version = 0`, already a v4 shape | **review**: upgrade, then stamp |
-| `user_version = 0`, already the v5 shape | **review**: `v5 → v6 → v7 → v8`, then stamp |
-| `user_version = 0`, already the v6 shape | **review**: `v6 → v7 → v8`, then stamp |
-| `user_version = 0`, already the v7 shape | **review**: `v7 → v8`, then stamp |
-| `user_version = 0`, already the v8 shape | **review**: stamp only (rows untouched) |
+| `user_version = 0`, already the v5 shape | **review**: `v5 → v6 → v7 → v8 → v9`, then stamp |
+| `user_version = 0`, already the v6 shape | **review**: `v6 → v7 → v8 → v9`, then stamp |
+| `user_version = 0`, already the v7 shape | **review**: `v7 → v8 → v9`, then stamp |
+| `user_version = 0`, already the v8 shape | **review**: `v8 → v9`, then stamp |
+| `user_version = 0`, already the v9 shape | **review**: stamp only (rows untouched) |
 | `user_version = 0`, this app's tables but no named shape | refuse `DB_UNRECOGNISED` |
-| `user_version > 8` | refuse `DB_NEWER_THAN_BUILD` |
+| `user_version > 9` | refuse `DB_NEWER_THAN_BUILD` |
 | Any other file with tables of its own | refuse `DB_UNRECOGNISED` |
 
 Each step runs as `BEGIN IMMEDIATE … COMMIT` with `PRAGMA foreign_keys = OFF`
@@ -267,4 +269,4 @@ See [Branch Desk operations](branch-desk.md) for cutover checks.
 
 ## Festival editions: v7 → v8
 
-The extension at the end of `sqlite/schema.sql` adds five empty tables: editions, content, drafts, tracks and assignments, plus release and session indexes. It does not backfill, change payment rows or enable registration. Keep the v8 delimiter until there are no supported migrations using it. Existing v7 rows and the triggering audit actor are retained. Rehearse against the actual v7 schema, not a v8 database stamped as v7. Never decrement `user_version`; see the [staging runbook](infinia-staging.md) for recovery.
+The v8 extension in `sqlite/schema.sql` adds five empty tables: editions, content, drafts, tracks and assignments, plus release and session indexes. It does not backfill, change payment rows or enable registration. Keep the v8 delimiter until there are no supported migrations using it. Existing v7 rows and the triggering audit actor are retained. Rehearse against the actual v7 schema, not a v8 database stamped as v7. Never decrement `user_version`; see the [staging runbook](infinia-staging.md) for recovery.

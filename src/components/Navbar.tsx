@@ -186,7 +186,7 @@ export default function Navbar() {
     : touch?.index ?? hovered ?? focused ?? (target >= 0 ? target : active);
 
   const tabProps = (index: number) => ({
-    className: "branch-tab relative isolate flex min-w-0 flex-1 touch-manipulation select-none flex-col items-center justify-center gap-1 px-0.5 py-2 text-[9px] font-bold uppercase leading-none tracking-wide min-[380px]:text-[10px] md:min-h-11 md:flex-none md:flex-row md:gap-2 md:px-5 md:py-1 md:text-[11px]",
+    className: "branch-tab relative isolate flex min-w-[44px] flex-auto touch-manipulation select-none flex-col items-center justify-center gap-1 px-0.5 py-2 text-[clamp(8px,2.54vw,10px)] font-bold uppercase leading-none md:tracking-wide md:min-w-0 md:min-h-11 md:flex-none md:flex-row md:gap-2 md:px-5 md:py-1 md:text-[11px]",
     "data-split": lit === index || undefined,
     "data-before": lit === index + 1 || undefined,
     "data-after": lit === index - 1 && index > 0 || undefined,

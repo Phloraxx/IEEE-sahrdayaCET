@@ -1,7 +1,13 @@
 import { Pip } from "@/features/register/Pip";
 import { Button } from "@/components/ui/button";
 import { RotateCcw } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { Link, useLocation, useNavigationType } from "react-router";
 import { motion, useReducedMotion } from "framer-motion";
 import { Download, Printer, ReceiptText, Ticket } from "lucide-react";
@@ -58,13 +64,26 @@ export function FestivalPass({
   );
 }
 
+// One timeline for the approval, pass landing and fail-safe. It only starts
+// after the owner has a confirmed, paid ticket.
+// The radial flight follows the readable tick and Pip, not the seal sparks.
+const flightStart = 2.8;
+const arrivalSeconds = flightStart + 1.55;
+const fadeSeconds = 0.53;
+const arrivalStyle = {
+  "--arrival-duration": `${arrivalSeconds}s`,
+} as CSSProperties;
+
 function FlyIn({ finish }: { finish: () => void }) {
   return (
     <motion.div
       className="flyIn"
       initial={{ opacity: 1 }}
       animate={{ opacity: 0 }}
-      transition={{ delay: 0.52, duration: 0.18 }}
+      transition={{
+        delay: arrivalSeconds - fadeSeconds,
+        duration: fadeSeconds,
+      }}
       onAnimationComplete={finish}
     >
       <div className="approach" aria-hidden="true">
@@ -73,7 +92,7 @@ function FlyIn({ finish }: { finish: () => void }) {
             key={i}
             style={{
               rotate: `${i * 137.5}deg`,
-              animationDelay: `${0.1 + (i % 7) * 0.02}s`,
+              animationDelay: `${flightStart + (i % 7) * 0.054}s`,
             }}
           />
         ))}
@@ -86,7 +105,7 @@ function FlyIn({ finish }: { finish: () => void }) {
               key={i}
               style={{
                 rotate: `${(i * 360) / 14}deg`,
-                animationDelay: `${0.12 + (i % 3) * 0.035}s`,
+                animationDelay: `${0.42 + (i % 3) * 0.06}s`,
               }}
             />
           ))}
@@ -108,7 +127,7 @@ function FlyIn({ finish }: { finish: () => void }) {
             strokeWidth="2"
             initial={{ pathLength: 0, rotate: -90 }}
             animate={{ pathLength: 1 }}
-            transition={{ duration: 0.22 }}
+            transition={{ duration: 0.46 }}
           />
           <motion.path
             d="M26 44l12 12 24-25"
@@ -116,7 +135,7 @@ function FlyIn({ finish }: { finish: () => void }) {
             strokeWidth="6"
             initial={{ pathLength: 0 }}
             animate={{ pathLength: 1 }}
-            transition={{ duration: 0.18, delay: 0.18 }}
+            transition={{ duration: 0.32, delay: 0.34 }}
           />
         </svg>
         <div role="status">Payment approved</div>
@@ -176,7 +195,10 @@ export function FestivalTicket({
     };
     document.addEventListener("keydown", skip);
     // Fallback only: the motion completion normally reveals the pass first.
-    const timer = window.setTimeout(() => setFlight(false), 1000);
+    const timer = window.setTimeout(
+      () => setFlight(false),
+      arrivalSeconds * 1000 + 500,
+    );
     return () => {
       window.clearTimeout(timer);
       document.removeEventListener("keydown", skip);
@@ -198,7 +220,11 @@ export function FestivalTicket({
           ? "Pending"
           : "Unavailable";
   return (
-    <div className="boarding arrival" data-flight={playing}>
+    <div
+      className="boarding arrival"
+      data-flight={playing}
+      style={arrivalStyle}
+    >
       <div className="nightFlight" aria-hidden="true">
         <StarsBackground starDensity={0.0002} starColor="#dacaff" />
         <div className="lunarRange" />
@@ -226,7 +252,7 @@ export function FestivalTicket({
           <h1 ref={heading} tabIndex={-1}>
             {valid ? "Your festival pass" : label}
           </h1>
-          {state === "eligible" && (
+          {valid && (
             <GateView
               festival
               id={ticket.id}
@@ -247,7 +273,7 @@ export function FestivalTicket({
           data-testid="ticket-check-in-panel"
           data-check-in-state={state}
         >
-          {state === "eligible" ? (
+          {valid ? (
             <>
               {!failed ? (
                 <span className="orbitCode">
@@ -280,7 +306,7 @@ export function FestivalTicket({
                   </>
                 ) : (
                   <>
-                    <p>Show only at check-in.</p>
+                    <p>{state === "disabled" ? "Save now. Check-in is not open." : "Show only at check-in."}</p>
                     <div className="gateTools">
                       <a download="infinia-entry.png" href={code}>
                         <Download size={16} /> Save entry QR
@@ -290,11 +316,6 @@ export function FestivalTicket({
                 )}
               </div>
             </>
-          ) : state === "disabled" ? (
-            <Pip
-              step={6}
-              tip="Your entry QR will appear here when check-in opens."
-            />
           ) : (
             <p>{message}</p>
           )}

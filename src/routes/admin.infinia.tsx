@@ -1,3 +1,7 @@
+import { FestivalSetup } from "@/features/admin/FestivalSetup";
+import { ReferralDesk } from "@/features/admin/ReferralDesk";
+import { interestReport } from "@/server/festival/interest.server";
+import { referralReport } from "@/server/festival/referrals.server";
 import { infiniaPilot } from "@/server/payments/paygate";
 import { infiniaLab } from "@/server/payments/infinia-lab.server";
 import { Tabs, Progress, Switch } from "radix-ui";
@@ -16,6 +20,7 @@ import { useEffect, useState } from "react";
 import {
   Form,
   Link,
+  useSearchParams,
   useActionData,
   useLoaderData,
   useNavigation,
@@ -76,6 +81,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
       drafts: e.event_id ? [] : await linkableEvents(),
     };
   return {
+    interest: await interestReport(event.id),
+    referrals: await referralReport(event.id),
     event: { id: event.id, checkIn: Boolean(event.check_in_enabled) },
     lab: infiniaLab(event.id),
     pilot: infiniaPilot(event.id),
@@ -95,6 +102,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
       (t) => t.released && t.attendance_enabled && t.check_in_enabled,
     ).length,
     start: event.registration_start,
+    deadline: event.registration_deadline,
     plan: e.sales_enabled || occupied ? null : await previewLineup(event.id),
     capacity,
     occupied,
@@ -117,6 +125,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
           "festival.resume",
           "festival.sales",
           "festival.prepare",
+          "festival.setup",
         ].includes(h.action),
       )
       .slice(0, 8),
@@ -134,7 +143,9 @@ export async function action({ request }: ActionFunctionArgs) {
   if (
     intent !== "toggle" &&
     !pause &&
+    intent !== "setup" &&
     intent !== "prepare" &&
+    intent !== "referrals" &&
     intent !== "link" &&
     intent !== "sales"
   )
@@ -150,6 +161,8 @@ export async function action({ request }: ActionFunctionArgs) {
   }
 }
 export default function InfiniaDesk() {
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("tab") ?? "";
   const reduced = useReducedMotion();
   const data = useLoaderData<typeof loader>();
   const reply = useActionData<typeof action>();
@@ -345,9 +358,9 @@ export default function InfiniaDesk() {
                 ? "Checkout paused"
                 : data.open
                   ? "Registration open"
-                  : data.enabled
+                  : data.enabled && data.start && Date.parse(data.start) > Date.parse(data.now)
                     ? "Registration scheduled"
-                    : "Registration closed"}
+                    : data.enabled && data.missing.length ? "Registration blocked" : "Registration closed"}
           </span>
           <h2>
             {data.occupied} <span>of {data.capacity} places in use</span>
@@ -368,10 +381,16 @@ export default function InfiniaDesk() {
             false,
           )}
           {switchRow(
+            "reservation",
+            "Reservations",
+            !data.reservation,
+            "Pause new bookings. Existing holds can still pay.",
+          )}
+          {switchRow(
             "entry",
             "Entry QR",
             event.checkIn,
-            "Show QR codes and allow check-in",
+            "Allow entry scans. Confirmed tickets still show their QR.",
           )}
           {switchRow(
             "scanners",
@@ -420,31 +439,21 @@ export default function InfiniaDesk() {
               Final choice at registration. Rooms and times:{" "}
               {data.timetable ? "published" : "hidden"}.
             </p>
-            {data.plan.workshops.map((w, i) => (
-              <p className="my-2 text-sm" key={i}>
-                {i + 1}. {w.title || "Not set"} ·{" "}
-                {w.session
-                  ? `${w.session.venue} · ${formatDateTime(w.session.starts_at)} IST`
-                  : "No matching session"}{" "}
-                · {w.instructor} · {w.prerequisites}
-              </p>
-            ))}
-            {!data.plan.complete && (
-              <small>
-                Complete lineup.server.ts and match all six titles in Event and
-                sessions.
-              </small>
+            {!data.workshops.length && !data.plan.complete ? (
+              <FestivalSetup busy={busy || stale} revision={data.revision} start={data.start} deadline={data.deadline} />
+            ) : (
+              <>
+                {data.workshops.map((w, i) => (
+                  <p key={w.title}>{i + 1}. {w.title} · {w.capacity} seats</p>
+                ))}
+                {data.plan.complete && (
+                  <Form method="post" className="mt-3">
+                    <input type="hidden" name="revision" value={data.revision} />
+                    <Button disabled={busy || stale} name="intent" value="prepare">Approve setup · keep sales off</Button>
+                  </Form>
+                )}
+              </>
             )}
-            <Form method="post" className="mt-3">
-              <input type="hidden" name="revision" value={data.revision} />
-              <Button
-                disabled={busy || !data.plan.complete}
-                name="intent"
-                value="prepare"
-              >
-                Approve setup · keep sales off
-              </Button>
-            </Form>
           </details>
         )}
         <p role="status" className="text-sm">
@@ -452,14 +461,27 @@ export default function InfiniaDesk() {
         </p>
       </div>
 
-      <Tabs.Root defaultValue="services">
+      <Tabs.Root
+        value={["overview", "money", "referrals"].includes(tab) ? tab : "services"}
+        activationMode="manual"
+        onValueChange={(value) => {
+          const next = new URLSearchParams(params);
+          if (value === "services") next.delete("tab");
+          else next.set("tab", value);
+          setParams(next, { replace: true, preventScrollReset: true });
+        }}
+      >
         <Tabs.List className="festivalViews" aria-label="Desk views">
           <Tabs.Trigger value="services">Controls</Tabs.Trigger>
           <Tabs.Trigger value="overview">Overview</Tabs.Trigger>
           <Tabs.Trigger value="money">
             Payments & mail{stats.review > 0 ? ` (${stats.review})` : ""}
           </Tabs.Trigger>
+          <Tabs.Trigger value="referrals">Referrals</Tabs.Trigger>
         </Tabs.List>
+        <Tabs.Content value="referrals">
+          <ReferralDesk rows={data.referrals} revision={data.revision} busy={busy || stale} />
+        </Tabs.Content>
         <Tabs.Content value="overview">
           <div className="pulseGrid" aria-label="Festival totals">
             {metrics.map(({ title, Icon, n }, i) => (
@@ -479,6 +501,17 @@ export default function InfiniaDesk() {
               </Card>
             ))}
           </div>
+          <Card>
+            <details>
+              <summary className="cursor-pointer font-semibold">Pass interest · {data.interest.length}</summary>
+              <p className="my-2 text-sm text-muted-foreground">Opted in after sell-out. Contact manually if passes reopen. No seats are held.</p>
+              <ul className="divide-y">
+                {data.interest.map(person => <li key={person.email} className="flex flex-wrap justify-between gap-2 py-2">
+                  <span>{person.name}</span><span className="break-all">{person.email}</span>
+                </li>)}
+              </ul>
+            </details>
+          </Card>
           <Card className="trackBoard">
             <h2>Workshop places</h2>
             {!data.workshops.length && <p>Complete setup to see tracks.</p>}
@@ -562,12 +595,6 @@ export default function InfiniaDesk() {
                 <Ticket size={19} /> Registration & entry
               </h2>
               {switchRow(
-                "reservation",
-                "Reservations",
-                !data.reservation,
-                "Hold seats during checkout",
-              )}
-              {switchRow(
                 "checkout",
                 "Checkout",
                 !data.checkout,
@@ -577,7 +604,7 @@ export default function InfiniaDesk() {
                 "waitlist",
                 "Waitlist",
                 data.waitlist,
-                "Accept requests when sold out",
+                "Off: collect interest only. On: reserve released passes for people in line.",
               )}
             </Card>
             <Card>
@@ -589,12 +616,6 @@ export default function InfiniaDesk() {
                 "Pass prices",
                 data.display.prices,
                 `Show ₹${data.fee} and ₹${data.memberFee} while open`,
-              )}
-              {switchRow(
-                "seats",
-                "Seats remaining",
-                data.display.seats,
-                "Show availability by workshop",
               )}
               {switchRow(
                 "instructors",

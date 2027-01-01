@@ -105,6 +105,15 @@ describe("INFINIA polling v1", () => {
     expect(validateProviderPayment(payment, 1400).ok).toBe(true);
     expect(validateProviderPayment(payment, 1600).ok).toBe(false);
   });
+  it.each([
+    [1200, "24.00", "4.32", "1228.33"],
+    [1600, "32.00", "5.76", "1637.77"],
+  ] as const)("keeps the ₹%i base amount distinct from the UPI transfer", (base, fee, gst, total) => {
+    const wire = decode({ amount: base.toFixed(2), fee, gst, matching_adjustment:"0.01", payable_amount:total });
+    expect(validateProviderPayment(wire, base).ok).toBe(true);
+    expect(new URL(wire!.upi_uri).searchParams.get("am")).toBe(total);
+    expect(validateProviderPayment(wire, 1400).ok).toBe(false);
+  });
   it("carries the quoted breakdown into checkout without charging twice", () => {
     const quote = { fee: "28.00", gst: "5.04", matching_adjustment: "0.01", payable_amount: "1433.05" };
     const checked = validateProviderPayment(decode(quote), 1400);
@@ -191,6 +200,11 @@ describe("INFINIA polling v1", () => {
     await expect(
       checkCollector(live, "https://example.test", false),
     ).rejects.toThrow();
+  });
+  it("requires explicit non-pilot identity for production", async () => {
+    const health = (pilot?:boolean) => async () => Response.json({ok:true, polling:true, lab:false, pilot});
+    await expect(checkCollector(health(), "https://example.test", true)).rejects.toThrow();
+    await expect(checkCollector(health(false), "https://example.test", true)).resolves.toBeUndefined();
   });
   it("rejects a live pilot collector for both rehearsal and production", async () => {
     const pilot = async () =>

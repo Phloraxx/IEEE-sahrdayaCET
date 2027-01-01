@@ -1,3 +1,4 @@
+import { workshopSeats } from "@/server/festival/lineup.server";
 import { query } from "@/lib/db.server";
 import { edition, launch, localDay } from "@/lib/festival";
 import {
@@ -70,7 +71,7 @@ export async function prepare(
   if (
     current.some(
       (t) =>
-        t.used > launch.seats ||
+        t.used > workshopSeats ||
         !plan.workshops.some((w) => w.session!.id === t.session_id),
     ) ||
     (
@@ -92,7 +93,7 @@ export async function prepare(
   for (const w of plan.workshops) {
     await query(
       `INSERT INTO festival_tracks(edition,session_id,instructor,prerequisites,capacity,released) VALUES(?,?,?,?,?,1) ON CONFLICT(session_id) DO UPDATE SET instructor=excluded.instructor,prerequisites=excluded.prerequisites,capacity=excluded.capacity,released=1 WHERE festival_tracks.edition=excluded.edition`,
-      [edition, w.session!.id, w.instructor, w.prerequisites, launch.seats],
+      [edition, w.session!.id, w.instructor, w.prerequisites, workshopSeats],
     );
   }
   for (const [section, copy] of [
