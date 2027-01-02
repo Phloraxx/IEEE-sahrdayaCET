@@ -168,7 +168,7 @@ export async function readiness(e: Edition, now: number) {
     if (config.production && (!pollingMode() || deploymentNamespace() !== "production" ||
       !/^https:\/\//.test(config.url) || !["1","true"].includes(process.env.PAYMENTS_ENABLED ?? "") ||
       process.env.JOBS_ENABLED !== "1" || config.webhookSecret))
-      missing.push("Enable production PayGate polling and jobs without legacy webhook credentials");
+      missing.push("Enable production payment polling and jobs without legacy webhook credentials");
     if (
       !paymentConfigured(config) ||
       (!pollingMode() && !webhookConfigured(config))

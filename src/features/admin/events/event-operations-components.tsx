@@ -508,7 +508,7 @@ export function OperationRow({
       {canViewFinance && (paymentCopy(row.reviewReason || "") || row.internalNotes) && (
         <div className="mt-3 border-t border-border/70 pt-3 text-xs text-muted-foreground">
           {row.reviewReason && <p><strong className="text-foreground">Review:</strong> {paymentCopy(row.reviewReason)}</p>}
-          {row.internalNotes && <p className="mt-1"><strong className="text-foreground">Note:</strong> {row.internalNotes}</p>}
+          {row.internalNotes && <p className="mt-1"><strong className="text-foreground">Note:</strong> {paymentCopy(row.internalNotes)}</p>}
         </div>
       )}
     </div>

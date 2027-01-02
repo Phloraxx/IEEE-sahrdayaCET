@@ -272,7 +272,7 @@ async function createAtProvider(
 	// 201 is a new payment; 200 is the provider replaying the same
 	// idempotency key, which is the resume path and equally valid.
 	const raw = await readProviderBody<unknown>(response, {
-		operation: "PayGate create",
+		operation: "The payment creation request",
 		acceptStatus: (status) => status === 200 || status === 201,
 	});
 	const checked = validateProviderPayment(pollingMode()?pollingWire(raw,deploymentNamespace(),registration.id):raw, Number(body.amount), {
@@ -305,7 +305,7 @@ async function createAtProvider(
 			kind: "ambiguous",
 			status: 0,
 			code: "unexpected_create_payment",
-			detail: "PayGate returned a payment that is not a fresh pending session",
+			detail: "The payment gateway returned a payment that is not a fresh pending session",
 		});
 	}
 
@@ -427,7 +427,7 @@ export async function startPayment(
 			ok: false,
 			status: 400,
 			code: "PAYGATE_WHOLE_RUPEE_REQUIRED",
-			error: "PayGate requires a whole-rupee final amount",
+			error: "The payment gateway requires a whole-rupee final amount",
 		};
 	}
 
@@ -711,7 +711,7 @@ async function verifyKnownSession(
 			}),
 		);
 		raw = await readProviderBody<Record<string, unknown>>(response, {
-			operation: "PayGate verify",
+			operation: "The payment verification request",
 			acceptStatus: (status) => status === 200,
 		});
 	} catch (error) {
