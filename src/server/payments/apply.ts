@@ -209,7 +209,7 @@ export async function applyProviderPaymentToRegistration(input: {
 				return { action: "error", error: "Amount mismatch" };
 			}
 			if (!eventMatchesStatus(input.eventType, input.payment.status)) {
-				return { action: "error", error: "PayGate event type does not match payment status" };
+				return { action: "error", error: "Payment event type does not match payment status" };
 			}
 			// Never let evidence for an old session move the live registration:
 			// it may already be paid for a newer session, or cancelled. Record
@@ -247,7 +247,7 @@ export async function applyProviderPaymentToRegistration(input: {
 		// A different valid adjustment still belongs to a different checkout.
 		if (livePaymentId && Number(live.payableAmountPaise) > 0 &&
 			Number(live.payableAmountPaise) !== input.payment.payableAmountPaise) {
-			return { action: "error", error: "PayGate payable amount differs from the saved checkout" };
+			return { action: "error", error: "The payable amount differs from the saved checkout" };
 		}
 		if (input.revalidate !== false) {
 			const validated = validateProviderPayment(input.payment, finalPaise / 100, {
@@ -262,7 +262,7 @@ export async function applyProviderPaymentToRegistration(input: {
 		}
 
 		if (!eventMatchesStatus(input.eventType, input.payment.status)) {
-			return { action: "error", error: "PayGate event type does not match payment status" };
+			return { action: "error", error: "Payment event type does not match payment status" };
 		}
 
 		const { payment, eventId } = input;
@@ -304,12 +304,12 @@ export async function applyProviderPaymentToRegistration(input: {
 				await confirmRegistration(registration, payment, eventId);
 				break;
 			case "cancel":
-				await cancelRegistration(registration, payment, eventId, "PayGate payment was cancelled", false);
+				await cancelRegistration(registration, payment, eventId, "Payment was cancelled", false);
 				break;
 			case "manual_review": {
 				const reason = transition.error ?? (input.eventType === "payment.late"
-					? "PayGate detected a payment after the accepted payment window"
-					: "PayGate reported payment after the registration seat was released");
+					? "The payment gateway detected a payment after the accepted payment window"
+					: "The payment gateway reported payment after the registration seat was released");
 				await cancelRegistration(registration, payment, eventId, reason, true);
 				await query(
 					`INSERT INTO admin_audit_log (id, event_id, registration_id, action, note, outcome)

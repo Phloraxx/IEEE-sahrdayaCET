@@ -100,7 +100,7 @@ export async function action({ request }: ActionFunctionArgs) {
 	const config = getConfig();
 	if (!webhookConfigured(config)) {
 		return json(
-			{ code: "PAYGATE_WEBHOOK_NOT_CONFIGURED", error: "PayGate webhook is not configured" },
+			{ code: "PAYGATE_WEBHOOK_NOT_CONFIGURED", error: "Webhook is not configured" },
 			503,
 		);
 	}
@@ -123,7 +123,7 @@ export async function action({ request }: ActionFunctionArgs) {
 
 	if (!eventId || !timestamp || !signatureHeader) {
 		return json(
-			{ code: "PAYGATE_SIGNATURE_MISSING", error: "Missing PayGate signature headers" },
+			{ code: "PAYGATE_SIGNATURE_MISSING", error: "Missing webhook signature headers" },
 			401,
 		);
 	}
@@ -151,7 +151,7 @@ export async function action({ request }: ActionFunctionArgs) {
 		return json({ code: "INVALID_JSON", error: "Invalid webhook body" }, 400);
 	}
 	if (!body || typeof body !== "object" || body.id !== eventId || typeof body.type !== "string") {
-		return json({ code: "INVALID_PAYGATE_EVENT", error: "Invalid PayGate event envelope" }, 400);
+		return json({ code: "INVALID_PAYGATE_EVENT", error: "Invalid payment event envelope" }, 400);
 	}
 
 	// Narrow once: TypeScript does not carry the check into the transaction closure.
@@ -168,7 +168,7 @@ export async function action({ request }: ActionFunctionArgs) {
 		// Keep a local trace as well: a provider-side refund must not vanish
 		// without anyone noticing.
 		await recordIgnoredEvent(eventId, eventType, rawBody);
-		return json({ code: "PAYGATE_EVENT_UNHANDLED", error: "Unsupported PayGate event type", type: eventType }, 422);
+		return json({ code: "PAYGATE_EVENT_UNHANDLED", error: "Unsupported payment event type", type: eventType }, 422);
 	}
 
 	const rawPayment = body.data?.payment;
@@ -204,7 +204,7 @@ export async function action({ request }: ActionFunctionArgs) {
 		const current = parseData(registration.payment_data);
 		if (current.provider !== PAYGATE_PROVIDER) {
 			return json(
-				{ code: "PAYMENT_PROVIDER_CONFLICT", error: "Registration is not assigned to PayGate" },
+				{ code: "PAYMENT_PROVIDER_CONFLICT", error: "Registration is not assigned to this gateway" },
 				409,
 			);
 		}
@@ -226,7 +226,7 @@ export async function action({ request }: ActionFunctionArgs) {
 		const finalPaise = finalFeePaise(registration);
 		if (finalPaise <= 0 || finalPaise % 100 !== 0) {
 			return json(
-				{ code: "PAYGATE_EVENT_MISMATCH", error: "Registration amount is not compatible with PayGate" },
+				{ code: "PAYGATE_EVENT_MISMATCH", error: "Registration amount is not compatible with this gateway" },
 				409,
 			);
 		}
@@ -274,7 +274,7 @@ export async function action({ request }: ActionFunctionArgs) {
 		// A 500 is retried by the provider, which is what a transient write
 		// failure needs.
 		return json(
-			{ code: "PAYGATE_WEBHOOK_FAILED", error: "Could not persist PayGate webhook state" },
+			{ code: "PAYGATE_WEBHOOK_FAILED", error: "Could not persist webhook state" },
 			500,
 		);
 	}

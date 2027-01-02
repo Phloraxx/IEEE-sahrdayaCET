@@ -42,7 +42,7 @@ export async function checkCollector(
       ? production || info.pilot !== true || info.scope !== "infinia-3-staging"
       : info.pilot !== false)
   )
-    throw Error("Unexpected PayGate mode");
+    throw Error("Unexpected payment gateway mode");
 }
 // Adapt the strict polling DTO; never trust a legacy field or URI from this endpoint.
 export function pollingWire(

@@ -109,12 +109,12 @@ export async function editFestival(
   // No network inside the SQLite writer. Never gate an emergency pause.
   const config = getConfig();
   if (config.production && ((intent === "sales" && value("enable") === "yes") || intent === "resume")) {
-    if (!config.url.startsWith("https://") || !paymentConfigured(config)) reject("Configure production PayGate before resuming.");
+    if (!config.url.startsWith("https://") || !paymentConfigured(config)) reject("Configure the production payment gateway before resuming.");
     try {
       await checkCollector(fetch, config.url, true, false, config.festivalMerchant
         ? { key: config.apiKey, requireReady: true } : undefined);
     } catch {
-      reject("Check PayGate merchant access, phone status and receiving capacity. Sales have not changed.");
+      reject("Check gateway merchant access, phone status and receiving capacity. Sales have not changed.");
     }
   }
   return withTransaction(async () => {

@@ -249,7 +249,7 @@ describe("INFINIA polling v1", () => {
     for (const production of [false, true]) {
       await expect(
         checkCollector(pilot, "https://example.test", production),
-      ).rejects.toThrow("Unexpected PayGate mode");
+      ).rejects.toThrow("Unexpected payment gateway mode");
     }
   });
   it("accepts optional claims without treating a referral as membership", () => {

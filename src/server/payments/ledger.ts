@@ -81,7 +81,7 @@ export async function syncPaymentLedger(
 
 	const existing = await findProviderLedger(registration.id, payment.id);
 	if (existing && existing.registration_id !== registration.id) {
-		throw new Error("PayGate ledger ownership mismatch");
+		throw new Error("Payment ledger ownership mismatch");
 	}
 	if (existing && (
 		existing.refunded_paise > 0 || existing.status === "refunded" ||

@@ -197,7 +197,7 @@ export async function callProvider<T>(work: () => Promise<T>): Promise<T> {
 			status: 0,
 			code: "transport_error",
 			detail: error instanceof Error && error.name === "TimeoutError"
-				? "PayGate did not answer in time"
+				? "The payment gateway did not answer in time"
 				: undefined,
 		});
 	}

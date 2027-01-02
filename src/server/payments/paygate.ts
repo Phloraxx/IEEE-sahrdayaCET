@@ -262,7 +262,7 @@ export function verifyWebhookSignature(input: {
 		return {
 			ok: false,
 			code: "PAYGATE_SIGNATURE_STALE",
-			error: "PayGate webhook timestamp is outside the accepted window",
+			error: "Webhook timestamp is outside the accepted window",
 		};
 	}
 
@@ -273,7 +273,7 @@ export function verifyWebhookSignature(input: {
 		return {
 			ok: false,
 			code: "PAYGATE_SIGNATURE_INVALID",
-			error: "Invalid PayGate webhook signature",
+			error: "Invalid webhook signature",
 		};
 	}
 
@@ -287,7 +287,7 @@ export function verifyWebhookSignature(input: {
 		return {
 			ok: false,
 			code: "PAYGATE_SIGNATURE_INVALID",
-			error: "Invalid PayGate webhook signature",
+			error: "Invalid webhook signature",
 		};
 	}
 	return { ok: true };
@@ -388,18 +388,18 @@ export function validateProviderPayment(
 	options: ValidateOptions = {},
 ): { ok: true; payment: ProviderPayment } | { ok: false; error: string } {
 	const payment = normalizeProviderPayment(raw);
-	if (!payment) return { ok: false, error: "PayGate returned an invalid payment response" };
+	if (!payment) return { ok: false, error: "The payment gateway returned an invalid payment response" };
 
 	const expectedPaise = expectedRequestedPaise(expectedAmountRupees);
 	if (!payment.id || !SUPPORTED_STATUSES.has(payment.status) || !expectedPaise) {
-		return { ok: false, error: "PayGate returned an invalid payment response" };
+		return { ok: false, error: "The payment gateway returned an invalid payment response" };
 	}
 
 	if (
 		!Number.isSafeInteger(payment.requestedAmountPaise) ||
 		payment.requestedAmountPaise !== expectedPaise
 	) {
-		return { ok: false, error: "PayGate requested amount does not match the registration" };
+		return { ok: false, error: "The requested amount does not match the registration" };
 	}
 
 	// The fingerprint is the whole point: it is what lets a bank credit be
@@ -408,22 +408,22 @@ export function validateProviderPayment(
 	// Six consecutive buckets, each with 99 non-whole-rupee values.
 	const validFingerprint = delta >= 1 && (pollingMode() ? payment.payableAmountPaise <= 100000099 : delta <= 599) && delta % 100 !== 0;
 	if (!Number.isSafeInteger(payment.payableAmountPaise) || !validFingerprint) {
-		return { ok: false, error: "PayGate returned an invalid verification amount" };
+		return { ok: false, error: "The payment gateway returned an invalid verification amount" };
 	}
 
 	if (options.paymentId && payment.id !== options.paymentId) {
-		return { ok: false, error: "PayGate payment identity mismatch" };
+		return { ok: false, error: "Payment identity mismatch" };
 	}
 	if (options.paymentIds && !options.paymentIds.includes(payment.id)) {
-		return { ok: false, error: "PayGate payment identity mismatch" };
+		return { ok: false, error: "Payment identity mismatch" };
 	}
 	if (options.externalId && payment.externalId !== options.externalId) {
-		return { ok: false, error: "PayGate registration identity mismatch" };
+		return { ok: false, error: "Registration identity mismatch" };
 	}
 	if (options.registrationId) {
 		const metadataRegistrationId = String(payment.metadata.registration_id ?? "").trim();
 		if (metadataRegistrationId !== options.registrationId) {
-			return { ok: false, error: "PayGate registration identity mismatch" };
+			return { ok: false, error: "Registration identity mismatch" };
 		}
 	}
 	if (options.environment) {
@@ -432,18 +432,18 @@ export function validateProviderPayment(
 		// when it carries a different one, the payment crossed environments.
 		const echoed = payment.metadata.environment;
 		if (echoed !== undefined && String(echoed ?? "").trim() !== options.environment) {
-			return { ok: false, error: "PayGate environment identity mismatch" };
+			return { ok: false, error: "Environment identity mismatch" };
 		}
 	}
 	if (payment.transactionNote && payment.transactionNote !== `PayGate ${payment.id}`) {
-		return { ok: false, error: "PayGate transaction reference does not match the payment" };
+		return { ok: false, error: "The transaction reference does not match the payment" };
 	}
 	// A create/GET response carries `expires_at`; a webhook delivery does not
 	// (it ships id, name, external_id, status, amounts, metadata,
 	// transaction_note and, once paid, paid_at/payer). So the expiry is
 	// required only where the caller says it should arrive.
 	if (options.requireExpiry && payment.status === "pending" && !payment.expiresAt) {
-		return { ok: false, error: "PayGate did not provide a payment expiry" };
+		return { ok: false, error: "The payment gateway did not provide a payment expiry" };
 	}
 	return { ok: true, payment };
 }
@@ -537,7 +537,7 @@ export async function readProviderPayment(
 	timeoutMs: number = PROVIDER_READ_TIMEOUT_MS,
 ): Promise<ProviderRead> {
 	const id = String(paymentId ?? "").trim();
-	if (!id) return { kind: "invalid", error: "No PayGate payment id to read" };
+	if (!id) return { kind: "invalid", error: "No payment id to read" };
 	if (!statusReadEnabled(config)) return { kind: "disabled" };
 	if (!paymentConfigured(config)) return { kind: "unavailable", reason: "not_configured" };
 
@@ -560,7 +560,7 @@ export async function readProviderPayment(
 		let raw: unknown;
 		try {
 			raw = await readProviderBody<unknown>(response, {
-				operation: "PayGate status read",
+				operation: "The payment status request",
 				acceptStatus: (status) => status === 200,
 			});
 		} catch (error) {
@@ -576,41 +576,41 @@ export async function readProviderPayment(
 
 		if (pollingMode()) raw = pollingWire(raw,deploymentNamespace(),options.registrationId??"",id);
 		const payment = normalizeProviderPayment(raw);
-		if (!payment) return { kind: "invalid", error: "PayGate returned an invalid payment response" };
+		if (!payment) return { kind: "invalid", error: "The payment gateway returned an invalid payment response" };
 		// `late` is a webhook-only concept; a status read never carries it.
 		if (!PUBLISHED_STATUSES.has(payment.status)) {
-			return { kind: "invalid", error: "PayGate returned an unsupported payment status" };
+			return { kind: "invalid", error: "The payment gateway returned an unsupported payment status" };
 		}
 		if (!Number.isSafeInteger(payment.requestedAmountPaise) || payment.requestedAmountPaise <= 0) {
-			return { kind: "invalid", error: "PayGate returned an invalid requested amount" };
+			return { kind: "invalid", error: "The payment gateway returned an invalid requested amount" };
 		}
 
 		if (options.paymentId && payment.id !== options.paymentId) {
-			return { kind: "invalid", error: "PayGate payment identity mismatch" };
+			return { kind: "invalid", error: "Payment identity mismatch" };
 		}
 		if (options.externalId) {
 			const externalId = String(payment.externalId ?? "").trim();
 			if (externalId && externalId !== options.externalId) {
-				return { kind: "invalid", error: "PayGate registration identity mismatch" };
+				return { kind: "invalid", error: "Registration identity mismatch" };
 			}
 		}
 		if (options.registrationId) {
 			const metadataRegistrationId = String(payment.metadata.registration_id ?? "").trim();
 			if (metadataRegistrationId && metadataRegistrationId !== options.registrationId) {
-				return { kind: "invalid", error: "PayGate registration identity mismatch" };
+				return { kind: "invalid", error: "Registration identity mismatch" };
 			}
 		}
 		// PayGate does not know the environment; when we did not send one in the
 		// metadata, its absence is expected rather than a mismatch.
 		if (options.environment && payment.metadata.environment !== undefined) {
 			if (String(payment.metadata.environment ?? "").trim() !== options.environment) {
-				return { kind: "invalid", error: "PayGate environment identity mismatch" };
+				return { kind: "invalid", error: "Environment identity mismatch" };
 			}
 		}
 		if (options.expectedAmountRupees !== undefined) {
 			const expectedPaise = expectedRequestedPaise(options.expectedAmountRupees);
 			if (!expectedPaise || payment.requestedAmountPaise !== expectedPaise) {
-				return { kind: "invalid", error: "PayGate requested amount does not match the registration" };
+				return { kind: "invalid", error: "The requested amount does not match the registration" };
 			}
 		}
 		return { kind: "ok", payment };
