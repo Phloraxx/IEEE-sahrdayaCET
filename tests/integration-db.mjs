@@ -3001,7 +3001,9 @@ try {
 		]);
 		await db.query(
 			"INSERT INTO events (id, title, slug, date, end_date, venue, status) VALUES (?,?,?,?,?,?,?)",
-			["ev-mail-worker", "Mail Worker Event", "mail-worker-event", "2027-01-01T04:00:00Z", "2027-01-02T12:00:00Z", "Sahrdaya", "published"],
+			["ev-mail-worker", "Mail Worker Event", "mail-worker-event",
+				new Date(Date.now() + 86_400_000).toISOString(),
+				new Date(Date.now() + 2 * 86_400_000).toISOString(), "Sahrdaya", "published"],
 		);
 		const paymentData = JSON.stringify({ payableAmount: 500, paidAt: "2026-11-01T10:00:00Z" });
 		await db.query(
