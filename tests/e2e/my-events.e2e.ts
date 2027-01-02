@@ -65,8 +65,8 @@ test.describe("My Events attendee continuity", () => {
     await expect(hub.getByRole("link", { name: "Join online" })).toHaveAttribute("href", "https://meet.example.test/ci-private-room");
     await expect(hub.getByRole("link", { name: "Event resource" })).toHaveAttribute("href", "https://example.test/event-guide");
     await expect(hub.getByRole("link", { name: "events@example.test" })).toHaveAttribute("href", "mailto:events@example.test");
-    await expect(hub.getByRole("link", { name: "Instagram" })).toHaveAttribute("href", "https://www.instagram.com/ieee_sahrdaya_sb/");
-    await expect(hub.getByRole("link", { name: "LinkedIn" })).toHaveAttribute("href", "https://www.linkedin.com/company/ieee-sahrdaya-sb/");
+    await expect(hub.getByRole("link", { name: "Instagram" })).toHaveAttribute("href", "https://www.instagram.com/ieeesahrdaya/");
+    await expect(hub.getByRole("link", { name: "LinkedIn" })).toHaveAttribute("href", "https://www.linkedin.com/company/ieeesahrdaya/");
     await expect(hub.getByRole("link", { name: "YouTube" })).toHaveAttribute("href", "https://www.youtube.com/@ieeesahrdaya");
   });
 

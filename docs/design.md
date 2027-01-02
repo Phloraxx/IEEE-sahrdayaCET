@@ -197,6 +197,8 @@ Mobile native scrolling keeps focused controls clear of the fixed dock using bot
 
 ## Infinia showcase and Altair archive
 
+Only the `/infinia` footer credits Aradhana 🌹 alongside Sourav P Bijoy. The shared footer credits Sourav alone. Keep the festival’s social links aligned with `src/lib/social-links.ts`.
+
 `/infinia` is INFINIA 3.0. The shared dock stays mounted. The headline is “Beyond boundaries. Into possibilities.” The separate “Meet me at Sahrdaya.” campus invitation sits between the workshop lab and programme. The site renders the core copy and anchors on the server; only this route loads the interactive pixel scenes and planner. Festival links use interruptible easing, focus their destination, and jump instantly with Pause or reduced motion. The provisional programme and PNG keepsakes are not registration or proof of admission. The three workshop photos are explicitly identified as the 2025 archive. Edit the lab, stage and registration teasers directly in `festival.html`. The closing invitation links to the separate 2025 archive as “Explore INFINIA 2.0”; it is not a registration link. Maintain the script-free server template, scoped styles and route-specific effects in `src/features/infinia/`.
 
 - Reserve the campus for the arrival chapter and keepsakes, not the opening valley. `campus.js` draws the stepped entrance and continuous foreground for the scene and itinerary. Keep the horizon attached to the steps for every crop. The pixel trail and expanding campus follow native scroll; Pause and reduced motion show the settled artwork.

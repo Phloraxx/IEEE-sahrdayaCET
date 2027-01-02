@@ -1,6 +1,6 @@
 export const BRANCH_SOCIAL_LINKS = [
-  { label: "Instagram", href: "https://www.instagram.com/ieee_sahrdaya_sb/" },
-  { label: "LinkedIn", href: "https://www.linkedin.com/company/ieee-sahrdaya-sb/" },
+  { label: "Instagram", href: "https://www.instagram.com/ieeesahrdaya/" },
+  { label: "LinkedIn", href: "https://www.linkedin.com/company/ieeesahrdaya/" },
   { label: "YouTube", href: "https://www.youtube.com/@ieeesahrdaya" },
 ] as const;
 

@@ -228,8 +228,7 @@ const Footer: React.FC<FooterProps> = ({ mobileActionClearance = false }) => {
             </div>
 
             <p className="text-center text-sm text-white/60">
-              Made with <span role="img" aria-label="love">❤️</span> by <span className="font-medium text-white">Sourav P Bijoy</span>{" "}
-              &amp;&nbsp;<span className="font-medium text-white">Aradhana&nbsp;<span role="img" aria-label="Rose">🌹</span></span>
+              Made with <span role="img" aria-label="love">❤️</span> by <span className="font-medium text-white">Sourav P Bijoy</span>
             </p>
 
             <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 lg:justify-self-end xl:gap-6">
