@@ -38,7 +38,7 @@ export async function paymentConfirmationDisposition(
 	if (registration.registration_status === "cancelled") {
 		return {
 			blocked: true,
-			reason: "PayGate reported a successful payment after the registration seat was released",
+			reason: "The payment gateway reported a successful payment after the registration seat was released",
 		};
 	}
 	if (!registration.event_id) {

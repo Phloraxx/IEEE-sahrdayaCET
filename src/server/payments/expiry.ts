@@ -63,10 +63,10 @@ export function shouldReleasePendingRegistration(
 /** Why the seat was released — recorded so the audit trail explains itself. */
 export function releaseReasonFor(providerStatus: string): string {
 	if (providerStatus === "expired") {
-		return "PayGate payment expired and the IEEE grace window elapsed";
+		return "Payment expired and the IEEE grace window elapsed";
 	}
 	if (providerStatus === "not_initialized") {
-		return "PayGate payment was never initialized before the IEEE grace window elapsed";
+		return "Payment was never initialized before the IEEE grace window elapsed";
 	}
-	return "PayGate payment could not complete";
+	return "Payment could not complete";
 }
