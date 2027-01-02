@@ -177,8 +177,9 @@ export function addToSummary(summary: ReturnType<typeof emptySummary>, rows: Reg
 		const registrationStatus = str(row.registration_status);
 		const paymentStatus = str(row.payment_status);
 		const amount = finalFeePaise(row as never) / 100;
-		const collected = collectedAmount(row);
-		const refunded = refundedAmount(row);
+		// Summaries report registration fees, not the provider's checkout total.
+		const collected = Math.min(amount, collectedAmount(row));
+		const refunded = Math.min(amount, refundedAmount(row));
 		const source = str(row.registration_source) || "self_service";
 		const data = parseJsonObject(row.payment_data);
 		const kind = providerKind(row);

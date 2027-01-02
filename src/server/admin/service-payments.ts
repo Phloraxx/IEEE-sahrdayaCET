@@ -186,7 +186,12 @@ export async function paymentsSummary(actor: Actor) {
 		        COALESCE(SUM(CASE WHEN manual_review = 1 OR status = 'partially_refunded' THEN 1 ELSE 0 END), 0) AS attention_count,
 		        (SELECT COALESCE(SUM(amount_paise), 0) FROM payment_refunds
 		          WHERE status IN ('queued', 'submitted', 'failed')) AS outstanding_refund_paise
-		   FROM payments`,
+		   FROM (
+		     SELECT provider, confirmation_source, manual_review, status,
+		            min(collected_paise, final_fee_paise) AS collected_paise,
+		            min(refunded_paise, final_fee_paise) AS refunded_paise
+		       FROM payments
+		   ) AS registration_fees`,
 	);
 
 	const row = aggregate.rows[0];

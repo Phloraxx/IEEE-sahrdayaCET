@@ -3,6 +3,8 @@
 **16–17 January 2027 · Sahrdaya, Kodakara · all times IST**
 Registration and workshop selection open together during the configured registration window (IST) only when enabled. Six workshops, **50 seats each**. Standard **₹1,600** · declared IEEE member **₹1,200**. Each pass includes exactly one workshop; selection is final at registration. The provider may add a separate payment-matching adjustment at checkout. No automatic sale just because the date changed.
 
+**Collected** on the INFINIA, event and finance dashboards counts the registration fee after discounts, excluding gateway fees, GST on those fees and matching adjustments. Refunds reduce the net by at most the registration fee per payment. Individual payment records retain the full transaction amounts.
+
 ## Right now — keep the announcement live locally
 
 Leave the lineup empty and the switch off. The public site shows the dates, a two-day calendar download and “Coming soon”. The programme is a preview, not confirmed timings. The six map buildings are landmarks, not six workshop assignments. Flight Plan is a local bookmark, never a booking. The calendar’s exclusive end date of Jan 18 means Jan 16 and 17 only.
