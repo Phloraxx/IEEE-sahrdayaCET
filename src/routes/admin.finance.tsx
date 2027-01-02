@@ -111,7 +111,7 @@ export default function AdminFinance() {
           <small>Reconcile collections and refunds against payment records.</small>
         </div>
         <div>
-          <small>Net after refunds</small>
+          <small>Registration fees after refunds</small>
           <strong className="text-2xl">{money(summary.netCollectedAmount)}</strong>
         </div>
       </div>
@@ -289,7 +289,7 @@ function PaymentRow({ row, attention = false, onOpen }: { row: LedgerRow; attent
           <p>{money(row.feeAmount)}</p>
         </div>
         <div>
-          <p className="text-xs uppercase tracking-wide text-muted-foreground">Collected</p>
+          <p className="text-xs uppercase tracking-wide text-muted-foreground">Payment received</p>
           <p className="font-semibold">{money(row.collectedAmount)}</p>
         </div>
         <div>

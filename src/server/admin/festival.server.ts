@@ -67,7 +67,9 @@ export async function dashboard(now = Date.now()) {
     (SELECT count(*) FROM event_waitlist WHERE event_id=? AND status IN ('offered','waiting')) waiting,
     (SELECT count(*) FROM registrations WHERE event_id=? AND registration_status='pending') pending,
     (SELECT count(*) FROM notification_outbox o LEFT JOIN registrations r ON r.id=o.registration_id WHERE coalesce(o.event_id,r.event_id)=? AND o.status IN ('pending','sending','failed')) queued,
-    coalesce(sum(collected_paise),0) collected,coalesce(sum(refunded_paise),0) refunded,coalesce(sum(manual_review),0) review FROM payments WHERE event_id=?`,
+    coalesce(sum(min(collected_paise,final_fee_paise)),0) collected,
+    coalesce(sum(min(refunded_paise,final_fee_paise)),0) refunded,
+    coalesce(sum(manual_review),0) review FROM payments WHERE event_id=?`,
       Array(6).fill(e.event_id),
     )
   ).rows[0]!;
