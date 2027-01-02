@@ -480,6 +480,19 @@ try {
     amounts: 300,
     collected: 48000000 + adjustments.slice(0, 300).reduce((a, b) => a + b),
   });
+  // The ledger above includes 300 different matching adjustments; revenue does not.
+  assert.equal((await dashboard()).stats.collected, 48000000);
+  const { paymentsSummary } = await import("../src/server/admin/service-payments.ts");
+  const { summary } = await paymentsSummary(finance);
+  assert.equal(summary.grossCollectedAmount, 480000);
+  assert.equal(summary.manualCollectedAmount + summary.paygateCollectedAmount, 480000);
+  const { addToSummary, emptySummary } = await import("../src/server/admin/operations-shared.ts");
+  const eventTotals = addToSummary(emptySummary(), [
+    { id: "member", final_fee_paise: 120000, collected_paise: 122501, refunded_paise: 122501 },
+    { id: "pending", final_fee_paise: 160000, collected_paise: 0 },
+  ]);
+  assert.equal(eventTotals.paidAmount, 1200);
+  assert.equal(eventTotals.refundedAmount, 1200);
   {
     const admin = { id: "test-admin", role: "admin" };
     const { editAttendee, editMember } =
